@@ -9,6 +9,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'allowed_web_origins.dart';
@@ -610,7 +611,7 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
           throw PlatformException(code: 'download_too_large', message: 'ダウンロードが大きすぎます');
         }
         final directory = await Directory.systemTemp.createTemp('mbg_download_');
-        final file = File('${directory.path}${Platform.pathSeparator}download');
+        final file = File(p.join(directory.path, 'download'));
         final sink = file.openWrite();
         var received = 0;
         try {
@@ -716,7 +717,7 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
   }
 
   Future<Directory> _ensureChildDirectory(Directory root, String name) async {
-    final directory = Directory(_join(root.path, name));
+    final directory = Directory(p.join(root.path, name));
     await directory.create(recursive: true);
     return directory;
   }
@@ -731,7 +732,7 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
         desiredName,
         {...listedNames, ...namesAlreadyTried},
       );
-      final candidate = File(_join(directory.path, candidateName));
+      final candidate = File(p.join(directory.path, candidateName));
       try {
         await candidate.create(exclusive: true);
         return candidate;
@@ -821,13 +822,6 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
               '${Uri.encodeQueryComponent(entry[0])}=${Uri.encodeQueryComponent(entry[1])}',
         )
         .join('&');
-  }
-
-  static String _join(String parent, String child) {
-    if (parent.endsWith(Platform.pathSeparator)) {
-      return '$parent$child';
-    }
-    return '$parent${Platform.pathSeparator}$child';
   }
 
   static String _baseName(String path) {
