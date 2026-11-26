@@ -12,6 +12,9 @@ dependencies:
   flutter:
     sdk: flutter
   crypto: ^3.0.6
+  async: ^2.13.1
+  base32: 2.2.0
+  collection: ^1.19.1
   flutter_secure_storage: ^11.2.0
   webview_flutter: ^4.10.0
   file_selector: ^1.1.0
