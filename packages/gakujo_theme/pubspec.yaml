@@ -1,0 +1,17 @@
+name: gakujo_theme
+description: Shared Material theme for More Better Gakujo and its previewer.
+publish_to: none
+
+environment:
+  sdk: '>=3.13.7 <4.0.0'
+  flutter: '>=3.47.8'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flex_color_scheme: 8.4.0
+  lucide_icons_flutter: 4.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
