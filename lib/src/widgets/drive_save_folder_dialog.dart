@@ -158,8 +158,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   String _message(Object error, _Action action) => switch (error) {
     _NoParent() => '上のフォルダがありません',
     GoogleDriveSaveFolderShared() => '自分の共有していないフォルダを選択',
-    GoogleDriveSaveFolderMissing() =>
-      '現在のアカウントでは確認できません。保存先を再選択',
+    GoogleDriveSaveFolderMissing() => '現在のアカウントでは確認できません。保存先を再選択',
     GoogleDriveDisabled() => '組織が Google ドライブを制限中',
     GoogleDriveStorageFull() => 'Google ドライブの空き容量が足りません',
     StarSyncGoogleAuthException(
@@ -236,17 +235,20 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                   onPressed: idle ? () => _run(_Action.pick) : null,
                 ),
                 const SizedBox(height: 8),
-                if (_selectedId != null && _parentId != null &&
+                if (_selectedId != null &&
+                    _parentId != null &&
                     widget.pickParent != null)
                   OutlinedButton(
                     onPressed: idle ? () => _run(_Action.parent) : null,
                     child: const Text('1つ上のフォルダを選ぶ'),
                   ),
                 if (!idle) const LinearProgressIndicator(),
-                RadioListTile<String>(
-                  title: const Text('既定（More Better Gakujo）'),
-                  enabled: idle,
-                  value: '',
+                GakujoFocusOutline(
+                  child: RadioListTile<String>(
+                    title: const Text('既定（More Better Gakujo）'),
+                    enabled: idle,
+                    value: '',
+                  ),
                 ),
                 if (_loadError != null) ...[
                   Text(_loadError!),
@@ -257,10 +259,12 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                 ] else if (idle && !knownSelection)
                   const Text('前回のフォルダを確認できません。保存先を再選択'),
                 for (final folder in _folders)
-                  RadioListTile<String>(
-                    title: Text(folder.path),
-                    enabled: idle,
-                    value: folder.id,
+                  GakujoFocusOutline(
+                    child: RadioListTile<String>(
+                      title: Text(folder.path),
+                      enabled: idle,
+                      value: folder.id,
+                    ),
                   ),
                 const SizedBox(height: 12),
                 Row(

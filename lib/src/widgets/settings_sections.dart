@@ -185,13 +185,15 @@ class SecretProtectionSection extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-    title: const SettingsSearchLabel('自動ログイン前の本人確認'),
-    subtitle: Text(isAndroid
-      ? 'Android 11以降。キャンセルで自動ログインを一時停止'
-      : 'キャンセルした回は自動ログインしません'),
-    value: enabled,
-    onChanged: onChanged,
+  Widget build(BuildContext context) => GakujoFocusOutline(
+    child: SwitchListTile(
+      title: const SettingsSearchLabel('自動ログイン前の本人確認'),
+      subtitle: Text(
+        isAndroid ? 'Android 11以降。キャンセルで自動ログインを一時停止' : 'キャンセルした回は自動ログインしません',
+      ),
+      value: enabled,
+      onChanged: onChanged,
+    ),
   );
 }
 
@@ -382,11 +384,13 @@ class SettingsRadioGroup<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final value in values)
-                RadioListTile<T>(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  value: value,
-                  title: SettingsSearchLabel(labelFor(value)),
+                GakujoFocusOutline(
+                  child: RadioListTile<T>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: value,
+                    title: SettingsSearchLabel(labelFor(value)),
+                  ),
                 ),
             ],
           ),
@@ -415,20 +419,22 @@ class SettingsNavigationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tile = ListTile(
-      minTileHeight: 40,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, size: 18),
-      title: SettingsSearchLabel(label),
-      trailing: Icon(
-        LucideIcons.chevronRight,
-        size: 18,
-        color: onTap == null
-            ? theme.disabledColor
-            : theme.colorScheme.onSurfaceVariant,
+    final tile = GakujoFocusOutline(
+      child: ListTile(
+        minTileHeight: 40,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, size: 18),
+        title: SettingsSearchLabel(label),
+        trailing: Icon(
+          LucideIcons.chevronRight,
+          size: 18,
+          color: onTap == null
+              ? theme.disabledColor
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        enabled: onTap != null,
+        onTap: onTap,
       ),
-      enabled: onTap != null,
-      onTap: onTap,
     );
     if (!showDivider) return tile;
     return Column(
@@ -515,38 +521,40 @@ class _SettingsExpansionSectionState extends State<SettingsExpansionSection> {
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
-      controller: _controller,
-      leading: Icon(widget.icon, size: 18),
-      title: SettingsSearchLabel(widget.title),
-      subtitle: widget.subtitle == null
-          ? null
-          : SettingsSearchLabel(widget.subtitle!),
-      initiallyExpanded: widget.initiallyExpanded,
-      expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(duration: settingsExpansionDuration),
-      maintainState: true,
-      tilePadding: EdgeInsets.zero,
-      shape: const Border(),
-      collapsedShape: const Border(),
-      childrenPadding: const EdgeInsets.only(bottom: 16),
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      onExpansionChanged: (expanded) {
-        if (_adjustingExpansion) return;
-        widget.onExpansionChanged?.call(expanded);
-        final focusNodeOnExpand = widget.focusNodeOnExpand;
-        final focusNode = focusNodeOnExpand;
-        if (!expanded || focusNode == null) {
-          return;
-        }
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted && focusNode.canRequestFocus) {
-            focusNode.requestFocus();
+    return GakujoFocusOutline(
+      child: ExpansionTile(
+        controller: _controller,
+        leading: Icon(widget.icon, size: 18),
+        title: SettingsSearchLabel(widget.title),
+        subtitle: widget.subtitle == null
+            ? null
+            : SettingsSearchLabel(widget.subtitle!),
+        initiallyExpanded: widget.initiallyExpanded,
+        expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : const AnimationStyle(duration: settingsExpansionDuration),
+        maintainState: true,
+        tilePadding: EdgeInsets.zero,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        childrenPadding: const EdgeInsets.only(bottom: 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        onExpansionChanged: (expanded) {
+          if (_adjustingExpansion) return;
+          widget.onExpansionChanged?.call(expanded);
+          final focusNodeOnExpand = widget.focusNodeOnExpand;
+          final focusNode = focusNodeOnExpand;
+          if (!expanded || focusNode == null) {
+            return;
           }
-        });
-      },
-      children: [widget.child],
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && focusNode.canRequestFocus) {
+              focusNode.requestFocus();
+            }
+          });
+        },
+        children: [widget.child],
+      ),
     );
   }
 }
@@ -760,18 +768,20 @@ class FeatureFlagsSection extends StatelessWidget {
       heading: title == null ? null : SettingsSubheading(title!),
       children: [
         for (final flag in flags)
-          SwitchListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: SettingsSearchLabel(flag.label),
-            subtitle: switch (flag) {
-              GakujoFeatureFlag.updateNotice => const SettingsSearchLabel(
-                'GitHub で1日1回確認',
-              ),
-              _ => null,
-            },
-            value: settings.isFeatureEnabled(flag),
-            onChanged: (value) => onChanged(flag, value),
+          GakujoFocusOutline(
+            child: SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: SettingsSearchLabel(flag.label),
+              subtitle: switch (flag) {
+                GakujoFeatureFlag.updateNotice => const SettingsSearchLabel(
+                  'GitHub で1日1回確認',
+                ),
+                _ => null,
+              },
+              value: settings.isFeatureEnabled(flag),
+              onChanged: (value) => onChanged(flag, value),
+            ),
           ),
       ],
     );
@@ -865,27 +875,31 @@ class NotificationTopicsSection extends StatelessWidget {
                     : const SizedBox.shrink(),
               ),
             for (final topic in GakujoNotificationTopic.values)
-              CheckboxListTile(
+              GakujoFocusOutline(
+                child: CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: SettingsSearchLabel(topic.label),
+                  value: topics.contains(topic),
+                  onChanged: notificationsEnabled
+                      ? (value) => onChanged(topic, value ?? false)
+                      : null,
+                ),
+              ),
+            GakujoFocusOutline(
+              child: SwitchListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: SettingsSearchLabel(topic.label),
-                value: topics.contains(topic),
+                title: const SettingsSearchLabel('提出済みの課題は通知しない'),
+                value: preferences.skipSubmitted,
                 onChanged: notificationsEnabled
-                    ? (value) => onChanged(topic, value ?? false)
+                    ? (value) => unawaited(
+                        onPreferencesChanged(
+                          (current) => current.copyWith(skipSubmitted: value),
+                        ),
+                      )
                     : null,
               ),
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const SettingsSearchLabel('提出済みの課題は通知しない'),
-              value: preferences.skipSubmitted,
-              onChanged: notificationsEnabled
-                  ? (value) => unawaited(
-                      onPreferencesChanged(
-                        (current) => current.copyWith(skipSubmitted: value),
-                      ),
-                    )
-                  : null,
             ),
           ],
         ),
@@ -901,22 +915,24 @@ class NotificationTopicsSection extends StatelessWidget {
               spacing: 8,
               children: settingsSearchRows([
                 for (final offset in GakujoReminderOffset.values)
-                  FilterChip(
-                    label: SettingsSearchLabel(offset.label),
-                    selected: preferences.reminderOffsets.contains(offset),
-                    onSelected: notificationsEnabled
-                        ? (selected) => unawaited(
-                            onPreferencesChanged(
-                              (current) => current.copyWith(
-                                reminderOffsets: {
-                                  for (final value in current.reminderOffsets)
-                                    if (value != offset) value,
-                                  if (selected) offset,
-                                },
+                  GakujoFocusOutline(
+                    child: FilterChip(
+                      label: SettingsSearchLabel(offset.label),
+                      selected: preferences.reminderOffsets.contains(offset),
+                      onSelected: notificationsEnabled
+                          ? (selected) => unawaited(
+                              onPreferencesChanged(
+                                (current) => current.copyWith(
+                                  reminderOffsets: {
+                                    for (final value in current.reminderOffsets)
+                                      if (value != offset) value,
+                                    if (selected) offset,
+                                  },
+                                ),
                               ),
-                            ),
-                          )
-                        : null,
+                            )
+                          : null,
+                    ),
                   ),
               ]),
             ),
@@ -943,12 +959,14 @@ class NotificationTopicsSection extends StatelessWidget {
               child: Column(
                 children: [
                   for (final mode in GakujoMessageNotificationMode.values)
-                    RadioListTile<GakujoMessageNotificationMode>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: SettingsSearchLabel(mode.label),
-                      value: mode,
-                      enabled: notificationsEnabled,
+                    GakujoFocusOutline(
+                      child: RadioListTile<GakujoMessageNotificationMode>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: SettingsSearchLabel(mode.label),
+                        value: mode,
+                        enabled: notificationsEnabled,
+                      ),
                     ),
                 ],
               ),
@@ -1114,23 +1132,25 @@ class DriveDownloadSwitch extends StatelessWidget {
   final VoidCallback? onCancel;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    title: const SettingsSearchLabel('Google ドライブにも保存'),
-    subtitle: signingIn
-        ? Row(
-            children: [
-              const Expanded(child: LinearProgressIndicator()),
-              if (onCancel != null)
-                TextButton(onPressed: onCancel, child: const Text('キャンセル')),
-            ],
-          )
-        : subtitle == null
-        ? null
-        : Text(subtitle!),
-    value: value,
-    onChanged: signingIn || !enabled ? null : onChanged,
+  Widget build(BuildContext context) => GakujoFocusOutline(
+    child: SwitchListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: const SettingsSearchLabel('Google ドライブにも保存'),
+      subtitle: signingIn
+          ? Row(
+              children: [
+                const Expanded(child: LinearProgressIndicator()),
+                if (onCancel != null)
+                  TextButton(onPressed: onCancel, child: const Text('キャンセル')),
+              ],
+            )
+          : subtitle == null
+          ? null
+          : Text(subtitle!),
+      value: value,
+      onChanged: signingIn || !enabled ? null : onChanged,
+    ),
   );
 }
 

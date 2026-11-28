@@ -708,15 +708,17 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             'report-drafts': 'レポート下書き',
             'notified-deadlines': '通知済みの締切',
           }.entries)
-            SwitchListTile(
-              key: ValueKey(item.key),
-              title: SettingsSearchLabel(item.value),
-              value: widget.collectionEnabled!(item.key),
-              onChanged: _busy || status.syncing
-                  ? null
-                  : (value) => _run(() async {
-                      await widget.onCollectionChanged!(item.key, value);
-                    }),
+            GakujoFocusOutline(
+              child: SwitchListTile(
+                key: ValueKey(item.key),
+                title: SettingsSearchLabel(item.value),
+                value: widget.collectionEnabled!(item.key),
+                onChanged: _busy || status.syncing
+                    ? null
+                    : (value) => _run(() async {
+                        await widget.onCollectionChanged!(item.key, value);
+                      }),
+              ),
             ),
         ],
         if (_error != null) Text(_error!),
@@ -779,12 +781,14 @@ class _DisableDialogState extends State<_DisableDialog> {
       children: [
         const Text('この端末のスターは残ります。'),
         const Text('停止中に外したスターは再開時に戻る場合があります'),
-        CheckboxListTile(
-          value: _delete,
-          onChanged: _busy
-              ? null
-              : (value) => setState(() => _delete = value ?? false),
-          title: const Text('この端末の同期ファイルも削除'),
+        GakujoFocusOutline(
+          child: CheckboxListTile(
+            value: _delete,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _delete = value ?? false),
+            title: const Text('この端末の同期ファイルも削除'),
+          ),
         ),
         if (_error != null) Text(_error!),
         if (_busy) const LinearProgressIndicator(),

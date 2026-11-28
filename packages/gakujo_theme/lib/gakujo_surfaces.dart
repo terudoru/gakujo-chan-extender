@@ -75,6 +75,67 @@ const gakujoControlRadius = 10.0;
 const gakujoSnackBarMargin = 16.0;
 const gakujoSnackBarMaxWidth = 560.0;
 
+/// Draws an outline around a control without adding another tab stop.
+class GakujoFocusOutline extends StatefulWidget {
+  const GakujoFocusOutline({
+    super.key,
+    this.radius = gakujoControlRadius,
+    required this.child,
+  });
+
+  final double radius;
+  final Widget child;
+
+  @override
+  State<GakujoFocusOutline> createState() => _GakujoFocusOutlineState();
+}
+
+class _GakujoFocusOutlineState extends State<GakujoFocusOutline> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_highlightChanged);
+  }
+
+  void _highlightChanged(FocusHighlightMode _) {
+    if (_focused) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_highlightChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final highlight =
+        _focused &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (value) => setState(() => _focused = value),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: highlight
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 2,
+                )
+              : null,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 ButtonStyle gakujoDestructiveStyle(
   BuildContext context, {
   bool filled = false,
@@ -284,7 +345,11 @@ class GakujoIconButton extends StatelessWidget {
       isSelected: isSelected,
       selectedIcon: selectedIcon,
     );
-    return frost ? GakujoTooltip(message: tooltip, child: button) : button;
+    return frost
+        ? MergeSemantics(
+            child: GakujoTooltip(message: tooltip, child: button),
+          )
+        : button;
   }
 }
 
@@ -449,19 +514,26 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
           );
     final tooltip =
         widget.tooltip ?? MaterialLocalizations.of(context).showMenuTooltip;
-    return Semantics(
-      expanded: _expanded,
-      button: true,
-      child: Listener(
-        onPointerUp: (_) {
-          // Flutter's traditional highlight mode can persist after a mouse click.
-          // Mark the activation only while this pointer-up event is dispatched.
-          _pointerActivation = true;
-          scheduleMicrotask(() => _pointerActivation = false);
-        },
-        child: tooltip.isEmpty
-            ? button
-            : GakujoTooltip(message: tooltip, child: button),
+    return MergeSemantics(
+      child: Semantics(
+        expanded: _expanded,
+        button: true,
+        child: Listener(
+          onPointerUp: (_) {
+            // Flutter's traditional highlight mode can persist after a mouse click.
+            // Mark the activation only while this pointer-up event is dispatched.
+            _pointerActivation = true;
+            scheduleMicrotask(() => _pointerActivation = false);
+          },
+          child: tooltip.isEmpty
+              ? GakujoFocusOutline(child: button)
+              : GakujoTooltip(
+                  message: tooltip,
+                  child: widget.child == null
+                      ? button
+                      : GakujoFocusOutline(child: button),
+                ),
+        ),
       ),
     );
   }
@@ -634,38 +706,40 @@ class _FrostedMenuItemState<T> extends PopupMenuItemState<T, PopupMenuItem<T>> {
         widget.labelTextStyle?.resolve(states) ??
         PopupMenuTheme.of(context).labelTextStyle?.resolve(states) ??
         theme.textTheme.labelLarge!.copyWith(
-          color: widget.enabled ? color : color.withValues(alpha: .38),
+          color: widget.enabled ? color : theme.disabledColor,
         );
     final child = widget.child ?? const SizedBox.shrink();
     return MergeSemantics(
       child: buildSemantics(
-        child: InkWell(
-          onTap: widget.enabled ? handleTap : null,
-          canRequestFocus: widget.enabled,
-          mouseCursor:
-              widget.mouseCursor ??
-              PopupMenuTheme.of(context).mouseCursor?.resolve(states),
-          borderRadius: BorderRadius.circular(10),
-          child: ListTileTheme.merge(
-            contentPadding: EdgeInsets.zero,
-            titleTextStyle: style,
-            child: AnimatedDefaultTextStyle(
-              style: style,
-              duration: kThemeChangeDuration,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: widget.height),
-                child: Padding(
-                  padding:
-                      widget.padding ??
-                      const EdgeInsets.symmetric(horizontal: 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: widget.enabled
-                        ? child
-                        : IconTheme.merge(
-                            data: const IconThemeData(opacity: .38),
-                            child: child,
-                          ),
+        child: GakujoFocusOutline(
+          child: InkWell(
+            onTap: widget.enabled ? handleTap : null,
+            canRequestFocus: widget.enabled,
+            mouseCursor:
+                widget.mouseCursor ??
+                PopupMenuTheme.of(context).mouseCursor?.resolve(states),
+            borderRadius: BorderRadius.circular(10),
+            child: ListTileTheme.merge(
+              contentPadding: EdgeInsets.zero,
+              titleTextStyle: style,
+              child: AnimatedDefaultTextStyle(
+                style: style,
+                duration: kThemeChangeDuration,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: widget.height),
+                  child: Padding(
+                    padding:
+                        widget.padding ??
+                        const EdgeInsets.symmetric(horizontal: 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: widget.enabled
+                          ? child
+                          : IconTheme.merge(
+                              data: const IconThemeData(opacity: .38),
+                              child: child,
+                            ),
+                    ),
                   ),
                 ),
               ),

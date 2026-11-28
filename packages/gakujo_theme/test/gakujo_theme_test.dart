@@ -25,8 +25,15 @@ void main() {
     ]) {
       expect(background.a, lessThan(1));
       _expectAA(colors.onSurface, background);
+      _expectAA(colors.onSurfaceVariant, background);
+      _expectAA(theme.disabledColor, background);
       _expectAA(colors.primary, background);
     }
+    _expectAA(colors.onSurfaceVariant, colors.surfaceContainerHighest);
+    _expectAA(
+      colors.primary,
+      Color.alphaBlend(colors.primary.withValues(alpha: .12), colors.surface),
+    );
     _expectAA(colors.onSurface, theme.snackBarTheme.backgroundColor!);
     _expectAA(colors.primary, theme.snackBarTheme.backgroundColor!);
     expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);

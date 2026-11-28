@@ -98,9 +98,10 @@ class _LinuxSnackBarStripState extends State<LinuxSnackBarStrip> {
                       child: Text(action.label),
                     ),
                   IconButton(
+                    tooltip: '閉じる',
                     onPressed: _dismiss,
                     color: colors.onSurface,
-                    icon: const Icon(LucideIcons.x, semanticLabel: '閉じる'),
+                    icon: const Icon(LucideIcons.x),
                   ),
                 ],
               ),

@@ -60,6 +60,23 @@ ThemeData gakujoTheme({
     frostedOverlays: desktopMaterial || previewChrome,
   );
   final colors = theme.colorScheme;
+  final disabled = colors.onSurfaceVariant;
+  ButtonStyle outlinedFocus(ButtonStyle? style, {bool readable = true}) =>
+      (style ?? const ButtonStyle()).copyWith(
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused) &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional) {
+            return BorderSide(color: colors.primary, width: 2);
+          }
+          return style?.side?.resolve(states);
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (readable && states.contains(WidgetState.disabled))
+            return disabled;
+          return style?.foregroundColor?.resolve(states);
+        }),
+      );
   final outline = BorderSide(color: colors.outlineVariant);
   RoundedRectangleBorder surfaceShape(double radius) => RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
@@ -68,6 +85,25 @@ ThemeData gakujoTheme({
   final overlayColor = colors.surfaceContainerLow.withValues(alpha: .88);
   return theme.copyWith(
     extensions: [...theme.extensions.values, surfaces],
+    disabledColor: disabled,
+    badgeTheme: theme.badgeTheme.copyWith(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: outlinedFocus(theme.textButtonTheme.style),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: outlinedFocus(theme.outlinedButtonTheme.style),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: outlinedFocus(theme.filledButtonTheme.style),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: outlinedFocus(theme.elevatedButtonTheme.style),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: outlinedFocus(theme.iconButtonTheme.style, readable: false),
+    ),
     pageTransitionsTheme: _gakujoPageTransitions,
     scaffoldBackgroundColor: colors.surface,
     popupMenuTheme: surfaces.frostedOverlays

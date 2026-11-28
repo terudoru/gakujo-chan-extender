@@ -2829,7 +2829,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         'spacer' => 0,
         'gpa' => 120,
         'navigation' => GakujoNavigationActions.width,
-        'zoom' => GakujoZoomActions.width,
+        'zoom' => GakujoZoomActions.widthOf(context),
         _ => _toolbarButtonExtent,
       },
       itemBuilder: (id) {

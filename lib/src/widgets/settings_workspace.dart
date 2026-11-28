@@ -538,6 +538,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                 ),
                 Expanded(
                   child: FocusTraversalGroup(
+                    policy: WidgetOrderTraversalPolicy(),
                     child: FocusScope(
                       node: _sidebarRows,
                       child: ListView(
@@ -547,11 +548,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                             for (final section in widget.sections)
                               _navigationTile(
                                 context,
-                                title: Text(
-                                  section.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                title: Text(section.title),
                                 icon: section.icon,
                                 selected: section.id == _selected,
                                 onTap: () => _select(section.id),
@@ -588,8 +585,6 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           if (result.label case final label?) TextSpan(text: label),
         ],
       ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
     );
   }
 
@@ -602,8 +597,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return SizedBox(
-      height: 40,
+    return GakujoFocusOutline(
       child: ListTile(
         autofocus: selected,
         dense: true,

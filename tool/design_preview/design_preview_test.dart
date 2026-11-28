@@ -1,4 +1,5 @@
 // This widget test lives outside test/ to keep screenshots opt-in.
+// Pass --dart-define=GAKUJO_LARGE_TEXT=true for 150% text and keyboard checks.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
@@ -39,6 +40,8 @@ import 'package:path/path.dart' as p;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
+
 void main() {
   _DesignPreviewBinding();
 
@@ -65,32 +68,47 @@ void main() {
     final prefs = _PreviewPrefs();
     final frame = GlobalKey();
     final navigator = GlobalKey<NavigatorState>();
-    final output = Directory(p.join('build', 'design_preview'));
+    final output = Directory(
+      p.join('build', _largeText ? 'design_preview_150' : 'design_preview'),
+    );
     Widget previewApp({GakujoAppSettingsStore? settingsStore}) =>
         RepaintBoundary(
           key: frame,
-          child: ColoredBox(
-            color: const Color(0xffd8dadb),
-            child: MaterialApp(
-              locale: gakujoLocale,
-              supportedLocales: const [gakujoLocale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              builder: gakujoMotionBuilder,
-              debugShowCheckedModeBanner: false,
-              navigatorKey: navigator,
-              theme: buildGakujoTheme(
-                TargetPlatform.windows,
-                hasWindowMaterial: true,
-              ),
-              themeMode: ThemeMode.light,
-              home: GakujoWebApp(
-                appSettingsStore: settingsStore,
-                localPrefsStore: prefs,
-                updateService: _PreviewUpdates(
-                  available: settingsStore == null,
+          child: Semantics(
+            key: const ValueKey('preview-semantics'),
+            container: true,
+            child: ColoredBox(
+              color: const Color(0xffd8dadb),
+              child: MaterialApp(
+                locale: gakujoLocale,
+                supportedLocales: const [gakujoLocale],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                builder: (context, child) {
+                  final app = gakujoMotionBuilder(context, child);
+                  return _largeText
+                      ? MediaQuery(
+                          data: MediaQuery.of(context)
+                              .copyWith(textScaler: TextScaler.linear(1.5)),
+                          child: app,
+                        )
+                      : app;
+                },
+                debugShowCheckedModeBanner: false,
+                navigatorKey: navigator,
+                theme: buildGakujoTheme(
+                  TargetPlatform.windows,
+                  hasWindowMaterial: true,
                 ),
-                googleAuth: _SignedOutGoogle(),
-                gakujoReachable: () async => false,
+                themeMode: ThemeMode.light,
+                home: GakujoWebApp(
+                  appSettingsStore: settingsStore,
+                  localPrefsStore: prefs,
+                  updateService: _PreviewUpdates(
+                    available: settingsStore == null,
+                  ),
+                  googleAuth: _SignedOutGoogle(),
+                  gakujoReachable: () async => false,
+                ),
               ),
             ),
           ),
@@ -153,6 +171,76 @@ void main() {
     await capture('23-update-banner');
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
+    if (_largeText) {
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      _expectNamedButtons(tester);
+      await tap(menu);
+      await capture('02-toolbar-menu');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('通知履歴'), findsNothing);
+
+      await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+      _expectNamedButtons(tester);
+      await capture('06-settings');
+      final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
+      final searchField = find.byKey(SettingsWorkspace.searchKey);
+      await tap(searchField);
+      bool focusInside(Key key) {
+        var matches = false;
+        FocusManager.instance.primaryFocus!.context!.visitAncestorElements((
+          element,
+        ) {
+          matches = element.widget.key == key;
+          return !matches;
+        });
+        return matches;
+      }
+
+      for (var index = 0; index < 8; index++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(focusInside(SettingsWorkspace.sidebarKey), isTrue);
+      }
+      await capture('06-settings-keyboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(focusInside(SettingsWorkspace.paneKey), isTrue);
+      for (final (label, name) in [
+        ('学務情報システムの画面', '08-settings-appearance'),
+        ('ダウンロード', '14-settings-downloads'),
+      ]) {
+        await tap(find.descendant(of: sidebar, matching: find.text(label)));
+        _expectNamedButtons(tester);
+        await capture(name);
+      }
+      await tester.enterText(find.byKey(SettingsWorkspace.searchKey), '架空語');
+      await tester.pumpAndSettle();
+      await capture('48-settings-search-empty');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await tap(find.byTooltip('不具合・要望を報告'));
+      await tap(find.text('アプリから報告する'));
+      expect(find.byType(ReportDialog), findsOneWidget);
+      expect(
+        find.widgetWithText(TextButton, '閉じる').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(FilledButton, '送信').hitTestable(),
+        findsOneWidget,
+      );
+      await capture('11-report');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportDialog), findsNothing);
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      return;
+    }
 
     final events = webViewEvents[73]!;
     Future<void> webViewEvent(String type, Object value) async {
@@ -648,6 +736,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+}
+
+void _expectNamedButtons(WidgetTester tester) {
+  final root = tester.getSemantics(
+    find.byKey(const ValueKey('preview-semantics')),
+  );
+  void visit(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    if (!node.isMergedIntoParent && data.flagsCollection.isButton) {
+      expect(
+        [
+          data.label,
+          data.tooltip,
+          data.value,
+        ].any((name) => name.trim().isNotEmpty),
+        isTrue,
+        reason: 'Unlabeled button: $node',
+      );
+    }
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(root);
 }
 
 class _DesignPreviewBinding extends AutomatedTestWidgetsFlutterBinding {

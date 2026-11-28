@@ -134,7 +134,11 @@ class GakujoZoomActions extends StatelessWidget {
     this.showShortcutHints = true,
   });
 
-  static const width = GakujoNavigationActions.width + _zoomResetButtonWidth;
+  static double widthOf(BuildContext context) =>
+      GakujoNavigationActions.width + _resetWidth(context);
+
+  static double _resetWidth(BuildContext context) =>
+      _zoomResetButtonWidth * MediaQuery.textScalerOf(context).scale(14) / 14;
 
   final int zoomPercent;
   final bool canZoomOut;
@@ -148,8 +152,9 @@ class GakujoZoomActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final resetWidth = _resetWidth(context);
     return _ToolbarButtonGroup(
-      width: width,
+      width: widthOf(context),
       children: [
         GakujoIconButton(
           tooltip: _tooltip(GakujoKeyboardAction.zoomOut, '縮小'),
@@ -164,7 +169,7 @@ class GakujoZoomActions extends StatelessWidget {
         ),
         if (onReset == null)
           SizedBox(
-            width: _zoomResetButtonWidth,
+            width: resetWidth,
             child: Center(
               child: Text(
                 '$zoomPercent%',
@@ -179,10 +184,7 @@ class GakujoZoomActions extends StatelessWidget {
               onPressed: onReset,
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                fixedSize: const Size(
-                  _zoomResetButtonWidth,
-                  _toolbarButtonExtent,
-                ),
+                fixedSize: Size(resetWidth, _toolbarButtonExtent),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),

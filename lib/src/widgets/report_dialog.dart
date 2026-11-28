@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -332,7 +333,15 @@ class _ReportDialogState extends State<ReportDialog> {
   );
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          unawaited(Navigator.of(context).maybePop()),
+    },
+    child: _buildDialog(context),
+  );
+
+  Widget _buildDialog(BuildContext context) => PopScope(
     canPop: !_sending,
     child: GakujoAlertDialog(
       title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
@@ -489,19 +498,21 @@ class _ReportDialogState extends State<ReportDialog> {
                                           ),
                                       ],
                                     ),
-                                    CheckboxListTile(
-                                      key: const ValueKey('report-omit'),
-                                      contentPadding: EdgeInsets.zero,
-                                      controlAffinity:
-                                          ListTileControlAffinity.leading,
-                                      title: const Text('診断情報を付けずに送る'),
-                                      value: _omitDiagnostics,
-                                      onChanged: _sending
-                                          ? null
-                                          : (value) => setState(() {
-                                              _markEdited();
-                                              _omitDiagnostics = value!;
-                                            }),
+                                    GakujoFocusOutline(
+                                      child: CheckboxListTile(
+                                        key: const ValueKey('report-omit'),
+                                        contentPadding: EdgeInsets.zero,
+                                        controlAffinity:
+                                            ListTileControlAffinity.leading,
+                                        title: const Text('診断情報を付けずに送る'),
+                                        value: _omitDiagnostics,
+                                        onChanged: _sending
+                                            ? null
+                                            : (value) => setState(() {
+                                                _markEdited();
+                                                _omitDiagnostics = value!;
+                                              }),
+                                      ),
                                     ),
                                     if (_fieldErrors['diagnostic']
                                         case final error?)
@@ -528,21 +539,23 @@ class _ReportDialogState extends State<ReportDialog> {
                               ),
                             ),
                           const SizedBox(height: 12),
-                          CheckboxListTile(
-                            key: const ValueKey('report-consent'),
-                            contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: const Text(
-                              '個人情報（氏名・学籍番号・パスワード・成績・学情の画面など）は含めていません。入力内容・アプリのバージョン・OSがGitHubで公開される場合があることに同意します（必須）',
+                          GakujoFocusOutline(
+                            child: CheckboxListTile(
+                              key: const ValueKey('report-consent'),
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: const Text(
+                                '個人情報（氏名・学籍番号・パスワード・成績・学情の画面など）は含めていません。入力内容・アプリのバージョン・OSがGitHubで公開される場合があることに同意します（必須）',
+                              ),
+                              value: _consent,
+                              onChanged: _sending
+                                  ? null
+                                  : (value) => setState(() {
+                                      _markEdited();
+                                      _consent = value!;
+                                      _consentError = null;
+                                    }),
                             ),
-                            value: _consent,
-                            onChanged: _sending
-                                ? null
-                                : (value) => setState(() {
-                                    _markEdited();
-                                    _consent = value!;
-                                    _consentError = null;
-                                  }),
                           ),
                           if (_consentError case final error?)
                             Text(

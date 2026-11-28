@@ -85,6 +85,9 @@ class _PickerValue extends StatelessWidget {
     final style = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    if (MediaQuery.textScalerOf(context).scale(14) > 14) {
+      return Text(value, style: style, textAlign: TextAlign.end);
+    }
     return Tooltip(
       message: value,
       excludeFromSemantics: true,
