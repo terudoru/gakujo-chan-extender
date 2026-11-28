@@ -141,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('コピー'), findsOneWidget);
 
-    const message = 'テキストをコピーできませんでした。もう一度お試しください。';
+    const message = 'コピーできません';
     final messenger = PreviewClipboardMessenger(
       tester.binding.defaultBinaryMessenger,
       writeText: (_) async => throw StateError('clipboard unavailable'),

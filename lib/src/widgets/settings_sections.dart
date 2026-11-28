@@ -106,13 +106,11 @@ class TwoFactorSecretSection extends StatelessWidget {
       children: [
         const SettingsSubheading(
           '2FA秘密鍵',
-          help:
-              'QRコード横のBase32文字列を使います。6桁コードは使えません。保存済みの秘密鍵は表示しません。\n'
-              '取得方法: https://github.com/koji-genba/gakujo-chan-extender#2段階認証自動入力',
+          help: 'QRコード横のBase32を使用（6桁コード不可）',
         ),
         const SizedBox(height: 8),
         const Text(
-          'パスワードと秘密鍵が同じ端末にそろうため、端末や保存データが他人の手に渡ると2段階認証で防げません。共用端末には秘密鍵を保存しないでください。',
+          '共用端末には保存しない',
         ),
         const SizedBox(height: 12),
         TextField(
@@ -138,7 +136,7 @@ class TwoFactorSecretSection extends StatelessWidget {
                     ? () => unawaited(onSave!())
                     : null,
                 icon: const Icon(LucideIcons.keyRound),
-                label: const Text('秘密鍵を保存'),
+                label: const Text('保存'),
               ),
               if (onClear case final clear?)
                 TextButton.icon(
@@ -166,8 +164,8 @@ class SecretProtectionSection extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
     title: const Text('自動ログイン前の本人確認'),
     subtitle: Text(isAndroid
-      ? 'Android 11以降の指紋・顔・PINなどに対応。キャンセルすると自動ログインを一時停止します。'
-      : 'Face ID・Touch ID・パスコードに対応。キャンセルした回は自動ログインしません。'),
+      ? 'Android 11以降。キャンセルで自動ログインを一時停止'
+      : 'キャンセルした回は自動ログインしません'),
     value: enabled,
     onChanged: onChanged,
   );
@@ -205,7 +203,7 @@ class LoginCredentialsSection extends StatelessWidget {
         children: [
           SettingsSubheading('ログイン自動入力', status: status),
           const SizedBox(height: 8),
-          const Text('ログインIDとパスワードは端末内に保存します。'),
+          const Text('端末内に保存'),
           const SizedBox(height: 12),
           TextField(
             controller: loginIdController,
@@ -248,7 +246,7 @@ class LoginCredentialsSection extends StatelessWidget {
                       ? () => unawaited(onSave!())
                       : null,
                   icon: const Icon(LucideIcons.logIn),
-                  label: const Text('ログイン情報を保存'),
+                  label: const Text('保存'),
                 ),
                 if (onClear case final clear?)
                   TextButton.icon(
@@ -648,9 +646,9 @@ class FeatureFlagsSection extends StatelessWidget {
             title: Text(flag.label),
             subtitle: switch (flag) {
               GakujoFeatureFlag.uploadCompression =>
-                const Text('オフでもプレビューできます。'),
+                const Text('オフでもプレビュー可'),
               GakujoFeatureFlag.updateNotice =>
-                const Text('1日1回、GitHub で確認します。'),
+                const Text('GitHub で1日1回確認'),
               _ => null,
             },
             value: settings.isFeatureEnabled(flag),
@@ -760,7 +758,6 @@ class NotificationTopicsSection extends StatelessWidget {
           dense: true,
           contentPadding: EdgeInsets.zero,
           title: const Text('提出済みの課題は通知しない'),
-          subtitle: const Text('対象は一覧で「提出済」と表示されたレポート・小テストです。'),
           value: preferences.skipSubmitted,
           onChanged: notificationsEnabled
               ? (value) => unawaited(
@@ -774,11 +771,11 @@ class NotificationTopicsSection extends StatelessWidget {
         SettingsSubheading(
           '締切前のリマインド',
           help: remindersOnlyWhileOpen
-              ? '閉じている間に通知時刻を過ぎたものは、次に開いたときに届きます。'
-              : 'アプリを閉じていても届きます。',
+              ? '休止中の締切は次回起動時に通知'
+              : '終了中も通知',
         ),
         const SizedBox(height: 8),
-        if (remindersOnlyWhileOpen) const Text('通知はアプリを開いている間に届きます。'),
+        if (remindersOnlyWhileOpen) const Text('起動中のみ通知'),
         Wrap(
           spacing: 8,
           children: [
@@ -805,7 +802,7 @@ class NotificationTopicsSection extends StatelessWidget {
         const SizedBox(height: 16),
         const SettingsSubheading(
           '連絡通知',
-          help: '設定を変えた後に届いた連絡通知が対象です。',
+          help: '設定後の通知が対象',
         ),
         const SizedBox(height: 8),
         RadioGroup<GakujoMessageNotificationMode>(
@@ -865,7 +862,7 @@ class NotificationTopicsSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (messages.keywords.isEmpty)
-            const Text('キーワードを追加するまで通知は届きません。')
+            const Text('キーワード未設定では通知しません')
           else
             const Text('表題・ジャンル・差出人などを照合します。'),
           const SizedBox(height: 8),
@@ -923,7 +920,7 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          '除外キーワードを含む通知を隠します。通知キーワードにも一致する通知は表示します。',
+          '通知キーワードに一致すれば表示',
         ),
         const SizedBox(height: 12),
         Row(

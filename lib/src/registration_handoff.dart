@@ -5,7 +5,7 @@ final registrationSlotPattern = RegExp(r'^[月火水木金土日][1-7]$');
 final _tokenPattern = RegExp(r'MBGREG1\.[A-Za-z0-9_-]+');
 
 const registrationSafetyText =
-    'アプリは「選択」「削除」を押しません。検索結果で科目を確認し、ご自身で「選択」を押してください。';
+    '科目を確認して手動で「選択」。アプリは選択・削除しません';
 
 class RegistrationCourse {
   const RegistrationCourse({

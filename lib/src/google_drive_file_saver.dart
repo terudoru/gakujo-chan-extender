@@ -876,14 +876,14 @@ class GoogleDriveSaveFolderMissing implements Exception {
   const GoogleDriveSaveFolderMissing();
 
   @override
-  String toString() => '保存先のフォルダが見つからないため、Google ドライブに保存できませんでした';
+  String toString() => 'Google ドライブの保存先が見つかりません';
 }
 
 class GoogleDriveSaveFolderShared implements Exception {
   const GoogleDriveSaveFolderShared();
 
   @override
-  String toString() => '保存先のフォルダが共有されていたため、Google ドライブへの保存を取り消しました';
+  String toString() => '共有フォルダへの保存を中止しました';
 }
 
 class GoogleDrivePendingCheckException implements Exception {

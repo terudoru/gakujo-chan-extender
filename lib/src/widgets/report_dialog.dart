@@ -92,12 +92,12 @@ class _ReportDialogState extends State<ReportDialog> {
     try {
       final collected = await widget.collectDiagnostics();
       if (collected.length > 20000) {
-        error = '診断情報が20,000文字を超えているため、付けて送れません。';
+        error = '診断情報は2万文字まで';
       } else {
         diagnostic = collected;
       }
     } on Object {
-      error = '診断情報を集められませんでした。';
+      error = '診断情報を取得できません';
     }
     if (!mounted || generation != _diagnosticGeneration) return;
     setState(() {
@@ -133,12 +133,12 @@ class _ReportDialogState extends State<ReportDialog> {
 
   String get _diagnosticBlockMessage {
     if (_collecting) {
-      return '診断情報を集めています。終わるまで待つか、「診断情報を付けずに送る」にチェックを入れてください。';
+      return '収集完了を待つか、診断情報を省略';
     }
     if (_diagnosticError != null) {
-      return '診断情報を付けて送れません。「もう一度集める」を押すか、「診断情報を付けずに送る」にチェックを入れてください。';
+      return '診断情報を再収集するか省略';
     }
-    return '診断情報はまだ集めていません。「送る内容を見る」を開くか、「診断情報を付けずに送る」にチェックを入れてください。';
+    return '「送る内容を見る」で診断情報を確認するか省略';
   }
 
   String _failureMessage(ReportResult result) {
@@ -198,7 +198,7 @@ class _ReportDialogState extends State<ReportDialog> {
       // A popped dialog stays mounted during its exit animation.
       if (route?.isActive == false) return;
       if (revision != _formRevision) {
-        setState(() => _message = '入力内容が変わりました。確認して、もう一度送ってください。');
+        setState(() => _message = '内容が変わりました。確認して再送信');
         _focusMessage();
         return;
       }
@@ -334,7 +334,7 @@ class _ReportDialogState extends State<ReportDialog> {
     canPop: !_sending,
     child: GakujoAlertDialog(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
-      title: Text(_receipt == null ? 'アプリから報告する' : '報告を受け付けました'),
+      title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(
@@ -345,10 +345,9 @@ class _ReportDialogState extends State<ReportDialog> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SelectableText('受付番号：$_receipt'),
-                    const SizedBox(height: 12),
-                    const Text('受付番号は送信の控えで、GitHub の Issue 番号ではありません。'),
                     const SizedBox(height: 8),
-                    const Text('開発者が確認します。個別の返信はなく、報告は公開される場合があります。'),
+                    const Text('GitHub の Issue 番号とは別です'),
+                    const Text('個別返信なし。報告は公開されることがあります'),
                     TextButton(
                       onPressed: () => unawaited(
                         widget.onOpenUrl(
@@ -388,7 +387,7 @@ class _ReportDialogState extends State<ReportDialog> {
                               : (type) => _changeType(type!),
                         ),
                         const SizedBox(height: 8),
-                        const Text('個別の返信はありません。手順・診断情報はバグ報告のみです。'),
+                        const Text('個別返信なし。手順・診断情報はバグ報告のみ'),
                         const SizedBox(height: 8),
                         _field('title', '件名', _title, 80, required: true),
                         _field(
@@ -433,9 +432,9 @@ class _ReportDialogState extends State<ReportDialog> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   const Text(
-                                    '診断情報には設定の状態と履歴・お気に入りなどの件数を含みます。名前や内容は含みません。',
+                                    '設定状況と件数のみ。名前・内容は送信しません',
                                   ),
-                                  const Text('診断情報は開発者だけが見て、公開しません。'),
+                                  const Text('診断情報は開発者のみ閲覧'),
                                   if (_collecting) const Text('診断情報を集めています…'),
                                   if (!_collecting &&
                                       _diagnostic == null &&
@@ -530,7 +529,7 @@ class _ReportDialogState extends State<ReportDialog> {
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: const Text(
-                            '氏名・学籍番号・パスワード・成績・学情の画面内容などの個人情報は含めていません。件名・内容・再現手順・期待した動き・アプリのバージョン・OSがGitHubで公開される場合があることに同意します。（必須）',
+                            '個人情報（氏名・学籍番号・パスワード・成績・学情の画面など）は含めていません。入力内容・アプリのバージョン・OSがGitHubで公開される場合があることに同意します（必須）',
                           ),
                           value: _consent,
                           onChanged: _sending
@@ -570,8 +569,8 @@ class _ReportDialogState extends State<ReportDialog> {
               children: [
                 Text(
                   _type == ReportType.bug && !_omitDiagnostics
-                      ? '送信すると、入力した内容・アプリのバージョンとOS・診断情報を開発者に送ります。'
-                      : '送信すると、入力した内容・アプリのバージョンとOSを開発者に送ります。',
+                      ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
+                      : '入力内容・アプリのバージョン・OSを開発者に送信',
                 ),
                 if (_message case final message?)
                   Focus(

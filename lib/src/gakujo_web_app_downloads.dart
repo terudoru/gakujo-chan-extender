@@ -248,7 +248,7 @@ Future<Map<String, dynamic>> pollWindowsWebViewDownloadResult({
     if (raw.trim().isEmpty || raw.trim() == 'null') {
       throw PlatformException(
         code: 'download_interrupted',
-        message: '画面が切り替わったため取得を中断しました。元の画面から再試行してください',
+        message: '取得を中断しました。元の画面で再試行してください',
       );
     }
     final state = jsonDecode(raw);
@@ -659,7 +659,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             child: courses.isEmpty
                 ? const DialogEmptyState(
                     icon: LucideIcons.folders,
-                    message: 'ダウンロード履歴から授業ごとの資料一覧を作ります。',
+                    message: 'ダウンロードした資料がここに表示されます',
                   )
                 : ListView.builder(
                     shrinkWrap: true,
@@ -1036,7 +1036,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     if (defaultTargetPlatform != TargetPlatform.iOS) {
       return null;
     }
-    return 'iCloud Drive はフォルダの指定と授業ごとの仕分けに対応します。「ファイル」アプリから手動で Google ドライブに保存するときは「保存のたびに場所を選ぶ」を使います。';
+    return 'iCloud Drive は科目別に保存できます。Google ドライブに手動保存する場合は「保存のたびに場所を選ぶ」';
   }
 
   Future<String?> _cookieHeader(String url) async {
@@ -1140,14 +1140,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       // Saving is still on, but the Google sign-in behind it has gone.
       if (_driveDownloadPreference.enabled && !_driveDownloadsSuspended &&
           _appSettingsLoaded && _starSyncGoogleAuth.currentEmail == null && mounted) {
-        _showSnackBar('Google のログインが切れたため、Google ドライブに保存できませんでした。設定からもう一度ログインしてください');
+        _showSnackBar('Google ドライブに保存できません。設定から Google に再ログインしてください');
       }
       return false;
     }
     if (!_driveDownloadsEnabled) {
       if (!_driveDownloadsSuspended && _appSettingsLoaded &&
           _driveDownloadPreference.enabled && mounted) {
-        _showSnackBar('ログインIDが変わったため、Google ドライブへの保存を見送りました');
+        _showSnackBar('ログインIDが変わったため Google ドライブに保存しませんでした');
       }
       return false;
     }
@@ -1196,7 +1196,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             account: email,
             gakujoAccountHash: account,
             onPendingCheck: () {
-              if (mounted) _showSnackBar('Google ドライブへの保存の確認が終わっていないファイルがあります。後でもう一度確認します');
+              if (mounted) _showSnackBar('Google ドライブに未確認のファイルがあります。後で再確認します');
             },
             accessToken: ({bool forceRefresh = false}) async {
               if (!allowed()) throw const GoogleDriveAccountChanged();
@@ -1219,17 +1219,17 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         if (allowed() && mounted) _showSnackBar('Google ドライブに保存しました');
       } on GoogleDriveSaveFolderMissing {
         if (allowed() && mounted) {
-          _showSnackBar('Google ドライブの保存先フォルダが見つからないため、保存できませんでした。設定で保存先を選び直してください');
+          _showSnackBar('Google ドライブの保存先が見つかりません。設定で選び直してください');
         }
       } on GoogleDriveSaveFolderShared catch (error) {
         if (allowed() && mounted) _showSnackBar(error.toString());
       } on GoogleDriveSaveTooLarge {
-        if (allowed() && mounted) _showSnackBar('ファイルが大きすぎるため、Google ドライブへの自動保存を見送りました');
+        if (allowed() && mounted) _showSnackBar('ファイルが大きすぎて Google ドライブに自動保存できません');
       } on GoogleDriveSaveSoftLimit {
         if (!allowed()) return;
         try {
           if (await StarSyncQuotaMeter.shared.claimSaveNotice() && mounted) {
-            _showSnackBar('本日の保存上限に達したため、Google ドライブへの保存を見送りました');
+            _showSnackBar('Google ドライブの本日の保存上限に達しました');
           }
         } on Object catch (error, stackTrace) {
           developer.log(
@@ -1243,7 +1243,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         if (!allowed()) return;
         try {
           if (await StarSyncQuotaMeter.shared.claimSaveNotice() && mounted) {
-            _showSnackBar('本日の保存上限に達したため、Google ドライブへの保存を見送りました');
+            _showSnackBar('Google ドライブの本日の保存上限に達しました');
           }
         } on Object catch (error, stackTrace) {
           developer.log(
@@ -1254,9 +1254,9 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
           );
         }
       } on GoogleDriveStorageFull {
-        if (allowed() && mounted) _showSnackBar('Google ドライブの空き容量が足りないため、保存できませんでした');
+        if (allowed() && mounted) _showSnackBar('Google ドライブの空き容量が不足しています');
       } on GoogleDriveDisabled {
-        if (allowed() && mounted) _showSnackBar('組織の管理者が Google ドライブの利用を制限しているため、保存できませんでした');
+        if (allowed() && mounted) _showSnackBar('組織が Google ドライブを制限しています');
       } on GoogleDrivePendingCheckException {
         // The saver has already shown the pending-verification notice.
       } on GoogleDriveAccountChanged {
@@ -1266,10 +1266,10 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             error.kind == StarSyncGoogleAuthErrorKind.notSignedIn) {
           // `allowed()` is already false here: the revoked token cleared the account.
           if (_driveUploads.isCurrent(generation) && mounted) {
-            _showSnackBar('Google のログインが切れたため、Google ドライブに保存できませんでした。設定からもう一度ログインしてください');
+            _showSnackBar('Google ドライブに保存できません。設定から Google に再ログインしてください');
           }
         } else if (error.kind == StarSyncGoogleAuthErrorKind.permissionDenied) {
-          if (allowed() && mounted) _showSnackBar('Google ドライブへの保存の権限がありません。設定でもう一度オンにしてください');
+          if (allowed() && mounted) _showSnackBar('Google ドライブの保存権限がありません。設定で再度オンにしてください');
         } else {
           if (!allowed()) return;
           developer.log('Failed to save download to Google Drive: ${error.runtimeType}',
@@ -1300,7 +1300,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         : '${result.courseName}/${result.fileName}';
     _showSnackBar(
       result.alreadySaved
-          ? '保存済みのファイルと同じ内容のため、新しく保存しませんでした: $savedPath'
+          ? '同じ内容のファイルが保存済み: $savedPath'
           : historyRecorded
               ? '保存しました: ${result.fileName}'
               : '保存しました: ${result.fileName}（履歴の更新のみ失敗しました）',

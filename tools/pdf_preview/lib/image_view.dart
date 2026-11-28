@@ -195,7 +195,7 @@ class _ImagePreviewState extends State<ImagePreview> {
                     errorBuilder: (context, error, stack) {
                       _report('mbg-preview-failed');
                       return const Center(
-                        child: Text('画像を開けませんでした。', style: previewTitleStyle),
+                        child: Text('画像を開けません', style: previewTitleStyle),
                       );
                     },
                   ),

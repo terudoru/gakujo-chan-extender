@@ -50,7 +50,7 @@ class GakujoToolbarLayout {
       toolbar.contains('settings') ||
           (toolbar.contains('menu') && menu.contains('settings'))
       ? null
-      : '設定と編集画面を開けなくなります。設定をツールバーに置くか、ツールバーの︙とメニューの設定を残してください。';
+      : '「設定」をツールバーに置くか、︙とメニュー内の「設定」を残してください';
   factory GakujoToolbarLayout.defaults([List<GakujoToolbarLink>? savedLinks]) {
     final links = <String, GakujoToolbarLink>{};
     for (final (i, link)

@@ -26,7 +26,7 @@ void main() {
       );
 
       final matcher = hasCallbacks ? findsOneWidget : findsNothing;
-      expect(find.text('ログイン情報を保存'), matcher);
+      expect(find.text('保存'), matcher);
       expect(find.text('ログイン情報を削除'), matcher);
       expect(actionRow, matcher);
       expect(find.byType(TextField), findsNWidgets(2));
@@ -44,7 +44,7 @@ void main() {
       );
 
       final matcher = hasCallbacks ? findsOneWidget : findsNothing;
-      expect(find.text('秘密鍵を保存'), matcher);
+      expect(find.text('保存'), matcher);
       expect(find.text('秘密鍵を削除'), matcher);
       expect(actionRow, matcher);
       expect(find.byType(TextField), findsOneWidget);

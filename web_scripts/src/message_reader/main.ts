@@ -296,7 +296,7 @@ function messageReader() {
       confirmCount = urls.length;
       if (confirmButton) {
         confirmButton.textContent =
-          urls.length + '件を既読にする（もう一度押して確定）';
+          urls.length + '件を既読（もう一度押す）';
       }
       confirmTimer = window.setTimeout(function() {
         disarm(controlsDocument.getElementById('mbg-read-button'));

@@ -52,7 +52,7 @@ void main() {
 
     expect(failed, isNull);
     expect(messages, [
-      '保存データを読み込めませんでした。しばらくしてからもう一度お試しください',
+      '保存データを読み込めません。時間をおいて再試行してください',
     ]);
     expect(storage.writeAttempts, 0);
     storage.failReads = false;
@@ -91,7 +91,7 @@ void main() {
             expect(messages.single, isNot(contains('KeyringLocked')));
             expect(messages.single, isNot(contains('PlatformException')));
           } else {
-            expect(messages.single, '保存データを読み込めませんでした。しばらくしてからもう一度お試しください');
+            expect(messages.single, '保存データを読み込めません。時間をおいて再試行してください');
           }
         },
       );
@@ -128,7 +128,7 @@ void main() {
     expect(storage.values, isEmpty);
     expect(actions, 0);
     expect(messages, [
-      '設定を保存できませんでした。しばらくしてからもう一度お試しください',
+      '設定を保存できません。時間をおいて再試行してください',
     ]);
 
     storage.failWrites = false;
@@ -195,7 +195,7 @@ void main() {
     expect(input, '集中講義');
     expect(storage.values, isEmpty);
     expect(find.byType(SnackBar), findsOneWidget);
-    expect(find.text('設定を保存できませんでした。しばらくしてからもう一度お試しください'), findsOneWidget);
+    expect(find.text('設定を保存できません。時間をおいて再試行してください'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     storage.failWrites = false;

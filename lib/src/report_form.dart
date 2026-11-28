@@ -113,19 +113,19 @@ class ReportResult {
   String get message => messageFor();
 
   String messageFor({bool includesDiagnostics = false}) => switch (code) {
-    'network' => '送信できたか確認できませんでした。内容を変えずにもう一度送れば、二重には登録されません。',
-    'conflict' => '内容が変わったため、もう一度送ってください。',
+    'network' => '送信結果を確認できません。同じ内容なら再送しても重複しません',
+    'conflict' => '内容が変わりました。再送信してください',
     'rate_limited' =>
-      '報告が集中しています。${max(1, ((retryAfterSeconds ?? 60) / 60).ceil())}分ほど待ってから、もう一度送ってください。',
-    'busy' || 'unavailable' => '現在、報告を受け付けられません。しばらく待ってから、もう一度送ってください。',
-    'full' => '保存できる件数の上限に達しています。時間をおいて試すか、GitHub から報告してください。',
-    'invalid' => '入力内容を確認してください。各項目の下に理由を表示しています。',
+      '混雑中。約${max(1, ((retryAfterSeconds ?? 60) / 60).ceil())}分後に再送信',
+    'busy' || 'unavailable' => '時間をおいて再送信してください',
+    'full' => '上限に達しました。時間をおくか GitHub で報告',
+    'invalid' => '各項目のエラーを確認',
     'too_large' =>
       includesDiagnostics
-          ? '送る内容が大きすぎます。文章を短くするか、「診断情報を付けずに送る」にチェックを入れて、もう一度送ってください。'
-          : '送る内容が大きすぎます。文章を短くして、もう一度送ってください。',
-    'not_public' => '現在アプリからは送信できません。アプリを更新するか、ブラウザーの報告ページか GitHub からお試しください。',
-    _ => '受付結果を確認できませんでした。内容を変えずにもう一度送れば、二重には登録されません。',
+          ? '文章を短くするか、診断情報を省略'
+          : '文章を短くして再送信してください',
+    'not_public' => '送信できません。アプリを更新するか、ブラウザーか GitHub で報告',
+    _ => '受付結果を確認できません。同じ内容なら再送しても重複しません',
   };
 }
 
@@ -151,7 +151,7 @@ class ReportClient {
         (diagnostic is! String || diagnostic.length > 20000)) {
       return const ReportResult.failure(
         'invalid',
-        fields: {'diagnostic': '診断情報を確認するか、付けずに送ることを選んでください。'},
+        fields: {'diagnostic': '診断情報を確認するか省略'},
       );
     }
     final body = utf8.encode(jsonEncode(payload));

@@ -25,8 +25,8 @@ function timeoutPopup() {
     var message = document.createElement('span');
     message.style.cssText = 'flex:1 1 240px;min-width:0;overflow-wrap:anywhere;';
     message.textContent = isWarning
-      ? '学務のセッションは残り約5分で切れます。'
-      : '学務のセッションが切れました。入力中のレポートは下書きに保存されています。もう一度開くと復元されます。';
+      ? '学務のログイン期限まで約5分'
+      : '学務のログイン期限切れ。レポートを開き直すと下書きを復元';
     banner.appendChild(message);
     if (isWarning) {
       addButton(banner, '延長する', function() {

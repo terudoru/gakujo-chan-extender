@@ -155,25 +155,25 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   }
 
   String _message(Object error, _Action action) => switch (error) {
-    _NoParent() => '1つ上のフォルダがないか、マイドライブのルートです',
-    GoogleDriveSaveFolderShared() => 'ご自身が所有し、誰とも共有していないフォルダを選んでください',
+    _NoParent() => '上のフォルダがありません',
+    GoogleDriveSaveFolderShared() => '自分の共有していないフォルダを選択',
     GoogleDriveSaveFolderMissing() =>
-      'この Google アカウントでフォルダを確認できません。保存先を選び直してください',
-    GoogleDriveDisabled() => '組織の管理者が Google ドライブの利用を制限しています',
+      '現在のアカウントでは確認できません。保存先を再選択',
+    GoogleDriveDisabled() => '組織が Google ドライブを制限中',
     GoogleDriveStorageFull() => 'Google ドライブの空き容量が足りません',
     StarSyncGoogleAuthException(
       kind: StarSyncGoogleAuthErrorKind.notSignedIn,
     ) =>
-      'ログイン状態が変わりました。保存先の設定を開き直してください',
+      'ログインが変わりました。設定を開き直してください',
     StarSyncTransportException(kind: StarSyncTransportErrorKind.auth) =>
-      'Google ドライブへのアクセスが許可されていません。保存先のアカウントで選び直してください',
+      'アクセス権限がありません。保存先のアカウントで再選択',
     StarSyncGoogleAuthException(kind: != StarSyncGoogleAuthErrorKind.failed) ||
     StarSyncTransportException() ||
     StarSyncQuotaExceeded() => starSyncErrorMessage(error),
     _ => switch (action) {
       _Action.load => 'フォルダの一覧を読み込めませんでした',
-      _Action.parent || _Action.parentLookup => '1つ上のフォルダを確認・選択できませんでした。もう一度お試しください',
-      _Action.pick => 'Google ドライブでフォルダを選べませんでした。もう一度お試しください',
+      _Action.parent || _Action.parentLookup => '上のフォルダを選べません',
+      _Action.pick => 'フォルダを選べません',
       _Action.create => 'フォルダを作成できませんでした',
       _Action.save => '保存先を変更できませんでした',
     },
@@ -197,13 +197,6 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text('保存先フォルダ'),
-          if (selected != null)
-            Text(
-              '選択中: ${selected.path}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium,
-            ),
           if (_error != null)
             Text(
               _error!,
@@ -232,8 +225,8 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  '保存先に科目ごとのフォルダを作ります。'
-                  'ご自身が所有し、誰とも共有していないフォルダを選んでください。',
+                  '科目別に保存。'
+                  '自分の共有していないフォルダを選択。',
                 ),
                 const SizedBox(height: 12),
                 Align(
@@ -246,7 +239,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '選べないフォルダは、中のフォルダを選んでから「1つ上のフォルダを選ぶ」を押してください。',
+                  '選べないときは、子フォルダから1つ上を選択',
                   style: theme.textTheme.bodySmall,
                 ),
                 if (_selectedId != null && _parentId != null &&
@@ -268,7 +261,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                     child: const Text('一覧を再読み込み'),
                   ),
                 ] else if (idle && !knownSelection)
-                  const Text('前回選んだフォルダを確認できません。保存先を選び直してください'),
+                  const Text('前回のフォルダを確認できません。保存先を再選択'),
                 for (final folder in _folders)
                   RadioListTile<String>(
                     title: Text(folder.path),

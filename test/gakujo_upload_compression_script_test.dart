@@ -67,7 +67,7 @@ void main() {
 
     expect(result['stopped'], isTrue);
     expect(result['channelMessages'], ['pdf']);
-    expect(result['status'], contains('PDFを圧縮しています'));
+    expect(result['status'], contains('PDFを圧縮中'));
   });
 
   test('keeps a PDF above the safe input limit without starting a worker', () async {
@@ -391,7 +391,7 @@ void main() {
         true,
       ], reason: outcome);
       expect(result['unrelatedBlocked'], [false, false]);
-      expect(result['pendingStatus'], 'ファイルを圧縮しています。完了してから提出してください');
+      expect(result['pendingStatus'], '圧縮中。完了後に提出できます');
       expect(result['blockedAfter'], [false, false, false, false]);
       expect(result['listenerCounts'], {'change': 1, 'submit': 1, 'click': 1});
       expect(result['listenersCapture'], isTrue);
@@ -399,7 +399,7 @@ void main() {
       expect(result['originalsKept'], outcome != 'success');
       expect(
         result['status'],
-        contains(outcome == 'success' ? '5MB以下に圧縮しました' : '元のファイルのまま'),
+        contains(outcome == 'success' ? '5MB以下に圧縮しました' : '元のファイルを使用'),
       );
     }
   });

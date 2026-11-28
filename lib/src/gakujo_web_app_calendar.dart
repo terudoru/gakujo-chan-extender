@@ -214,8 +214,8 @@ String gakujoCalendarSourceMissingMessage(
   required String fallback,
 }) {
   return switch (authState) {
-    GakujoPortalAuthState.login => '学務情報システムのログインが切れています。ログインしてから、もう一度実行してください',
-    GakujoPortalAuthState.twoFactor => '2段階認証が完了していません。認証を済ませてから、もう一度実行してください',
+    GakujoPortalAuthState.login => '学務に再ログインして実行してください',
+    GakujoPortalAuthState.twoFactor => '2段階認証を済ませてから実行してください',
     _ => fallback,
   };
 }
@@ -341,7 +341,7 @@ class _GakujoCalendarTermRangeDialogState
     final end = parseManualCalendarDate(_endController.text);
     if (start == null || end == null || end.isBefore(start)) {
       setState(() {
-        _errorText = 'YYYY/MM/DD形式で、終了日が開始日以降になるように入力してください';
+        _errorText = '終了日は開始日以降（YYYY/MM/DD）';
       });
       return;
     }
@@ -407,7 +407,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     GakujoCalendarImportSettings? importSettings,
   }) async {
     if (!_canRunPageScripts) {
-      _showSnackBar('スケジュールページを読み込んでから使ってください');
+      _showSnackBar('スケジュールページを開いてください');
       return;
     }
 
@@ -447,7 +447,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       if (extractedCourses.isEmpty &&
           (preferredTerm != null || extraction.termRange != null)) {
         await _showCalendarSourceMissingMessage(
-          '学務のGoogle連携から取り込める授業が見つかりませんでした。スケジュールページでもう一度実行してください',
+          '取り込める授業がありません。スケジュールページで再試行してください',
         );
         return;
       }
@@ -461,7 +461,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
             gakujoCalendarSourceMissingMessage(
               authState,
               fallback:
-                  '学務のGoogle連携から取り込める授業が見つかりませんでした。スケジュールページでもう一度実行してください',
+                  '取り込める授業がありません。スケジュールページで再試行してください',
             ),
           );
           return;
@@ -485,7 +485,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         );
         if (rangedExtraction.courses.isEmpty) {
           await _showCalendarSourceMissingMessage(
-            '指定した期間の授業を読み込めませんでした。スケジュールページでもう一度実行してください',
+            '授業を読み込めません。スケジュールページで再試行してください',
           );
           return;
         }
@@ -515,7 +515,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         final changes = await _readClassChanges(termRange);
         if (changes == null) {
           _showSnackBar(
-            '休講・補講の情報を取得できなかったため、カレンダーを更新しませんでした。もう一度お試しください',
+            '休講・補講を取得できず、更新を中止しました。再試行してください',
           );
           return;
         }
@@ -586,7 +586,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       }
       final openedOfficial = await _openOfficialGoogleScheduleIntegration(
         showMissingMessage: false,
-        successMessage: 'この環境では端末のカレンダーへ直接追加できないため、学務のGoogleスケジュール連携を開きました',
+        successMessage: '直接追加できないため学務のGoogle連携を開きました',
       );
       if (openedOfficial) {
         keepCurrentPage = true;
@@ -663,7 +663,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       );
       _showSnackBar('カレンダー用ファイルを作成できませんでした: ${error.message ?? error.code}');
     } on TimeoutException {
-      _showSnackBar('学務からの応答がないため、カレンダーの処理を中止しました。もう一度お試しください');
+      _showSnackBar('学務が応答しません。再試行してください');
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to export calendar file',
@@ -748,7 +748,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     GakujoCalendarExtraction? extraction,
     bool allowManualRange = true,
     String manualTitle = 'ターム期間を入力',
-    String manualDescription = 'ページからターム期間を読み取れませんでした。書き出す授業期間を入力してください。',
+    String manualDescription = 'ターム期間を取得できません。授業期間を入力してください',
     String manualActionLabel = '書き出し',
   }) async {
     if (settings.termSource ==
@@ -882,7 +882,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text(
-                        '開講番号の3桁目が0の授業は、実施タームを判定できません。追加するタームを選んでください。',
+                        '開講番号の3桁目が0の授業はタームを選択',
                       ),
                       const SizedBox(height: 12),
                       for (final course in courses) ...[
@@ -1001,8 +1001,8 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                     children: [
                       Text(
                         usesOfficialGoogleAutomaticImport
-                            ? 'Windows・Linuxの「自動で選ぶ」は学務のGoogle連携を開きます。下の設定を反映するには、iCalendarを書き出してください。'
-                            : '学務のGoogle連携から取得した授業予定を使います。ターム期間と授業なしの日はアプリで判定します。',
+                            ? 'Windows・Linuxでは「自動で選ぶ」でGoogle連携を開きます。設定の反映にはiCalendarを選択'
+                            : '学務のGoogle連携を使用。タームと授業なしの日は自動判定',
                       ),
                       const SizedBox(height: 12),
                       GakujoDropdownButtonFormField<GakujoCalendarImportMethod>(
@@ -1100,7 +1100,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('授業なしの日・授業振替日を反映する'),
                         subtitle: const Text(
-                          '公式授業暦の授業なしの日を除き、授業振替日は振替先の曜日の予定を追加します。',
+                          '授業なしの日を除外し、振替先の曜日を反映',
                         ),
                         value: selectedSettings.includeNoClassDates,
                         onChanged: usesOfficialGoogleAutomaticImport
@@ -1117,7 +1117,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('休講・補講・教室変更を反映する'),
                         subtitle: const Text(
-                          '学務の情報をもとに休講を外し、補講と教室変更を反映します。',
+                          '休講を除外し、補講・教室変更を反映',
                         ),
                         value: selectedSettings.applyClassChanges,
                         onChanged: usesOfficialGoogleAutomaticImport
@@ -1142,7 +1142,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           GakujoCalendarImportMethod.officialGoogle) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '日付範囲は学務の設定に従います。ターム自動判定には「自動で選ぶ」か「端末のカレンダーへ直接追加」を使ってください。',
+                          '学務の日付範囲を使用。ターム自動判定は「自動で選ぶ」か「端末のカレンダーへ直接追加」',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1150,7 +1150,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           !usesOfficialGoogleAutomaticImport) ...[
                         const SizedBox(height: 8),
                         Text(
-                          'Windows・LinuxではiCalendarを書き出し、既定のカレンダーアプリで開きます。',
+                          'Windows・LinuxではiCalendarを既定のアプリで開く',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1281,7 +1281,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
   }) async {
     if (!_canRunPageScripts) {
       if (showMissingMessage) {
-        _showSnackBar('スケジュールページを読み込んでから使ってください');
+        _showSnackBar('スケジュールページを開いてください');
       }
       return false;
     }
@@ -1347,7 +1347,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       }
       if (showMissingMessage) {
         await _showCalendarSourceMissingMessage(
-          '学務のGoogleスケジュール連携が見つかりませんでした。スケジュールタブで実行してください',
+          'Google連携が見つかりません。スケジュールタブで再試行してください',
         );
       }
       if (waitForNavigation) {
@@ -1382,7 +1382,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
   }) async {
     if (!_calendarService.supportsDirectSync) {
       _showSnackBar(
-        'この環境では端末のカレンダーから一括で削除できません。取り込んだ予定はカレンダーアプリで削除してください',
+        '一括削除できません。予定はカレンダーアプリで削除してください',
       );
       return;
     }
@@ -2246,7 +2246,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
 
   Future<GakujoCalendarTermRange?> _askCalendarTermRange({
     String title = 'ターム期間を入力',
-    String description = 'ページからターム期間を読み取れませんでした。書き出す授業期間を入力してください。',
+    String description = 'ターム期間を取得できません。授業期間を入力してください',
     String actionLabel = '書き出し',
   }) async {
     if (!mounted) {

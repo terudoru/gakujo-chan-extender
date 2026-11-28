@@ -25,10 +25,10 @@ String starSyncErrorMessage(Object error) => _errorText(error);
 String _errorText(Object error) {
   if (error is StarSyncQuotaExceeded) return starSyncGoogleQuotaMessage;
   if (error is StarSyncActiveAccountRequiredException) {
-    return '学務情報システムにログインしてから設定してください';
+    return '学務情報システムにログイン';
   }
   if (error is StarSyncAccountRequiredException) {
-    return '同期を使うには、設定の「ログイン」でログインIDを保存してください。';
+    return '設定の「ログイン」でIDを保存';
   }
   if (error is StarSyncKeyringMismatchException) return '同期データの鍵が一致しません';
   if (error is FormatException || error is StarSyncFormatException) {
@@ -36,12 +36,12 @@ String _errorText(Object error) {
   }
   if (error is StarSyncGoogleAuthException) {
     return switch (error.kind) {
-      StarSyncGoogleAuthErrorKind.revoked => 'Google のログインが切れました。もう一度ログインしてください',
-      StarSyncGoogleAuthErrorKind.permissionDenied => 'Google ドライブへのアクセスが許可されませんでした。同意画面でチェックを入れて、もう一度お試しください',
-      StarSyncGoogleAuthErrorKind.browserUnavailable => 'ブラウザを開けませんでした。既定のブラウザの設定を確認してください',
+      StarSyncGoogleAuthErrorKind.revoked => 'Google に再ログイン',
+      StarSyncGoogleAuthErrorKind.permissionDenied => '同意画面で Google ドライブの利用を許可',
+      StarSyncGoogleAuthErrorKind.browserUnavailable => '既定のブラウザを確認',
       StarSyncGoogleAuthErrorKind.storageUnavailable => defaultTargetPlatform == TargetPlatform.linux
-          ? 'ログイン情報を安全に保管するサービス（GNOME Keyring や KWallet など）を使えないため、Google にログインできません。保管サービスを有効にしてから、もう一度お試しください'
-          : 'この端末の安全な保存領域を使えないため、Google にログインできません',
+          ? 'GNOME Keyring や KWallet を有効にして再ログイン'
+          : '安全な保存領域がなく、Google にログインできません',
       StarSyncGoogleAuthErrorKind.network => '接続できませんでした',
       StarSyncGoogleAuthErrorKind.notSignedIn => 'Google にログインしてください',
       StarSyncGoogleAuthErrorKind.failed || StarSyncGoogleAuthErrorKind.cancelled => 'Google へのログインに失敗しました',
@@ -51,7 +51,8 @@ String _errorText(Object error) {
     return switch (error.kind) {
       StarSyncTransportErrorKind.auth => '認証に失敗しました',
       StarSyncTransportErrorKind.storageFull => 'Google ドライブの空き容量が足りません',
-      StarSyncTransportErrorKind.driveDisabled => '組織の管理者が Google ドライブの利用を制限しています。別の Google アカウントをお試しください',
+      StarSyncTransportErrorKind.driveDisabled =>
+        '組織の制限があります。別の Google アカウントを使用',
       StarSyncTransportErrorKind.server => 'サーバーエラー (HTTP ${error.statusCode})',
       _ => '接続できませんでした',
     };
@@ -234,7 +235,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           '設定（${collectionCount('settings')}項目）、'
           '下書き（${collectionCount('report-drafts')}件）、'
           '通知済みの締切（${collectionCount('notified-deadlines')}件）も含まれます。'
-          '他の人が使っていた端末や、別の Google アカウントで同期したあとで内容を混ぜたくないときは、「空にして始める」を選んでください。',
+          '他のアカウントのデータと混ぜない場合は「空にして始める」',
         ),
         actions: [
           TextButton(
@@ -294,8 +295,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           context: context,
           barrierDismissible: false,
           builder: (context) => GakujoAlertDialog(
-            title: const Text('以前の同期データが見つかりました'),
-            content: const Text('古い方式で保存されているか壊れているため、この端末からは読み込めません。同期データを作り直すと、古い同期データは消えます。この端末のスターは残ります。'),
+            title: const Text('以前の同期データ'),
+            content: const Text(
+              '同期データを読み込めません。作り直すと古い同期データを削除します。端末内のスターは残ります。',
+            ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
               FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('作り直す')),
@@ -344,7 +347,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       builder: (context) => GakujoAlertDialog(
         title: const Text('同期データをリセット'),
         content: const Text(
-          '同期先のデータを削除して作り直します。他の端末は自動的に追従します。端末内のスターは残ります。',
+          '同期先を削除し、他の端末にも適用します。端末内のスターは残ります。',
         ),
         actions: [
           TextButton(
@@ -364,7 +367,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       if (mounted) {
         setState(() => _backups = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          GakujoSnackBar(content: Text('他の端末も自動的に新しい同期データに追従します')),
+          GakujoSnackBar(content: Text('他の端末にも順次適用します')),
         );
       }
     });
@@ -374,8 +377,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => GakujoAlertDialog(
-        title: const Text('バックアップから復元しますか？'),
-        content: const Text('バックアップの内容で上書き・追加します。バックアップ後に他の端末で追加したものは残ります。'),
+        title: const Text('バックアップの復元'),
+        content: const Text('バックアップで上書き・追加します。他の端末で後から追加した内容は残ります。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -427,7 +430,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => GakujoAlertDialog(
-        content: const Text('この端末で、その間に付け外ししたスターは元に戻ります。'),
+        content: const Text('停止中に付け外ししたスターを元に戻します'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -449,9 +452,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
 
   Future<void> _chooseResume() => _choose('同期を再開', [
     SettingsAction(
-      label: '含めて再開',
+      label: '変更も同期して再開',
       icon: LucideIcons.refreshCw,
-      description: '同期を停止していた間のこの端末の変更も同期します。',
       run: () async {
         if (widget.status.value.status != StarSyncStatus.accountReturned) {
           return;
@@ -460,9 +462,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       },
     ),
     SettingsAction(
-      label: '同期データの状態に戻して再開',
+      label: '変更を取り消して再開',
       icon: LucideIcons.archiveRestore,
-      description: '同期を停止していた間のこの端末の変更を取り消します。',
       run: _resumeDiscardingChanges,
     ),
   ]);
@@ -476,14 +477,13 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     SettingsAction(
       label: '同期を無効にする',
       icon: LucideIcons.refreshCwOff,
-      description: 'この端末での同期を停止します。',
       run: _showDisable,
     ),
     if (widget.status.value.status != StarSyncStatus.needsLegacyReset)
       SettingsAction(
         label: '同期データをリセット',
         icon: LucideIcons.rotateCcw,
-        description: 'Google ドライブの同期データを削除して作り直します。',
+        description: 'ドライブ上のデータを削除',
         run: _resetDrive,
       ),
   ]);
@@ -552,7 +552,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Widget _buildSync(BuildContext context, StarSyncStatusSnapshot status) {
     if (!status.enabled) {
       if (!widget.googleAvailable) {
-        return const Text('このビルドでは Google ドライブ同期を使えません。');
+        return const Text('Google ドライブ同期は利用できません');
       }
       return Column(
         spacing: 8,
@@ -560,10 +560,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         children: [
           if (widget.googleAvailable) ...[
             const Text(
-              'スターのIDと件名を暗号化し、Google ドライブのアプリ専用領域に保存します。',
+              'スターのIDと件名を暗号化して保存',
             ),
             const Text(
-              '暗号鍵も同じアカウントのアプリ専用領域に保存します。',
+              '保存先は暗号鍵も含め、Google ドライブのアプリ専用領域',
             ),
             const SizedBox(height: 8),
             FilledButton(
@@ -572,7 +572,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             ),
           ],
           // Local data is per device, not per Gakujo account.
-          const Text('同期した内容はこの端末の他の利用者にも見えます。共用の端末では同期を設定しないでください。'),
+          const Text('同期内容は他の利用者にも表示。共用端末では同期しない'),
           if (_error != null) Text(_error!),
           if (_busy && !_choosingGoogleSetup) _googleProgress(),
           if (status.lastError != null) Text(status.lastError!),
@@ -585,8 +585,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         children: [
           Text(
             status.activeAccountUnknown
-                ? '同期を停止中です。学務にログインすると再開します。'
-                : '設定時と異なるログインIDのため、同期を停止中です。',
+                ? '同期停止中。学務にログインすると再開'
+                : 'ログインIDが異なるため同期停止中',
           ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
@@ -599,7 +599,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('同期を止めていた間に、この端末で変えたスターや設定も同期しますか？'),
+          const Text('停止中にこの端末で行った変更も同期しますか？'),
           if (_error != null) Text(_error!),
           if (_busy) const LinearProgressIndicator(),
           FilledButton(
@@ -623,7 +623,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           // Settings from before accounts were recorded can never match one.
           if (widget.googleEmail() == null)
             const Text(
-              'Google アカウント情報がないため再ログインできません。同期を無効にして設定し直してください。端末内のスターは残ります。',
+              'アカウント不明。同期を無効にして再設定。端末内のスターは残ります。',
             ),
           if (_error != null) Text(_error!),
           if (_busy) _googleProgress(),
@@ -660,7 +660,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (status.googleQuotaSoftLimited)
-          const Text('直近24時間の上限に達したため、自動同期を一時停止中です。'),
+          const Text('24時間の上限に達したため一時停止中'),
         if (warning != null)
           Text(
             warning,
@@ -673,11 +673,11 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         if (widget.googleEmail() != null)
           SettingsSubheading(
             widget.googleEmail()!,
-            help: 'アカウントを変えるには、同期を無効にして設定し直してください。',
+            help: 'アカウント変更は同期を無効にして再設定',
           ),
         if (status.status == StarSyncStatus.needsLegacyReset) ...[
           const Text(
-            '古い方式で保存されているか壊れているため、この端末からは読み込めません。同期データを作り直すと、古い同期データは消えます。この端末のスターは残ります。',
+            '同期データを読み込めません。作り直すと古い同期データを削除します。端末内のスターは残ります。',
           ),
           OutlinedButton(
             onPressed: _busy ? null : _resetDrive,
@@ -760,7 +760,7 @@ class _DisableDialogState extends State<_DisableDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text('この端末のスターは残ります。'),
-        const Text('停止中に外したスターは、再開時に他の端末から戻ることがあります。'),
+        const Text('停止中に外したスターは再開時に戻る場合があります'),
         CheckboxListTile(
           value: _delete,
           onChanged: _busy

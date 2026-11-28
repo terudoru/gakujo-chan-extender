@@ -33,7 +33,7 @@ void main(List<String> args) {
   PreviewClipboardBinding(
     writeText: writePreviewClipboard,
     onError: () => _clipboardMessenger.currentState?.showSnackBar(
-      GakujoSnackBar(content: Text('テキストをコピーできませんでした。もう一度お試しください。')),
+      GakujoSnackBar(content: Text('コピーできません')),
     ),
   );
   runApp(
@@ -90,7 +90,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     } catch (_) {
       if (mounted) {
         _clipboardMessenger.currentState?.showSnackBar(
-          GakujoSnackBar(content: Text('リンクを外部ブラウザーで開けませんでした。')),
+          GakujoSnackBar(content: Text('ブラウザーでリンクを開けません')),
         );
       }
     }
@@ -365,7 +365,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           preferredSize: Size.fromHeight(40),
                           child: Padding(
                             padding: EdgeInsets.all(8),
-                            child: Text('文書が大きいため、一部の文字の検索・選択を省略しています。'),
+                            child: Text('文書のサイズにより一部の検索・選択を省略'),
                           ),
                         )
                       : null,

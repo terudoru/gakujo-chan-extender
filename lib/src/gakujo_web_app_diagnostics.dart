@@ -91,7 +91,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
           text: const JsonEncoder.withIndent('  ').convert(payload),
         ),
       );
-      _showSnackBar('エラー報告パッケージを作成してコピーしました: ${file.path}');
+      _showSnackBar('エラー報告パッケージを作成・コピーしました: ${file.path}');
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to create error report package',
@@ -113,8 +113,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
         return GakujoAlertDialog(
           title: const Text('エラー報告パッケージ'),
           content: Text(
-            '軽量版は件数と設定状態だけを含みます。詳細版は履歴、URL、失敗したダウンロード、保存済み課題一覧も含みます。'
-            '${reportEndpointUrl == null ? '' : '\n「アプリから報告する」のバグ報告では、軽量版を自動で添えられます。'}',
+            '軽量版は件数と設定状況のみ。詳細版は履歴・URL・失敗したダウンロード・保存済み課題一覧も含みます。',
           ),
           actions: [
             TextButton(

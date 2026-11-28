@@ -28,8 +28,8 @@ void main() {
     tester,
   ) async {
     await openDialog(tester);
-    expect(find.text('外部サービスを開きます'), findsOneWidget);
-    expect(find.textContaining('CIRCLE が運営'), findsOneWidget);
+    expect(find.text('外部サービス'), findsOneWidget);
+    expect(find.textContaining('CIRCLE の空き講義室検索'), findsOneWidget);
     expect(find.text(akikoServiceUrl), findsOneWidget);
     expect(find.text('再度表示しない'), findsOneWidget);
   });
@@ -39,7 +39,7 @@ void main() {
     await tester.tap(find.text('キャンセル'));
     await tester.pumpAndSettle();
     expect(result(), isNull);
-    expect(find.text('外部サービスを開きます'), findsNothing);
+    expect(find.text('外部サービス'), findsNothing);
   });
 
   testWidgets('open without the checkbox keeps showing the notice', (

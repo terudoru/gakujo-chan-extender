@@ -82,7 +82,7 @@ void main() {
             saveMode: DownloadSaveMode.flatToConfiguredFolder,
           ),
           throwsA(isA<PlatformException>().having((error) => error.message,
-              'message', 'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください')),
+              'message', 'ページが返されました。再ログインしてダウンロード')),
         );
         expect(await directory.list().toList(), isEmpty);
         expect(client.closed, isTrue);

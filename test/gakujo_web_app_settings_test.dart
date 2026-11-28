@@ -293,8 +293,8 @@ void main() {
   });
 
   group('gakujoLoginAutofillStatus', () {
-    const stopped = 'ログインが切れました。自動ログインを止めました。ID とパスワードを入力してください';
-    const missing = 'ログインが切れました。ログイン情報を入力してください';
+    const stopped = '自動ログイン停止中。ID とパスワードを入力してください';
+    const missing = 'ログイン期限切れ。再ログインしてください';
 
     test('reports whether a challenge has saved credentials', () {
       expect(gakujoLoginAutofillStatus('challenge', true),
@@ -406,7 +406,7 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('確認が終わっていないファイルがあります。先に確認しますか？'), findsOneWidget);
+    expect(find.text('未確認のファイルを先に確認しますか？'), findsOneWidget);
     await tester.tap(find.text('確認する'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
@@ -459,7 +459,7 @@ void main() {
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
       expect(find.text('端末の通知設定を開く'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
-      expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
+      expect(find.text('起動中のみ通知'), findsOneWidget);
       expect(tester.widget<SwitchListTile>(
         find.widgetWithText(SwitchListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
@@ -470,7 +470,7 @@ void main() {
       expect(find.text('通知する提出期限'), findsOneWidget);
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
-      expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
+      expect(find.text('起動中のみ通知'), findsOneWidget);
       expect(tester.widget<SwitchListTile>(
         find.widgetWithText(SwitchListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
@@ -1072,9 +1072,9 @@ void main() {
 
       await tester.tap(find.text('読み込み'));
       await tester.pumpAndSettle();
-      expect(find.text('バックアップから復元しますか？'), findsOneWidget);
+      expect(find.text('バックアップの復元'), findsOneWidget);
       expect(
-        find.text('現在の設定、スター、通知済みの判定、ダウンロード履歴はバックアップの内容に置き換えられます。'),
+        find.text('設定・スター・通知済み情報・ダウンロード履歴を上書きします'),
         findsOneWidget,
       );
       expect(restored, isFalse);
@@ -1288,7 +1288,7 @@ void main() {
         );
       }
       await tester.tap(find.widgetWithText(
-          FilledButton, secretOnly ? '秘密鍵を保存' : 'ログイン情報を保存'));
+          FilledButton, '保存'));
       await tester.pump();
       expect(saved, expected);
       expect(tester.takeException(), isNull);
@@ -1757,7 +1757,7 @@ void main() {
       ),
     );
 
-    expect(find.text('除外キーワードを含む通知を隠します。通知キーワードにも一致する通知は表示します。'), findsOneWidget);
+    expect(find.text('通知キーワードに一致すれば表示'), findsOneWidget);
     expect(find.text('アンケート'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '集中講義');
@@ -1858,15 +1858,17 @@ void main() {
     );
 
     expect(find.text('2FA秘密鍵'), findsOneWidget);
-    expect(find.textContaining('共用端末には秘密鍵を保存しないでください。'), findsOneWidget);
+    expect(find.textContaining('共用端末には保存しない'), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.info));
     await tester.pumpAndSettle();
     expect(
-        find.textContaining('gakujo-chan-extender#2段階認証自動入力'), findsOneWidget);
+      find.textContaining('QRコード横のBase32を使用（6桁コード不可）'),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, '秘密鍵を保存'),
+            find.widgetWithText(FilledButton, '保存'),
           )
           .onPressed,
       isNull,
@@ -1904,13 +1906,13 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, '秘密鍵を保存'),
+            find.widgetWithText(FilledButton, '保存'),
           )
           .onPressed,
       isNotNull,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, '秘密鍵を保存'));
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pump();
 
     expect(saved, isTrue);
@@ -1953,7 +1955,7 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'ログイン情報を保存'),
+            find.widgetWithText(FilledButton, '保存'),
           )
           .onPressed,
       isNull,
@@ -2016,7 +2018,7 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'ログイン情報を保存'),
+            find.widgetWithText(FilledButton, '保存'),
           )
           .onPressed,
       isNotNull,
@@ -2030,7 +2032,7 @@ void main() {
       isNotNull,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'ログイン情報を保存'));
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pump();
     await tester.tap(find.widgetWithText(TextButton, 'ログイン情報を削除'));
     await tester.pump();
@@ -2077,11 +2079,11 @@ void main() {
     );
 
     expect(find.text('バックアップ'), findsOneWidget);
-    expect(find.textContaining('ログイン情報と2FA秘密鍵は含まれません'), findsOneWidget);
+    expect(find.textContaining('ログイン情報・2FA秘密鍵は対象外'), findsOneWidget);
     expect(find.text('バックアップから復元'), findsOneWidget);
 
-    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'アップデートを確認'));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'アップデートを確認'));
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, '確認'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '確認'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.widgetWithText(OutlinedButton, 'バックアップを作成'),
@@ -2131,7 +2133,7 @@ void main() {
     );
 
     await tester.tap(
-      find.widgetWithText(OutlinedButton, 'アップデートを確認'),
+      find.widgetWithText(OutlinedButton, '確認'),
     );
     await tester.pump();
     expect(find.text('確認中...'), findsOneWidget);
@@ -2147,7 +2149,7 @@ void main() {
 
     pendingCheck.complete();
     await tester.pumpAndSettle();
-    expect(find.text('アップデートを確認'), findsOneWidget);
+    expect(find.text('確認'), findsOneWidget);
   });
 
   testWidgets('data shortcuts section exposes stored data actions',

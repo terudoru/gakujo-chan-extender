@@ -696,7 +696,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           var index = waiters.indexOf(done);
           if (index >= 0) waiters.splice(index, 1);
           setCancel(null);
-          reject(new Error("PDFプレビューの読み込みがタイムアウトしました"));
+          reject(new Error("PDFの読み込みが時間切れ"));
         }, 3e4);
         function done() {
           window.clearTimeout(timer);
@@ -922,7 +922,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           stopPdf();
           flutterViewerActive = false;
           resizeToolbar();
-          if (!closed) status.textContent = "プレビューがタイムアウトしました。元のファイルは変更されません。";
+          if (!closed) status.textContent = "プレビューが時間切れ";
         }, 3e4);
       }
       function cleanup() {
@@ -1221,7 +1221,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
                 stopPdf();
                 flutterViewerActive = false;
                 resizeToolbar();
-                if (!closed) status.textContent = "プレビューがタイムアウトしました。元のファイルは変更されません。";
+                if (!closed) status.textContent = "プレビューが時間切れ";
               }
             );
             return null;
@@ -1355,7 +1355,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           });
         }).then(function(text) {
           if (closed || pdfStopped || text === null) return;
-          showText(text, "テキストのみ表示しています。書式・画像・数式の表示は元の文書と異なります。");
+          showText(text, "テキストのみ（書式・画像・数式は省略）");
         }).catch(fail);
       } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) || /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) || /^application\/(json|xml)$/i.test(file.type)) {
         if (file.size > 4 * 1024 * 1024) {
@@ -1393,7 +1393,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         };
         reader.readAsArrayBuffer(file);
       } else {
-        status.textContent = "この形式のプレビューには対応していません。";
+        status.textContent = "プレビュー非対応の形式です";
       }
       function setZoom(value) {
         if (pdf) return;
@@ -1440,12 +1440,12 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
                 list = null;
               }
               if (target.__mbgUploadCompressionPending) {
-                control.textContent = "圧縮が終わるまでお待ちください";
+                control.textContent = "圧縮中";
                 return;
               }
               var files = target.files || [];
               if (!files.length) {
-                control.textContent = "先にファイルを選択してください";
+                control.textContent = "ファイルを選択してください";
                 return;
               }
               control.textContent = "選択したファイルをプレビュー";
@@ -1778,7 +1778,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           var index = officeWaiters.indexOf(done);
           if (index >= 0) officeWaiters.splice(index, 1);
           setCancel(null);
-          reject(new Error("文書プレビューの読み込みがタイムアウトしました"));
+          reject(new Error("文書の読み込みが時間切れ"));
         }, 3e4);
         function done() {
           window.clearTimeout(timer);

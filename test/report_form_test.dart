@@ -215,12 +215,12 @@ void main() {
         expect(result.message, isNotEmpty);
         if (code == 'rate_limited') expect(result.message, contains('3分'));
         if (['busy', 'unavailable'].contains(code)) {
-          expect(result.message, contains('しばらく待って'));
+          expect(result.message, contains('時間をおいて'));
         }
         if (code == 'full') {
           expect(
             result.message,
-            '保存できる件数の上限に達しています。時間をおいて試すか、GitHub から報告してください。',
+            '上限に達しました。時間をおくか GitHub で報告',
           );
         }
       },
@@ -238,7 +238,7 @@ void main() {
           requestTimeout: const Duration(milliseconds: 5),
         ).submit(submission());
         expect(result.code, 'network');
-        expect(result.message, '送信できたか確認できませんでした。内容を変えずにもう一度送れば、二重には登録されません。');
+        expect(result.message, '送信結果を確認できません。同じ内容なら再送しても重複しません');
         expect(http.closed, isTrue);
       }
     },

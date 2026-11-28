@@ -64,7 +64,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('完了できませんでした'), findsOneWidget);
+      expect(find.textContaining('に失敗しました'), findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(attempts, 2);

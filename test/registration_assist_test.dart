@@ -182,8 +182,8 @@ void main() {
       ),
     );
     expect(find.text(registrationSafetyText), findsOneWidget);
-    expect(find.text('この科目を飛ばす'), findsOneWidget);
+    expect(find.text('飛ばす'), findsOneWidget);
     expect(find.text('中止'), findsOneWidget);
-    expect(find.text('次の科目へ'), findsNothing);
+    expect(find.text('次の科目'), findsNothing);
   });
 }

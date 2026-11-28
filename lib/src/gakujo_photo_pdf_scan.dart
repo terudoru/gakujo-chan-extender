@@ -21,7 +21,7 @@ const _uploadLimit = 5000000;
 const _fileName = '撮影した答案.pdf';
 const _directoryPrefix = 'mbg-photo-pdf-';
 const _unreadablePhoto = '写真を読み込めませんでした。撮り直してください。';
-const _oversizePdf = 'PDFを5 MB以内にできませんでした。ページを分けてください。';
+const _oversizePdf = '5 MBを超えました。ページを分けてください';
 
 typedef GakujoScannedPhoto = ({String path, int turns});
 
@@ -218,7 +218,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
     } on Object {
       if (mounted) {
         setState(() {
-          _error = 'カメラを開けませんでした。端末のカメラの許可を確認してください。';
+          _error = 'カメラの使用許可を確認してください';
         });
       }
     } finally {
@@ -270,7 +270,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
       if (mounted) setState(() => _error = error.message);
     } on Object {
       if (mounted) {
-        setState(() => _error = 'PDFを作れませんでした。写真を確認してやり直してください。');
+        setState(() => _error = '写真を確認してPDFを作り直してください');
       }
     } finally {
       if (!transferred && directory != null) {

@@ -18,7 +18,7 @@ const _wholeList = 'more_better_gakujo_whole_assignment_list';
 const _keys = [_reports, _assignments, _wholeList];
 const _favorites = 'more_better_gakujo_favorites';
 const _stars = 'more_better_gakujo_starred_messages';
-const _empty = 'レポート・小テスト画面を開くと、課題一覧を保存します。';
+const _empty = 'レポート・小テストを開くと一覧を保存';
 
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
   @override

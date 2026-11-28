@@ -64,12 +64,12 @@ class RegistrationAssistPanel extends StatelessWidget {
                     if (onSkip != null)
                       TextButton(
                         onPressed: onSkip,
-                        child: const Text('この科目を飛ばす'),
+                        child: const Text('飛ばす'),
                       ),
                     if (onNext != null)
                       FilledButton(
                         onPressed: onNext,
-                        child: const Text('次の科目へ'),
+                        child: const Text('次の科目'),
                       ),
                     if (onCancel != null)
                       TextButton(onPressed: onCancel, child: const Text('中止')),
@@ -78,7 +78,7 @@ class RegistrationAssistPanel extends StatelessWidget {
                     if (onCopy != null)
                       TextButton(
                         onPressed: onCopy,
-                        child: const Text('登録状況を履修手帖用にコピー'),
+                        child: const Text('登録状況をコピー'),
                       ),
                   ],
                 ),

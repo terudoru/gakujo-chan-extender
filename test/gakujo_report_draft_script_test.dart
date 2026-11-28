@@ -284,7 +284,7 @@ void main() {
       () async {
     final result = await _evaluateContentEditableDraft(
         initialHtml: '未保存の本文', initialText: '未保存の本文', scenario: 'saveFailure');
-    expect(result['failureStatus'], contains('保存できませんでした'));
+    expect(result['failureStatus'], contains('保存できません。入力内容をコピーしてください'));
     expect(result['dirtyAfterFailure'], isTrue);
     expect(result['pendingAfterFailure'], isTrue);
     expect(result['storedAfterRetry'], '未保存の本文');
@@ -555,7 +555,7 @@ void main() {
         initialHtml: '古い下書き', initialText: '古い下書き', scenario: 'clearFailure');
     expect(result['textAfterUpdate'], '');
     expect(result['dirtyAfterFailure'], isTrue);
-    expect(result['failureStatus'], contains('保存できませんでした'));
+    expect(result['failureStatus'], contains('保存できません。入力内容をコピーしてください'));
   });
 
   test('status changes keep one draft key and restore the latest text',
@@ -849,7 +849,7 @@ void main() {
     final result = await _evaluateDraftScenario('conflict');
     expect(result['beforeReplace'], 'サーバー側の一時保存');
     expect(
-        result['beforeStatus'], matches(r'保存済みの下書きがあります（\d+/\d+ \d{2}:\d{2}）'));
+        result['beforeStatus'], matches(r'保存済みの下書き（\d+/\d+ \d{2}:\d{2}）'));
     expect(result['storedAfterPageHide'], '端末の下書き');
     expect(result['afterReplace'], '端末の下書き');
     expect(result['afterStatus'], contains('保存済みの下書きを復元しました'));

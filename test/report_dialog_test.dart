@@ -144,8 +144,8 @@ void main() {
   testWidgets(
     'submission note reflects the actual diagnostic choice and always includes version and OS',
     (tester) async {
-      const attached = '送信すると、入力した内容・アプリのバージョンとOS・診断情報を開発者に送ります。';
-      const omitted = '送信すると、入力した内容・アプリのバージョンとOSを開発者に送ります。';
+      const attached = '入力内容・アプリのバージョン・OS・診断情報を開発者に送信';
+      const omitted = '入力内容・アプリのバージョン・OSを開発者に送信';
       await openDialog(tester);
       expect(find.text(attached), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('report-omit')));
@@ -167,12 +167,12 @@ void main() {
       await openDialog(tester);
       expect(find.text('報告の種類（必須）'), findsOneWidget);
       expect(
-        find.text('個別の返信はありません。手順・診断情報はバグ報告のみです。'),
+        find.text('個別返信なし。手順・診断情報はバグ報告のみ'),
         findsOneWidget,
       );
       expect(
         find.text(
-          '診断情報には設定の状態と履歴・お気に入りなどの件数を含みます。名前や内容は含みません。',
+          '設定状況と件数のみ。名前・内容は送信しません',
         ),
         findsOneWidget,
       );
@@ -183,7 +183,7 @@ void main() {
                   )
                   .title!
               as Text;
-      expect(consent.data, endsWith('公開される場合があることに同意します。（必須）'));
+      expect(consent.data, endsWith('公開される場合があることに同意します（必須）'));
       await selectType(tester, ReportType.improvement);
       expect(
         tester
@@ -213,7 +213,7 @@ void main() {
       await validForm(tester);
       await send(tester);
       expect(
-        find.text('開発者が確認します。個別の返信はなく、報告は公開される場合があります。'),
+        find.text('個別返信なし。報告は公開されることがあります'),
         findsOneWidget,
       );
     },
@@ -259,25 +259,25 @@ void main() {
       await tapVisible(tester, find.text('送る内容を見る'));
       expect(find.text('診断情報を集めています…'), findsOneWidget);
       expect(find.text('送信できる診断情報がありません。'), findsNothing);
-      expect(find.text('診断情報を集められませんでした。'), findsNothing);
+      expect(find.text('診断情報を取得できません'), findsNothing);
       await validForm(tester);
       await send(tester);
       expect(
         find.text(
-          '診断情報を集めています。終わるまで待つか、「診断情報を付けずに送る」にチェックを入れてください。\n入力内容は残っています。',
+          '収集完了を待つか、診断情報を省略\n入力内容は残っています。',
         ),
         findsOneWidget,
       );
       expect(find.text('もう一度集める'), findsNothing);
       collecting.completeError(StateError('fake collection failure'));
       await tester.pumpAndSettle();
-      expect(find.text('診断情報を集められませんでした。'), findsOneWidget);
+      expect(find.text('診断情報を取得できません'), findsOneWidget);
       expect(find.text('診断情報を集めています…'), findsNothing);
       expect(find.text('もう一度集める'), findsOneWidget);
       await send(tester);
       expect(
         find.text(
-          '診断情報を付けて送れません。「もう一度集める」を押すか、「診断情報を付けずに送る」にチェックを入れてください。\n入力内容は残っています。',
+          '診断情報を再収集するか省略\n入力内容は残っています。',
         ),
         findsOneWidget,
       );
@@ -305,7 +305,7 @@ void main() {
       expect(find.text('件名を確認してください。'), findsOneWidget);
       expect(
         find.text(
-          '入力内容を確認してください。各項目の下に理由を表示しています。\nアプリのバージョン：40文字以内にしてください。\nOS：対応していないOSです。\n送る情報：受付用の情報を確認できません。\n入力内容は残っています。',
+          '各項目のエラーを確認\nアプリのバージョン：40文字以内にしてください。\nOS：対応していないOSです。\n送る情報：受付用の情報を確認できません。\n入力内容は残っています。',
         ),
         findsOneWidget,
       );
@@ -330,8 +330,8 @@ void main() {
           await send(tester);
           final attached = type == ReportType.bug && !omit;
           final message = attached
-              ? '送る内容が大きすぎます。文章を短くするか、「診断情報を付けずに送る」にチェックを入れて、もう一度送ってください。'
-              : '送る内容が大きすぎます。文章を短くして、もう一度送ってください。';
+              ? '文章を短くするか、診断情報を省略'
+              : '文章を短くして再送信してください';
           expect(find.text('$message\n入力内容は残っています。'), findsOneWidget);
         },
       );
@@ -632,7 +632,7 @@ void main() {
       );
       await validForm(tester);
       await send(tester);
-      expect(find.text('内容が変わったため、もう一度送ってください。\n入力内容は残っています。'), findsOneWidget);
+      expect(find.text('内容が変わりました。再送信してください\n入力内容は残っています。'), findsOneWidget);
       await send(tester);
       final first = jsonDecode(utf8.decode(http.requests.first.body)) as Map;
       final second = jsonDecode(utf8.decode(http.requests.last.body)) as Map;
@@ -683,7 +683,7 @@ void main() {
     await validForm(tester);
     await send(tester);
     expect(
-      find.text('送信できたか確認できませんでした。内容を変えずにもう一度送れば、二重には登録されません。\n入力内容は残っています。'),
+      find.text('送信結果を確認できません。同じ内容なら再送しても重複しません\n入力内容は残っています。'),
       findsOneWidget,
     );
     await send(tester);
@@ -858,7 +858,7 @@ void main() {
       await validForm(tester);
       await send(tester);
       expect(find.text('受付番号：$receipt'), findsOneWidget);
-      expect(find.textContaining('Issue 番号ではありません'), findsOneWidget);
+      expect(find.textContaining('Issue 番号とは別です'), findsOneWidget);
       await tester.tap(find.text('GitHub の Issue 一覧を見る'));
       await tester.pumpAndSettle();
       expect(
@@ -924,7 +924,7 @@ void main() {
         }
         await send(tester);
         const message =
-            '送信できたか確認できませんでした。内容を変えずにもう一度送れば、二重には登録されません。\n入力内容は残っています。';
+            '送信結果を確認できません。同じ内容なら再送しても重複しません\n入力内容は残っています。';
         expect(find.text(message), findsOneWidget);
         expect(Focus.of(tester.element(find.text(message))).hasFocus, isTrue);
         for (final entry in {
@@ -1042,7 +1042,7 @@ void main() {
       expect(client.submissions, isEmpty);
       expect(
         find.text(
-          '診断情報を付けて送れません。「もう一度集める」を押すか、「診断情報を付けずに送る」にチェックを入れてください。\n入力内容は残っています。',
+          '診断情報を再収集するか省略\n入力内容は残っています。',
         ),
         findsOneWidget,
       );
@@ -1071,7 +1071,7 @@ void main() {
         await send(tester);
         expect(client.submissions, isEmpty);
         if (oversize) {
-          expect(find.textContaining('20,000文字を超えている'), findsOneWidget);
+          expect(find.textContaining('診断情報は2万文字まで'), findsOneWidget);
         }
         await tapVisible(tester, find.byKey(const ValueKey('report-omit')));
         await send(tester);
@@ -1222,7 +1222,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.submissions, isEmpty);
     expect(
-      find.textContaining('入力内容が変わりました。確認して、もう一度送ってください。'),
+      find.textContaining('内容が変わりました。確認して再送信'),
       findsOneWidget,
     );
     await send(tester);

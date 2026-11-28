@@ -21,7 +21,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
     if (!mounted) return;
     if (_incomingAttachments.pending.value != null) {
       _showSnackBar(
-        '共有ファイルを受け取りました。課題の添付欄で選べます。',
+        '共有ファイルは課題の添付欄で選択',
         action: SnackBarAction(
           label: '課題一覧',
           onPressed: () => unawaited(_loadAllowedPageUrl(_reportListPortalUrl)),
@@ -96,7 +96,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
       if (kind == 'share' && pending == null) return;
       if (pending != null) {
         if (!pending.supportsAccept(accept.split(','))) {
-          _showSnackBar('この添付欄では、共有されたファイル形式を使えません');
+          _showSnackBar('添付に対応していない形式です');
           return;
         }
         if (!mounted) return;

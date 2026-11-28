@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 
 void main() {
-  const fallback = 'スケジュールページでもう一度実行してください';
+  const fallback = 'スケジュールページで再試行してください';
 
   test('calendar import explains an expired login', () {
     expect(
@@ -10,7 +10,7 @@ void main() {
         GakujoPortalAuthState.login,
         fallback: fallback,
       ),
-      contains('ログインが切れています'),
+      contains('学務に再ログイン'),
     );
     expect(
       gakujoCalendarSourceMissingMessage(

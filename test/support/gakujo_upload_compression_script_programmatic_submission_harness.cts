@@ -76,7 +76,7 @@ for (const uploadFirst of [true, false]) {
           assert.equal(button.onclick(), undefined);
           assert.equal(calls.length, before);
           assert.equal(input.__mbgUploadCompressionStatus.textContent,
-            'ファイルを圧縮しています。完了してから提出してください');
+            '圧縮中。完了後に提出できます');
           const other: any = makeForm(form.ownerDocument);
           assert.equal(other[method](...args), result);
           assert.equal(calls.at(-1).form, other);

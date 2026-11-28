@@ -21,7 +21,7 @@ const _code = '269G9001';
 const _title = '合成科目';
 const _import = '履修手帖の時間割を履修登録に入力';
 const _copy = '学務の照会結果を履修手帖用にコピー';
-const _skip = 'この科目を飛ばす';
+const _skip = '飛ばす';
 
 void _check(bool passed, String message) {
   if (!passed) throw StateError(message);

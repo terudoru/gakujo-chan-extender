@@ -148,7 +148,7 @@ class _TextSearchViewState extends State<TextSearchView> {
         if (widget.textSearcher.limited)
           const Padding(
             padding: EdgeInsets.all(8),
-            child: Text('文書が大きいか読み取れないため、検索を途中で終了しました。'),
+            child: Text('文書の制限で検索を中断'),
           ),
         Expanded(
           child: ListView.builder(

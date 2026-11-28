@@ -134,7 +134,7 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          GakujoSnackBar(content: Text('「$label」を完了できませんでした。もう一度お試しください')),
+          GakujoSnackBar(content: Text('「$label」に失敗しました')),
         );
       }
     } finally {
@@ -237,14 +237,14 @@ class AppBackupSection extends StatelessWidget {
           label: 'ファイルに保存',
           icon: LucideIcons.download,
           run: run,
-          description: 'この端末の設定やダウンロード履歴などを含むJSONです。',
+          description: '端末設定・ダウンロード履歴などをJSONで保存',
         ),
       if (onCreateDriveBackup case final run?)
         SettingsAction(
           label: 'Google ドライブに保存',
           icon: LucideIcons.cloudUpload,
           run: run,
-          description: 'この端末の同期データを暗号化して保存します。',
+          description: '同期データを暗号化',
         ),
     ];
     final restore = [
@@ -253,14 +253,14 @@ class AppBackupSection extends StatelessWidget {
           label: 'ファイルから読み込み',
           icon: LucideIcons.fileInput,
           run: run,
-          description: '端末の設定やダウンロード履歴などが対象です。',
+          description: '端末設定・ダウンロード履歴などを復元',
         ),
       if (onListDriveBackups case final run?)
         SettingsAction(
           label: 'Google ドライブから復元',
           icon: LucideIcons.cloudDownload,
           run: run,
-          description: '同期データが対象です。端末固有の設定とダウンロード履歴は残ります。',
+          description: '同期データのみ復元',
         ),
     ];
     return Column(
@@ -268,7 +268,7 @@ class AppBackupSection extends StatelessWidget {
       children: [
         const SettingsSubheading('バックアップ'),
         const SizedBox(height: 8),
-        const Text('バックアップにログイン情報と2FA秘密鍵は含まれません。'),
+        const Text('ログイン情報・2FA秘密鍵は対象外'),
         const SizedBox(height: 8),
         SettingsActionGroup(
           enabled: enabled,
@@ -336,7 +336,7 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(LucideIcons.download),
-          label: Text(_isCheckingForUpdates ? '確認中...' : 'アップデートを確認'),
+          label: Text(_isCheckingForUpdates ? '確認中...' : '確認'),
         ),
       ),
       FeatureFlagsSection(
@@ -400,7 +400,7 @@ class AppSupportButton extends StatelessWidget {
       SettingsAction(
         label: 'GitHub で報告（アカウントが必要）',
         icon: gakujoLayoutItemIcon('openExternal'),
-        description: '投稿は即時公開されます。氏名・学籍番号・ログイン情報・学情の画面内容は書かないでください。',
+        description: '即時公開。氏名・学籍番号・ログイン情報・学情の画面は載せない',
         run: () => onOpenUrl(
           Uri.parse(
             'https://github.com/terudoru/gakujo-chan-extender/issues/new',
@@ -508,10 +508,7 @@ class AppIntegrationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsSubheading(
-          'カレンダー',
-          help: '学務の授業予定をカレンダーに追加します。',
-        ),
+        const SettingsSubheading('カレンダー'),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,

@@ -40,7 +40,7 @@ void main() {
       settings.isFeatureEnabled(GakujoFeatureFlag.uploadCompression),
       isFalse,
     );
-    expect(find.text('オフでもプレビューできます。'), findsOneWidget);
+    expect(find.text('オフでもプレビュー可'), findsOneWidget);
     await tester.tap(label);
     await tester.pump();
     expect(

@@ -22,7 +22,7 @@ class OutlineView extends StatelessWidget {
     if (error) {
       return const Padding(
         padding: EdgeInsets.all(16),
-        child: Text('目次が大きすぎるか、読み取れませんでした。'),
+        child: Text('目次を表示できません'),
       );
     }
     final list = _getOutlineList(outline, 0).toList();

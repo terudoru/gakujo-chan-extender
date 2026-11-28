@@ -674,7 +674,7 @@ function reportDraft() {
       fields: values
     }) : removeDraft(store, key);
     if (!saved) {
-      if (showStatus) updateStatus(doc, '下書きを保存できませんでした。入力内容をコピーして保管してください', function() {
+      if (showStatus) updateStatus(doc, '保存できません。入力内容をコピーしてください', function() {
         saveCurrentDraft(doc);
       });
       return false;
@@ -833,12 +833,12 @@ function reportDraft() {
     if (conflict) {
       ensureStatus(doc, store, key);
       updateStatus(doc, pendingDraft ? '未保存の下書きがあります' :
-        '保存済みの下書きがあります（' + savedTime(draft.savedAt, true) + '）',
+        '保存済みの下書き（' + savedTime(draft.savedAt, true) + '）',
         pendingDraft ? function() { saveCurrentDraft(doc); } : null,
         function() { restoreDraft(doc, store, key, saveableFields(doc), true); });
     } else if (pendingDraft) {
       ensureStatus(doc, store, key);
-      updateStatus(doc, '未保存の下書きがあります。再試行してください',
+      updateStatus(doc, '未保存の下書きがあります。再試行',
         function() { saveCurrentDraft(doc); });
     } else if (restored) {
       ensureStatus(doc, store, key);
@@ -909,7 +909,7 @@ function reportDraft() {
     }
     // A later successful save must not hide an older answer's retry action.
     if (!saved) updateStatus(doc,
-      '下書きを保存できませんでした。入力内容をコピーして保管してください',
+      '保存できません。入力内容をコピーしてください',
       function() { saveCurrentDraft(doc); });
     return saved;
   }

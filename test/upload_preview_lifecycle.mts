@@ -305,7 +305,7 @@ const officeFrame: any=officeOverlay.children[1].children.find((x: any) =>x.tagN
 assert.ok(officeFrame,'extracted Office text uses the viewer');
 for(const fn of windowListeners.message||[])fn({source:officeFrame.contentWindow,data:'mbg-preview-ready'});
 assert.equal(officeFrame.contentWindow.messages[1][0].text,'office text');
-assert.match(officeFrame.contentWindow.messages[1][0].note,/テキストのみ表示/);
+assert.match(officeFrame.contentWindow.messages[1][0].note,/テキストのみ（書式・画像・数式は省略）/);
 inputs[0].fire('change');
 const png: any=new Blob([Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,73,68,65,84,0,0,0,0])],{type:'image/png'});
 png.name='sample.png';inputs[0].files=[png];controls[0].fire('click');await ticks();

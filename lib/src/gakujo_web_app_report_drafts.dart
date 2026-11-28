@@ -42,7 +42,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('下書きはこの端末の学務ページ内に14日間保存されます。'),
+                  const Text('下書きは端末内に14日間保存'),
                   const SizedBox(height: 12),
                   if (drafts.isEmpty)
                     const DialogEmptyState(
@@ -100,7 +100,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           context: dialogContext,
                                           builder: (confirmContext) =>
                                               GakujoAlertDialog(
-                                            title: const Text('下書きを削除しますか？'),
+                                            title: const Text('下書きの削除'),
                                             // Old drafts share a generic page
                                             // title, so show which one this is.
                                             content: Text(

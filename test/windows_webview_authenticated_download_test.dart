@@ -115,7 +115,7 @@ void main() {
     expect(behavior['state'], 'error');
     expect(behavior['code'], 'page_response');
     expect(
-        behavior['message'], 'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください');
+        behavior['message'], 'ページが返されました。再ログインしてダウンロード');
     expect(behavior['bodyBase64'], isEmpty);
     expect(behavior['afterCleanup'], isNull);
   });

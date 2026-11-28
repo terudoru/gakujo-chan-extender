@@ -6,7 +6,7 @@ class DownloadResponsePolicy {
   const DownloadResponsePolicy._();
 
   static const pageReturnedMessage =
-      'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください';
+      'ページが返されました。再ログインしてダウンロード';
 
   static void validate({
     required String fileName,

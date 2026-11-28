@@ -1140,7 +1140,7 @@ void main() {
           isA<GoogleDriveSaveFolderShared>().having(
             (error) => error.toString(),
             'message',
-            '保存先のフォルダが共有されていたため、Google ドライブへの保存を取り消しました',
+            '共有フォルダへの保存を中止しました',
           ),
         ),
       );

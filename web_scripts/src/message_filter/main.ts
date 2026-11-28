@@ -151,7 +151,7 @@ function messageFilter() {
     count.style.marginInlineStart = '8px';
     toolbar.appendChild(count);
     var hint = doc.createElement('div');
-    hint.textContent = 'このページ内を検索（本文を除く）';
+    hint.textContent = 'ページ内を検索（本文を除く）';
     hint.style.fontSize = '12px';
     toolbar.appendChild(hint);
     if (doc.location?.origin === 'https://gakujo.iess.niigata-u.ac.jp') {

@@ -327,7 +327,7 @@ void main() {
     final rearmed = result['afterCountChange'] as Map;
     expect(rearmed['fetchCallCount'], 0);
     expect(rearmed['frameCallCount'], 0);
-    expect(rearmed['buttonText'], '3件を既読にする（もう一度押して確定）');
+    expect(rearmed['buttonText'], '3件を既読（もう一度押す）');
     expect(rearmed['timeoutIds'], hasLength(1));
     expect(rearmed['timeoutIds'], isNot(result['afterArming']['timeoutIds']));
     expect(result['fetchCallCount'], 3);

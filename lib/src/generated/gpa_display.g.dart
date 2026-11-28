@@ -613,7 +613,7 @@ const String gakujoGpaDisplayJs = r'''
     }
     function renderGpaDisplay(headerCell, gpa, credits) {
       var text = "GPA:" + gpa.toFixed(4);
-      var title = "GPが入力されている科目の加重平均 GPA: " + gpa.toFixed(4) + " / 対象単位数: " + credits.toFixed(1);
+      var title = "GPがある科目の加重平均 GPA: " + gpa.toFixed(4) + " / 対象単位数: " + credits.toFixed(1);
       var display = headerCell.querySelector(".mbg-gpa-display");
       if (display) {
         display.setAttribute("data-mbg-gpa-display-owned", "true");

@@ -80,7 +80,7 @@ void main() {
       await tester.pumpAndSettle();
       final dialog = tester.widget<AlertDialog>(find.byWidgetPredicate((widget) => widget is AlertDialog));
       expect(find.descendant(of: find.byWidget(dialog.title!),
-        matching: find.byType(Text)), findsNWidgets(2));
+        matching: find.byType(Text)), findsOneWidget);
       expect(find.text('一覧を再読み込み'), findsNothing);
       expect(find.text('1つ上のフォルダを選ぶ'), findsNothing);
       expect(find.text(school.path), findsOneWidget);
@@ -109,7 +109,7 @@ void main() {
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, imported.id);
     final dialog = tester.widget<AlertDialog>(find.byWidgetPredicate((widget) => widget is AlertDialog));
     expect(find.descendant(of: find.byWidget(dialog.title!),
-      matching: find.byType(Text)), findsNWidgets(2));
+      matching: find.byType(Text)), findsOneWidget);
   });
 
   const parentLabel = '1\u3064\u4e0a\u306e\u30d5\u30a9\u30eb\u30c0\u3092\u9078\u3076';
@@ -259,7 +259,7 @@ void main() {
       expect(find.text('入力中'), findsOneWidget);
       await tester.tap(find.text(pickLabel));
       await tester.pumpAndSettle();
-      expect(find.text('ご自身が所有し、誰とも共有していないフォルダを選んでください'), findsOneWidget);
+      expect(find.text('自分の共有していないフォルダを選択'), findsOneWidget);
       expect(selected(), school.id);
       await tester.tap(find.text(pickLabel));
       await tester.tap(find.text(pickLabel));
@@ -419,7 +419,7 @@ void main() {
       expect(find.text(imported.name), findsOneWidget);
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('フォルダを確認できません。保存先'), findsOneWidget);
+      expect(find.textContaining('現在のアカウントでは確認できません。保存先'), findsOneWidget);
       expect(find.byType(DriveSaveFolderDialog), findsOneWidget);
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();

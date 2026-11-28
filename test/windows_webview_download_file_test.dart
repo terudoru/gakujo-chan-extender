@@ -34,14 +34,14 @@ void main() {
           readState: () async => jsonEncode({
             'state': 'error',
             'code': 'page_response',
-            'message': 'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください',
+            'message': 'ページが返されました。再ログインしてダウンロード',
           }),
           cleanup: () async {
             cleaned = true;
           },
         ),
         throwsA(isA<PlatformException>().having((error) => error.message,
-            'message', 'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください')),
+            'message', 'ページが返されました。再ログインしてダウンロード')),
       );
       expect(cleaned, isTrue);
       expect(await root.list().toList(), isEmpty);
@@ -166,7 +166,7 @@ void main() {
               throwsA(isA<PlatformException>()
                   .having((error) => error.code, 'code', 'download_failed')
                   .having((error) => error.message, 'message',
-                      'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください')));
+                      'ページが返されました。再ログインしてダウンロード')));
         } else {
           final downloaded = await downloading;
           expect(await downloaded.readBytes(), bytes);

@@ -369,6 +369,6 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved, isNull);
-    expect(find.textContaining('設定と編集画面を開けなくなります'), findsOneWidget);
+    expect(find.textContaining('「設定」をツールバーに置くか'), findsOneWidget);
   });
 }

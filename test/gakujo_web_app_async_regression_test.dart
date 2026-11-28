@@ -537,7 +537,7 @@ void main() {
             isConnectivityError: true,
           ),
           offlineAutoReloads: reloads,
-          expectedStatuses: ['オフラインのようです。接続が戻ったら再読み込みしてください'],
+          expectedStatuses: ['接続が戻ったら再読み込みしてください'],
         );
       }
     });
@@ -560,13 +560,13 @@ void main() {
       );
       checkError(
         error,
-        expectedStatuses: ['オフラインのようです。接続が戻ると自動で再読み込みします'],
+        expectedStatuses: ['接続が戻ると自動で再読み込みします'],
         expectedRetries: 1,
       );
       checkError(
         error,
         offlineAutoReloads: 3,
-        expectedStatuses: ['読み込めませんでした。接続を確認して再読み込みを押してください'],
+        expectedStatuses: ['接続を確認して再読み込みしてください'],
       );
     });
 
@@ -2089,7 +2089,7 @@ void main() {
             r'if \(authState == GakujoPortalAuthState\.login \|\|\s*'
             r'authState == GakujoPortalAuthState\.twoFactor\) \{\s*'
             r'_showSnackBar\(\s*gakujoCalendarSourceMissingMessage\(\s*authState,\s*'
-            r"fallback:\s*'学務のGoogle連携から取り込める授業が見つかりませんでした。スケジュールページでもう一度実行してください',"
+            r"fallback:\s*'取り込める授業がありません。スケジュールページで再試行してください',"
             r'\s*\),\s*\);\s*return;\s*\}\s*\}\s*'
             r'final resolvedTerm = preferredTerm \?\?\s*'
             r'await _resolveCalendarTerm\(\s*extraction: extraction,\s*'
@@ -2107,7 +2107,7 @@ void main() {
           RegExp(
             r'if \(rangedExtraction\.courses\.isEmpty\) \{\s*'
             r'await _showCalendarSourceMissingMessage\(\s*'
-            r"'指定した期間の授業を読み込めませんでした。スケジュールページでもう一度実行してください',"
+            r"'授業を読み込めません。スケジュールページで再試行してください',"
             r'\s*\);\s*return;\s*\}\s*'
             r'extractedCourses = rangedExtraction\.courses;',
           ),
@@ -2175,7 +2175,7 @@ void main() {
       export,
       matches(RegExp(
         r"on TimeoutException \{\s*_showSnackBar\('"
-        r'学務からの応答がないため、カレンダーの処理を中止しました。もう一度お試しください'
+        r'学務が応答しません。再試行してください'
         r"'\);\s*\} on Object catch",
       )),
     );

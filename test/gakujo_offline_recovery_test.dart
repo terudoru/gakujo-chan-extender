@@ -23,8 +23,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pageA = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/offline-a';
   const pageB = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/offline-b';
-  const automatic = 'オフラインのようです。接続が戻ると自動で再読み込みします';
-  const manual = '読み込めませんでした。接続を確認して再読み込みを押してください';
+  const automatic = '接続が戻ると自動で再読み込みします';
+  const manual = '接続を確認して再読み込みしてください';
   const offline = windows.WebErrorStatus.disconnected;
   const invalid = windows.WebErrorStatus.errorHttpInvalidServerResponse;
   const tick = Duration(seconds: 5);

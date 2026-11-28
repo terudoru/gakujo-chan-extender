@@ -129,7 +129,7 @@ function uploadCompression() {
     return new Promise<void>(function(resolve, reject) {
       var channel = window[libraryChannelName as keyof Window] as { postMessage: (message: string) => void };
       if (!channel || typeof channel.postMessage !== 'function') {
-        reject(new Error('圧縮に必要な機能を読み込めませんでした'));
+        reject(new Error('圧縮機能を読み込めません'));
         return;
       }
       var timer = window.setTimeout(function() {
@@ -140,7 +140,7 @@ function uploadCompression() {
         if (!waiters.length && libraryWaiters[kind] === waiters) {
           delete libraryWaiters[kind];
         }
-        reject(new Error('圧縮に必要な機能の読み込みがタイムアウトしました'));
+        reject(new Error('圧縮機能の読み込みが時間切れ'));
       }, libraryTimeoutMs);
       var waiters = libraryWaiters[kind] = libraryWaiters[kind] || [];
       var waiter = function() {
@@ -148,7 +148,7 @@ function uploadCompression() {
         if (libraryReady(kind)) {
           resolve();
         } else {
-          reject(new Error('圧縮に必要な機能を読み込めませんでした'));
+          reject(new Error('圧縮機能を読み込めません'));
         }
       };
       waiters.push(waiter);
@@ -292,7 +292,7 @@ function uploadCompression() {
   // starts from the original bytes to avoid cumulative JPEG degradation.
   function compressPdf(input: HTMLInputElement, file: File, progress: (message: string) => void) {
     if (file.size > MAX_PDF_BYTES) {
-      return Promise.reject(new Error('PDFは64 MiB以下のファイルを選択してください'));
+      return Promise.reject(new Error('PDFは64 MiBまで'));
     }
     var lockHost: Window = window;
     try {
@@ -301,7 +301,7 @@ function uploadCompression() {
       }
     } catch (_) {}
     if (lockHost.__MBG_ACTIVE_PDF_COMPRESSION) {
-      return Promise.reject(new Error('別のPDFを圧縮中です。完了後に再試行してください'));
+      return Promise.reject(new Error('別のPDFを圧縮中。完了後に再試行'));
     }
     var lock = {};
     lockHost.__MBG_ACTIVE_PDF_COMPRESSION = lock;
@@ -334,7 +334,7 @@ function uploadCompression() {
           var result = event.data || {};
           if (result.type === 'progress') {
             progress(result.quality === null ? 'PDFを圧縮しています…' :
-              'PDF内の画像を圧縮しています…（画質 ' + result.quality + '）');
+              '画像を圧縮中…（画質 ' + result.quality + '）');
           } else if (result.type === 'result' && result.bytes) {
             rejectPending = null;
             resolve(makeFile(input, [result.bytes], file, 'application/pdf'));
@@ -565,7 +565,7 @@ function uploadCompression() {
     for (var i = 0; i < elements.length; i += 1) {
       if ((elements[i] as HTMLInputElement).__mbgUploadCompressionPending) {
         showStatus(elements[i] as HTMLInputElement,
-          'ファイルを圧縮しています。完了してから提出してください', false);
+          '圧縮中。完了後に提出できます', false);
         return true;
       }
     }
@@ -628,7 +628,7 @@ function uploadCompression() {
         progress('5MBを超える画像を圧縮しています…');
         return compressImage(input, file);
       case 'pdf':
-        progress('5MBを超えるPDFを圧縮しています…');
+        progress('PDFを圧縮中…');
         return compressPdf(input, file, progress);
       case 'office':
         return compressOffice(input, file, progress);
@@ -670,7 +670,7 @@ function uploadCompression() {
       return;
     }
     if (oversized.some(function(file) { return file.size > maxCompressionInputBytes; })) {
-      showStatus(input, '圧縮できるファイルのサイズを超えています。', true);
+      showStatus(input, '圧縮できるサイズを超えています', true);
       return;
     }
     var unsupported = oversized.filter(function(file) {
@@ -686,7 +686,7 @@ function uploadCompression() {
     var DataTransferCtor = viewOf(input).DataTransfer ||
       (typeof DataTransfer === 'function' ? DataTransfer : null);
     if (typeof DataTransferCtor !== 'function') {
-      showStatus(input, 'この環境ではファイルを自動で圧縮できません。', true);
+      showStatus(input, 'この環境では自動圧縮できません', true);
       return;
     }
 
@@ -732,7 +732,7 @@ function uploadCompression() {
         if (input.__mbgUploadCompressionPending === token && input.__mbgOfficeCompressionCancel) {
           input.__mbgOfficeCompressionCancel();
         }
-        reject(new Error('ファイルの圧縮がタイムアウトしました'));
+        reject(new Error('圧縮が時間切れ'));
       }, compressionTimeoutMs);
     });
     Promise.race([chain, timeout]).then(function() {
@@ -760,7 +760,7 @@ function uploadCompression() {
       }
       showStatus(input, error && error.keepOriginal ? error.message :
         '圧縮できませんでした: ' + (error && error.message || error) +
-        '。元のファイルのままです。', true);
+        '。元のファイルを使用', true);
       releasePending();
       replayChange(input);
     }).finally(function() {

@@ -149,7 +149,7 @@ void main() {
             throwsA(isA<PlatformException>()
                 .having((error) => error.code, 'code', 'download_failed')
                 .having((error) => error.message, 'message',
-                    'ファイルではなくページが返されました。ログインし直してから、もう一度ダウンロードしてください')),
+                    'ページが返されました。再ログインしてダウンロード')),
           );
           expect(await directory.list().toList(), isEmpty);
           if (fromFile) expect(disposed, isTrue);

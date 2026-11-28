@@ -145,7 +145,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       );
       await transport.delete(drivePlannerHandoffName);
       if (mounted) {
-        _showSnackBar('共有した照会結果を削除しました。自動共有がオンの場合は次の照会で再び共有されます');
+        _showSnackBar('共有データを削除しました。自動共有がオンなら次回の照会で共有します');
       }
     } on Object {
       developer.log(
@@ -192,7 +192,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         _showSnackBar(
           destination == _PlannerDestination.clipboard
               ? '学務にログインしてから、もう一度お試しください。'
-              : '学務にログインし、成績または履修の照会画面を開いてください。',
+              : '学務にログインし、成績・履修の照会画面を開いてください',
         );
         return;
       }
@@ -204,7 +204,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         );
         if (!mounted) return;
         if (!currentStudent()) {
-          _showSnackBar('学務の表示またはログイン状態が変わりました。もう一度お試しください。');
+          _showSnackBar('学務の画面が変わりました。再試行してください');
           return;
         }
         if (handoffs.isNotEmpty) {
@@ -215,7 +215,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
           );
           if (!mounted) return;
           if (!currentStudent()) {
-            _showSnackBar('学務の表示またはログイン状態が変わりました。もう一度お試しください。');
+            _showSnackBar('学務の画面が変わりました。再試行してください');
             return;
           }
           if (handoffs.isNotEmpty) {
@@ -262,13 +262,13 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       }
       if (choice == null || !mounted) return;
       if (!currentStudent()) {
-        _showSnackBar('学務の表示またはログイン状態が変わりました。照会画面からやり直してください。');
+        _showSnackBar('学務の画面が変わりました。照会画面で再試行してください');
         return;
       }
       await _copyCoursePlannerPacket(source, choice);
     } on Object {
       if (mounted) {
-        _showSnackBar('学務の照会結果をコピーできませんでした。もう一度お試しください。');
+        _showSnackBar('照会結果をコピーできません');
       }
     } finally {
       _plannerOpening = false;
@@ -283,7 +283,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       context: context,
       builder: (dialog) => GakujoAlertDialog(
         title: Text('${kind.label}を履修手帖用にコピー'),
-        content: const Text('成績などの個人情報を含みます。履修手帖に貼り付けたら、ほかの場所には貼らないでください。'),
+        content: const Text('成績などの個人情報です。履修手帖にだけ貼り付けてください'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
@@ -298,20 +298,20 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     );
     if (approved != true || !mounted) return;
     if (!source.stillCurrent()) {
-      _showSnackBar('学務の表示またはログイン状態が変わりました。照会画面からやり直してください。');
+      _showSnackBar('学務の画面が変わりました。照会画面で再試行してください');
       return;
     }
     final packet = await source.capture(kind);
     if (!mounted) return;
     final token = encodeCoursePlannerHandoff(packet, kind);
     if (token == null || !source.stillCurrent()) {
-      _showSnackBar('表示中の照会結果を読み取れませんでした。画面を確認してください。');
+      _showSnackBar('照会結果を読み取れません。画面を確認してください');
       return;
     }
     await Clipboard.setData(ClipboardData(text: token));
     if (mounted) {
       _showCoursePlannerCopied(
-        'コピーしました。履修手帖の設定 →「More Better Gakujo から貼り付け」で貼り付けてください。',
+        'コピー完了。履修手帖の設定 →「More Better Gakujo から貼り付け」',
       );
     }
   }
@@ -325,7 +325,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       context: context,
       builder: (dialog) => GakujoAlertDialog(
         title: Text('$labelsを履修手帖用にコピー'),
-        content: const Text('成績などの個人情報を含みます。履修手帖に貼り付けたら、ほかの場所には貼らないでください。'),
+        content: const Text('成績などの個人情報です。履修手帖にだけ貼り付けてください'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
@@ -340,7 +340,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     );
     if (approved != true || !mounted) return;
     if (!stillCurrent()) {
-      _showSnackBar('学務の表示またはログイン状態が変わりました。もう一度お試しください。');
+      _showSnackBar('学務の画面が変わりました。再試行してください');
       return;
     }
     await Clipboard.setData(
@@ -348,7 +348,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     );
     if (mounted) {
       _showCoursePlannerCopied(
-        '${handoffs.length}件をコピーしました。履修手帖の設定 →「More Better Gakujo から貼り付け」で貼り付けてください。',
+        '${handoffs.length}件コピー完了。履修手帖の設定 →「More Better Gakujo から貼り付け」',
       );
     }
   }

@@ -294,7 +294,7 @@ class _TextPreviewState extends State<TextPreview> {
                   ],
                 ),
               if (_limited)
-                const Text('検索結果は10000件まで表示しています。', style: previewTitleStyle),
+                const Text('検索結果は1万件まで', style: previewTitleStyle),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {

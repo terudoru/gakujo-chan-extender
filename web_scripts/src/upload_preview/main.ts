@@ -49,7 +49,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         var index = waiters.indexOf(done);
         if (index >= 0) waiters.splice(index, 1);
         setCancel(null);
-        reject(new Error('PDFプレビューの読み込みがタイムアウトしました'));
+        reject(new Error('PDFの読み込みが時間切れ'));
       }, 30000);
       function done() {
         window.clearTimeout(timer);
@@ -239,7 +239,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       watchdog = window.setTimeout(function() {
         stopPdf();
         flutterViewerActive = false; resizeToolbar();
-        if (!closed) status.textContent = 'プレビューがタイムアウトしました。元のファイルは変更されません。';
+        if (!closed) status.textContent = 'プレビューが時間切れ';
       }, 30000);
     }
     function cleanup() {
@@ -439,7 +439,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           },
             function() { fail(new Error('PDFを開けません')); }, function() {
               stopPdf(); flutterViewerActive = false; resizeToolbar();
-              if (!closed) status.textContent = 'プレビューがタイムアウトしました。元のファイルは変更されません。';
+              if (!closed) status.textContent = 'プレビューが時間切れ';
             });
           return null;
         }
@@ -516,7 +516,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         return mbgOfficeText(bytes, extension, function() { return closed || pdfStopped; });
       }).then(function(text) {
         if (closed || pdfStopped || text === null) return;
-        showText(text, 'テキストのみ表示しています。書式・画像・数式の表示は元の文書と異なります。');
+        showText(text, 'テキストのみ（書式・画像・数式は省略）');
       }).catch(fail);
     } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) ||
         /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) ||
@@ -543,7 +543,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       reader.onabort = function() { reader = null; };
       reader.readAsArrayBuffer(file);
     } else {
-      status.textContent = 'この形式のプレビューには対応していません。';
+      status.textContent = 'プレビュー非対応の形式です';
     }
     function setZoom(value: number) {
       if (pdf) return;
@@ -578,9 +578,9 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           });
           control.addEventListener('click', function() {
             if (list) { list.remove(); list = null; }
-            if (target.__mbgUploadCompressionPending) { control.textContent = '圧縮が終わるまでお待ちください'; return; }
+            if (target.__mbgUploadCompressionPending) { control.textContent = '圧縮中'; return; }
             var files = target.files || [];
-            if (!files.length) { control.textContent = '先にファイルを選択してください'; return; }
+            if (!files.length) { control.textContent = 'ファイルを選択してください'; return; }
             control.textContent = '選択したファイルをプレビュー';
             // Multiple selection: provide a separate button for each file.
             if (files.length === 1) { show(target, files[0]); return; }
@@ -863,7 +863,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var timer = window.setTimeout(function() {
         var index = officeWaiters.indexOf(done);
         if (index >= 0) officeWaiters.splice(index, 1);
-        setCancel(null); reject(new Error('文書プレビューの読み込みがタイムアウトしました'));
+        setCancel(null); reject(new Error('文書の読み込みが時間切れ'));
       }, 30000);
       function done() {
         window.clearTimeout(timer); setCancel(null);

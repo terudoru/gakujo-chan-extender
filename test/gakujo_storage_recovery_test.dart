@@ -383,7 +383,7 @@ void main() {
                   .byType(LinearProgressIndicator)
                   .evaluate()
                   .isNotEmpty,
-              'recovery': texts.contains('保存データにアクセスできません'),
+              'recovery': texts.contains('保存データの復旧'),
               'setup': texts.contains('初回セットアップ'),
             };
             uiSnapshots.add(
@@ -430,7 +430,7 @@ void main() {
           await tester.pumpAndSettle();
           recordUi('initial pumpAndSettle completed');
           final recovery = find.ancestor(
-            of: find.text('保存データにアクセスできません'),
+            of: find.text('保存データの復旧'),
             matching: find.byWidgetPredicate((widget) => widget is AlertDialog),
           );
           if (Platform.isMacOS) {

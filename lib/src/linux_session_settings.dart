@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 class LinuxSessionSettings {
-  static const message = '設定は今回の起動中だけ使えます。保存するにはキーリングのロックを解除してください。';
+  static const message = '設定は起動中のみ。保存にはキーリングのロック解除が必要です';
 
   bool _noticeShown = false;
 

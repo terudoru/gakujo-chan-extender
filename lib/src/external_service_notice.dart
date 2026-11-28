@@ -38,13 +38,13 @@ class _ExternalServiceNoticeDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return GakujoAlertDialog(
-      title: const Text('外部サービスを開きます'),
+      title: const Text('外部サービス'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'CIRCLE が運営する新潟大学の空き講義室検索「AKIKO」を外部ブラウザで開きます。このアプリや学務とは別のサービスです。',
+            'CIRCLE の空き講義室検索「AKIKO」をブラウザで開きます',
           ),
           const SizedBox(height: 8),
           SelectableText(

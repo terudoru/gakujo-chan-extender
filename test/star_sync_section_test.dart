@@ -181,7 +181,7 @@ void main() {
     await tester.tap(find.text('他の端末'));
     await tester.pumpAndSettle();
     expect(selected, isNull);
-    expect(find.text('バックアップから復元しますか？'), findsOneWidget);
+    expect(find.text('バックアップの復元'), findsOneWidget);
     await tester.tap(find.text('キャンセル'));
     await tester.pumpAndSettle();
     expect(selected, isNull);
@@ -263,7 +263,7 @@ void main() {
     );
     await tester.tap(find.text('同期を再開'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('含めて再開'));
+    await tester.tap(find.text('変更も同期して再開'));
     await tester.pump();
     expect(busy, [true]);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -325,19 +325,19 @@ void main() {
       ),
     );
     expect(
-      find.text('同期を止めていた間に、この端末で変えたスターや設定も同期しますか？'),
+      find.text('停止中にこの端末で行った変更も同期しますか？'),
       findsOneWidget,
     );
     await tester.tap(find.text('同期を再開'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('含めて再開'));
+    await tester.tap(find.text('変更も同期して再開'));
     await tester.pumpAndSettle();
     expect(kept, 1);
     await tester.tap(find.text('同期を再開'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('同期データの状態に戻して再開'));
+    await tester.tap(find.text('変更を取り消して再開'));
     await tester.pumpAndSettle();
-    expect(find.text('この端末で、その間に付け外ししたスターは元に戻ります。'), findsOneWidget);
+    expect(find.text('停止中に付け外ししたスターを元に戻します'), findsOneWidget);
     expect(discarded, 0);
     await tester.tap(find.text('戻して再開'));
     await tester.pumpAndSettle();
@@ -387,8 +387,8 @@ void main() {
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status));
     expect(find.text('Google ドライブで同期'), findsNothing);
-    expect(find.text('このビルドでは Google ドライブ同期を使えません。'), findsOneWidget);
-    expect(find.textContaining('共用の端末'), findsNothing);
+    expect(find.text('Google ドライブ同期は利用できません'), findsOneWidget);
+    expect(find.textContaining('共用端末'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     await tester.pumpWidget(section(status, googleAvailable: true));
     expect(find.text('Google ドライブで同期'), findsOneWidget);
@@ -492,7 +492,7 @@ void main() {
     // The local data choice is always asked now (settings always exist).
     await tester.tap(find.text('含めて同期する'));
     await tester.pumpAndSettle();
-    expect(find.text('同期を使うには、設定の「ログイン」でログインIDを保存してください。'), findsOneWidget);
+    expect(find.text('設定の「ログイン」でIDを保存'), findsOneWidget);
   });
 
   testWidgets('enabled state shows last sync time', (tester) async {
@@ -526,7 +526,7 @@ void main() {
     ));
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true));
-    expect(find.text('設定時と異なるログインIDのため、同期を停止中です。'), findsOneWidget);
+    expect(find.text('ログインIDが異なるため同期停止中'), findsOneWidget);
     expect(find.text('同期を無効にする'), findsOneWidget);
     expect(find.text('今すぐ同期'), findsNothing);
     expect(find.text('同期データをリセット'), findsNothing);
@@ -538,7 +538,7 @@ void main() {
     ));
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true));
-    expect(find.textContaining('古い方式で保存されているか壊れているため'), findsOneWidget);
+    expect(find.textContaining('同期データを読み込めません'), findsOneWidget);
     expect(find.text('作り直す'), findsOneWidget);
   });
 
@@ -567,7 +567,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('含めて同期する'));
     await tester.pumpAndSettle();
-    expect(find.text('以前の同期データが見つかりました'), findsOneWidget);
+    expect(find.text('以前の同期データ'), findsOneWidget);
     await tester.tap(find.text('キャンセル'));
     await tester.pumpAndSettle();
     expect(signedOut, isTrue);
@@ -603,7 +603,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('含めて同期する'));
       await tester.pumpAndSettle();
-      expect(find.text('以前の同期データが見つかりました'), findsOneWidget);
+      expect(find.text('以前の同期データ'), findsOneWidget);
       expect(abandoned, 0);
       await tester.tap(find.text(failRecreation ? '作り直す' : 'キャンセル'));
       await tester.pumpAndSettle();
@@ -731,7 +731,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('空にして始める'));
     await tester.pumpAndSettle();
-    expect(find.text('以前の同期データが見つかりました'), findsOneWidget);
+    expect(find.text('以前の同期データ'), findsOneWidget);
     expect(resets, 0);
     expect(busy, [true]);
     expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -901,7 +901,7 @@ void main() {
     ));
     await tester.tap(find.text('Google に再ログイン'));
     await tester.pump();
-    expect(find.text('Google ドライブへのアクセスが許可されませんでした。同意画面でチェックを入れて、もう一度お試しください'), findsOneWidget);
+    expect(find.text('同意画面で Google ドライブの利用を許可'), findsOneWidget);
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
@@ -918,8 +918,8 @@ void main() {
         await tester.tap(find.text('Google に再ログイン'));
         await tester.pump();
         expect(find.text(platform == TargetPlatform.linux
-          ? 'ログイン情報を安全に保管するサービス（GNOME Keyring や KWallet など）を使えないため、Google にログインできません。保管サービスを有効にしてから、もう一度お試しください'
-          : 'この端末の安全な保存領域を使えないため、Google にログインできません'), findsOneWidget);
+          ? 'GNOME Keyring や KWallet を有効にして再ログイン'
+          : '安全な保存領域がなく、Google にログインできません'), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -947,7 +947,7 @@ void main() {
     );
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true, boundEmailMissing: true));
-    expect(find.textContaining('再ログインできません'), findsOneWidget);
+    expect(find.textContaining('アカウント不明'), findsOneWidget);
     expect(find.text('Google に再ログイン'), findsNothing);
     expect(find.text('同期を無効にする'), findsOneWidget);
   });
@@ -956,7 +956,7 @@ void main() {
     final status = ValueNotifier(const StarSyncStatusSnapshot(enabled: true));
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true));
-    expect(find.byTooltip('アカウントを変えるには、同期を無効にして設定し直してください。'), findsOneWidget);
+    expect(find.byTooltip('アカウント変更は同期を無効にして再設定'), findsOneWidget);
   });
 
   testWidgets('lost Google sign in offers re-login', (tester) async {

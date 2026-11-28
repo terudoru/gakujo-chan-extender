@@ -52,7 +52,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('アプリから報告する'), findsNothing);
       expect(
-        find.text('投稿は即時公開されます。氏名・学籍番号・ログイン情報・学情の画面内容は書かないでください。'),
+        find.text('即時公開。氏名・学籍番号・ログイン情報・学情の画面は載せない'),
         findsOneWidget,
       );
       await tester.tap(find.text('エラー報告パッケージ作成'));

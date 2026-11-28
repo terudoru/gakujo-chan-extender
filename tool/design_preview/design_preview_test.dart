@@ -209,7 +209,7 @@ void main() {
     await closeRoute();
 
     await tap(find.byTooltip('AKIKO（空き講義室検索・CIRCLE 運営の外部サービス）'));
-    expect(find.text('外部サービスを開きます'), findsOneWidget);
+    expect(find.text('外部サービス'), findsOneWidget);
     await capture('05-external-service-notice');
     await tap(find.text('キャンセル'));
 

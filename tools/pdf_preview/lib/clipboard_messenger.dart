@@ -53,7 +53,7 @@ class PreviewClipboardMessenger extends BinaryMessenger {
       onError();
       return _codec.encodeErrorEnvelope(
         code: 'copy_failed',
-        message: 'テキストをコピーできませんでした。もう一度お試しください。',
+        message: 'コピーできません',
       );
     }
   }

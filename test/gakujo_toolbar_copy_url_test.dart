@@ -120,7 +120,7 @@ void main() {
         expect(find.text(copyLabel), findsOneWidget);
         await importer.tap(find.text(copyLabel));
         await importer.tap(find.text('成績をコピー'));
-        expect(find.textContaining('個人情報を含みます'), findsOneWidget);
+        expect(find.textContaining('成績などの個人情報です'), findsOneWidget);
         expect(await importer.readClipboard(), _previous);
         await importer.tap(find.text('キャンセル'));
         expect(await importer.readClipboard(), _previous);
@@ -183,7 +183,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.textContaining('個人情報を含みます'), findsOneWidget);
+        expect(find.textContaining('成績などの個人情報です'), findsOneWidget);
         expect(await autoFetch.readClipboard(), _previous);
         await autoFetch.tap(find.text('キャンセル'));
         expect(await autoFetch.readClipboard(), _previous);
@@ -197,7 +197,7 @@ void main() {
           File('test/support/planner_handoff_multi.txt').readAsStringSync().trim(),
         );
         expect(copied.split('\n'), hasLength(4));
-        expect(find.textContaining('4件をコピーしました'), findsOneWidget);
+        expect(find.textContaining('4件コピー完了'), findsOneWidget);
         await autoFetch.tap(find.text('履修手帖を開く'));
         expect(launches, hasLength(1));
         expect(
@@ -214,7 +214,7 @@ void main() {
         await autoFetch.tap(find.text('コピー'));
         expect(await autoFetch.readClipboard(), _previous);
         expect(
-          find.textContaining('学務の表示またはログイン状態が変わりました'),
+          find.textContaining('学務の画面が変わりました'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -255,7 +255,7 @@ void main() {
         await partialFetch.tap(find.text(copyLabel));
         expect(find.text('履修手帖に渡す内容'), findsNothing);
         expect(find.text('成績、履修登録状況を履修手帖用にコピー'), findsOneWidget);
-        expect(find.textContaining('個人情報を含みます'), findsOneWidget);
+        expect(find.textContaining('成績などの個人情報です'), findsOneWidget);
         await partialFetch.tap(find.text('コピー'));
         final copied = (await partialFetch.readClipboard())!;
         final tokens = copied.split('\n');
@@ -276,7 +276,7 @@ void main() {
           decoded[1],
           (regOnlyFetchPayload['packets'] as Map)['registration'],
         );
-        expect(find.textContaining('2件をコピーしました'), findsOneWidget);
+        expect(find.textContaining('2件コピー完了'), findsOneWidget);
         expect(tester.takeException(), isNull);
       } finally {
         await partialFetch.close();
@@ -306,7 +306,7 @@ void main() {
           ),
           (regOnlyFetchPayload['packets'] as Map)['registration'],
         );
-        expect(find.textContaining('1件をコピーしました'), findsOneWidget);
+        expect(find.textContaining('1件コピー完了'), findsOneWidget);
         expect(tester.takeException(), isNull);
       } finally {
         await partialFetchCaptureError.close();
@@ -352,7 +352,7 @@ void main() {
         expect(find.text('コピー'), findsNothing);
         expect(await abortDuringFetch.readClipboard(), _previous);
         expect(
-          find.textContaining('学務の表示またはログイン状態が変わりました'),
+          find.textContaining('学務の画面が変わりました'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

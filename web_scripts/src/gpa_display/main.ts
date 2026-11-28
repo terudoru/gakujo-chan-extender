@@ -232,7 +232,7 @@ function gpaDisplay() {
 
   function renderGpaDisplay(headerCell: HTMLElement, gpa: number, credits: number) {
     var text = 'GPA:' + gpa.toFixed(4);
-    var title = 'GPが入力されている科目の加重平均 GPA: ' +
+    var title = 'GPがある科目の加重平均 GPA: ' +
       gpa.toFixed(4) + ' / 対象単位数: ' + credits.toFixed(1);
     var display = headerCell.querySelector<HTMLElement>('.mbg-gpa-display');
     if (display) {

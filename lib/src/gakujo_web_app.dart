@@ -405,9 +405,9 @@ Future<bool?> showGakujoBackupRestoreConfirmation(BuildContext context) {
     context: context,
     builder: (context) {
       return GakujoAlertDialog(
-        title: const Text('バックアップから復元しますか？'),
+        title: const Text('バックアップの復元'),
         content: const Text(
-          '現在の設定、スター、通知済みの判定、ダウンロード履歴はバックアップの内容に置き換えられます。',
+          '設定・スター・通知済み情報・ダウンロード履歴を上書きします',
         ),
         actions: [
           TextButton(
@@ -429,7 +429,7 @@ Future<bool?> showPendingDriveCheckConfirmation(BuildContext context) =>
     showGakujoDialog<bool>(
       context: context,
       builder: (context) => GakujoAlertDialog(
-        content: const Text('確認が終わっていないファイルがあります。先に確認しますか？'),
+        content: const Text('未確認のファイルを先に確認しますか？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -608,8 +608,8 @@ String gakujoUserFacingMessage(
 }) {
   if (platform != TargetPlatform.linux) return message;
   if (message.contains('KeyringLocked')) {
-    return 'キーリングがロックされているため、設定を読み書きできません。'
-        'キーリング管理アプリでロックを解除してから、アプリを起動し直してください。';
+    return 'キーリングがロック中です。'
+        'キーリング管理アプリでロックを解除し、再起動してください。';
   }
   return message;
 }
@@ -636,63 +636,54 @@ String secureStorageRecoveryGuidance(
   LinuxSecretServiceStatus? linuxSecretService,
 }) {
   if (isMissingKeychainEntitlementError(error)) {
-    return 'このアプリに必要なキーチェーン権限がありません。'
-        'アプリを最新版へ更新してから、もう一度起動してください。';
+    return 'キーチェーン権限がありません。アプリを最新版へ更新して起動し直してください。';
   }
   if (platform == TargetPlatform.iOS) {
-    return '一時的な失敗なら「再試行」で読み込み直せます。\n\n'
-        '再試行しても復旧しない場合はアプリを最新版へ更新してください。'
-        '保存領域が壊れている疑いがあるときだけ「保存データをリセット」を使ってください。'
-        'その場合はログイン情報と2FA設定の再入力が必要です。';
+    return '「再試行」で直らない場合はアプリを更新してください。\n\n'
+        '保存領域が破損している場合は「保存データをリセット」。'
+        'ログイン情報と2FA設定の再入力が必要です。';
   }
 
   if (platform == TargetPlatform.macOS && error is TimeoutException) {
-    return 'macOS のキーチェーン確認ダイアログが開いたままになっている可能性があります。\n\n'
-        'ダイアログで「常に許可」を選んでから「再試行」を押してください。';
+    return 'キーチェーンの確認画面で「常に許可」を選び、「再試行」を押してください。';
   }
   final userDenied = isLikelyMacosKeychainUserDeniedError(error);
   if (platform == TargetPlatform.macOS && userDenied) {
-    return 'macOS が拒否を記憶している場合、「再試行」だけでは許可ダイアログが再表示されません。\n\n'
-        'データを残して復旧するには、キーチェーンアクセス.app を開き、'
-        'ログインキーチェーン内の More Better Gakujo / '
-        'net.yoshida.morebettergakujoFlutter.secure_storage.v2 に関連する項目を探して、'
-        'アクセス制御でこのアプリを許可してから「再試行」してください。\n\n'
-        '項目が見つからない、または許可できない場合は「保存データをリセット」で保存領域を作り直せます。'
-        'その場合はログイン情報と2FA設定の再入力が必要です。';
+    return 'キーチェーンアクセス.app のログインキーチェーンで、'
+        'More Better Gakujo / net.yoshida.morebettergakujoFlutter.secure_storage.v2 '
+        'のアクセス制御からこのアプリを許可し、「再試行」。\n\n'
+        '許可できない場合は「保存データをリセット」。'
+        'ログイン情報と2FA設定の再入力が必要です。';
   }
   if (platform == TargetPlatform.macOS) {
-    return '一時的な失敗なら「再試行」で読み込み直せます。\n\n'
-        '以前に許可ダイアログを拒否した場合は、キーチェーンアクセス.app でこのアプリのアクセスを許可してから'
-        '再試行してください。それでも読み込めないときは「保存データをリセット」で保存領域を作り直せます。'
-        'その場合はログイン情報と2FA設定の再入力が必要です。';
+    return '「再試行」を押してください。以前に拒否した場合は、'
+        'キーチェーンアクセス.app でこのアプリを許可して再試行。\n\n'
+        '復旧できない場合は「保存データをリセット」。'
+        'ログイン情報と2FA設定の再入力が必要です。';
   }
   if (platform == TargetPlatform.linux &&
       error is PlatformException &&
       error.code == 'KeyringLocked') {
     if (linuxSecretService == LinuxSecretServiceStatus.missing) {
-      return 'ログイン情報を安全に保管するサービス（GNOME Keyring や KWallet など）が見つかりません。\n\n'
-          'サービスを入れて有効にしてから「再試行」を押してください。'
-          'それまでは「このまま使う」で、ログイン情報を保存せずに使えます。';
+      return 'キーリングが見つかりません。GNOME Keyring や KWallet を有効にして「再試行」。\n\n'
+          '「このまま使う」でログイン情報を保存せずに続行できます。';
     }
     // The data is intact; resetting would only throw it away.
-    return 'キーリング（GNOME Keyring や KWallet など）がロックされています。\n\n'
-        '「再試行」を押すとロック解除の画面がもう一度表示されるので、ログインパスワードでロックを解除してください。'
-        '解除するまでは「このまま使う」で、保存済みのログイン情報なしで使えます。';
+    return 'キーリングがロックされています。「再試行」を押してロックを解除してください。\n\n'
+        '「このまま使う」で保存済みのログイン情報なしで続行できます。';
   }
   if (platform == TargetPlatform.linux) {
-    return 'ログイン情報を安全に保管するサービス（GNOME Keyring や KWallet など）を使えない可能性があります。\n\n'
-        'サービスが動いていることを確かめてから「再試行」を押してください。'
-        'それでも読み込めないときは「保存データをリセット」で保存領域を作り直せます。'
-        'その場合はログイン情報と2FA設定の再入力が必要です。';
+    return 'GNOME Keyring や KWallet を確認して「再試行」。\n\n'
+        '復旧できない場合は「保存データをリセット」。'
+        'ログイン情報と2FA設定の再入力が必要です。';
   }
-  return 'まず「再試行」を押してください。\n\n'
-      '復旧しない場合は「保存データをリセット」で保存領域を作り直せます。'
+  return '「再試行」を押してください。復旧できない場合は「保存データをリセット」。\n\n'
       'ログイン情報と2FA設定の再入力が必要です。';
 }
 
-const _offlineRetryStatus = 'オフラインのようです。接続が戻ると自動で再読み込みします';
-const _manualReloadStatus = '読み込めませんでした。接続を確認して再読み込みを押してください';
-const _pausedAutoLoginStatus = '自動ログインを一時停止中です。アプリに戻るか、設定でログイン情報を保存すると再開します';
+const _offlineRetryStatus = '接続が戻ると自動で再読み込みします';
+const _manualReloadStatus = '接続を確認して再読み込みしてください';
+const _pausedAutoLoginStatus = '自動ログイン停止中。アプリに戻るかログイン情報を保存すると再開';
 
 enum _StatusKind { hidden, loading, notice }
 
@@ -718,7 +709,7 @@ void handleGakujoWebResourceError(
   if (!error.isForMainFrame) {
     // The portal iframe can fail offline; reloading could discard its form.
     if (error.isConnectivityError) {
-      setStatus('オフラインのようです。接続が戻ったら再読み込みしてください');
+      setStatus('接続が戻ったら再読み込みしてください');
     }
     developer.log(
       'Sub-resource load error: ${error.description}',
@@ -781,7 +772,7 @@ class GakujoWebApp extends StatefulWidget {
   State<GakujoWebApp> createState() => _GakujoWebAppState();
 }
 
-const _settingsSaveFailureMessage = '設定を保存できませんでした。しばらくしてからもう一度お試しください';
+const _settingsSaveFailureMessage = '設定を保存できません。時間をおいて再試行してください';
 
 /// Settings fills the window but leaves the portal layout active underneath.
 class _SettingsPageRoute extends PageRoute<void>
@@ -888,12 +879,12 @@ class ProtectedSecretPromptGate {
 String? gakujoLoginAutofillStatus(String event, bool hasCredentials) {
   if (event == 'submit-blocked' ||
       (event == 'ready-no-submit' && hasCredentials)) {
-    return 'ログインが切れました。自動ログインを止めました。ID とパスワードを入力してください';
+    return '自動ログイン停止中。ID とパスワードを入力してください';
   }
   if (event == 'challenge' || event == 'ready-no-submit') {
     return hasCredentials
         ? 'ログインが切れました。自動ログインしています'
-        : 'ログインが切れました。ログイン情報を入力してください';
+        : 'ログイン期限切れ。再ログインしてください';
   }
   return null;
 }
@@ -969,7 +960,7 @@ Future<T?> readGakujoSavedData<T extends Object>(
             error is PlatformException &&
             error.code == 'KeyringLocked'
         ? gakujoUserFacingMessage(error.code, platform: defaultTargetPlatform)
-        : '保存データを読み込めませんでした。しばらくしてからもう一度お試しください';
+        : '保存データを読み込めません。時間をおいて再試行してください';
     showSnackBar(message);
     return null;
   }
@@ -1469,7 +1460,7 @@ bool isGakujoAuthenticationChallenge({
 }
 
 const googleRevocationUnconfirmedMessage =
-    'Google 側の接続解除を確認できませんでした。Google アカウントの設定から確認してください';
+    '接続解除を確認できません。Google アカウントの設定を確認してください';
 
 @visibleForTesting
 class GakujoLoginIdentity {
@@ -3637,12 +3628,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           return false;
         }
         if (_driveDownloadPreference.enabled && !_driveDownloadsEnabled) {
-          _showSnackBar('ログインIDが変わったため、Google ドライブへの保存を見送りました');
+          _showSnackBar('ログインIDが変わったため Google ドライブに保存しませんでした');
         }
         _showSnackBar(protectionBefore.enabled &&
                 protectionBefore.hasTwoFactorSecret &&
                 !protectionAfter.hasTwoFactorSecret
-            ? 'ログイン情報を保存しました。保存済みの2FA秘密鍵が失われたため、もう一度入力してください'
+            ? 'ログイン情報を保存。2FA秘密鍵を再入力してください'
             : 'ログイン情報を保存しました');
         if (applyToCurrentPage) {
           await _applyFeatureFlagRuntimeState(
@@ -3706,7 +3697,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _showSnackBar(protectionBefore.enabled &&
               protectionBefore.loginId != null &&
               protectionAfter.loginId == null
-          ? '2FA秘密鍵を保存しました。保存済みのログイン情報が失われたため、もう一度入力してください'
+          ? '2FA秘密鍵を保存。ログイン情報を再入力してください'
           : '2FA秘密鍵を保存しました');
       await _applyFeatureFlagRuntimeState(
         GakujoFeatureFlag.twoFactorAutofill,
@@ -4012,7 +4003,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       SettingsAction(
                         label: '端末間の同期',
                         icon: LucideIcons.refreshCw,
-                        description: 'スターやお気に入りなどを同期し、Google ドライブにバックアップできます。',
                         run: () async => workspace.currentState?.reveal(
                           SettingsSectionId.sync,
                           syncSettingsKey,
@@ -4084,7 +4074,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   final discard = await showGakujoDialog<bool>(
                                     context: dialogContext,
                                     builder: (context) => GakujoAlertDialog(
-                                  content: const Text('保存済みの認証情報を読み出せません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
+                                  content: const Text('認証情報を読み込めません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
                                         TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('削除してオフ')),
@@ -4432,8 +4422,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               _driveDownloadsEnabled &&
                                   _starSyncGoogleEmail != null
                               ? (_starSyncEngine.config != null
-                                    ? '保存先: $_starSyncGoogleEmail\n同期と同じアカウントです。変えるには同期を無効にします'
-                                    : '保存先: $_starSyncGoogleEmail\n別のアカウントにするには、一度オフにします')
+                                    ? '保存先: $_starSyncGoogleEmail\nアカウント変更は同期を無効にしてから'
+                                    : '保存先: $_starSyncGoogleEmail\nアカウント変更は一度オフに')
                               : null,
                           onCancel:
                               Platform.isWindows ||
@@ -5172,10 +5162,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('ここでの設定は、あとから「設定」画面でいつでも変えられます。'),
-                      const SizedBox(height: 8),
                       const Text(
-                        'ログイン情報と2FA秘密鍵は端末内に保存され、自動ログインに使われます。空欄のままでも続けられます。',
+                        'ログイン情報・2FA秘密鍵は端末内に保存。入力は任意です',
                       ),
                       const SizedBox(height: 12),
                       LoginCredentialsSection(
@@ -5389,7 +5377,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             child: sorted.isEmpty
                 ? const DialogEmptyState(
                     icon: LucideIcons.clipboardList,
-                    message: 'レポート・小テスト画面を開くと、課題一覧を保存します。',
+                    message: 'レポート・小テストを開くと一覧を保存',
                   )
                 : ListView.builder(
                     shrinkWrap: true,
@@ -5580,9 +5568,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           final confirmed = await showGakujoDialog<bool>(
                             context: dialogContext,
                             builder: (context) => GakujoAlertDialog(
-                              title: const Text('この端末の保存データを削除しますか？'),
+                              title: const Text('端末データの削除'),
                               content: const Text(
-                                '履歴、お気に入り、スターなどを削除し、この端末の同期とGoogle ドライブへの保存を停止します。',
+                                '履歴・お気に入り・スターなどを削除し、同期・Google ドライブ保存を停止します',
                               ),
                               actions: [
                                 TextButton(
@@ -5815,7 +5803,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       context: context,
       builder: (dialogContext) {
         return GakujoAlertDialog(
-          title: Text(info.hasUpdate ? 'アップデートがあります' : '最新版です'),
+          title: Text(info.hasUpdate ? 'アップデートあり' : '最新版'),
           content: Text(
             '現在のバージョン: ${info.currentVersion}\n'
             '最新のバージョン: ${info.latestVersion}',
@@ -5842,7 +5830,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       context: context,
       builder: (dialogContext) {
         return GakujoAlertDialog(
-          title: const Text('アップデートを確認できませんでした'),
+          title: const Text('アップデートの確認エラー'),
           content: SelectableText(
             gakujoUserFacingMessage(
               error.toString(),
@@ -5897,7 +5885,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _showSnackBar('バックアップを保存しました: $destination');
     } on Object catch (error, stackTrace) {
       if (error is PlatformException && isCancelledDownloadError(error)) {
-        _showSnackBar('バックアップの保存をキャンセルしました。アプリ内には作成済みです');
+        _showSnackBar('書き出しを中止しました。バックアップはアプリ内にあります');
         return;
       }
       developer.log(
@@ -6013,7 +6001,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 child: favorites.isEmpty
                     ? const DialogEmptyState(
                         icon: LucideIcons.bookmark,
-                        message: 'メニューの「お気に入りに追加」で保存できます。',
+                        message: 'メニューの「お気に入りに追加」から保存',
                       )
                     : ListView.separated(
                         shrinkWrap: true,
@@ -6082,7 +6070,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   Future<void> _openGakujoHome() async {
     _setPendingReturnDialog(null);
     if (_calendarOperationGate.isRunning) {
-      _showSnackBar('カレンダー連携または再検出の完了後に移動してください');
+      _showSnackBar('カレンダー連携・再検出の完了を待ってください');
       return;
     }
     _setPendingMessageUrl(null);
@@ -6151,7 +6139,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (selection is GakujoToolbarLink) {
       _setPendingReturnDialog(null);
       if (_calendarOperationGate.isRunning) {
-        _showSnackBar('カレンダー連携または再検出の完了後に移動してください');
+        _showSnackBar('カレンダー連携・再検出の完了を待ってください');
         return;
       }
       _setPendingMessageUrl(null);
@@ -6243,7 +6231,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         return;
       case _ToolbarAction.reload:
         if (_calendarOperationGate.isRunning) {
-          _showSnackBar('カレンダー連携または再検出の完了後に再読み込みしてください');
+          _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
           return;
         }
         _beginNavigation();
@@ -6712,7 +6700,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _deferredNavigationAfterPageOperationUrl = url;
         _showSnackBar('処理完了後にページを開きます');
       } else {
-        _showSnackBar('カレンダー連携または再検出の完了後に移動してください');
+        _showSnackBar('カレンダー連携・再検出の完了を待ってください');
       }
       return;
     }
@@ -6924,7 +6912,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       setState(() => _virtualPreviewForward = false);
     }
     if (_calendarOperationGate.isRunning && !ownsPageNavigationOperation) {
-      _showSnackBar('カレンダー連携または再検出の完了後に移動してください');
+      _showSnackBar('カレンダー連携・再検出の完了を待ってください');
       return false;
     }
     if (!ownsPageNavigationOperation) {
@@ -7738,8 +7726,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _appSettings.hasLoginCredentials;
     _showSnackBar(
       canAutoLogin
-          ? 'ログインが切れました。自動ログイン後に前のページへ戻ります'
-          : 'ログインが切れました。再ログイン後に前のページへ戻ります',
+          ? '自動ログイン後に前のページへ戻ります'
+          : '再ログイン後に前のページへ戻ります',
     );
   }
 
@@ -7878,8 +7866,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         final expected = config.googleEmail;
         if (mounted) {
           _showSnackBar(expected == null
-              ? 'この同期の設定には Google アカウントの情報がありません。同期を無効にしてから、もう一度設定してください'
-              : 'この同期は $expected で設定されています。同じアカウントでログインするか、同期を無効にしてから設定し直してください');
+              ? 'Google アカウント不明。同期を無効にして再設定してください'
+              : '同期のアカウントは $expected です。同じアカウントでログインするか、同期を無効にして再設定してください');
         }
       }
       throw StateError('Google account does not match sync binding');
@@ -7889,7 +7877,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _driveDownloadsSuspended = true;
       _cancelDriveUploads();
       await _driveDownloadPreference.save(false, null);
-      if (mounted) _showSnackBar('Google アカウントが変わったため、Google ドライブへの保存を停止しました。もう一度オンにしてください');
+      if (mounted) _showSnackBar('アカウント変更でドライブ保存を停止しました。再度オンにしてください');
     } else if (!enablingDriveSaving && _driveDownloadPreference.enabled) {
       // Only a confirmed refusal turns saving off; a failed check must not undo the sign-in.
       var granted = true;
@@ -7908,7 +7896,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _driveDownloadsSuspended = true;
         _cancelDriveUploads();
         await _driveDownloadPreference.save(false, null);
-        if (mounted) _showSnackBar('Google ドライブへの保存の権限がなくなったため、保存をオフにしました。必要ならもう一度オンにしてください');
+        if (mounted) _showSnackBar('権限がなくドライブ保存をオフにしました。必要に応じて再度オンにしてください');
       }
     }
     unawaited(_autoSharePlannerResults());
@@ -7972,7 +7960,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _driveDownloadsSuspended = true;
       _cancelDriveUploads();
       await _driveDownloadPreference.save(false, null);
-      if (mounted) _showSnackBar('Google アカウントが変わったため、Google ドライブへの保存を停止しました。もう一度オンにしてください');
+      if (mounted) _showSnackBar('アカウント変更でドライブ保存を停止しました。再度オンにしてください');
     }
     unawaited(_autoSharePlannerResults());
     if (mounted) setState(() {});
@@ -8035,7 +8023,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     try {
       final count = await GoogleDriveFileSaver.pendingCheckCount();
       if (count > 0 && mounted) {
-        _showSnackBar('Google ドライブで確認できていないファイルがあります（$count件）。Google ドライブの共有設定を確認してください');
+        _showSnackBar('Google ドライブで$count件が未確認です。共有設定を確認してください');
       }
     } on Object catch (error) {
       developer.log('Failed to read pending Drive checks: ${error.runtimeType}',
@@ -8093,7 +8081,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (_driveDownloadPreference.enabled &&
             _driveDownloadPreference.boundAccount != null &&
             _driveDownloadPreference.boundAccount != account) {
-          if (mounted) _showSnackBar('ログインIDが変わったため、Google ドライブへの保存を見送りました');
+          if (mounted) _showSnackBar('ログインIDが変わったため Google ドライブに保存しませんでした');
           return;
         }
         // A revoked token clears the auth state; a cached email must not skip sign-in.
@@ -8110,7 +8098,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _driveDownloadsSuspended = true;
           _cancelDriveUploads();
           await _driveDownloadPreference.save(false, null);
-          if (mounted) _showSnackBar('Google アカウントが変わったため、Google ドライブへの保存を停止しました。もう一度オンにしてください');
+          if (mounted) _showSnackBar('アカウント変更でドライブ保存を停止しました。再度オンにしてください');
           if (mounted) setState(() {});
           return;
         }
@@ -8433,7 +8421,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _scheduleAutoBackup();
       _showSnackBar('設定を読み込みました');
     } on BackupRollbackException {
-      _showSnackBar('設定の復元に失敗し、一部の変更を元に戻せませんでした。保存先を確認してください');
+      _showSnackBar('設定を一部復元できません。保存先を確認してください');
     } on Object {
       _showSnackBar('設定の読み込みに失敗しました');
     }
@@ -8810,7 +8798,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (_protectedSecretPromptGate.reportReadError()) {
       developer.log('Failed to read protected secrets', name: 'MoreBetterGakujo',
           error: error.runtimeType, stackTrace: stackTrace);
-      if (mounted) _showSnackBar('保存したログイン情報を読み出せません。設定の「ログイン」でもう一度保存してください');
+      if (mounted) _showSnackBar('ログイン情報を読み込めません。設定の「ログイン」で再保存してください');
     }
   }
 
@@ -9751,7 +9739,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             children: [
               Icon(LucideIcons.shieldAlert, size: 20),
               SizedBox(width: 12),
-              Flexible(child: Text('保存データにアクセスできません')),
+              Flexible(child: Text('保存データの復旧')),
             ],
           ),
           scrollable: true,
@@ -9830,10 +9818,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       context: context,
       builder: (context) {
         return GakujoAlertDialog(
-          title: const Text('保存データをリセットしますか'),
+          title: const Text('保存データのリセット'),
           content: const Text(
-            '安全な保存領域に保存したログイン情報、2FA秘密鍵、設定、履歴データを削除します。'
-            '削除後はログイン情報と2FA設定を入力し直してください。',
+            'ログイン情報・2FA秘密鍵・設定・履歴を削除します。'
+            'ログイン情報と2FA設定は再入力が必要です。',
           ),
           actions: [
             TextButton(
@@ -9968,7 +9956,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _setStatus('保存データをリセットしました');
       _showSnackBar(revocationUnconfirmed
           ? '保存データをリセットしました。$googleRevocationUnconfirmedMessage'
-          : '保存データをリセットしました。ログイン情報と2FA設定を入力し直してください');
+          : 'リセット完了。ログイン情報と2FA設定を再入力してください');
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to reset secure storage',

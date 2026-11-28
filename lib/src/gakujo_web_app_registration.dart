@@ -136,7 +136,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       final initial = await _inspectRegistration();
       if (!mounted || !stillOwned()) return;
       if (initial?.kind != 'grid') {
-        _showSnackBar('学務で「履修登録・登録状況照会」の時間割を表示してください。');
+        _showSnackBar('「履修登録・登録状況照会」の時間割を開いてください');
         return;
       }
       final plan = await showGakujoDialog<RegistrationHandoff>(
@@ -152,7 +152,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
         return;
       }
       if (grid.year != plan.year) {
-        _showSnackBar('引き継ぎの年度と学務の時間割の年度が一致しません。');
+        _showSnackBar('引き継ぎと学務の時間割で年度が異なります');
         return;
       }
       final groups = <RegistrationDisposition, List<RegistrationCourse>>{
@@ -455,7 +455,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
                 ) &&
                 _ownsRegistration(session)) {
               session.status =
-                  '${course.label} を確認し、学務の「選択」を押してください（優先度は変更していません）';
+                  '${course.label} を確認して「選択」（優先度は元のまま）';
             }
           }
           if (_ownsRegistration(session)) _redrawRegistration();
