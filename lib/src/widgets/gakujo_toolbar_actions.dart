@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_quick_jump_destination.dart';
@@ -59,7 +60,7 @@ class GakujoNavigationActions extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ToolbarButtonGroup(
       children: [
-        IconButton(
+        GakujoIconButton(
           tooltip: '前のページ',
           onPressed: canGoBack ? onBack : null,
           icon: const Icon(LucideIcons.arrowLeftDir),
@@ -70,7 +71,7 @@ class GakujoNavigationActions extends StatelessWidget {
             height: _toolbarButtonExtent,
           ),
         ),
-        IconButton(
+        GakujoIconButton(
           tooltip: '次のページ',
           onPressed: canGoForward ? onForward : null,
           icon: const Icon(LucideIcons.arrowRightDir),
@@ -98,7 +99,7 @@ class GakujoReloadAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return GakujoIconButton(
       tooltip: '再読み込み',
       onPressed: enabled ? onReload : null,
       icon: Icon(gakujoLayoutItemIcon('reload')),
@@ -139,7 +140,7 @@ class GakujoZoomActions extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return _ToolbarButtonGroup(
       children: [
-        IconButton(
+        GakujoIconButton(
           tooltip: '縮小',
           onPressed: canZoomOut ? onZoomOut : null,
           icon: const Icon(LucideIcons.minus),
@@ -150,7 +151,7 @@ class GakujoZoomActions extends StatelessWidget {
             height: _toolbarButtonExtent,
           ),
         ),
-        Tooltip(
+        GakujoTooltip(
           message: '100%に戻す',
           child: TextButton(
             onPressed: onReset,
@@ -171,7 +172,7 @@ class GakujoZoomActions extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
+        GakujoIconButton(
           tooltip: '拡大',
           onPressed: canZoomIn ? onZoomIn : null,
           icon: const Icon(LucideIcons.plus),

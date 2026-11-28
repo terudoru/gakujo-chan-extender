@@ -43,7 +43,7 @@ Future<SettingsAction?> chooseSettingsAction(
   final owner = ModalRoute.of(context);
   final choice = await showGakujoDialog<SettingsAction>(
     context: context,
-    builder: (context) => SimpleDialog(
+    builder: (context) => GakujoSimpleDialog(
       title: Text(title),
       children: [
         for (final action in actions)
@@ -134,7 +134,7 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('「$label」を完了できませんでした。もう一度お試しください')),
+          GakujoSnackBar(content: Text('「$label」を完了できませんでした。もう一度お試しください')),
         );
       }
     } finally {
@@ -150,7 +150,7 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
         ? () => unawaited(_choose(chooser.label, widget.actions))
         : null;
     if (widget.chooserIconOnly && chooser != null) {
-      return IconButton(
+      return GakujoIconButton(
         tooltip: chooser.label,
         iconSize: 20,
         onPressed: onChoose,

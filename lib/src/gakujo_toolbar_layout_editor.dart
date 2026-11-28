@@ -70,7 +70,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
       Row(
         children: [
           Expanded(child: Text(title)),
-          PopupMenuButton<String>(
+          GakujoPopupMenuButton<String>(
             enabled: !_saving,
             tooltip: '$titleに追加',
             onSelected: (id) => setState(() => items.add(id)),
@@ -113,7 +113,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 child: const Icon(LucideIcons.gripHorizontal, size: 18),
               ),
               title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: PopupMenuButton<String>(
+              trailing: GakujoPopupMenuButton<String>(
                 enabled: !_saving,
                 tooltip: '$title: $labelの操作',
                 icon: Icon(gakujoLayoutItemIcon('menu')),
@@ -156,7 +156,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
-    child: AlertDialog(
+    child: GakujoAlertDialog(
       title: const Text('ツールバーとメニューを編集'),
       content: SizedBox(
         width: 560,

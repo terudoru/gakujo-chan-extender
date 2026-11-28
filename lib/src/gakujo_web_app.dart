@@ -403,7 +403,7 @@ Future<bool?> showGakujoBackupRestoreConfirmation(BuildContext context) {
   return showGakujoDialog<bool>(
     context: context,
     builder: (context) {
-      return AlertDialog(
+      return GakujoAlertDialog(
         title: const Text('バックアップから復元しますか？'),
         content: const Text(
           '現在の設定、スター、通知済みの判定、ダウンロード履歴はバックアップの内容に置き換えられます。',
@@ -427,7 +427,7 @@ Future<bool?> showGakujoBackupRestoreConfirmation(BuildContext context) {
 Future<bool?> showPendingDriveCheckConfirmation(BuildContext context) =>
     showGakujoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         content: const Text('確認が終わっていないファイルがあります。先に確認しますか？'),
         actions: [
           TextButton(
@@ -1361,7 +1361,7 @@ SnackBar buildTransientGakujoSnackBar(
   String message, {
   SnackBarAction? action,
 }) {
-  return SnackBar(
+  return GakujoSnackBar(
     content: Text(message),
     action: action,
     // Leave time to reach the button; plain messages can go sooner.
@@ -2633,6 +2633,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   @override
   Widget build(BuildContext context) {
+    final windowBackdrop = GakujoSurfaceTheme.of(context).windowBackdrop;
     final compactPreviewForKeyboard = Platform.isAndroid &&
         _previewNavigationState == 'visible' &&
         MediaQuery.orientationOf(context) == Orientation.landscape &&
@@ -2646,7 +2647,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         unawaited(_handleSystemBack());
       },
       child: Scaffold(
+        backgroundColor: windowBackdrop ? Colors.transparent : null,
         appBar: compactPreviewForKeyboard ? null : _wrapToolbar(AppBar(
+          flexibleSpace: gakujoAppBarBackdrop,
           toolbarHeight: _compactToolbarHeight,
           automaticallyImplyLeading: false,
           titleSpacing: 0,
@@ -2808,7 +2811,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           );
         }
         if (id == 'menu') {
-          return PopupMenuButton<String>(
+          return GakujoPopupMenuButton<String>(
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 112, maxWidth: 336),
@@ -2876,7 +2879,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             ],
           );
         }
-        return IconButton(
+        return GakujoIconButton(
           tooltip: layout.label(id),
           iconSize: _toolbarIconSize,
           padding: EdgeInsets.zero,
@@ -2955,6 +2958,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         onError: (message) => _showSnackBar('ファイルを選べませんでした: $message'),
       ),
     );
+    if (GakujoSurfaceTheme.of(context).windowBackdrop) {
+      content = ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: content,
+      );
+    }
 
     if (defaultTargetPlatform == TargetPlatform.linux) {
       final controller = _controller;
@@ -4080,7 +4089,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   if (!dialogContext.mounted) return;
                                   final discard = await showGakujoDialog<bool>(
                                     context: dialogContext,
-                                    builder: (context) => AlertDialog(
+                                    builder: (context) => GakujoAlertDialog(
                                   content: const Text('保存済みの認証情報を読み出せません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
@@ -4887,10 +4896,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
               ];
 
+              final windowBackdrop = GakujoSurfaceTheme.of(context)
+                  .windowBackdrop;
               return Dialog.fullscreen(
+                backgroundColor: windowBackdrop ? Colors.transparent : null,
                 child: Scaffold(
                   appBar: AppBar(
-                    leading: IconButton(
+                    backgroundColor: windowBackdrop ? Colors.transparent : null,
+                    flexibleSpace: gakujoAppBarBackdrop,
+                    leading: GakujoIconButton(
                       icon: const Icon(LucideIcons.arrowLeftDir),
                       iconSize: _toolbarIconSize,
                       tooltip: '閉じる',
@@ -4906,7 +4920,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 _starSyncGoogleAuth.currentEmail != null) {
                               return const SizedBox.shrink();
                             }
-                            return IconButton(
+                            return GakujoIconButton(
                               tooltip: 'Google ログイン・連携',
                               onPressed: starSyncBusy || _driveSwitchSigningIn
                                   ? null
@@ -5167,7 +5181,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 }
               }
 
-              return AlertDialog(
+              return GakujoAlertDialog(
                 title: const Text('初回セットアップ'),
                 content: SingleChildScrollView(
                   child: Column(
@@ -5384,7 +5398,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (returned) _returnedDialogContext = dialogContext;
         return _historyDialogInput(
           returned: returned,
-          child: AlertDialog(
+          child: GakujoAlertDialog(
           title: _historyDialogTitle('保存済み課題一覧', returned),
           content: SizedBox(
             width: 620,
@@ -5542,7 +5556,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
+          builder: (context, setDialogState) => GakujoAlertDialog(
             title: const Text('データ管理'),
             content: SizedBox(
               width: 520,
@@ -5581,7 +5595,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         try {
                           final confirmed = await showGakujoDialog<bool>(
                             context: dialogContext,
-                            builder: (context) => AlertDialog(
+                            builder: (context) => GakujoAlertDialog(
                               title: const Text('この端末の保存データを削除しますか？'),
                               content: const Text(
                                 '履歴、お気に入り、スターなどを削除し、この端末の同期とGoogle ドライブへの保存を停止します。',
@@ -5816,7 +5830,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: Text(info.hasUpdate ? 'アップデートがあります' : '最新版です'),
           content: Text(
             '現在のバージョン: ${info.currentVersion}\n'
@@ -5843,7 +5857,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('アップデートを確認できませんでした'),
           content: SelectableText(
             gakujoUserFacingMessage(
@@ -6008,7 +6022,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             _refreshOpenFavorites = refreshFavorites;
             return _historyDialogInput(
               returned: returned,
-              child: AlertDialog(
+              child: GakujoAlertDialog(
               title: _historyDialogTitle('お気に入り', returned),
               content: SizedBox(
                 width: 520,
@@ -6028,7 +6042,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             leading: const Icon(LucideIcons.bookmark, size: 18),
                             title: Text(favorite.title),
                             subtitle: Text(favorite.url),
-                            trailing: IconButton(
+                            trailing: GakujoIconButton(
                               tooltip: '削除',
                               icon: const Icon(LucideIcons.trash2, size: 18),
                               onPressed: () async {
@@ -9748,7 +9762,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           platform: defaultTargetPlatform,
           linuxSecretService: linuxSecretService,
         );
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Row(
             children: [
               Icon(LucideIcons.shieldAlert, size: 20),
@@ -9831,7 +9845,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('保存データをリセットしますか'),
           content: const Text(
             '安全な保存領域に保存したログイン情報、2FA秘密鍵、設定、履歴データを削除します。'
@@ -10233,12 +10247,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (!returned) return Text(title);
     return Row(children: [
       Expanded(child: Text(title)),
-      IconButton(
+      GakujoIconButton(
         icon: const Icon(LucideIcons.arrowLeftDir, size: 20),
         tooltip: '前のページへ戻る',
         onPressed: () => unawaited(_closeReturnedDialog(back: true)),
       ),
-      IconButton(
+      GakujoIconButton(
         icon: const Icon(LucideIcons.arrowRightDir, size: 20),
         tooltip: 'ページに戻る',
         onPressed: () => unawaited(_closeReturnedDialog(back: false)),

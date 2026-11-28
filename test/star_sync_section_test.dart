@@ -443,7 +443,10 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     setup.complete(StarSyncDriveSetup.created);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.byWidgetPredicate((widget) => widget is AlertDialog),
+      findsNothing,
+    );
     expect(setups, 1);
     expect(busy, [true, false]);
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
@@ -465,7 +468,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(busy, [true, false]);
     expect(find.text('接続できませんでした'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byWidgetPredicate((widget) => widget is AlertDialog), findsNothing);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
   });
 

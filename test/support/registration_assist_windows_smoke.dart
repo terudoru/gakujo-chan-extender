@@ -403,7 +403,7 @@ Future<void> main() async {
     );
     Navigator.of(item).pop((item.widget as PopupMenuItem<Object>).value);
     final field = find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byWidgetPredicate((widget) => widget is AlertDialog),
       matching: find.byType(EditableText),
     );
     await _waitFor(

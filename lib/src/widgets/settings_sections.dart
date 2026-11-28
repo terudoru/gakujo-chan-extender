@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
@@ -68,7 +69,7 @@ class SettingsSubheading extends StatelessWidget {
             label: Text(label),
           ),
         if (help case final message?)
-          Tooltip(
+          GakujoTooltip(
             message: message,
             triggerMode: TooltipTriggerMode.tap,
             child: Icon(

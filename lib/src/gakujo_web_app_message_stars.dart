@@ -118,7 +118,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           _refreshOpenStarredMessages = refreshStarredMessages;
           final visible = queryStarredMessages(entries, query, sort);
           final size = MediaQuery.sizeOf(context);
-          return AlertDialog(
+          return GakujoAlertDialog(
             constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
             title: _historyDialogTitle('スター付き連絡通知', returned),
             content: SizedBox(
@@ -219,7 +219,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                   Navigator.of(dialogContext).pop();
                                   unawaited(_openStarredMessage(entry));
                                 },
-                                trailing: PopupMenuButton<String>(
+                                trailing: GakujoPopupMenuButton<String>(
                                   tooltip: '連絡通知の操作',
                                   icon: Icon(gakujoLayoutItemIcon('menu')),
                                   iconSize: 18,
@@ -292,7 +292,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (!mounted) return;
     await showGakujoDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => GakujoAlertDialog(
         title: const Text('保存した連絡通知'),
         content: SizedBox(
           width: 560,

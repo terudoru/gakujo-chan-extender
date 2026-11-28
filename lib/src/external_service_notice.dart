@@ -37,7 +37,7 @@ class _ExternalServiceNoticeDialogState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return GakujoAlertDialog(
       title: const Text('外部サービスを開きます'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

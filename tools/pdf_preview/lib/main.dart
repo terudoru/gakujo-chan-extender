@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:web/web.dart' as web;
 
 import 'package:flutter/services.dart';
@@ -32,7 +33,7 @@ void main(List<String> args) {
   PreviewClipboardBinding(
     writeText: writePreviewClipboard,
     onError: () => _clipboardMessenger.currentState?.showSnackBar(
-      const SnackBar(content: Text('テキストをコピーできませんでした。もう一度お試しください。')),
+      GakujoSnackBar(content: Text('テキストをコピーできませんでした。もう一度お試しください。')),
     ),
   );
   runApp(
@@ -89,7 +90,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     } catch (_) {
       if (mounted) {
         _clipboardMessenger.currentState?.showSnackBar(
-          const SnackBar(content: Text('リンクを外部ブラウザーで開けませんでした。')),
+          GakujoSnackBar(content: Text('リンクを外部ブラウザーで開けませんでした。')),
         );
       }
     }
@@ -115,7 +116,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       '*'.toJS,
     );
     try {
-      final password = await showDialog<String>(
+      final password = await showGakujoDialog<String>(
         context: context,
         barrierDismissible: false,
         builder: (_) => const _PasswordDialog(),
@@ -357,6 +358,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           appBar: compactSearch
               ? null
               : AppBar(
+                  flexibleSpace: gakujoAppBarBackdrop,
                   toolbarHeight: narrow ? 48 : null,
                   bottom: _textLimitReached
                       ? const PreferredSize(
@@ -367,7 +369,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           ),
                         )
                       : null,
-                  leading: IconButton(
+                  leading: GakujoIconButton(
                     tooltip: 'サイドパネル',
                     isSelected: showLeftPane.value,
                     icon: const Icon(LucideIcons.panelLeft, size: 20),
@@ -384,12 +386,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                   ),
                   actions: [
                     if (!narrow)
-                      IconButton(
+                      GakujoIconButton(
                         tooltip: 'ページの並びを変更',
                         onPressed: _changeLayoutType,
                         icon: const Icon(LucideIcons.columns2, size: 20),
                       ),
-                    IconButton(
+                    GakujoIconButton(
                       tooltip: '縮小',
                       onPressed: () {
                         if (controller.isReady)
@@ -397,7 +399,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       },
                       icon: const Icon(LucideIcons.zoomOut, size: 20),
                     ),
-                    IconButton(
+                    GakujoIconButton(
                       tooltip: '拡大',
                       onPressed: () {
                         if (controller.isReady) unawaited(controller.zoomUp());
@@ -405,7 +407,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       icon: const Icon(LucideIcons.zoomIn, size: 20),
                     ),
                     if (!narrow)
-                      IconButton(
+                      GakujoIconButton(
                         tooltip: '最初のページ',
                         onPressed: () {
                           if (controller.isReady) {
@@ -415,7 +417,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                         icon: const Icon(LucideIcons.skipBack, size: 20),
                       ),
                     if (!narrow)
-                      IconButton(
+                      GakujoIconButton(
                         tooltip: '最後のページ',
                         onPressed: () {
                           if (controller.isReady) {
@@ -429,7 +431,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                         icon: const Icon(LucideIcons.skipForward, size: 20),
                       ),
                     if (narrow)
-                      PopupMenuButton<String>(
+                      GakujoPopupMenuButton<String>(
                         icon: const Icon(
                           LucideIcons.ellipsisVertical,
                           size: 20,
@@ -472,7 +474,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           ),
                         ],
                       ),
-                    IconButton(
+                    GakujoIconButton(
                       tooltip: '閉じる',
                       onPressed: _closePreview,
                       icon: const Icon(LucideIcons.x, size: 20),
@@ -503,18 +505,21 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           ),
                           child: Material(
                             clipBehavior: Clip.hardEdge,
-                            color: colors.surfaceContainerLow,
+                            color: colors.surfaceContainerLow.withValues(
+                              alpha: .88,
+                            ),
                             child: DefaultTabController(
                               length: 3,
                               child: Column(
                                 children: [
                                   SizedBox(
                                     height: compactSearch ? 0 : null,
-                                    child: ClipRect(
+                                    child: GakujoFrostedSurface(
+                                      chrome: true,
                                       child: TabBar(
                                         dividerColor: colors.outlineVariant,
                                         tabs: [
-                                          const Tooltip(
+                                          const GakujoTooltip(
                                             message: '検索',
                                             child: Tab(
                                               icon: Icon(
@@ -523,7 +528,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                               ),
                                             ),
                                           ),
-                                          const Tooltip(
+                                          const GakujoTooltip(
                                             message: '目次',
                                             child: Tab(
                                               icon: Icon(
@@ -532,7 +537,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                               ),
                                             ),
                                           ),
-                                          const Tooltip(
+                                          const GakujoTooltip(
                                             message: 'ページ一覧',
                                             child: Tab(
                                               icon: Icon(
@@ -936,7 +941,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => GakujoAlertDialog(
     title: const Text('PDFのパスワード'),
     content: TextField(
       controller: _password,

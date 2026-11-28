@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'src/app_licenses.dart';
 import 'src/debug_launch_config.dart';
+import 'src/desktop_window_material.dart';
 import 'src/gakujo_web_app.dart';
 import 'src/linux_overlay_guard.dart';
 import 'src/web_view_service.dart';
@@ -16,13 +17,23 @@ Future<void> main() async {
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
     await configureWindowsWebViewEnvironment();
   }
+  final hasWindowMaterial = await initializeDesktopWindowMaterial();
   final debugLaunchConfig = await DebugLaunchConfig.load();
-  runApp(MoreBetterGakujoApp(debugLaunchConfig: debugLaunchConfig));
+  runApp(
+    MoreBetterGakujoApp(
+      debugLaunchConfig: debugLaunchConfig,
+      hasWindowMaterial: hasWindowMaterial,
+    ),
+  );
 }
 
 @visibleForTesting
-ThemeData buildGakujoTheme(TargetPlatform platform) => gakujoTheme(
+ThemeData buildGakujoTheme(
+  TargetPlatform platform, {
+  bool hasWindowMaterial = false,
+}) => gakujoTheme(
   platform: platform,
+  windowBackdrop: hasWindowMaterial,
   fontFamily: platform == TargetPlatform.linux ? 'Noto Sans CJK JP' : null,
   fontFamilyFallback: switch (platform) {
     TargetPlatform.linux => const [
@@ -40,10 +51,12 @@ ThemeData buildGakujoTheme(TargetPlatform platform) => gakujoTheme(
 class MoreBetterGakujoApp extends StatefulWidget {
   const MoreBetterGakujoApp({
     required this.debugLaunchConfig,
+    this.hasWindowMaterial = false,
     super.key,
   });
 
   final DebugLaunchConfig debugLaunchConfig;
+  final bool hasWindowMaterial;
 
   @override
   State<MoreBetterGakujoApp> createState() => _MoreBetterGakujoAppState();
@@ -64,7 +77,10 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
       builder: gakujoMotionBuilder,
       navigatorObservers: [_linuxOverlayObserver],
       title: 'More Better Gakujo',
-      theme: buildGakujoTheme(defaultTargetPlatform),
+      theme: buildGakujoTheme(
+        defaultTargetPlatform,
+        hasWindowMaterial: widget.hasWindowMaterial,
+      ),
       home: GakujoWebApp(
         startUrl: widget.debugLaunchConfig.startUrl,
         initialTwoFactorSecret: widget.debugLaunchConfig.twoFactorSecret,

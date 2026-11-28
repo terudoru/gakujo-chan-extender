@@ -4,6 +4,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
 void main() {
+  test('translucent surfaces meet AA over light and dark backdrops', () {
+    final theme = gakujoTheme(
+      platform: TargetPlatform.windows,
+      windowBackdrop: true,
+    );
+    final colors = theme.colorScheme;
+    final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
+
+    for (final background in [
+      theme.scaffoldBackgroundColor,
+      theme.appBarTheme.backgroundColor!,
+      theme.dialogTheme.backgroundColor!,
+      theme.popupMenuTheme.color!,
+      tooltip.color!,
+    ]) {
+      expect(background.a, lessThan(1));
+      _expectAA(colors.onSurface, background);
+      _expectAA(colors.primary, background);
+    }
+    _expectAA(colors.onInverseSurface, theme.snackBarTheme.backgroundColor!);
+    _expectAA(colors.inversePrimary, theme.snackBarTheme.backgroundColor!);
+
+    final linux = gakujoTheme(
+      platform: TargetPlatform.linux,
+      windowBackdrop: true,
+    );
+    expect(linux.extension<GakujoSurfaceTheme>()!.windowBackdrop, isFalse);
+    expect(linux.extension<GakujoSurfaceTheme>()!.frostedOverlays, isFalse);
+    expect(linux.scaffoldBackgroundColor.a, 1);
+    final plain = gakujoTheme(platform: TargetPlatform.windows);
+    expect(plain.scaffoldBackgroundColor.a, 1);
+  });
+
   test('shares the neutral scheme, toolbar border and caller typography', () {
     final theme = gakujoTheme(
       platform: TargetPlatform.windows,
@@ -128,5 +161,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, 'saved');
     });
+  }
+}
+
+void _expectAA(Color foreground, Color surface) {
+  for (final backdrop in [Colors.black, Colors.white]) {
+    final background = Color.alphaBlend(surface, backdrop);
+    final light = [foreground.computeLuminance(), background.computeLuminance()]
+      ..sort();
+    expect(
+      (light.last + .05) / (light.first + .05),
+      greaterThanOrEqualTo(4.5),
+      reason:
+          'Text ${foreground.toARGB32().toRadixString(16)} on ${background.toARGB32().toRadixString(16)}',
+    );
   }
 }

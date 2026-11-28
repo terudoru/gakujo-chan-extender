@@ -352,7 +352,7 @@ class _GakujoCalendarTermRangeDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GakujoAlertDialog(
       title: Text(widget.title),
       scrollable: true,
       content: Column(
@@ -872,7 +872,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
+            return GakujoAlertDialog(
               title: const Text('期間不明の授業を確認'),
               content: SizedBox(
                 width: 560,
@@ -978,7 +978,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                 if (calendarTitleController.text.trim() ==
                     GakujoCalendarImportSettings.validationCalendarTitle) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
+                    GakujoSnackBar(
                       content: Text('「More Better Gakujo 検証」は検証用の名前のため、カレンダー名に使えません'),
                     ),
                   );
@@ -992,7 +992,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                 );
               }
 
-              return AlertDialog(
+              return GakujoAlertDialog(
                 title: const Text('Googleスケジュール連携'),
                 content: SingleChildScrollView(
                   child: Column(
@@ -1445,7 +1445,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     return showGakujoDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('カレンダー追加を取り消し'),
           content: Text(
             'More Better Gakujo が追加した授業予定だけを削除します。\n'
@@ -1486,7 +1486,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     final action = await showGakujoDialog<_CalendarValidationAction>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('カレンダー連携を検証'),
           content: Text(
             '専用カレンダー「$_calendarValidationTitle」に検証用予定${events.length}件を追加します。\n'

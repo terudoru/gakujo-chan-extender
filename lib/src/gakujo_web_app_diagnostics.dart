@@ -110,7 +110,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
     return showGakujoDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('エラー報告パッケージ'),
           content: Text(
             '軽量版は件数と設定状態だけを含みます。詳細版は履歴、URL、失敗したダウンロード、保存済み課題一覧も含みます。'

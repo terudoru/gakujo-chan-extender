@@ -527,7 +527,7 @@ class _AndroidUploadHostState extends State<_AndroidUploadHost> {
     }
     _recoveredPhotoPath = path;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
+      GakujoSnackBar(
         content: Text(
           'カメラの使用中にアプリが再起動しました。'
           '撮影した写真は、次にファイルを選ぶときに使えます。',
@@ -1185,7 +1185,7 @@ class _JavaScriptDialogHostState extends State<_JavaScriptDialogHost> {
     return showGakujoDialog<T>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => GakujoAlertDialog(
         content: SingleChildScrollView(child: Text(message)),
         actions: [
           if (cancellable)
@@ -1253,7 +1253,7 @@ class _JavaScriptTextInputDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GakujoAlertDialog(
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

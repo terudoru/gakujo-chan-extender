@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../report_form.dart';
@@ -331,7 +332,7 @@ class _ReportDialogState extends State<ReportDialog> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_sending,
-    child: AlertDialog(
+    child: GakujoAlertDialog(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
       title: Text(_receipt == null ? 'アプリから報告する' : '報告を受け付けました'),
       content: SizedBox(

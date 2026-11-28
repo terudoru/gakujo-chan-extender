@@ -240,7 +240,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       } else {
         choice = await showGakujoDialog<CoursePlannerImportKind>(
           context: context,
-          builder: (dialog) => SimpleDialog(
+          builder: (dialog) => GakujoSimpleDialog(
             title: const Text('履修手帖に渡す内容'),
             children: [
               Padding(
@@ -281,7 +281,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
   ) async {
     final approved = await showGakujoDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => GakujoAlertDialog(
         title: Text('${kind.label}を履修手帖用にコピー'),
         content: const Text('成績などの個人情報を含みます。履修手帖に貼り付けたら、ほかの場所には貼らないでください。'),
         actions: [
@@ -323,7 +323,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     final labels = handoffs.map((handoff) => handoff.$1.label).join('、');
     final approved = await showGakujoDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => GakujoAlertDialog(
         title: Text('$labelsを履修手帖用にコピー'),
         content: const Text('成績などの個人情報を含みます。履修手帖に貼り付けたら、ほかの場所には貼らないでください。'),
         actions: [

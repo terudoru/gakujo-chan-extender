@@ -2,10 +2,16 @@ import 'package:animations/animations.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 
+import 'gakujo_surfaces.dart';
+
+export 'gakujo_surfaces.dart';
+
 ThemeData gakujoTheme({
   required TargetPlatform platform,
   String? fontFamily,
   List<String>? fontFamilyFallback,
+  bool windowBackdrop = false,
+  bool previewChrome = false,
 }) {
   final isDesktop = switch (platform) {
     TargetPlatform.linux ||
@@ -40,10 +46,49 @@ ThemeData gakujoTheme({
     fontFamily: fontFamily,
     fontFamilyFallback: fontFamilyFallback,
   );
+  final desktopMaterial =
+      platform == TargetPlatform.windows || platform == TargetPlatform.macOS;
+  final surfaces = GakujoSurfaceTheme(
+    windowBackdrop: desktopMaterial && windowBackdrop,
+    frostedChrome: (desktopMaterial && windowBackdrop) || previewChrome,
+    frostedOverlays: desktopMaterial || previewChrome,
+  );
+  final colors = theme.colorScheme;
+  final outline = BorderSide(color: colors.outlineVariant);
+  RoundedRectangleBorder surfaceShape(double radius) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: outline,
+  );
+  final overlayColor = colors.surfaceContainerLow.withValues(alpha: .88);
   return theme.copyWith(
+    extensions: [...theme.extensions.values, surfaces],
     pageTransitionsTheme: _gakujoPageTransitions,
+    scaffoldBackgroundColor: surfaces.windowBackdrop
+        ? colors.surface.withValues(alpha: .85)
+        : null,
+    popupMenuTheme: surfaces.frostedOverlays
+        ? theme.popupMenuTheme.copyWith(
+            color: overlayColor,
+            shape: surfaceShape(10),
+          )
+        : null,
+    tooltipTheme: surfaces.frostedOverlays
+        ? theme.tooltipTheme.copyWith(
+            decoration: BoxDecoration(
+              color: overlayColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.fromBorderSide(outline),
+            ),
+            textStyle: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurface,
+            ),
+          )
+        : null,
     snackBarTheme: theme.snackBarTheme.copyWith(
-      backgroundColor: theme.colorScheme.inverseSurface,
+      backgroundColor: surfaces.frostedOverlays
+          ? colors.inverseSurface.withValues(alpha: .88)
+          : colors.inverseSurface,
+      shape: surfaces.frostedOverlays ? surfaceShape(8) : null,
       contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onInverseSurface,
       ),
@@ -51,8 +96,17 @@ ThemeData gakujoTheme({
     ),
     dialogTheme: theme.dialogTheme.copyWith(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
+      backgroundColor: surfaces.frostedOverlays ? overlayColor : null,
+      barrierColor: surfaces.frostedOverlays
+          ? colors.scrim.withValues(alpha: .22)
+          : null,
+      shape: surfaces.frostedOverlays ? surfaceShape(16) : null,
+      clipBehavior: surfaces.frostedOverlays ? Clip.antiAlias : null,
     ),
     appBarTheme: theme.appBarTheme.copyWith(
+      backgroundColor: surfaces.frostedChrome
+          ? colors.surface.withValues(alpha: .85)
+          : null,
       shape: Border(
         bottom: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
@@ -105,7 +159,9 @@ class _GakujoPageTransitionsBuilder extends PageTransitionsBuilder {
       animation: animation,
       secondaryAnimation: secondaryAnimation,
       transitionType: SharedAxisTransitionType.horizontal,
-      fillColor: Theme.of(context).colorScheme.surface,
+      fillColor: GakujoSurfaceTheme.of(context).windowBackdrop
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.surface,
       child: child,
     );
   }

@@ -370,7 +370,10 @@ class _Page {
     final read = storage.hold(kind);
     await tap(_back);
     await waitFor('queued $kind read', () => read.started.isCompleted);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.byWidgetPredicate((widget) => widget is AlertDialog),
+      findsNothing,
+    );
     return read;
   }
 
@@ -595,7 +598,10 @@ void main() {
         expect(_return.hitTestable(), findsOneWidget);
         expect(find.text('Fixture timetable'), findsOneWidget);
         await app.tap(_return);
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          find.byWidgetPredicate((widget) => widget is AlertDialog),
+          findsNothing,
+        );
       });
 
       // The current page coalesces Back and Forward until the route opens.
@@ -612,10 +618,17 @@ void main() {
           kind: PointerDeviceKind.mouse,
           buttons: kForwardMouseButton,
         );
-        await mouse.down(app.tester.getCenter(find.byType(AlertDialog)));
+        await mouse.down(
+          app.tester.getCenter(
+            find.byWidgetPredicate((widget) => widget is AlertDialog),
+          ),
+        );
         await mouse.up();
         await app.tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          find.byWidgetPredicate((widget) => widget is AlertDialog),
+          findsNothing,
+        );
         expect(app.history, isEmpty);
       });
 
@@ -627,7 +640,10 @@ void main() {
         await app.waitFor('WebView disposal', () => app.disposed);
         read.released.complete();
         await app.tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          find.byWidgetPredicate((widget) => widget is AlertDialog),
+          findsNothing,
+        );
         expect(app.history, isEmpty);
       });
 
@@ -658,7 +674,10 @@ void main() {
           expect(app.history, [direction]);
           read.released.complete();
           await app.tester.pumpAndSettle();
-          expect(find.byType(AlertDialog), findsNothing);
+          expect(
+            find.byWidgetPredicate((widget) => widget is AlertDialog),
+            findsNothing,
+          );
         });
       }
 

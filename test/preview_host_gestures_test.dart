@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Texture), findsOneWidget,
       reason:'WebView must initialize before testing gestures; calls: ${calls.map((call) => call.method).toList()}');
-    expect(find.byType(AlertDialog), findsNothing,
+    expect(find.byWidgetPredicate((widget) => widget is AlertDialog), findsNothing,
       reason:'The preview must not be obscured by a startup dialog: ${tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).toList()}');
     expect(tester.getSize(find.byType(Texture)).height, greaterThan(100));
     expect(find.byType(Texture).hitTestable(), findsOneWidget,

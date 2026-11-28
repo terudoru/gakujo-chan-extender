@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
@@ -272,9 +273,13 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: GakujoSurfaceTheme.of(context).windowBackdrop
+        ? Colors.transparent
+        : null,
     appBar: AppBar(
+      flexibleSpace: gakujoAppBarBackdrop,
       leading: ModalRoute.of(context)?.impliesAppBarDismissal == true
-          ? IconButton(
+          ? GakujoIconButton(
               icon: const Icon(LucideIcons.arrowLeftDir, size: 20),
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: () => Navigator.maybePop(context),
@@ -286,6 +291,9 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
         ? Center(child: Text(_error!))
         : _controller == null
         ? const Center(child: CircularProgressIndicator())
-        : widget.service.buildWidget(_controller!),
+        : ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: widget.service.buildWidget(_controller!),
+          ),
   );
 }

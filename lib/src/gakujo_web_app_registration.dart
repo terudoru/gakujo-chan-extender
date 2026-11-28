@@ -177,7 +177,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       if (!mounted) return;
       final accepted = await showGakujoDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => GakujoAlertDialog(
           title: Text('${plan.year}年度の履修登録'),
           scrollable: true,
           content: Column(
@@ -652,7 +652,7 @@ class _RegistrationPasteDialogState extends State<_RegistrationPasteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => GakujoAlertDialog(
     title: const Text('履修手帖の時間割を履修登録に入力'),
     scrollable: true,
     content: Column(

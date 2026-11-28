@@ -15,6 +15,7 @@ dependencies:
   async: ^2.13.1
   base32: 2.2.0
   collection: ^1.19.1
+  flutter_acrylic: ^1.1.4
   flutter_secure_storage: ^11.2.0
   gakujo_theme:
     path: packages/gakujo_theme

@@ -544,7 +544,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               '$errorMessage',
             ),
             isThreeLine: true,
-            trailing: IconButton(
+            trailing: GakujoIconButton(
               tooltip: entry.canRetry ? '再試行' : '元のページから再度ダウンロードしてください',
               icon: const Icon(LucideIcons.refreshCw, size: 18),
               onPressed: !entry.canRetry ? null : () async {
@@ -583,7 +583,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
+            return GakujoAlertDialog(
               title: Text(title),
               content: SizedBox(
                 width: width,
@@ -652,7 +652,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return GakujoAlertDialog(
           title: const Text('授業ごとの資料'),
           content: SizedBox(
             width: 560,
@@ -1365,7 +1365,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
+        GakujoIconButton(
           tooltip: '保存場所をコピー',
           icon: const Icon(LucideIcons.copy, size: 18),
           onPressed: () async {
@@ -1382,7 +1382,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             _showSnackBar('保存場所をコピーしました');
           },
         ),
-        IconButton(
+        GakujoIconButton(
           tooltip: '開く',
           icon: const Icon(LucideIcons.externalLink, size: 18),
           onPressed: () {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../google_drive_file_saver.dart';
@@ -190,7 +191,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     final selected = _folders.where((f) => f.id == _selectedId).firstOrNull;
     final knownSelection = _selectedId == null || selected != null;
     final theme = Theme.of(context);
-    return AlertDialog(
+    return GakujoAlertDialog(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

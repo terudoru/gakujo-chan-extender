@@ -59,18 +59,26 @@ void main() {
     Widget previewApp({GakujoAppSettingsStore? settingsStore}) =>
         RepaintBoundary(
           key: frame,
-          child: MaterialApp(
-            builder: gakujoMotionBuilder,
-            debugShowCheckedModeBanner: false,
-            navigatorKey: navigator,
-            theme: buildGakujoTheme(TargetPlatform.windows),
-            themeMode: ThemeMode.light,
-            home: GakujoWebApp(
-              appSettingsStore: settingsStore,
-              localPrefsStore: _PreviewPrefs(),
-              updateService: _PreviewUpdates(available: settingsStore == null),
-              googleAuth: _SignedOutGoogle(),
-              gakujoReachable: () async => true,
+          child: ColoredBox(
+            color: const Color(0xffd8dadb),
+            child: MaterialApp(
+              builder: gakujoMotionBuilder,
+              debugShowCheckedModeBanner: false,
+              navigatorKey: navigator,
+              theme: buildGakujoTheme(
+                TargetPlatform.windows,
+                hasWindowMaterial: true,
+              ),
+              themeMode: ThemeMode.light,
+              home: GakujoWebApp(
+                appSettingsStore: settingsStore,
+                localPrefsStore: _PreviewPrefs(),
+                updateService: _PreviewUpdates(
+                  available: settingsStore == null,
+                ),
+                googleAuth: _SignedOutGoogle(),
+                gakujoReachable: () async => true,
+              ),
             ),
           ),
         );
@@ -128,6 +136,13 @@ void main() {
     await capture('23-update-banner');
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byTooltip('設定')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await capture('30-toolbar-tooltip');
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
     await tap(menu);
     expect(find.text('通知履歴'), findsOneWidget);
     await capture('02-toolbar-menu');

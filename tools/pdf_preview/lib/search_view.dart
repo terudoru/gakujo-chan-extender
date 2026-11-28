@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -107,7 +108,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                 ),
               ),
               const SizedBox(width: 4),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '次の検索結果',
                 onPressed:
                     (widget.textSearcher.currentIndex ?? 0) <
@@ -119,7 +120,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                     : null,
                 icon: const Icon(LucideIcons.chevronDown, size: 20),
               ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '前の検索結果',
                 onPressed: (widget.textSearcher.currentIndex ?? 0) > 0
                     ? () async {
@@ -129,7 +130,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                     : null,
                 icon: const Icon(LucideIcons.chevronUp, size: 20),
               ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '検索語を消去',
                 onPressed: searchTextController.text.isNotEmpty
                     ? () {

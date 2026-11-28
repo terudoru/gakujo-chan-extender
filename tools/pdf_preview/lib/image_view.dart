@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
@@ -116,6 +117,7 @@ class _ImagePreviewState extends State<ImagePreview> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
+            flexibleSpace: gakujoAppBarBackdrop,
             toolbarHeight: narrow ? 48 : null,
             title: Text(
               widget.title,
@@ -124,30 +126,30 @@ class _ImagePreviewState extends State<ImagePreview> {
               style: previewTitleStyle,
             ),
             actions: [
-              IconButton(
+              GakujoIconButton(
                 tooltip: '縮小',
                 onPressed: () => _zoom(1 / 1.2),
                 icon: const Icon(LucideIcons.zoomOut, size: 20),
               ),
               Text('${(_scale * 100).round()}%'),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '拡大',
                 onPressed: () => _zoom(1.2),
                 icon: const Icon(LucideIcons.zoomIn, size: 20),
               ),
               if (!narrow) ...[
-                IconButton(
+                GakujoIconButton(
                   tooltip: '全体を表示',
                   onPressed: () => action('fit'),
                   icon: const Icon(LucideIcons.scan, size: 20),
                 ),
-                IconButton(
+                GakujoIconButton(
                   tooltip: '右に回転',
                   onPressed: () => action('rotate'),
                   icon: const Icon(LucideIcons.rotateCw, size: 20),
                 ),
               ] else
-                PopupMenuButton<String>(
+                GakujoPopupMenuButton<String>(
                   icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                   tooltip: 'その他',
                   onSelected: action,
@@ -162,7 +164,7 @@ class _ImagePreviewState extends State<ImagePreview> {
                     ),
                   ],
                 ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '閉じる',
                 onPressed: () => widget.onMessage('mbg-preview-close'),
                 icon: const Icon(LucideIcons.x, size: 20),

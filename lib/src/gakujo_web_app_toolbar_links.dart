@@ -169,7 +169,7 @@ class _ToolbarLinkFieldsState extends State<_ToolbarLinkFields> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GakujoAlertDialog(
       title: Text(widget.original == null ? 'リンクを追加' : 'リンクを編集'),
       scrollable: true,
       content: SizedBox(

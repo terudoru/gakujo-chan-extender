@@ -228,7 +228,10 @@ class _Journey {
     } else {
       await tap(row);
     }
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.byWidgetPredicate((widget) => widget is AlertDialog),
+      findsNothing,
+    );
   }
 
   Future<void> completeWithDetail(

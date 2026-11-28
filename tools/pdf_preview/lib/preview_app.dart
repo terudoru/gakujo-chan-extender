@@ -49,6 +49,7 @@ class PreviewApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = gakujoTheme(
       platform: defaultTargetPlatform,
+      previewChrome: true,
       fontFamily: 'MBGPreviewUI',
       fontFamilyFallback: const ['Unifont'],
     );

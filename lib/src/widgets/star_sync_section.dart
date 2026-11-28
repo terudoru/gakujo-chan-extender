@@ -227,7 +227,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     final clear = await showGakujoDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         title: Text('この端末のスター（$count件）'),
         content: Text(
           'この端末に残っているお気に入り（${collectionCount('favorites')}件）、'
@@ -293,7 +293,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         final confirmed = await showGakujoDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (context) => AlertDialog(
+          builder: (context) => GakujoAlertDialog(
             title: const Text('以前の同期データが見つかりました'),
             content: const Text('古い方式で保存されているか壊れているため、この端末からは読み込めません。同期データを作り直すと、古い同期データは消えます。この端末のスターは残ります。'),
             actions: [
@@ -312,7 +312,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       needsCleanup = false;
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('同期を開始しました')));
+            .showSnackBar(GakujoSnackBar(content: Text('同期を開始しました')));
       }
     } on StarSyncGoogleAuthException catch (error) {
       if (error.kind != StarSyncGoogleAuthErrorKind.cancelled && mounted) {
@@ -341,7 +341,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _resetDrive() async {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         title: const Text('同期データをリセット'),
         content: const Text(
           '同期先のデータを削除して作り直します。他の端末は自動的に追従します。端末内のスターは残ります。',
@@ -364,7 +364,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       if (mounted) {
         setState(() => _backups = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('他の端末も自動的に新しい同期データに追従します')));
+          GakujoSnackBar(content: Text('他の端末も自動的に新しい同期データに追従します')),
+        );
       }
     });
   }
@@ -372,7 +373,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _restoreBackup(StarSyncBackupInfo backup) async {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         title: const Text('バックアップから復元しますか？'),
         content: const Text('バックアップの内容で上書き・追加します。バックアップ後に他の端末で追加したものは残ります。'),
         actions: [
@@ -425,7 +426,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _resumeDiscardingChanges() async {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         content: const Text('この端末で、その間に付け外ししたスターは元に戻ります。'),
         actions: [
           TextButton(
@@ -753,7 +754,7 @@ class _DisableDialogState extends State<_DisableDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => GakujoAlertDialog(
     title: const Text('同期を無効にする'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -820,7 +821,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
   Future<void> _delete(StarSyncDeviceInfo device) async {
     final confirmed = await showGakujoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GakujoAlertDialog(
         title: const Text('端末の同期ファイルを削除'),
         content: Text('${device.deviceId} の同期ファイルを削除しますか？'),
         actions: [
@@ -854,7 +855,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => GakujoAlertDialog(
     title: const Text('端末の一覧'),
     content: SizedBox(
       width: 480,
@@ -883,7 +884,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
                 ),
                 trailing: device.isThisDevice
                     ? null
-                    : IconButton(
+                    : GakujoIconButton(
                         tooltip: '削除',
                         onPressed: _busy ? null : () => _delete(device),
                         icon: const Icon(LucideIcons.trash2, size: 18),

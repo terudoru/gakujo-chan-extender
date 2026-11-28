@@ -429,14 +429,15 @@ void main() {
           );
           await tester.pumpAndSettle();
           recordUi('initial pumpAndSettle completed');
+          final recovery = find.ancestor(
+            of: find.text('保存データにアクセスできません'),
+            matching: find.byWidgetPredicate((widget) => widget is AlertDialog),
+          );
           if (Platform.isMacOS) {
             // macOS starts from the local mirror without touching Keychain.
             expect(settingsReads, 0, reason: diagnostics());
             expect(find.text('初回セットアップ'), findsNothing);
-            expect(
-              find.widgetWithText(AlertDialog, '保存データにアクセスできません'),
-              findsNothing,
-            );
+            expect(recovery, findsNothing);
             // Only macOS needs a login page to begin the secure-settings read.
             const url =
                 'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do';
@@ -457,7 +458,6 @@ void main() {
           }
           expect(settingsReads, greaterThan(0), reason: diagnostics());
           final initialReads = settingsReads;
-          final recovery = find.widgetWithText(AlertDialog, '保存データにアクセスできません');
           expect(recovery, findsOneWidget, reason: diagnostics());
           expect(find.text('初回セットアップ'), findsNothing);
           final route = ModalRoute.of(tester.element(recovery))!;

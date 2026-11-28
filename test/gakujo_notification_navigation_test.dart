@@ -147,7 +147,7 @@ void main() {
   Future<void> closeCalendar(WidgetTester tester) async {
     final dialog = find.ancestor(
       of: find.text('Googleスケジュール連携'),
-      matching: find.byType(AlertDialog),
+      matching: find.byWidgetPredicate((widget) => widget is AlertDialog),
     );
     await tester.tap(find.descendant(of: dialog, matching: find.text('閉じる')));
     await tester.pumpAndSettle();

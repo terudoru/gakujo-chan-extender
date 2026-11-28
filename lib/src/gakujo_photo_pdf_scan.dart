@@ -288,7 +288,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
       child: Dialog.fullscreen(
         child: Scaffold(
           appBar: AppBar(
-            leading: IconButton(
+            leading: GakujoIconButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
               tooltip: 'キャンセル',
               iconSize: 20,
@@ -382,7 +382,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          GakujoIconButton(
             tooltip: '${index + 1}ページを右に回転',
             onPressed: _busy
                 ? null
@@ -394,7 +394,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
                   }),
             icon: const Icon(LucideIcons.rotateCw),
           ),
-          IconButton(
+          GakujoIconButton(
             tooltip: '${index + 1}ページを削除',
             onPressed: _busy ? null : () => _removePhoto(index),
             icon: const Icon(LucideIcons.trash2),

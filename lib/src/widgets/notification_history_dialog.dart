@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
@@ -21,7 +22,7 @@ class NotificationHistoryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GakujoAlertDialog(
       title: const Text('通知履歴'),
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
       content: ValueListenableBuilder(

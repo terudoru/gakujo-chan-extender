@@ -1080,7 +1080,7 @@ void main() {
       expect(restored, isFalse);
       await tester.tap(find.text(confirm ? '復元する' : 'キャンセル'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byWidgetPredicate((widget) => widget is AlertDialog), findsNothing);
       expect(restored, confirm);
     }
   });

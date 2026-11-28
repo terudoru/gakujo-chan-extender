@@ -78,7 +78,7 @@ void main() {
           await tester.tap(find.text(school.path));
       }
       await tester.pumpAndSettle();
-      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      final dialog = tester.widget<AlertDialog>(find.byWidgetPredicate((widget) => widget is AlertDialog));
       expect(find.descendant(of: find.byWidget(dialog.title!),
         matching: find.byType(Text)), findsNWidgets(2));
       expect(find.text('一覧を再読み込み'), findsNothing);
@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1つ上のフォルダを選ぶ'), findsNothing);
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, imported.id);
-    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    final dialog = tester.widget<AlertDialog>(find.byWidgetPredicate((widget) => widget is AlertDialog));
     expect(find.descendant(of: find.byWidget(dialog.title!),
       matching: find.byType(Text)), findsNWidgets(2));
   });

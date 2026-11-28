@@ -34,7 +34,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
       await showGakujoDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) => AlertDialog(
+          builder: (dialogContext, setDialogState) => GakujoAlertDialog(
             title: const Text('下書き'),
             content: SizedBox(
               width: 620,
@@ -99,7 +99,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                             await showGakujoDialog<bool>(
                                           context: dialogContext,
                                           builder: (confirmContext) =>
-                                              AlertDialog(
+                                              GakujoAlertDialog(
                                             title: const Text('下書きを削除しますか？'),
                                             // Old drafts share a generic page
                                             // title, so show which one this is.

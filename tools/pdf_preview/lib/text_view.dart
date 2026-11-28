@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 
@@ -184,6 +185,7 @@ class _TextPreviewState extends State<TextPreview> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
+            flexibleSpace: gakujoAppBarBackdrop,
             toolbarHeight: narrow ? 48 : null,
             title: Text(
               widget.title,
@@ -192,23 +194,23 @@ class _TextPreviewState extends State<TextPreview> {
               style: previewTitleStyle,
             ),
             actions: [
-              IconButton(
+              GakujoIconButton(
                 tooltip: '検索',
                 isSelected: _searchOpen,
                 onPressed: () => setState(() => _searchOpen = !_searchOpen),
                 icon: const Icon(LucideIcons.search, size: 20),
               ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '縮小',
                 onPressed: () => resize(-2),
                 icon: const Icon(LucideIcons.minus, size: 20),
               ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '拡大',
                 onPressed: () => resize(2),
                 icon: const Icon(LucideIcons.plus, size: 20),
               ),
-              PopupMenuButton<String>(
+              GakujoPopupMenuButton<String>(
                 icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                 tooltip: 'その他',
                 onSelected: option,
@@ -231,7 +233,7 @@ class _TextPreviewState extends State<TextPreview> {
                   ),
                 ],
               ),
-              IconButton(
+              GakujoIconButton(
                 tooltip: '閉じる',
                 onPressed: () => widget.onMessage('mbg-preview-close'),
                 icon: const Icon(LucideIcons.x, size: 20),
@@ -261,12 +263,12 @@ class _TextPreviewState extends State<TextPreview> {
                           Text(
                             '${_matches.isEmpty ? 0 : _current + 1} / ${_matches.length}${_limited ? '+' : ''}',
                           ),
-                          IconButton(
+                          GakujoIconButton(
                             tooltip: '前の検索結果',
                             onPressed: () => _move(-1),
                             icon: const Icon(LucideIcons.chevronUp, size: 20),
                           ),
-                          IconButton(
+                          GakujoIconButton(
                             tooltip: '次の検索結果',
                             onPressed: () => _move(1),
                             icon: const Icon(LucideIcons.chevronDown, size: 20),
