@@ -109,10 +109,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('新しいバージョン v2.0.0 があります（現在 1.0.0）'), findsOneWidget);
-    expect(find.text('リリースページを開く'), findsOneWidget);
+    expect(find.text('アップデート v2.0.0（現在 1.0.0）'), findsOneWidget);
+    expect(find.text('更新内容を見る'), findsOneWidget);
     expect(find.text('閉じる'), findsOneWidget);
-    await tester.tap(find.text('リリースページを開く'));
+    await tester.tap(find.text('更新内容を見る'));
     await tester.tap(find.text('閉じる'));
     expect(opened, isTrue);
     expect(dismissed, isTrue);
@@ -209,7 +209,7 @@ void main() {
       await prefs.settle(tester);
     }
 
-    Finder banner(String tag) => find.text('新しいバージョン $tag があります（現在 1.0.0）');
+    Finder banner(String tag) => find.text('アップデート $tag（現在 1.0.0）');
 
     for (final fromDisk in [false, true]) {
       testWidgets(

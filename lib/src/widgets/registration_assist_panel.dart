@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../registration_handoff.dart';
 
@@ -22,8 +23,9 @@ class RegistrationAssistPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: theme.colorScheme.surfaceContainerHigh,
       child: SafeArea(
         top: false,
         child: ConstrainedBox(
@@ -31,14 +33,33 @@ class RegistrationAssistPanel extends StatelessWidget {
             maxHeight: MediaQuery.sizeOf(context).height * .36,
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(liveRegion: true, child: Text(status)),
-                if (onCancel != null) const Text(registrationSafetyText),
+                Row(
+                  children: [
+                    const Icon(LucideIcons.calendarPlus, size: 18),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(status, style: theme.textTheme.titleSmall),
+                      ),
+                    ),
+                  ],
+                ),
+                if (onCancel != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    registrationSafetyText,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 4,
                   children: [
                     if (onSkip != null)
                       TextButton(

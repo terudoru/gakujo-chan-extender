@@ -189,6 +189,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     final idle = _action == null;
     final selected = _folders.where((f) => f.id == _selectedId).firstOrNull;
     final knownSelection = _selectedId == null || selected != null;
+    final theme = Theme.of(context);
     return AlertDialog(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,10 +201,15 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
               '選択中: ${selected.path}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: theme.textTheme.bodyMedium,
             ),
           if (_error != null)
-            Text(_error!, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              _error!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
         ],
       ),
       content: SizedBox(
@@ -225,9 +231,10 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  '保存先の中に科目ごとのフォルダを作ります。'
+                  '保存先に科目ごとのフォルダを作ります。'
                   'ご自身が所有し、誰とも共有していないフォルダを選んでください。',
                 ),
+                const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: OutlinedButton.icon(
@@ -236,8 +243,10 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                     label: const Text('Google ドライブから選ぶ'),
                   ),
                 ),
-                const Text(
-                  '子フォルダのあるフォルダを選べないときは、その中のフォルダを選んでから「1つ上のフォルダを選ぶ」を押してください。',
+                const SizedBox(height: 8),
+                Text(
+                  '選べないフォルダは、中のフォルダを選んでから「1つ上のフォルダを選ぶ」を押してください。',
+                  style: theme.textTheme.bodySmall,
                 ),
                 if (_selectedId != null && _parentId != null &&
                     widget.pickParent != null)
@@ -265,6 +274,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                     enabled: idle,
                     value: folder.id,
                   ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -274,6 +284,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                         decoration: const InputDecoration(labelText: 'フォルダ名'),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     TextButton(
                       onPressed: idle ? () => _run(_Action.create) : null,
                       child: const Text('作成'),
@@ -297,7 +308,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                 },
           child: const Text('キャンセル'),
         ),
-        TextButton(
+        FilledButton(
           onPressed: idle && knownSelection ? () => _run(_Action.save) : null,
           child: const Text('保存'),
         ),

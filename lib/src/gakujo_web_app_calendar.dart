@@ -354,6 +354,7 @@ class _GakujoCalendarTermRangeDialogState
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,7 +366,6 @@ class _GakujoCalendarTermRangeDialogState
             decoration: const InputDecoration(
               labelText: '開始日',
               hintText: '2026/06/11',
-              border: OutlineInputBorder(),
             ),
             keyboardType: TextInputType.datetime,
           ),
@@ -375,7 +375,6 @@ class _GakujoCalendarTermRangeDialogState
             decoration: const InputDecoration(
               labelText: '終了日',
               hintText: '2026/08/08',
-              border: OutlineInputBorder(),
             ),
             keyboardType: TextInputType.datetime,
             onSubmitted: (_) => _submit(),
@@ -1002,8 +1001,8 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                     children: [
                       Text(
                         usesOfficialGoogleAutomaticImport
-                            ? 'WindowsとLinuxで「自動で選ぶ」にすると、学務のGoogleカレンダー連携を開きます。学期・休講補講・締切・カレンダー名などの設定を反映するには、iCalendarファイルを書き出してください。'
-                            : '追加する授業予定は学務のGoogle連携から取れたものだけを使い、ターム期間と授業なしの日はMore Better Gakujo側で判定します。',
+                            ? 'Windows・Linuxの「自動で選ぶ」は学務のGoogle連携を開きます。下の設定を反映するには、iCalendarを書き出してください。'
+                            : '学務のGoogle連携から取得した授業予定を使います。ターム期間と授業なしの日はアプリで判定します。',
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<GakujoCalendarImportMethod>(
@@ -1011,7 +1010,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         initialValue: selectedSettings.method,
                         decoration: const InputDecoration(
                           labelText: '取り込み方法',
-                          border: OutlineInputBorder(),
                         ),
                         items: [
                           for (final method in _calendarImportMethodChoices())
@@ -1039,7 +1037,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         initialValue: selectedSettings.termSource,
                         decoration: const InputDecoration(
                           labelText: 'ターム期間の決め方',
-                          border: OutlineInputBorder(),
                         ),
                         items: [
                           for (final source in GakujoCalendarTermSource.values)
@@ -1072,7 +1069,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           initialValue: selectedSettings.termTarget,
                           decoration: const InputDecoration(
                             labelText: '追加するターム',
-                            border: OutlineInputBorder(),
                           ),
                           items: [
                             for (final target
@@ -1104,7 +1100,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('授業なしの日・授業振替日を反映する'),
                         subtitle: const Text(
-                          '公式授業暦から取得できた休講日を予定から外し、授業振替日には振替先の曜日の授業を入れます。',
+                          '公式授業暦の授業なしの日を除き、授業振替日は振替先の曜日の予定を追加します。',
                         ),
                         value: selectedSettings.includeNoClassDates,
                         onChanged: usesOfficialGoogleAutomaticImport
@@ -1121,7 +1117,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('休講・補講・教室変更を反映する'),
                         subtitle: const Text(
-                          '学務の休講補講ページを読み取り、休講の回を外し、補講を追加し、教室変更を反映します。',
+                          '学務の情報をもとに休講を外し、補講と教室変更を反映します。',
                         ),
                         value: selectedSettings.applyClassChanges,
                         onChanged: usesOfficialGoogleAutomaticImport
@@ -1139,7 +1135,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         enabled: !usesOfficialGoogleAutomaticImport,
                         decoration: const InputDecoration(
                           labelText: '追加先カレンダー名',
-                          border: OutlineInputBorder(),
                         ),
                         onChanged: (_) => setDialogState(() {}),
                       ),
@@ -1147,7 +1142,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           GakujoCalendarImportMethod.officialGoogle) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '学務のGoogle連携を開く場合、日付範囲は学務側の動作に従います。ターム自動判定を使う場合は「自動で選ぶ」か「端末のカレンダーへ直接追加」を使ってください。',
+                          '日付範囲は学務の設定に従います。ターム自動判定には「自動で選ぶ」か「端末のカレンダーへ直接追加」を使ってください。',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1155,7 +1150,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           !usesOfficialGoogleAutomaticImport) ...[
                         const SizedBox(height: 8),
                         Text(
-                          'WindowsとLinuxでは端末のカレンダーへ直接書き込めないため、iCalendarファイルを書き出して既定のカレンダーアプリで開きます。',
+                          'Windows・LinuxではiCalendarを書き出し、既定のカレンダーアプリで開きます。',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

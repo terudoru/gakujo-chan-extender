@@ -499,7 +499,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         clearFailureMessage: '履歴を削除できませんでした',
         clearLogMessage: 'Failed to clear download history',
         buildRow: (dialogContext, entry) => ListTile(
-          dense: true,
+          leading: const Icon(LucideIcons.fileDown, size: 18),
           title: Text(entry.fileName),
           subtitle: Text(
             [
@@ -532,7 +532,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             platform: defaultTargetPlatform,
           );
           return ListTile(
-            dense: true,
+            leading: const Icon(LucideIcons.circleAlert, size: 18),
             title: Text(
               entry.request.fileName.trim().isEmpty
                   ? _displayUrl(entry.request.url)
@@ -1367,7 +1367,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       children: [
         IconButton(
           tooltip: '保存場所をコピー',
-          icon: const Icon(LucideIcons.copy),
+          icon: const Icon(LucideIcons.copy, size: 18),
           onPressed: () async {
             final write = Clipboard.setData(
               ClipboardData(text: gakujoDownloadLocationLabel(location)),
@@ -1384,7 +1384,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         ),
         IconButton(
           tooltip: '開く',
-          icon: const Icon(LucideIcons.externalLink),
+          icon: const Icon(LucideIcons.externalLink, size: 18),
           onPressed: () {
             Navigator.of(dialogContext).pop();
             unawaited(_openSavedDownload(location));

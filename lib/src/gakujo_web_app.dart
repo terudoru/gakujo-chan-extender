@@ -683,9 +683,9 @@ String secureStorageRecoveryGuidance(
         'それでも読み込めないときは「保存データをリセット」で保存領域を作り直せます。'
         'その場合はログイン情報と2FA設定の再入力が必要です。';
   }
-  return '一時的な失敗なら「再試行」で読み込み直せます。\n\n'
-      'それでも読み込めないときは「保存データをリセット」で保存領域を作り直せます。'
-      'その場合はログイン情報と2FA設定の再入力が必要です。';
+  return 'まず「再試行」を押してください。\n\n'
+      '復旧しない場合は「保存データをリセット」で保存領域を作り直せます。'
+      'ログイン情報と2FA設定の再入力が必要です。';
 }
 
 const _offlineRetryStatus = 'オフラインのようです。接続が戻ると自動で再読み込みします';
@@ -9712,11 +9712,29 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           linuxSecretService: linuxSecretService,
         );
         return AlertDialog(
-          title: const Text('保存データにアクセスできません'),
-          content: Text(
-            '保存済みログイン情報や2FA設定を読み込めませんでした。\n\n'
-            '$guidance'
-            '${defaultTargetPlatform == TargetPlatform.linux ? '' : '\n\n詳細: $details'}',
+          title: const Row(
+            children: [
+              Icon(LucideIcons.shieldAlert, size: 20),
+              SizedBox(width: 12),
+              Flexible(child: Text('保存データにアクセスできません')),
+            ],
+          ),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('ログイン情報・2FA設定を読み込めませんでした。'),
+              const SizedBox(height: 12),
+              Text(guidance),
+              if (defaultTargetPlatform != TargetPlatform.linux) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '詳細: $details',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
           ),
           actions: [
             TextButton(

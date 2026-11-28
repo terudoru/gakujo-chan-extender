@@ -40,6 +40,13 @@ ThemeData gakujoTheme({
     fontFamilyFallback: fontFamilyFallback,
   );
   return theme.copyWith(
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      backgroundColor: theme.colorScheme.inverseSurface,
+      contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onInverseSurface,
+      ),
+      actionTextColor: theme.colorScheme.inversePrimary,
+    ),
     dialogTheme: theme.dialogTheme.copyWith(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
     ),

@@ -216,7 +216,7 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '保存'))
           .onPressed,
       isNull,
     );

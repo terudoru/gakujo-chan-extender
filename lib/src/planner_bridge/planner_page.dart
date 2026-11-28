@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
@@ -271,7 +272,16 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('履修手帖')),
+    appBar: AppBar(
+      leading: ModalRoute.of(context)?.impliesAppBarDismissal == true
+          ? IconButton(
+              icon: const Icon(LucideIcons.arrowLeftDir, size: 20),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => Navigator.maybePop(context),
+            )
+          : null,
+      title: const Text('履修手帖'),
+    ),
     body: _error != null
         ? Center(child: Text(_error!))
         : _controller == null
