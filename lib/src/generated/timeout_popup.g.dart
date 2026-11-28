@@ -63,11 +63,13 @@ const String gakujoTimeoutPopupJs = r'''
 
   // web_scripts/src/shared/design.ts
   var designPalette = `
-  --mbg-preview-surface: #f9f9f9;
+  --mbg-preview-surface-rgb: 249, 249, 249;
+  --mbg-preview-surface: rgb(var(--mbg-preview-surface-rgb));
   --mbg-preview-background: #fff;
   --mbg-preview-container: #eee;
   --mbg-preview-on-surface: #1b1b1b;
-  --mbg-preview-divider: #c6c6c6;
+  --mbg-preview-divider-rgb: 198, 198, 198;
+  --mbg-preview-divider: rgb(var(--mbg-preview-divider-rgb));
   --mbg-preview-primary: #276749;
   --mbg-preview-on-primary: #fff;
   --mbg-preview-hover: rgba(27, 27, 27, .08);
@@ -116,7 +118,7 @@ const String gakujoTimeoutPopupJs = r'''
     color: var(--mbg-preview-on-surface);
     font: 13px/1.4 var(--mbg-preview-font);
   }
-  .mbg-design-surface {
+  :is(.mbg-design-surface, .mbg-design-glass) {
     box-sizing: border-box;
     background: var(--mbg-preview-surface);
     border: 1px solid var(--mbg-preview-divider);
@@ -180,6 +182,65 @@ const String gakujoTimeoutPopupJs = r'''
     outline: 2px solid var(--mbg-preview-primary);
     outline-offset: 1px;
   }
+  .mbg-design-glass {
+    --mbg-preview-glass-active: #e5efe8;
+    border-color: rgba(255, 255, 255, .6);
+    box-shadow: 0 0 0 1px rgba(var(--mbg-preview-divider-rgb), .55),
+      0 3px 12px rgba(27, 27, 27, .11);
+  }
+  .mbg-preview-dialog { --mbg-preview-dialog-background: transparent; }
+  .mbg-preview-dialog::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgba(0, 0, 0, .22);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .mbg-preview-dialog > .mbg-preview-content {
+    background: var(--mbg-preview-background);
+  }
+  .mbg-preview-dialog > .mbg-preview-bar {
+    position: relative;
+    z-index: 1;
+    border-radius: 0;
+  }
+  .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+    border: 1px solid rgba(255, 255, 255, .6);
+    background: var(--mbg-preview-surface);
+    vertical-align: middle;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+      --mbg-preview-glass-active: rgba(225, 239, 230, .88);
+      background: rgba(var(--mbg-preview-surface-rgb), .86);
+      -webkit-backdrop-filter: blur(16px) saturate(1.4);
+      backdrop-filter: blur(16px) saturate(1.4);
+    }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mbg-design-glass { background: var(--mbg-preview-surface); }
+  }
+  .mbg-preview-dialog .mbg-preview-button.mbg-design-glass:enabled:hover {
+    background: var(--mbg-preview-surface);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+      --mbg-preview-glass-active: #e5efe8;
+      background: var(--mbg-preview-surface);
+      border-color: var(--mbg-preview-divider);
+    }
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass,
+    .mbg-preview-dialog::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
 `;
   var styleKey = Symbol.for("mbg.injected-design.styles");
   function installDesignStyles(doc) {
@@ -238,7 +299,7 @@ const String gakujoTimeoutPopupJs = r'''
         banner = document.createElement("div");
         banner.id = "mbg-timeout-banner";
         banner.setAttribute("role", "status");
-        styleInjected(banner, document, "surface");
+        styleInjected(banner, document, "glass");
         banner.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;box-sizing:border-box;padding:12px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-height:100vh;overflow:auto;";
         (document.body || document.documentElement).appendChild(banner);
       }

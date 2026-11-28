@@ -508,7 +508,7 @@ function reportDraft() {
     }
     status = doc.createElement('div');
     status.id = 'mbg-report-draft-status';
-    styleInjected(status, doc, 'surface');
+    styleInjected(status, doc, 'glass');
     status.style.margin = '8px 0';
     status.style.padding = '6px 8px';
     status.style.display = 'flex';

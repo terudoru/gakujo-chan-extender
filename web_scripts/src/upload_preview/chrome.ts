@@ -4,7 +4,8 @@ import { designPalette, installDesignStyles, lucideIcon } from '../shared/design
 export function applyPreviewChrome(overlay: HTMLElement) {
   overlay.className = 'mbg-preview-dialog';
   overlay.style.cssText += ';' + designPalette +
-    'background:var(--mbg-preview-background);color:var(--mbg-preview-on-surface);font:16px var(--mbg-preview-font)';
+    'background:var(--mbg-preview-dialog-background,var(--mbg-preview-background));' +
+    'color:var(--mbg-preview-on-surface);font:16px var(--mbg-preview-font)';
   installDesignStyles(overlay.ownerDocument);
 }
 

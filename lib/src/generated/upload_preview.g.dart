@@ -430,11 +430,13 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/shared/design.ts
   var designPalette = `
-  --mbg-preview-surface: #f9f9f9;
+  --mbg-preview-surface-rgb: 249, 249, 249;
+  --mbg-preview-surface: rgb(var(--mbg-preview-surface-rgb));
   --mbg-preview-background: #fff;
   --mbg-preview-container: #eee;
   --mbg-preview-on-surface: #1b1b1b;
-  --mbg-preview-divider: #c6c6c6;
+  --mbg-preview-divider-rgb: 198, 198, 198;
+  --mbg-preview-divider: rgb(var(--mbg-preview-divider-rgb));
   --mbg-preview-primary: #276749;
   --mbg-preview-on-primary: #fff;
   --mbg-preview-hover: rgba(27, 27, 27, .08);
@@ -483,7 +485,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     color: var(--mbg-preview-on-surface);
     font: 13px/1.4 var(--mbg-preview-font);
   }
-  .mbg-design-surface {
+  :is(.mbg-design-surface, .mbg-design-glass) {
     box-sizing: border-box;
     background: var(--mbg-preview-surface);
     border: 1px solid var(--mbg-preview-divider);
@@ -547,6 +549,65 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     outline: 2px solid var(--mbg-preview-primary);
     outline-offset: 1px;
   }
+  .mbg-design-glass {
+    --mbg-preview-glass-active: #e5efe8;
+    border-color: rgba(255, 255, 255, .6);
+    box-shadow: 0 0 0 1px rgba(var(--mbg-preview-divider-rgb), .55),
+      0 3px 12px rgba(27, 27, 27, .11);
+  }
+  .mbg-preview-dialog { --mbg-preview-dialog-background: transparent; }
+  .mbg-preview-dialog::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgba(0, 0, 0, .22);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .mbg-preview-dialog > .mbg-preview-content {
+    background: var(--mbg-preview-background);
+  }
+  .mbg-preview-dialog > .mbg-preview-bar {
+    position: relative;
+    z-index: 1;
+    border-radius: 0;
+  }
+  .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+    border: 1px solid rgba(255, 255, 255, .6);
+    background: var(--mbg-preview-surface);
+    vertical-align: middle;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+      --mbg-preview-glass-active: rgba(225, 239, 230, .88);
+      background: rgba(var(--mbg-preview-surface-rgb), .86);
+      -webkit-backdrop-filter: blur(16px) saturate(1.4);
+      backdrop-filter: blur(16px) saturate(1.4);
+    }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mbg-design-glass { background: var(--mbg-preview-surface); }
+  }
+  .mbg-preview-dialog .mbg-preview-button.mbg-design-glass:enabled:hover {
+    background: var(--mbg-preview-surface);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass {
+      --mbg-preview-glass-active: #e5efe8;
+      background: var(--mbg-preview-surface);
+      border-color: var(--mbg-preview-divider);
+    }
+    .mbg-design-glass,
+    .mbg-preview-dialog .mbg-preview-button.mbg-design-glass,
+    .mbg-preview-dialog::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
 `;
   var styleKey = Symbol.for("mbg.injected-design.styles");
   function installDesignStyles(doc) {
@@ -577,7 +638,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   // web_scripts/src/upload_preview/chrome.ts
   function applyPreviewChrome(overlay) {
     overlay.className = "mbg-preview-dialog";
-    overlay.style.cssText += ";" + designPalette + "background:var(--mbg-preview-background);color:var(--mbg-preview-on-surface);font:16px var(--mbg-preview-font)";
+    overlay.style.cssText += ";" + designPalette + "background:var(--mbg-preview-dialog-background,var(--mbg-preview-background));color:var(--mbg-preview-on-surface);font:16px var(--mbg-preview-font)";
     installDesignStyles(overlay.ownerDocument);
   }
   function previewIconButton(doc, label, icon, primary = false) {
@@ -697,7 +758,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column";
       applyPreviewChrome(overlay);
       var bar = doc.createElement("div");
-      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font);background:var(--mbg-preview-surface);border-bottom:1px solid var(--mbg-preview-divider)";
+      bar.className = "mbg-preview-bar mbg-design-glass";
+      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)";
       var flutterViewerActive = false;
       var sourceWindow = doc.defaultView || window;
       var viewport = sourceWindow.visualViewport;
@@ -772,6 +834,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn, close);
       var body = doc.createElement("div");
       body.style.cssText = "overflow:auto;flex:1;text-align:center;padding:12px";
+      body.className = "mbg-preview-content";
       var status = doc.createElement("p");
       status.textContent = "読み込み中…";
       body.appendChild(status);
@@ -1567,7 +1630,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       applyPreviewChrome(overlay);
       var status = doc.createElement("p");
       status.textContent = "読み込み中…";
+      status.className = "mbg-design-glass";
+      status.style.cssText = "display:inline-block;vertical-align:middle;max-width:calc(100% - 48px);margin:0 8px 0 0;padding:8px 12px";
       var close = previewIconButton(doc, "閉じる", X);
+      close.className += " mbg-design-glass";
       overlay.append(status, close);
       (doc.documentElement || doc.body).appendChild(overlay);
       var controller = new AbortController(), closed = false;

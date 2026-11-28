@@ -14,14 +14,14 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
   info.setAttribute('aria-live', 'polite');
   info.style.cssText = 'display:block';
   zone.setAttribute('data-mbg-attachment-drop', '');
-  styleInjected(zone, doc, 'surface');
+  styleInjected(zone, doc, 'glass');
   zone.style.cssText = 'display:block;width:fit-content;max-width:100%;' +
-    'margin:6px 0;padding:8px 12px;border-style:dashed';
+    'margin:6px 0;padding:8px 12px;outline:1px dashed #777;outline-offset:-2px';
   zone.append(caption, info);
 
   function highlight(active: boolean) {
-    zone.style.backgroundColor = active ? 'var(--mbg-preview-hover)' : '';
-    zone.style.borderColor = active ? 'var(--mbg-preview-primary)' : '';
+    zone.style.backgroundColor = active ? 'var(--mbg-preview-glass-active)' : '';
+    zone.style.outlineColor = active ? 'var(--mbg-preview-primary)' : '';
   }
 
   zone.addEventListener('dragover', event => {

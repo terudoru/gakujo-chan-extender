@@ -107,7 +107,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column';
     applyPreviewChrome(overlay);
     var bar = doc.createElement('div');
-    bar.style.cssText = 'display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font);background:var(--mbg-preview-surface);border-bottom:1px solid var(--mbg-preview-divider)';
+    bar.className = 'mbg-preview-bar mbg-design-glass';
+    bar.style.cssText = 'display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)';
     var flutterViewerActive = false;
     // CampusSquare can use a desktop-sized layout viewport on a phone. Keep
     // controls readable even when the WebView scales that viewport down.
@@ -188,6 +189,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var count = doc.createElement('span');
     bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn, close);
     var body = doc.createElement('div'); body.style.cssText = 'overflow:auto;flex:1;text-align:center;padding:12px';
+    body.className = 'mbg-preview-content';
     var status = doc.createElement('p'); status.textContent = '読み込み中…';
     body.appendChild(status); overlay.append(bar, body);
     // CampusSquare scales its body with a CSS transform; a fixed descendant
@@ -742,7 +744,10 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;padding:24px';
     applyPreviewChrome(overlay);
     var status = doc.createElement('p'); status.textContent = '読み込み中…';
+    status.className = 'mbg-design-glass';
+    status.style.cssText = 'display:inline-block;vertical-align:middle;max-width:calc(100% - 48px);margin:0 8px 0 0;padding:8px 12px';
     var close = previewIconButton(doc, '閉じる', X);
+    close.className += ' mbg-design-glass';
     overlay.append(status, close); (doc.documentElement || doc.body).appendChild(overlay);
     var controller = new AbortController(), closed = false;
     var timeout = window.setTimeout(function() {
