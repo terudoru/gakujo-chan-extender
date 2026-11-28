@@ -21,7 +21,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  _DesignPreviewBinding();
 
   setUpAll(() async {
     await _loadPreviewFonts();
@@ -159,6 +159,12 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
 
+class _DesignPreviewBinding extends AutomatedTestWidgetsFlutterBinding {
+  // Widget tests normally replace elevation shadows with solid outlines.
+  @override
+  bool get disableShadows => false;
+}
+
 Future<void> _loadPreviewFonts() async {
   final fonts = Directory(
     p.join(Platform.environment['WINDIR'] ?? 'C:/Windows', 'Fonts'),
@@ -179,7 +185,7 @@ Future<void> _loadPreviewFonts() async {
   final bytes = ByteData.sublistView(await japanese.readAsBytes());
   // Windows Material typography uses Segoe UI. Roboto covers widgets that use
   // Material's default family directly.
-  for (final family in ['Segoe UI', 'Roboto']) {
+  for (final family in ['Segoe UI', 'Roboto', 'Yu Gothic UI', 'Meiryo UI']) {
     await (FontLoader(family)..addFont(Future.value(bytes))).load();
   }
 

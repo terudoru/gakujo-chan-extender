@@ -670,7 +670,7 @@ void main() {
     }
   });
 
-  test('other platforms keep the default font selection', () {
+  test('Windows adds Japanese fallbacks to the default font selection', () {
     final defaults = ThemeData(useMaterial3: true).textTheme.bodyMedium!;
     for (final platform in TargetPlatform.values) {
       if (platform == TargetPlatform.linux) continue;
@@ -678,7 +678,9 @@ void main() {
       expect(style.fontFamily, defaults.fontFamily, reason: platform.name);
       expect(
         style.fontFamilyFallback,
-        defaults.fontFamilyFallback,
+        platform == TargetPlatform.windows
+            ? const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo']
+            : defaults.fontFamilyFallback,
         reason: platform.name,
       );
     }

@@ -4878,14 +4878,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   body: SafeArea(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (index, section) in sections.indexed) ...[
-                            if (index > 0) const Divider(height: 1),
-                            section,
-                          ],
-                        ],
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (index, section)
+                                  in sections.indexed) ...[
+                                if (index > 0) const Divider(height: 1),
+                                section,
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),

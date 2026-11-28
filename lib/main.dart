@@ -1,3 +1,4 @@
+import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -20,19 +21,54 @@ Future<void> main() async {
 @visibleForTesting
 ThemeData buildGakujoTheme(TargetPlatform platform) {
   final isLinux = platform == TargetPlatform.linux;
-  return ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff276749)),
+  final isDesktop = switch (platform) {
+    TargetPlatform.linux ||
+    TargetPlatform.macOS ||
+    TargetPlatform.windows => true,
+    _ => false,
+  };
+  final theme = FlexThemeData.light(
+    colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
+    keyColors: const FlexKeyColors(keepPrimary: true),
+    tones: const FlexTones.light(neutralChroma: 1, neutralVariantChroma: 3),
+    blendLevel: 0,
     useMaterial3: true,
+    visualDensity: isDesktop ? VisualDensity.compact : null,
+    appBarElevation: 0,
+    subThemesData: const FlexSubThemesData(
+      defaultRadius: 10,
+      dialogRadius: 16,
+      dialogBackgroundSchemeColor: SchemeColor.surfaceContainerLow,
+      popupMenuRadius: 10,
+      popupMenuElevation: 4,
+      menuRadius: 10,
+      menuElevation: 4,
+      inputDecoratorBorderType: FlexInputBorderType.outline,
+      inputDecoratorIsFilled: false,
+      tooltipRadius: 8,
+      tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
+      appBarBackgroundSchemeColor: SchemeColor.surface,
+      appBarScrolledUnderElevation: 0,
+    ),
     fontFamily: isLinux ? 'Noto Sans CJK JP' : null,
-    fontFamilyFallback: isLinux
-        ? const [
-            'Noto Sans JP',
-            'Source Han Sans JP',
-            'IPAexGothic',
-            'IPAGothic',
-            'VL Gothic',
-          ]
-        : null,
+    fontFamilyFallback: switch (platform) {
+      TargetPlatform.linux => const [
+        'Noto Sans JP',
+        'Source Han Sans JP',
+        'IPAexGothic',
+        'IPAGothic',
+        'VL Gothic',
+      ],
+      TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
+      _ => null,
+    },
+  );
+  return theme.copyWith(
+    appBarTheme: theme.appBarTheme.copyWith(
+      shape: Border(
+        bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+    ),
   );
 }
 
