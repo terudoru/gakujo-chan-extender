@@ -36,7 +36,7 @@ IconData gakujoLayoutItemIcon(
     'menu' => LucideIcons.ellipsisVertical,
     'hostedPlanner' => LucideIcons.notebookTabs,
     'coursePlanner' => LucideIcons.externalLink,
-    'notificationHistory' => LucideIcons.history,
+    'notificationHistory' => LucideIcons.bell,
     'copyCoursePlanner' || 'copyUrl' => LucideIcons.copy,
     'registrationAssist' => LucideIcons.calendarPlus,
     'addFavorite' => LucideIcons.bookmarkPlus,

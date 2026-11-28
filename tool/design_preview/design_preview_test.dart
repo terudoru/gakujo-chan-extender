@@ -311,20 +311,22 @@ void main() {
     await mouse.up();
     await mouse.removePointer();
     await tester.pumpAndSettle();
-    expect(find.text('通知履歴'), findsOneWidget);
+    expect(find.text('通知履歴'), findsNothing);
     expect(find.text('Ctrl+R').hitTestable(), findsOneWidget);
     await capture('02-toolbar-menu');
-    await tester.ensureVisible(find.text('通知履歴'));
+    final plannerMenuItem = find.text('履修手帖');
+    await tester.ensureVisible(plannerMenuItem);
     await tester.pumpAndSettle();
     final menuMouse = await tester.createGesture(
       kind: ui.PointerDeviceKind.mouse,
     );
-    await menuMouse.addPointer(location: tester.getCenter(find.text('通知履歴')));
+    await menuMouse.addPointer(location: tester.getCenter(plannerMenuItem));
     await tester.pumpAndSettle();
     await capture('33-toolbar-menu-hover');
     await menuMouse.removePointer();
 
-    await tap(find.text('通知履歴'));
+    await closeRoute();
+    await tap(find.byTooltip('通知履歴'));
     expect(find.text('学務にログインしてください。'), findsOneWidget);
     await capture('03-notification-history');
     await closeRoute();
@@ -414,7 +416,6 @@ void main() {
         final add = find.byTooltip('追加');
         expect(add, findsNWidgets(2));
         await tap(add.first);
-        expect(find.text('通知履歴'), findsOneWidget);
         await capture('35-toolbar-layout-add-menu');
         await closeRoute();
         final panes = find.byType(ReorderableListView);
@@ -555,6 +556,16 @@ void main() {
     await closeRoute();
 
     final search = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(search, '通知履歴');
+    await tester.pumpAndSettle();
+    await tap(find.text('通知 › 通知履歴'));
+    await tap(find.text('通知履歴', findRichText: true));
+    expect(find.byType(NotificationHistoryDialog), findsOneWidget);
+    await closeRoute();
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    tester.widget<TextField>(search).focusNode!.unfocus();
+    await tester.pumpAndSettle();
     expect(tester.widget<TextField>(search).focusNode!.hasFocus, isFalse);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);

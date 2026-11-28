@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
 import 'dialog_empty_state.dart';
-import 'gakujo_toolbar_actions.dart';
 
 class NotificationHistoryDialog extends StatelessWidget {
   const NotificationHistoryDialog({
@@ -54,7 +53,7 @@ class NotificationHistoryDialog extends StatelessWidget {
             }
             if (items.isEmpty) {
               return DialogEmptyState(
-                icon: gakujoLayoutItemIcon('notificationHistory'),
+                icon: LucideIcons.history,
                 message: '通知履歴はありません。',
               );
             }

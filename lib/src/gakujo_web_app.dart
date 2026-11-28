@@ -4552,6 +4552,17 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(LucideIcons.history, size: 18),
+                        title: const SettingsSearchLabel('通知履歴'),
+                        trailing: const Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                        ),
+                        onTap: () => unawaited(_showNotificationHistory()),
+                      ),
+                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,

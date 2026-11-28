@@ -71,6 +71,7 @@ class GakujoToolbarLayout {
         'zoom',
         'messageStars',
         'akiko',
+        'notificationHistory',
         'settings',
         'menu',
       ],
@@ -78,7 +79,6 @@ class GakujoToolbarLayout {
         ...links.keys,
         if (links.isNotEmpty) 'divider',
         'hostedPlanner',
-        'notificationHistory',
         'addFavorite',
         'messageStars',
         'copyUrl',
@@ -90,7 +90,8 @@ class GakujoToolbarLayout {
     );
   }
   Map<String, Object> toJson() => {
-    'version': 1,
+    'version': 2,
+    'known': [...labels.keys, ...links.keys],
     'toolbar': toolbar,
     'menu': menu,
     'links': {
@@ -103,7 +104,7 @@ class GakujoToolbarLayout {
         data.map(GakujoToolbarLink._fromJson).nonNulls.toList(),
       );
     }
-    if (data is! Map || data['version'] != 1) {
+    if (data is! Map || (data['version'] != 1 && data['version'] != 2)) {
       return GakujoToolbarLayout.defaults();
     }
     final links = <String, GakujoToolbarLink>{};
@@ -118,14 +119,46 @@ class GakujoToolbarLayout {
       }
     }
     final defaults = GakujoToolbarLayout.defaults();
-    return GakujoToolbarLayout(
-      toolbar: data['toolbar'] is List
-          ? (data['toolbar'] as List).whereType<String>()
-          : defaults.toolbar,
-      menu: data['menu'] is List
-          ? (data['menu'] as List).whereType<String>()
-          : defaults.menu,
-      links: links,
-    );
+    final toolbar = data['toolbar'] is List
+        ? (data['toolbar'] as List).whereType<String>().toList()
+        : defaults.toolbar.toList();
+    final menu = data['menu'] is List
+        ? (data['menu'] as List).whereType<String>().toList()
+        : defaults.menu.toList();
+    final known = switch (data['known']) {
+      final List ids when data['version'] == 2 =>
+        ids.whereType<String>().toSet(),
+      _ => {...labels.keys}..remove('notificationHistory'),
+    };
+    final placed = {...toolbar, ...menu};
+    void insertNewDefaults(List<String> items, List<String> defaultItems) {
+      for (final (index, id) in defaultItems.indexed) {
+        if (!labels.containsKey(id) ||
+            known.contains(id) ||
+            placed.contains(id)) {
+          continue;
+        }
+        final next = defaultItems
+            .skip(index + 1)
+            .firstWhere(items.contains, orElse: () => '');
+        final previous = defaultItems
+            .take(index)
+            .toList()
+            .reversed
+            .firstWhere(items.contains, orElse: () => '');
+        items.insert(
+          next.isNotEmpty
+              ? items.indexOf(next)
+              : previous.isNotEmpty
+              ? items.lastIndexOf(previous) + 1
+              : items.length,
+          id,
+        );
+      }
+    }
+
+    insertNewDefaults(toolbar, defaults.toolbar);
+    insertNewDefaults(menu, defaults.menu);
+    return GakujoToolbarLayout(toolbar: toolbar, menu: menu, links: links);
   }
 }

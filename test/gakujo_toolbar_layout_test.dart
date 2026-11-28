@@ -47,6 +47,7 @@ void main() {
         'zoom',
         'messageStars',
         'akiko',
+        'notificationHistory',
         'settings',
         'menu',
       ]);
@@ -54,7 +55,6 @@ void main() {
         ...layout.links.keys,
         'divider',
         'hostedPlanner',
-        'notificationHistory',
         'addFavorite',
         'messageStars',
         'copyUrl',
@@ -86,8 +86,51 @@ void main() {
         'menu',
       ],
     });
-    expect(layout.toolbar, ['settings', 'spacer']);
+    expect(layout.toolbar, ['notificationHistory', 'settings', 'spacer']);
     expect(layout.menu, ['reload', 'divider', 'divider']);
+  });
+  test('v1 adds missing history once and preserves an existing placement', () {
+    final legacy = {
+      'version': 1,
+      'toolbar': ['reload', 'settings', 'menu'],
+      'menu': ['copyUrl'],
+    };
+    final migrated = GakujoToolbarLayout.fromJson(legacy);
+    expect(migrated.toolbar, [
+      'reload',
+      'notificationHistory',
+      'settings',
+      'menu',
+    ]);
+    expect(migrated.menu, ['copyUrl']);
+    final saved = migrated.toJson();
+    expect(saved['version'], 2);
+    expect(saved['known'], contains('notificationHistory'));
+    expect(GakujoToolbarLayout.fromJson(saved).toJson(), saved);
+
+    final existing = GakujoToolbarLayout.fromJson({
+      ...legacy,
+      'menu': ['copyUrl', 'notificationHistory'],
+    });
+    expect(existing.toolbar, legacy['toolbar']);
+    expect(existing.menu, ['copyUrl', 'notificationHistory']);
+  });
+  test('v2 restores newly known defaults but keeps deliberate removals', () {
+    final saved = GakujoToolbarLayout(
+      toolbar: ['settings', 'menu'],
+      menu: ['addFavorite', 'copyUrl'],
+      links: {},
+    ).toJson();
+    expect(GakujoToolbarLayout.fromJson(saved).toJson(), saved);
+
+    final migrated = GakujoToolbarLayout.fromJson({
+      ...saved,
+      'known': (saved['known'] as List<String>)
+          .where((id) => id != 'hostedPlanner' && id != 'notificationHistory')
+          .toList(),
+    });
+    expect(migrated.toolbar, ['notificationHistory', 'settings', 'menu']);
+    expect(migrated.menu, ['hostedPlanner', 'addFavorite', 'copyUrl']);
   });
   test('settings and editor remain reachable', () {
     GakujoToolbarLayout layout(List<String> toolbar, List<String> menu) =>
