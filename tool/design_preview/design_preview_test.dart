@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -66,6 +67,9 @@ void main() {
           child: ColoredBox(
             color: const Color(0xffd8dadb),
             child: MaterialApp(
+              locale: gakujoLocale,
+              supportedLocales: const [gakujoLocale],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               builder: gakujoMotionBuilder,
               debugShowCheckedModeBanner: false,
               navigatorKey: navigator,
@@ -244,10 +248,38 @@ void main() {
         expect(find.text('下へ移動'), findsOneWidget);
         await capture('31-toolbar-layout-item-menu');
         await closeRoute();
-        await tap(find.byTooltip('ツールバーに追加'));
+        final add = find.byTooltip('追加');
+        expect(add, findsNWidgets(2));
+        await tap(add.first);
         expect(find.text('通知履歴'), findsOneWidget);
         await capture('35-toolbar-layout-add-menu');
         await closeRoute();
+        final panes = find.byType(ReorderableListView);
+        expect(panes, findsNWidgets(2));
+        for (final (index, tooltip) in [
+          'ツールバー: メニューの操作',
+          'メニュー: 再読み込みの操作',
+        ].indexed) {
+          final pane = panes.at(index);
+          final lastRow = find.byTooltip(tooltip);
+          await tester.scrollUntilVisible(
+            lastRow,
+            120,
+            scrollable: find.descendant(
+              of: pane,
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(lastRow.hitTestable(), findsOneWidget);
+          expect(
+            tester
+                .getRect(pane)
+                .contains(tester.getBottomRight(lastRow) - const Offset(1, 1)),
+            isTrue,
+          );
+        }
+        await capture('43-toolbar-layout-editor-scrolled');
         await closeRoute();
         final zoom = find.byType(GakujoDropdownButton<int>);
         await tester.ensureVisible(zoom);
@@ -320,7 +352,18 @@ void main() {
     await capture('18-settings-about');
     await revealAndTap('オープンソースライセンス');
     expect(find.byType(LicensePage), findsOneWidget);
+    expect(find.text('ライセンス'), findsOneWidget);
+    expect(find.byTooltip('戻る'), findsOneWidget);
     await capture('12-licenses');
+    await tap(find.widgetWithText(ListTile, 'abseil'));
+    expect(
+      find.descendant(
+        of: find.byType(SliverAppBar),
+        matching: find.text('abseil'),
+      ),
+      findsOneWidget,
+    );
+    await capture('42-license-detail');
     await closeRoute();
 
     final search = find.byKey(SettingsWorkspace.searchKey);

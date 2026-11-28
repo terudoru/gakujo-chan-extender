@@ -305,12 +305,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('上へ移動'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('ツールバーに追加'));
+    final add = find.byTooltip('追加');
+    expect(add, findsNWidgets(2));
+    await tester.tap(add.first);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('URLをコピー').last);
     await tester.tap(find.text('URLをコピー').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('︙メニュー: URLをコピーの操作'));
+    await tester.tap(find.byTooltip('メニュー: URLをコピーの操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('配置から削除'));
     await tester.pumpAndSettle();

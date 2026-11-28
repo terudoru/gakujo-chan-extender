@@ -21,6 +21,11 @@ IconData gakujoLayoutItemIcon(
   GakujoQuickJumpDestination.syllabus => LucideIcons.bookOpen,
   GakujoQuickJumpDestination.schedule => LucideIcons.calendarDays,
   null => switch (id) {
+    'gpa' => LucideIcons.chartColumn,
+    'navigation' => LucideIcons.arrowLeftRight,
+    'zoom' => LucideIcons.zoomIn,
+    'spacer' => LucideIcons.space,
+    'divider' => LucideIcons.minus,
     'reload' => LucideIcons.refreshCw,
     'home' => LucideIcons.house,
     'messageStars' => LucideIcons.star,

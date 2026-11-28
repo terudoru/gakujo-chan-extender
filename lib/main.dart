@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -9,6 +10,8 @@ import 'src/desktop_window_material.dart';
 import 'src/gakujo_web_app.dart';
 import 'src/linux_overlay_guard.dart';
 import 'src/web_view_service.dart';
+
+const gakujoLocale = Locale('ja');
 
 Future<void> main() async {
   LucideIcons.forceCompileTimeTreeShaking();
@@ -74,6 +77,9 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      locale: gakujoLocale,
+      supportedLocales: const [gakujoLocale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: gakujoMotionBuilder,
       navigatorObservers: [_linuxOverlayObserver],
       title: 'More Better Gakujo',

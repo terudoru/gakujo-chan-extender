@@ -67,30 +67,46 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   Widget _section(String title, List<String> items, bool bar) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(child: Text(title)),
-          GakujoPopupMenuButton<String>(
-            enabled: !_saving,
-            tooltip: '$titleに追加',
-            onSelected: (id) => setState(() => items.add(id)),
-            itemBuilder: (_) => [
-              for (final id in [
-                ...GakujoToolbarLayout.labels.keys,
-                ..._links.keys,
-                if (bar) 'spacer' else 'divider',
-              ])
-                if ((bar || id != 'menu') &&
-                    (id == 'divider' || !items.contains(id)))
-                  PopupMenuItem(value: id, child: Text(_layout.label(id))),
-            ],
-            child: const Padding(padding: EdgeInsets.all(8), child: Text('追加')),
-          ),
-        ],
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+            SizedBox.square(
+              dimension: 40,
+              child: GakujoPopupMenuButton<String>(
+                enabled: !_saving,
+                tooltip: '追加',
+                icon: const Icon(LucideIcons.plus),
+                iconSize: 18,
+                onSelected: (id) => setState(() => items.add(id)),
+                itemBuilder: (_) => [
+                  for (final id in [
+                    ...GakujoToolbarLayout.labels.keys,
+                    ..._links.keys,
+                    if (bar) 'spacer' else 'divider',
+                  ])
+                    if ((bar || id != 'menu') &&
+                        (id == 'divider' || !items.contains(id)))
+                      PopupMenuItem(value: id, child: Text(_layout.label(id))),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      SizedBox(
-        height: 190,
+      Expanded(
         child: ReorderableListView.builder(
+          primary: false,
+          padding: const EdgeInsets.only(bottom: 8),
           buildDefaultDragHandles: false,
           itemCount: items.length,
           onReorderItem: (oldIndex, newIndex) {
@@ -104,47 +120,89 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
             return ListTile(
               key: ValueKey(title + index.toString() + id),
               dense: true,
+              minTileHeight: 40,
+              minVerticalPadding: 0,
+              minLeadingWidth: 18,
+              horizontalTitleGap: 12,
+              contentPadding: const EdgeInsetsDirectional.only(
+                start: 8,
+                end: 4,
+              ),
               onTap: !_saving && _links.containsKey(id)
                   ? () => unawaited(_editLink(id))
                   : null,
-              leading: ReorderableDragStartListener(
-                index: index,
-                enabled: !_saving,
-                child: const Icon(LucideIcons.gripHorizontal, size: 18),
+              leading: Icon(
+                gakujoLayoutItemIcon(id, destination: _links[id]?.destination),
+                size: 18,
               ),
               title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: GakujoPopupMenuButton<String>(
-                enabled: !_saving,
-                tooltip: '$title: $labelの操作',
-                icon: Icon(gakujoLayoutItemIcon('menu')),
-                iconSize: 18,
-                onSelected: (choice) {
-                  if (choice == 'edit') {
-                    unawaited(_editLink(id));
-                    return;
-                  }
-                  setState(() {
-                    if (choice == 'delete') {
-                      _links.remove(id);
-                      _toolbar.removeWhere((v) => v == id);
-                      _menu.removeWhere((v) => v == id);
-                    } else {
-                      final value = items.removeAt(index);
-                      if (choice == 'up') items.insert(index - 1, value);
-                      if (choice == 'down') items.insert(index + 1, value);
-                    }
-                  });
-                },
-                itemBuilder: (_) => [
-                  if (index > 0)
-                    const PopupMenuItem(value: 'up', child: Text('上へ移動')),
-                  if (index + 1 < items.length)
-                    const PopupMenuItem(value: 'down', child: Text('下へ移動')),
-                  if (_links.containsKey(id))
-                    const PopupMenuItem(value: 'edit', child: Text('リンクを編集')),
-                  const PopupMenuItem(value: 'remove', child: Text('配置から削除')),
-                  if (_links.containsKey(id))
-                    const PopupMenuItem(value: 'delete', child: Text('リンクを削除')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 40,
+                    child: GakujoPopupMenuButton<String>(
+                      enabled: !_saving,
+                      tooltip: '$title: $labelの操作',
+                      icon: Icon(gakujoLayoutItemIcon('menu')),
+                      iconSize: 18,
+                      onSelected: (choice) {
+                        if (choice == 'edit') {
+                          unawaited(_editLink(id));
+                          return;
+                        }
+                        setState(() {
+                          if (choice == 'delete') {
+                            _links.remove(id);
+                            _toolbar.removeWhere((v) => v == id);
+                            _menu.removeWhere((v) => v == id);
+                          } else {
+                            final value = items.removeAt(index);
+                            if (choice == 'up') {
+                              items.insert(index - 1, value);
+                            } else if (choice == 'down') {
+                              items.insert(index + 1, value);
+                            }
+                          }
+                        });
+                      },
+                      itemBuilder: (_) => [
+                        if (index > 0)
+                          const PopupMenuItem(value: 'up', child: Text('上へ移動')),
+                        if (index + 1 < items.length)
+                          const PopupMenuItem(
+                            value: 'down',
+                            child: Text('下へ移動'),
+                          ),
+                        if (_links.containsKey(id))
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('リンクを編集'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'remove',
+                          child: Text('配置から削除'),
+                        ),
+                        if (_links.containsKey(id))
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('リンクを削除'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  ReorderableDragStartListener(
+                    index: index,
+                    enabled: !_saving,
+                    child: SizedBox.square(
+                      dimension: 36,
+                      child: Icon(
+                        LucideIcons.gripVertical,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -153,6 +211,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
       ),
     ],
   );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
@@ -160,58 +219,68 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
       title: const Text('ツールバーとメニューを編集'),
       content: SizedBox(
         width: 560,
-        height: 500,
+        height: 494,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_error != null) Text(_error!),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _section('ツールバー', _toolbar, true),
-                    _section('︙メニュー', _menu, false),
-                    const Text(
-                      '狭い画面では横にスクロール',
-                    ),
-                    Wrap(
-                      children: [
-                        TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => unawaited(_editLink()),
-                          child: const Text('リンクを追加'),
-                        ),
-                        TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => setState(() {
-                                  final defaults =
-                                      GakujoToolbarLayout.defaults();
-                                  _toolbar = [...defaults.toolbar];
-                                  _menu = [...defaults.menu];
-                                  _links = {...defaults.links};
-                                  _error = null;
-                                }),
-                          child: const Text('初期状態に戻す'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            if (_error case final error?) Text(error),
+            Expanded(child: _section('ツールバー', _toolbar, true)),
+            const Divider(height: 14),
+            Expanded(child: _section('メニュー', _menu, false)),
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('キャンセル'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? '保存中…' : '保存'),
+        SizedBox(
+          width: double.infinity,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.start,
+            spacing: 8,
+            overflowSpacing: 4,
+            children: [
+              Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: _saving ? null : () => unawaited(_editLink()),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('リンクを追加'),
+                  ),
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() {
+                            final defaults = GakujoToolbarLayout.defaults();
+                            _toolbar = [...defaults.toolbar];
+                            _menu = [...defaults.menu];
+                            _links = {...defaults.links};
+                            _error = null;
+                          }),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('初期状態に戻す'),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    child: const Text('キャンセル'),
+                  ),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? '保存中…' : '保存'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     ),

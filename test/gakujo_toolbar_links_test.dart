@@ -127,7 +127,7 @@ void main() {
     await tester.enterText(fields.at(1), 'https://example.test/form');
     await tester.tap(find.text('適用'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('︙メニュー: フォームの操作'));
+    await tester.tap(find.byTooltip('メニュー: フォームの操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('上へ移動'));
     await tester.pumpAndSettle();

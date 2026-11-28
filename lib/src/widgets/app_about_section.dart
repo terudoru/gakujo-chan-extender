@@ -39,6 +39,37 @@ class _AppAboutSectionState extends State<AppAboutSection> {
     }
   }
 
+  Future<void> _showLicenses() => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final divider = theme.colorScheme.outlineVariant;
+        return Theme(
+          data: theme.copyWith(
+            // LicensePage gives its Material and Card an explicit elevation.
+            colorScheme: theme.colorScheme.copyWith(shadow: Colors.transparent),
+            shadowColor: Colors.transparent,
+            cardColor: theme.scaffoldBackgroundColor,
+            applyElevationOverlayColor: false,
+            cardTheme: theme.cardTheme.copyWith(
+              shadowColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+            ),
+            dividerTheme: theme.dividerTheme.copyWith(
+              color: divider,
+              thickness: 1,
+            ),
+          ),
+          child: LicensePage(
+            applicationName: 'More Better Gakujo',
+            applicationVersion: _version,
+            applicationLegalese: 'MIT License\n非公式アプリ',
+          ),
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -57,12 +88,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
               label: const SettingsSearchLabel('アプリの説明'),
             ),
             OutlinedButton.icon(
-              onPressed: () => showLicensePage(
-                context: context,
-                applicationName: 'More Better Gakujo',
-                applicationVersion: _version,
-                applicationLegalese: 'MIT License\n非公式アプリ',
-              ),
+              onPressed: _showLicenses,
               icon: const Icon(LucideIcons.fileText),
               label: const SettingsSearchLabel('オープンソースライセンス'),
             ),

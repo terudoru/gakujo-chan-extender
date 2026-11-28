@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morebettergakujo_flutter/main.dart' show gakujoLocale;
 import 'package:morebettergakujo_flutter/src/widgets/app_about_section.dart';
 
 void main() {
@@ -7,6 +9,9 @@ void main() {
     Uri? opened;
     await tester.pumpWidget(
       MaterialApp(
+        locale: gakujoLocale,
+        supportedLocales: const [gakujoLocale],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           body: SingleChildScrollView(
             child: AppAboutSection(
@@ -28,6 +33,17 @@ void main() {
     await tester.ensureVisible(find.text('オープンソースライセンス'));
     await tester.tap(find.text('オープンソースライセンス'));
     await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsOneWidget);
+    final page = find.byType(LicensePage);
+    expect(page, findsOneWidget);
+    expect(find.text('ライセンス'), findsOneWidget);
+    expect(find.byTooltip('戻る'), findsOneWidget);
+    expect(
+      tester.widget<LicensePage>(page).applicationLegalese,
+      'MIT License\n非公式アプリ',
+    );
+    final theme = Theme.of(tester.element(page));
+    expect(theme.cardTheme.shadowColor, Colors.transparent);
+    expect(theme.colorScheme.shadow, Colors.transparent);
+    expect(theme.dividerTheme.color, theme.colorScheme.outlineVariant);
   });
 }
