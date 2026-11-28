@@ -623,6 +623,7 @@ class _Toolbar {
         navigatorObservers: [_pops],
         home: GakujoWebApp(
           localPrefsStore: _Prefs(),
+          toolbarLinksStore: _PlannerMenuStore(),
           gakujoReachable: () async => false,
         ),
       ),
@@ -744,5 +745,29 @@ class _Toolbar {
     ]) {
       messenger.setMockMethodCallHandler(c, null);
     }
+  }
+}
+
+/// The planner helpers are no longer in the default menu; these tests use a
+/// saved layout that still shows them.
+class _PlannerMenuStore extends GakujoToolbarLinksStore {
+  @override
+  Future<GakujoToolbarLayout> loadLayout() async {
+    final defaults = GakujoToolbarLayout.defaults();
+    final menu = [...defaults.menu];
+    menu.insertAll(menu.indexOf('hostedPlanner') + 1, const [
+      'coursePlanner',
+      'copyCoursePlanner',
+      'registrationAssist',
+    ]);
+    return GakujoToolbarLayout.fromJson({
+      'version': 1,
+      'links': {
+        for (final entry in defaults.links.entries)
+          entry.key: entry.value.toJson(),
+      },
+      'toolbar': defaults.toolbar,
+      'menu': menu,
+    });
   }
 }
