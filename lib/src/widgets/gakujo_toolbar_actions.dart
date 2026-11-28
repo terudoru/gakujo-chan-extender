@@ -8,6 +8,7 @@ import 'gakujo_gpa_taunt.dart';
 const _toolbarButtonExtent = 40.0;
 const _toolbarIconSize = 20.0;
 const _toolbarGroupInset = 4.0;
+const _toolbarGroupVerticalInset = 4.0;
 const _zoomResetButtonWidth = 56.0;
 
 IconData gakujoLayoutItemIcon(
@@ -64,6 +65,7 @@ class GakujoNavigationActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ToolbarButtonGroup(
+      width: width,
       children: [
         GakujoIconButton(
           tooltip: '前のページ',
@@ -144,6 +146,7 @@ class GakujoZoomActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return _ToolbarButtonGroup(
+      width: width,
       children: [
         GakujoIconButton(
           tooltip: '縮小',
@@ -205,19 +208,39 @@ class GakujoZoomActions extends StatelessWidget {
 }
 
 class _ToolbarButtonGroup extends StatelessWidget {
-  const _ToolbarButtonGroup({required this.children});
+  const _ToolbarButtonGroup({required this.width, required this.children});
 
+  final double width;
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: _toolbarGroupInset),
-    child: Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      child: SizedBox(
-        height: _toolbarButtonExtent,
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: _toolbarButtonExtent,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _toolbarGroupInset),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Inset the paint while keeping the full-height button targets.
+          Positioned.fill(
+            top: _toolbarGroupVerticalInset,
+            bottom: _toolbarGroupVerticalInset,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          Material(
+            type: MaterialType.transparency,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: children,
+            ),
+          ),
+        ],
       ),
     ),
   );
