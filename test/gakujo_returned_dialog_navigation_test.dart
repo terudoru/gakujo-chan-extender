@@ -352,7 +352,7 @@ class _Page {
       expect(_return, findsNothing);
       await tap(find.text(favorite ? 'Fixture timetable' : 'Fixture reports'));
       if (!favorite) await tap(find.text('開く'));
-      await tap(find.text('閉じる'));
+      await tap(find.byTooltip('閉じる'));
     }
     final url = {
       'starred': _detail,

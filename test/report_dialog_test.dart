@@ -167,12 +167,12 @@ void main() {
       await openDialog(tester);
       expect(find.text('報告の種類（必須）'), findsOneWidget);
       expect(
-        find.text('どの種類も個別の返信はありません。手順と診断情報はバグ報告だけに含めます。'),
+        find.text('個別の返信はありません。手順・診断情報はバグ報告のみです。'),
         findsOneWidget,
       );
       expect(
         find.text(
-          'アプリの設定の状態と、保存している履歴・お気に入りなどの件数です。名前や内容は含みません。送る前に「送る内容を見る」で確認できます。',
+          '診断情報には設定の状態と履歴・お気に入りなどの件数を含みます。名前や内容は含みません。',
         ),
         findsOneWidget,
       );
@@ -213,7 +213,7 @@ void main() {
       await validForm(tester);
       await send(tester);
       expect(
-        find.text('受付番号は送信の控えです。個別の返信はありません。すべての報告が公開されるとは限りません。'),
+        find.text('開発者が確認します。個別の返信はなく、報告は公開される場合があります。'),
         findsOneWidget,
       );
     },
@@ -252,7 +252,7 @@ void main() {
         collect: () => collecting.future,
       );
       expect(
-        find.text('診断情報はまだ集めていません。「送る内容を見る」を開くか、「送信」を押すと集めます。'),
+        find.text('診断情報は未収集です。'),
         findsOneWidget,
       );
       expect(find.text('もう一度集める'), findsNothing);

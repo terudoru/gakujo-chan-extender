@@ -170,7 +170,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                     _section('ツールバー', _toolbar, true),
                     _section('︙メニュー', _menu, false),
                     const Text(
-                      '伸縮スペースの前後にボタンを配置できます。狭い画面では横スクロールできます。リンクは学情内または既定のブラウザーで開きます。',
+                      '伸縮スペースでボタンの配置を調整できます。狭い画面では横にスクロールできます。',
                     ),
                     Wrap(
                       children: [

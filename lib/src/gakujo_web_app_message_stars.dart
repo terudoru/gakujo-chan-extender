@@ -171,7 +171,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                   Expanded(
                     child: entries.isEmpty
                         ? const Center(
-                            child: Text('連絡通知の表題にある☆を押すと、ここに保存されます。'),
+                            child: Text('連絡通知の☆で保存できます。'),
                           )
                         : visible.isEmpty
                         ? const Center(child: Text('一致する通知はありません。'))

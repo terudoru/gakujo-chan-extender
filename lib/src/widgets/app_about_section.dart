@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'settings_sections.dart';
+
 const appPageUrl = 'https://terudoru.com/apps/more-better-gakujo-flutter';
 
 class AppAboutSection extends StatefulWidget {
@@ -37,11 +39,10 @@ class _AppAboutSectionState extends State<AppAboutSection> {
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = Theme.of(context).textTheme.titleSmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('More Better Gakujo', style: titleStyle),
+        const SettingsSubheading('More Better Gakujo'),
         Text('バージョン ${_version ?? '—'}'),
         const SizedBox(height: 8),
         Wrap(
@@ -51,7 +52,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
             OutlinedButton.icon(
               onPressed: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
               icon: const Icon(Icons.open_in_new),
-              label: const Text('アプリの説明を開く'),
+              label: const Text('アプリの説明'),
             ),
             OutlinedButton.icon(
               onPressed: () => showLicensePage(

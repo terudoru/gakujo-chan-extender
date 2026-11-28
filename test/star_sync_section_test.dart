@@ -325,7 +325,7 @@ void main() {
       ),
     );
     expect(
-      find.text('同期が止まっていた間に、この端末でスターや設定などが変わった可能性があります。その変更を同期に含めますか？'),
+      find.text('同期を止めていた間に、この端末で変えたスターや設定も同期しますか？'),
       findsOneWidget,
     );
     await tester.tap(find.text('同期を再開'));
@@ -523,7 +523,7 @@ void main() {
     ));
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true));
-    expect(find.text('ログインIDが同期を設定したときと違うため、同期を停止しています。'), findsOneWidget);
+    expect(find.text('設定時と異なるログインIDのため、同期を停止中です。'), findsOneWidget);
     expect(find.text('同期を無効にする'), findsOneWidget);
     expect(find.text('今すぐ同期'), findsNothing);
     expect(find.text('同期データをリセット'), findsNothing);
@@ -953,7 +953,7 @@ void main() {
     final status = ValueNotifier(const StarSyncStatusSnapshot(enabled: true));
     addTearDown(status.dispose);
     await tester.pumpWidget(section(status, google: true));
-    expect(find.textContaining('別のアカウントにするには、同期を無効にしてから'), findsOneWidget);
+    expect(find.byTooltip('アカウントを変えるには、同期を無効にして設定し直してください。'), findsOneWidget);
   });
 
   testWidgets('lost Google sign in offers re-login', (tester) async {

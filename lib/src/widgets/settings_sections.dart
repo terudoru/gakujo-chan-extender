@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
 
@@ -40,6 +41,47 @@ const List<List<GakujoFeatureFlag>> settingsFeatureFlagGroups = [
   settingsAppFeatureFlags,
 ];
 
+class SettingsSubheading extends StatelessWidget {
+  const SettingsSubheading(this.title, {super.key, this.status, this.help});
+
+  final String title;
+  final String? status;
+  final String? help;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(color: colors.primary),
+        ),
+        if (status case final label?)
+          Badge(
+            backgroundColor: colors.secondaryContainer,
+            textColor: colors.onSecondaryContainer,
+            label: Text(label),
+          ),
+        if (help case final message?)
+          Tooltip(
+            message: message,
+            triggerMode: TooltipTriggerMode.tap,
+            child: Icon(
+              LucideIcons.info,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class TwoFactorSecretSection extends StatelessWidget {
   const TwoFactorSecretSection({
     super.key,
@@ -61,13 +103,15 @@ class TwoFactorSecretSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        const SettingsSubheading(
           '2FA秘密鍵',
-          style: Theme.of(context).textTheme.titleSmall,
+          help:
+              'QRコード横のBase32文字列を使います。6桁コードは使えません。保存済みの秘密鍵は表示しません。\n'
+              '取得方法: https://github.com/koji-genba/gakujo-chan-extender#2段階認証自動入力',
         ),
         const SizedBox(height: 8),
         const Text(
-          'QRコード横の長いBase32文字列を保存します。6桁コードではありません。保存済みの秘密鍵は表示しません。\n注意: 秘密鍵を保存すると、パスワードと2段階認証の両方がこの端末にそろいます。端末やその保存データが他人の手に渡ると2段階認証では防げないため、共用の端末では保存しないでください。\n取得方法: https://github.com/koji-genba/gakujo-chan-extender#2段階認証自動入力',
+          'パスワードと秘密鍵が同じ端末にそろうため、端末や保存データが他人の手に渡ると2段階認証で防げません。共用端末には秘密鍵を保存しないでください。',
         ),
         const SizedBox(height: 12),
         TextField(
@@ -119,10 +163,10 @@ class SecretProtectionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
-    title: const Text('ログイン情報を使うときに本人確認する'),
+    title: const Text('自動ログイン前の本人確認'),
     subtitle: Text(isAndroid
-      ? 'Android 11以降で利用できます。指紋・顔または端末のPINなどで本人確認します。キャンセルすると自動ログインを一時停止します。'
-      : '自動ログインのたびにFace ID・Touch ID・パスコードで確認します。本人確認をキャンセルすると、そのときは自動ログインしません。'),
+      ? 'Android 11以降の指紋・顔・PINなどに対応。キャンセルすると自動ログインを一時停止します。'
+      : 'Face ID・Touch ID・パスコードに対応。キャンセルした回は自動ログインしません。'),
     value: enabled,
     onChanged: onChanged,
   );
@@ -158,14 +202,9 @@ class LoginCredentialsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'ログイン自動入力',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          SettingsSubheading('ログイン自動入力', status: status),
           const SizedBox(height: 8),
-          Text(
-            'ログインIDとパスワードを端末内に保存します。保存済みの場合、起動直後のログイン画面で入力とログイン操作を自動で行います。現在の状態: $status',
-          ),
+          const Text('ログインIDとパスワードは端末内に保存します。'),
           const SizedBox(height: 12),
           TextField(
             controller: loginIdController,
@@ -250,10 +289,7 @@ class DownloadDestinationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '保存方法と保存先',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        const SettingsSubheading('保存方法と保存先'),
         const SizedBox(height: 8),
         SettingsRadioGroup<DownloadSaveMode>(
           groupValue: saveMode,
@@ -408,10 +444,7 @@ class GakujoPageModeSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '表示版',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        const SettingsSubheading('表示版'),
         const SizedBox(height: 8),
         SettingsRadioGroup<GakujoPageMode>(
           groupValue: pageMode,
@@ -599,7 +632,7 @@ class FeatureFlagsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title != null) ...[
-          Text(title!, style: Theme.of(context).textTheme.titleSmall),
+          SettingsSubheading(title!),
           const SizedBox(height: 8),
         ],
         for (final flag in flags)
@@ -609,9 +642,9 @@ class FeatureFlagsSection extends StatelessWidget {
             title: Text(flag.label),
             subtitle: switch (flag) {
               GakujoFeatureFlag.uploadCompression =>
-                const Text('5MBを超えるファイルを提出前に圧縮します。オフでもプレビューできます。'),
+                const Text('オフでもプレビューできます。'),
               GakujoFeatureFlag.updateNotice =>
-                const Text('1日1回 GitHub で新しい版を確認し、あれば画面の上部で知らせます。'),
+                const Text('1日1回、GitHub で確認します。'),
               _ => null,
             },
             value: settings.isFeatureEnabled(flag),
@@ -687,16 +720,9 @@ class NotificationTopicsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '端末に通知する内容',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        const SettingsSubheading('通知する提出期限'),
         const SizedBox(height: 8),
-        Text(
-          notificationsEnabled
-              ? 'チェックした種類の期限だけをスマートフォンやパソコンの通知に出します。'
-              : '「提出期限の通知」がオフのため、通知は出ません。',
-        ),
+        if (!notificationsEnabled) const Text('「提出期限の通知」がオフです。'),
         if (notificationsEnabled && notificationPermission != null)
           ValueListenableBuilder<bool?>(
             valueListenable: notificationPermission!,
@@ -728,7 +754,7 @@ class NotificationTopicsSection extends StatelessWidget {
           dense: true,
           contentPadding: EdgeInsets.zero,
           title: const Text('提出済みの課題は通知しない'),
-          subtitle: const Text('レポート・小テスト一覧で「提出済」になっているものを除きます。'),
+          subtitle: const Text('対象は一覧で「提出済」と表示されたレポート・小テストです。'),
           value: preferences.skipSubmitted,
           onChanged: notificationsEnabled
               ? (value) => unawaited(
@@ -738,17 +764,15 @@ class NotificationTopicsSection extends StatelessWidget {
                   )
               : null,
         ),
-        const SizedBox(height: 12),
-        Text(
+        const SizedBox(height: 16),
+        SettingsSubheading(
           '締切前のリマインド',
-          style: Theme.of(context).textTheme.titleSmall,
+          help: remindersOnlyWhileOpen
+              ? '閉じている間に通知時刻を過ぎたものは、次に開いたときに届きます。'
+              : 'アプリを閉じていても届きます。',
         ),
-        const SizedBox(height: 4),
-        Text(
-          remindersOnlyWhileOpen
-              ? '未提出の課題を締切の前にもう一度知らせます。WindowsとLinuxではアプリを開いている間に届きます。閉じている間に通知の時刻を過ぎたものは、次に開いたときに知らせます。'
-              : '未提出の課題を締切の前にもう一度知らせます。アプリを閉じていても届きます。',
-        ),
+        const SizedBox(height: 8),
+        if (remindersOnlyWhileOpen) const Text('通知はアプリを開いている間に届きます。'),
         Wrap(
           spacing: 8,
           children: [
@@ -772,15 +796,12 @@ class NotificationTopicsSection extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(
+        const SizedBox(height: 16),
+        const SettingsSubheading(
           '連絡通知',
-          style: Theme.of(context).textTheme.titleSmall,
+          help: '設定を変えた後に届いた連絡通知が対象です。',
         ),
-        const SizedBox(height: 4),
-        const Text(
-          '全学への案内が多いため、通知するものを絞れます。設定を切り替えた後に届いた連絡通知から通知します。',
-        ),
+        const SizedBox(height: 8),
         RadioGroup<GakujoMessageNotificationMode>(
           groupValue: messages.mode,
           onChanged: (mode) {
@@ -837,12 +858,10 @@ class NotificationTopicsSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            messages.keywords.isEmpty
-                ? 'キーワードが未設定のため、連絡通知は通知されません。'
-                : 'いずれかのキーワードを表題・ジャンル・差出人などに含む連絡通知を通知します。'
-                    '「授業連絡」だけを登録すると、授業の連絡だけを通知します。',
-          ),
+          if (messages.keywords.isEmpty)
+            const Text('キーワードを追加するまで通知は届きません。')
+          else
+            const Text('表題・ジャンル・差出人などを照合します。'),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -897,14 +916,8 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '連絡通知の除外キーワード',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
         const Text(
-          '連絡通知の一覧で、除外キーワードを含む通知を非表示にします。'
-          'キーワード通知を有効にしている場合は、通知用キーワードに一致する通知も一覧に表示します。',
+          '除外キーワードを含む通知を隠します。通知キーワードにも一致する通知は表示します。',
         ),
         const SizedBox(height: 12),
         Row(
@@ -938,7 +951,7 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (keywords.isEmpty)
-          const Text('除外キーワードは未設定です。')
+          const Text('未設定')
         else
           Wrap(
             spacing: 8,
@@ -978,7 +991,7 @@ class DriveDownloadSwitch extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
-    title: const Text('ダウンロードしたファイルを Google ドライブにも保存する'),
+    title: const Text('Google ドライブにも保存'),
     subtitle: signingIn
         ? Row(
             children: [
@@ -1009,7 +1022,7 @@ class DriveSaveFolderTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
-    title: const Text('Google ドライブの保存先フォルダ'),
+    title: const Text('Google ドライブの保存先'),
     subtitle: Text(name ?? '既定（マイドライブ / More Better Gakujo）'),
     onTap: onChange,
     trailing: const Icon(Icons.chevron_right),

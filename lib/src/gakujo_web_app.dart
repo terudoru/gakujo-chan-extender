@@ -3981,7 +3981,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       SettingsAction(
                         label: 'ダウンロードの Google ドライブ保存',
                         icon: Icons.cloud_upload_outlined,
-                        description: 'ダウンロードしたファイルを端末と Google ドライブの両方に保存できます。',
                         run: () => revealGoogleSetting(
                           downloadsSectionController,
                           driveDownloadsKey,
@@ -4044,7 +4043,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   final discard = await showDialog<bool>(
                                     context: dialogContext,
                                     builder: (context) => AlertDialog(
-                                      content: const Text('保存済みのログイン情報を読み出せません。削除して本人確認をオフにしますか？（ログイン情報と2FA秘密鍵を入れ直す必要があります）'),
+                                  content: const Text('保存済みの認証情報を読み出せません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
                                         TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('削除してオフ')),
@@ -4099,13 +4098,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           SettingsAction(
                             label: 'ログイン情報を削除',
                             icon: Icons.login,
-                            description: 'ログインIDとパスワードを削除し、ログインの自動入力をオフにします。',
+                            description: 'ログインの自動入力が止まります。',
                             run: clearLoginCredentials,
                           ),
                           SettingsAction(
                             label: '2FA秘密鍵を削除',
                             icon: Icons.key_off_outlined,
-                            description: '秘密鍵を削除し、2段階認証の自動入力をオフにします。',
+                            description: '2段階認証の自動入力が止まります。',
                             run: clearTwoFactorSecret,
                           ),
                         ],
@@ -4531,14 +4530,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onScheduleIntegration: _showScheduleIntegrationDialog,
                       ),
                       const Divider(height: 32),
-                      Text(
-                        '外部サービス',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                      const SettingsSubheading('外部サービス'),
+                      const SizedBox(height: 8),
                       SwitchListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('外部サービスを開く前に確認する'),
+                        title: const Text('外部サービスを開く前に確認'),
                         subtitle: const Text('AKIKO（空き講義室検索・CIRCLE 運営）'),
                         value: !_externalServiceNoticeDismissed,
                         onChanged: (confirm) async {
@@ -4549,7 +4546,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (googleAvailable) ...[
                         const Divider(height: 32),
                         SwitchListTile(
-                          title: const Text('履修手帖と学務の照会結果を自動で共有'),
+                          title: const Text('学務の照会結果を履修手帖に自動共有'),
                           value: _plannerShareEnabled,
                           onChanged: !_plannerShareLoaded
                               ? null
@@ -4590,10 +4587,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '端末間の同期',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                      const SettingsSubheading('端末間の同期'),
+                      const SizedBox(height: 8),
                       const SizedBox(height: 8),
                         StarSyncSection(
                           key: syncSettingsKey,
@@ -4857,6 +4852,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               return Dialog.fullscreen(
                 child: Scaffold(
                   appBar: AppBar(
+                    leading: IconButton(
+                      icon: const BackButtonIcon(),
+                      tooltip: '閉じる',
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                    ),
                     title: const Text('設定'),
                     actions: [
                       if (googleAvailable)
@@ -4898,10 +4898,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 includeStoredData: false,
                               ),
                             ),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('閉じる'),
                       ),
                     ],
                   ),

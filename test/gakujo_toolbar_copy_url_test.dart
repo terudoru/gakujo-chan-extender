@@ -433,7 +433,7 @@ void main() {
         await onPage((page) async {
           await page.copy(_cleanA, hold: true);
           await page.tap(find.byTooltip('設定'));
-          final close = find.text('閉じる').hitTestable();
+          final close = find.byTooltip('閉じる').hitTestable();
           final settings = ModalRoute.of(tester.element(close))!;
           expect(settings.isCurrent, isTrue);
           expect(page.home.isCurrent, isFalse);

@@ -26,7 +26,7 @@ class NotificationHistoryDialog extends StatelessWidget {
           valueListenable: activeAccount,
           builder: (context, currentAccount, child) {
             if (account == null || currentAccount != account) {
-              return const Text('学務にログインすると、通知履歴を確認できます。');
+              return const Text('通知履歴を見るには学務にログインしてください。');
             }
             return child!;
           },

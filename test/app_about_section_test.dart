@@ -19,8 +19,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('バージョン 1.2.3'), findsOneWidget);
-    await tester.ensureVisible(find.text('アプリの説明を開く'));
-    await tester.tap(find.text('アプリの説明を開く'));
+    await tester.ensureVisible(find.text('アプリの説明'));
+    await tester.tap(find.text('アプリの説明'));
     expect(
       opened,
       Uri.parse('https://terudoru.com/apps/more-better-gakujo-flutter'),

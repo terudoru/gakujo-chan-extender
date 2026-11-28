@@ -10,6 +10,7 @@ import '../star_sync/star_sync_google_auth.dart';
 import '../star_sync/star_sync_quota_meter.dart';
 import '../star_sync/star_sync_transport.dart';
 import 'app_data_sections.dart';
+import 'settings_sections.dart';
 
 String _units(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -555,10 +556,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         children: [
           if (widget.googleAvailable) ...[
             const Text(
-              'スター（IDと件名のみ）を、あなたの Google ドライブのアプリ専用領域に暗号化して保存し、端末間で共有します。',
+              'スターのIDと件名を暗号化し、Google ドライブのアプリ専用領域に保存します。',
             ),
             const Text(
-              '同期データは暗号化しますが、鍵も同じ Google アカウントのアプリ専用領域に保存します。同じアカウントでログインするだけで、他の端末と同期できます。',
+              '暗号鍵も同じアカウントのアプリ専用領域に保存します。',
             ),
             const SizedBox(height: 8),
             FilledButton(
@@ -567,7 +568,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             ),
           ],
           // Local data is per device, not per Gakujo account.
-          const Text('同期した内容は、この端末を使う他の人からも見えます。共用の端末では同期を設定しないでください。'),
+          const Text('同期した内容はこの端末の他の利用者にも見えます。共用の端末では同期を設定しないでください。'),
           if (_error != null) Text(_error!),
           if (_busy && !_choosingGoogleSetup) _googleProgress(),
           if (status.lastError != null) Text(status.lastError!),
@@ -580,8 +581,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         children: [
           Text(
             status.activeAccountUnknown
-                ? '学務情報システムへのログイン状態を確認できないため、同期を停止しています。学務情報システムにログインすると再開します'
-                : 'ログインIDが同期を設定したときと違うため、同期を停止しています。',
+                ? '同期を停止中です。学務にログインすると再開します。'
+                : '設定時と異なるログインIDのため、同期を停止中です。',
           ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
@@ -594,7 +595,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('同期が止まっていた間に、この端末でスターや設定などが変わった可能性があります。その変更を同期に含めますか？'),
+          const Text('同期を止めていた間に、この端末で変えたスターや設定も同期しますか？'),
           if (_error != null) Text(_error!),
           if (_busy) const LinearProgressIndicator(),
           FilledButton(
@@ -618,8 +619,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           // Settings from before accounts were recorded can never match one.
           if (widget.googleEmail() == null)
             const Text(
-              'この同期の設定には Google アカウントの情報がないため、再ログインできません。'
-              '「同期を無効にする」を押してから、もう一度設定してください。端末内のスターは残ります。',
+              'Google アカウント情報がないため再ログインできません。同期を無効にして設定し直してください。端末内のスターは残ります。',
             ),
           if (_error != null) Text(_error!),
           if (_busy) _googleProgress(),
@@ -656,7 +656,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (status.googleQuotaSoftLimited)
-          const Text('直近24時間の利用量が上限に達したため、自動同期を一時停止しています'),
+          const Text('直近24時間の上限に達したため、自動同期を一時停止中です。'),
         if (warning != null)
           Text(
             warning,
@@ -667,7 +667,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             '混雑のため、${cooldown.hour.toString().padLeft(2, '0')}:${cooldown.minute.toString().padLeft(2, '0')} まで同期を控えています',
           ),
         if (widget.googleEmail() != null)
-          Text('${widget.googleEmail()!}\n別のアカウントにするには、同期を無効にしてから設定し直します。'),
+          SettingsSubheading(
+            widget.googleEmail()!,
+            help: 'アカウントを変えるには、同期を無効にして設定し直してください。',
+          ),
         if (status.status == StarSyncStatus.needsLegacyReset) ...[
           const Text(
             '古い方式で保存されているか壊れているため、この端末からは読み込めません。同期データを作り直すと、古い同期データは消えます。この端末のスターは残ります。',
@@ -679,7 +682,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         ],
         if (widget.collectionEnabled != null &&
             widget.onCollectionChanged != null) ...[
-          const Text('同期する項目'),
+          const SettingsSubheading('同期する項目'),
           for (final item in const {
             'favorites': 'お気に入り',
             'settings': '設定',
@@ -752,14 +755,14 @@ class _DisableDialogState extends State<_DisableDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('この端末のスターは残ります。同期を無効にしますか？'),
-        const Text('同期を無効にしている間に外したスターは、再び有効にしたときに他の端末から戻ることがあります。'),
+        const Text('この端末のスターは残ります。'),
+        const Text('停止中に外したスターは、再開時に他の端末から戻ることがあります。'),
         CheckboxListTile(
           value: _delete,
           onChanged: _busy
               ? null
               : (value) => setState(() => _delete = value ?? false),
-          title: const Text('この端末の同期ファイルも削除する'),
+          title: const Text('この端末の同期ファイルも削除'),
         ),
         if (_error != null) Text(_error!),
         if (_busy) const LinearProgressIndicator(),

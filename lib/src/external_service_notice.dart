@@ -43,8 +43,7 @@ class _ExternalServiceNoticeDialogState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'AKIKO は、新潟大学の空き講義室を検索できる外部サービスです。'
-            'CIRCLE という団体が運営しており、このアプリや学務情報システムとは関係ありません。外部ブラウザで開きます。',
+            'CIRCLE が運営する新潟大学の空き講義室検索「AKIKO」を外部ブラウザで開きます。このアプリや学務とは別のサービスです。',
           ),
           const SizedBox(height: 8),
           SelectableText(

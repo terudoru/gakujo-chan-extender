@@ -344,9 +344,9 @@ class _ReportDialogState extends State<ReportDialog> {
                   children: [
                     SelectableText('受付番号：$_receipt'),
                     const SizedBox(height: 12),
-                    const Text('これは GitHub の Issue 番号ではありません。開発者が内容を確認します。'),
+                    const Text('受付番号は送信の控えで、GitHub の Issue 番号ではありません。'),
                     const SizedBox(height: 8),
-                    const Text('受付番号は送信の控えです。個別の返信はありません。すべての報告が公開されるとは限りません。'),
+                    const Text('開発者が確認します。個別の返信はなく、報告は公開される場合があります。'),
                     TextButton(
                       onPressed: () => unawaited(
                         widget.onOpenUrl(
@@ -386,14 +386,8 @@ class _ReportDialogState extends State<ReportDialog> {
                               : (type) => _changeType(type!),
                         ),
                         const SizedBox(height: 8),
-                        const Text('どの種類も個別の返信はありません。手順と診断情報はバグ報告だけに含めます。'),
+                        const Text('個別の返信はありません。手順・診断情報はバグ報告のみです。'),
                         const SizedBox(height: 8),
-                        Text(switch (_type) {
-                          ReportType.bug => '動かない、表示がおかしいなど、起きた問題を教えてください。',
-                          ReportType.request => '追加してほしい機能を教えてください。',
-                          ReportType.improvement => '今ある機能をどう変えたいか教えてください。',
-                          ReportType.other => '上の種類に当てはまらない内容を送れます。',
-                        }),
                         _field('title', '件名', _title, 80, required: true),
                         _field(
                           'content',
@@ -437,16 +431,14 @@ class _ReportDialogState extends State<ReportDialog> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   const Text(
-                                    'アプリの設定の状態と、保存している履歴・お気に入りなどの件数です。名前や内容は含みません。送る前に「送る内容を見る」で確認できます。',
+                                    '診断情報には設定の状態と履歴・お気に入りなどの件数を含みます。名前や内容は含みません。',
                                   ),
                                   const Text('診断情報は開発者だけが見て、公開しません。'),
                                   if (_collecting) const Text('診断情報を集めています…'),
                                   if (!_collecting &&
                                       _diagnostic == null &&
                                       _diagnosticError == null)
-                                    const Text(
-                                      '診断情報はまだ集めていません。「送る内容を見る」を開くか、「送信」を押すと集めます。',
-                                    ),
+                                    const Text('診断情報は未収集です。'),
                                   if (_diagnosticError case final error?)
                                     Text(
                                       error,
@@ -536,7 +528,7 @@ class _ReportDialogState extends State<ReportDialog> {
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: const Text(
-                            '氏名・学籍番号・パスワード・成績・学情の画面の内容など、個人情報を書いていないことを確認しました。件名・内容・再現手順・期待した動き・アプリのバージョン・OS が GitHub で公開される場合があることに同意します。（必須）',
+                            '氏名・学籍番号・パスワード・成績・学情の画面内容などの個人情報は含めていません。件名・内容・再現手順・期待した動き・アプリのバージョン・OSがGitHubで公開される場合があることに同意します。（必須）',
                           ),
                           value: _consent,
                           onChanged: _sending
@@ -579,7 +571,6 @@ class _ReportDialogState extends State<ReportDialog> {
                       ? '送信すると、入力した内容・アプリのバージョンとOS・診断情報を開発者に送ります。'
                       : '送信すると、入力した内容・アプリのバージョンとOSを開発者に送ります。',
                 ),
-                const Text('GitHub アカウントは不要です。'),
                 if (_message case final message?)
                   Focus(
                     focusNode: _messageFocus,

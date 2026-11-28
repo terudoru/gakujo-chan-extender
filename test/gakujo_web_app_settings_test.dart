@@ -455,11 +455,11 @@ void main() {
       }
 
       await show(TargetPlatform.linux);
-      expect(find.text('チェックした種類の期限だけをスマートフォンやパソコンの通知に出します。'), findsOneWidget);
+      expect(find.text('通知する提出期限'), findsOneWidget);
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
       expect(find.text('端末の通知設定を開く'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
-      expect(find.textContaining('WindowsとLinuxではアプリを開いている間に届きます。'), findsOneWidget);
+      expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
       expect(tester.widget<CheckboxListTile>(
         find.widgetWithText(CheckboxListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
@@ -467,10 +467,10 @@ void main() {
       expect(find.text('科目ごとの通知'), findsNothing);
 
       await show(TargetPlatform.windows);
-      expect(find.text('チェックした種類の期限だけをスマートフォンやパソコンの通知に出します。'), findsOneWidget);
+      expect(find.text('通知する提出期限'), findsOneWidget);
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
-      expect(find.textContaining('WindowsとLinuxではアプリを開いている間に届きます。'), findsOneWidget);
+      expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
       expect(tester.widget<CheckboxListTile>(
         find.widgetWithText(CheckboxListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
@@ -1757,7 +1757,7 @@ void main() {
       ),
     );
 
-    expect(find.text('連絡通知の除外キーワード'), findsOneWidget);
+    expect(find.text('除外キーワードを含む通知を隠します。通知キーワードにも一致する通知は表示します。'), findsOneWidget);
     expect(find.text('アンケート'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '集中講義');
@@ -1858,6 +1858,9 @@ void main() {
     );
 
     expect(find.text('2FA秘密鍵'), findsOneWidget);
+    expect(find.textContaining('共用端末には秘密鍵を保存しないでください。'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.info));
+    await tester.pumpAndSettle();
     expect(
         find.textContaining('gakujo-chan-extender#2段階認証自動入力'), findsOneWidget);
     expect(
@@ -1946,7 +1949,7 @@ void main() {
     );
 
     expect(find.text('ログイン自動入力'), findsOneWidget);
-    expect(find.textContaining('現在の状態: 未設定'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '未設定'), findsOneWidget);
     expect(
       tester
           .widget<FilledButton>(
@@ -2009,7 +2012,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('現在の状態: 保存済み'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '保存済み'), findsOneWidget);
     expect(
       tester
           .widget<FilledButton>(

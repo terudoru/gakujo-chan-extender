@@ -352,7 +352,7 @@ void main() {
         await app.tap(find.text('保存データ'));
         await app.tap(find.widgetWithText(OutlinedButton, 'お気に入り'));
         await app.tap(find.text('Saved timetable'));
-        await app.tap(find.text('閉じる'));
+        await app.tap(find.byTooltip('閉じる'));
         expect(app.loads, [_favorite]);
         app.firstReply.complete('ok');
         await app.finishPage(_favorite);

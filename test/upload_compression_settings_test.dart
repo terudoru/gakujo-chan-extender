@@ -40,7 +40,7 @@ void main() {
       settings.isFeatureEnabled(GakujoFeatureFlag.uploadCompression),
       isFalse,
     );
-    expect(find.text('5MBを超えるファイルを提出前に圧縮します。オフでもプレビューできます。'), findsOneWidget);
+    expect(find.text('オフでもプレビューできます。'), findsOneWidget);
     await tester.tap(label);
     await tester.pump();
     expect(

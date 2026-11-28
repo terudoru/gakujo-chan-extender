@@ -109,7 +109,7 @@ void main() {
     await capture('02-toolbar-menu');
 
     await tap(find.text('通知履歴'));
-    expect(find.text('学務にログインすると、通知履歴を確認できます。'), findsOneWidget);
+    expect(find.text('通知履歴を見るには学務にログインしてください。'), findsOneWidget);
     await capture('03-notification-history');
     await closeRoute();
 
@@ -125,12 +125,18 @@ void main() {
 
     await tap(find.byTooltip('設定'));
     expect(find.text('設定'), findsOneWidget);
+    expect(find.byTooltip('閉じる'), findsOneWidget);
+    expect(find.text('閉じる'), findsNothing);
     await capture('06-settings');
 
     for (final (label, name) in [
       ('ログイン', '07-settings-login'),
       ('学務情報システムの画面', '08-settings-appearance'),
       ('通知', '09-settings-notifications'),
+      ('ダウンロード', '14-settings-downloads'),
+      ('外部連携', '15-settings-integrations'),
+      ('同期とバックアップ', '16-settings-sync'),
+      ('保存データ', '17-settings-saved-data'),
     ]) {
       await revealAndTap(label);
       // Align the open section with the top of the settings scroll area.
@@ -143,6 +149,11 @@ void main() {
         expect(find.text('成績'), findsOneWidget);
         await capture('13-toolbar-layout-editor');
         await closeRoute();
+        await revealAndTap('除外キーワード');
+        await Scrollable.ensureVisible(tester.element(find.text('除外キーワード')));
+        await tester.pumpAndSettle();
+        await capture('19-settings-excluded-keywords');
+        await revealAndTap('除外キーワード');
       }
       await revealAndTap(label);
     }
@@ -156,11 +167,14 @@ void main() {
     await closeRoute();
 
     await revealAndTap('このアプリについて');
+    await Scrollable.ensureVisible(tester.element(find.text('アップデートの通知')));
+    await tester.pumpAndSettle();
+    await capture('18-settings-about');
     await revealAndTap('オープンソースライセンス');
     expect(find.byType(LicensePage), findsOneWidget);
     await capture('12-licenses');
     await closeRoute();
-    await closeRoute();
+    await tap(find.byTooltip('閉じる'));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

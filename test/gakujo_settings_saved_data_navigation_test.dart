@@ -200,7 +200,15 @@ void main() {
       final observer = _Observer();
       final googleAuth = _GoogleAuth();
       final home = find.byTooltip('学務のHOMEへ').hitTestable();
-      final close = find.widgetWithText(TextButton, '閉じる').hitTestable();
+      final close = find
+          .byWidgetPredicate(
+            (widget) => switch (widget) {
+              IconButton(tooltip: '閉じる') ||
+              TextButton(child: Text(data: '閉じる')) => true,
+              _ => false,
+            },
+          )
+          .hitTestable();
       Future<void> tap(Finder finder) async {
         await tester.ensureVisible(finder);
         await tester.tap(finder.hitTestable());
@@ -325,7 +333,7 @@ void main() {
               'ダウンロードの Google ドライブ保存',
               find.widgetWithText(
                 SwitchListTile,
-                'ダウンロードしたファイルを Google ドライブにも保存する',
+                'Google ドライブにも保存',
               ),
             ),
           ]) {

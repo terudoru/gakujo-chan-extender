@@ -233,14 +233,14 @@ class AppBackupSection extends StatelessWidget {
           label: 'ファイルに保存',
           icon: Icons.save_alt,
           run: run,
-          description: 'この端末の設定やダウンロード履歴などをJSONに保存します。',
+          description: 'この端末の設定やダウンロード履歴などを含むJSONです。',
         ),
       if (onCreateDriveBackup case final run?)
         SettingsAction(
           label: 'Google ドライブに保存',
           icon: Icons.cloud_upload_outlined,
           run: run,
-          description: '同期対象のデータを暗号化し、この端末のバックアップを更新します。',
+          description: 'この端末の同期データを暗号化して保存します。',
         ),
     ];
     final restore = [
@@ -249,20 +249,20 @@ class AppBackupSection extends StatelessWidget {
           label: 'ファイルから読み込み',
           icon: Icons.file_open_outlined,
           run: run,
-          description: '端末の設定やダウンロード履歴などを復元します。',
+          description: '端末の設定やダウンロード履歴などが対象です。',
         ),
       if (onListDriveBackups case final run?)
         SettingsAction(
           label: 'Google ドライブから復元',
           icon: Icons.cloud_download_outlined,
           run: run,
-          description: '同期対象のデータを復元します。端末固有の設定やダウンロード履歴は保持します。',
+          description: '同期データが対象です。端末固有の設定とダウンロード履歴は残ります。',
         ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('バックアップ', style: Theme.of(context).textTheme.titleSmall),
+        const SettingsSubheading('バックアップ'),
         const SizedBox(height: 8),
         const Text('バックアップにログイン情報と2FA秘密鍵は含まれません。'),
         const SizedBox(height: 8),
@@ -318,7 +318,7 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('アップデート', style: Theme.of(context).textTheme.titleSmall),
+      const SettingsSubheading('アップデート'),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
@@ -370,7 +370,7 @@ class AppSupportButton extends StatelessWidget {
         SettingsAction(
           label: 'アプリから報告する',
           icon: Icons.feedback_outlined,
-          description: 'GitHub アカウントを使わずに送信します。',
+          description: 'GitHub アカウント不要',
           run: () async {
             unawaited(
               showDialog<void>(
@@ -391,13 +391,12 @@ class AppSupportButton extends StatelessWidget {
       SettingsAction(
         label: 'エラー報告パッケージ作成',
         icon: Icons.inventory_2_outlined,
-        description: '報告用ファイルを端末に作成します。',
         run: onCreateErrorReport,
       ),
       SettingsAction(
         label: 'GitHub で報告（アカウントが必要）',
         icon: Icons.open_in_new,
-        description: 'GitHub の投稿はすぐに公開されます。氏名・学籍番号・ログイン情報・学情の画面内容は書かないでください。',
+        description: '投稿は即時公開されます。氏名・学籍番号・ログイン情報・学情の画面内容は書かないでください。',
         run: () => onOpenUrl(
           Uri.parse(
             'https://github.com/terudoru/gakujo-chan-extender/issues/new',
@@ -505,12 +504,10 @@ class AppIntegrationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        const SettingsSubheading(
           'カレンダー',
-          style: Theme.of(context).textTheme.titleSmall,
+          help: '学務の授業予定をカレンダーに追加します。',
         ),
-        const SizedBox(height: 8),
-        const Text('学務情報システムの授業予定をカレンダーに追加します。'),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
