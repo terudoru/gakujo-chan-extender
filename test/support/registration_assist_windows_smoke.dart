@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
@@ -381,15 +382,18 @@ Future<void> main() async {
       'Initial grid',
     );
     final menu = find.byWidgetPredicate(
-      (widget) => widget is PopupMenuButton<Object> && widget.tooltip == 'メニュー',
+      (widget) =>
+          widget is GakujoPopupMenuButton<Object> && widget.tooltip == 'メニュー',
     );
     final assist = find.ancestor(
       of: find.text(_import),
-      matching: find.byType(PopupMenuItem<Object>),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is PopupMenuItem<Object>,
+      ),
     );
     // Availability is asynchronous. Reopen the menu to read its current snapshot.
     final item = await _waitFor(() async {
-      ui.state<PopupMenuButtonState<Object>>(menu).showButtonMenu();
+      await ui.tap(menu);
       await ui.pump(const Duration(milliseconds: 300));
       final element = assist.evaluate().single;
       if ((element.widget as PopupMenuItem<Object>).enabled) return element;

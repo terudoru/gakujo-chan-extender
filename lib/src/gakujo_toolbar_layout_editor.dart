@@ -96,7 +96,22 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   ])
                     if ((bar || id != 'menu') &&
                         (id == 'divider' || !items.contains(id)))
-                      PopupMenuItem(value: id, child: Text(_layout.label(id))),
+                      PopupMenuItem(
+                        value: id,
+                        child: Row(
+                          children: [
+                            Icon(
+                              gakujoLayoutItemIcon(
+                                id,
+                                destination: _links[id]?.destination,
+                              ),
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(_layout.label(id))),
+                          ],
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -179,14 +194,24 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                             value: 'edit',
                             child: Text('リンクを編集'),
                           ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'remove',
-                          child: Text('配置から削除'),
+                          child: Text(
+                            '配置から削除',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
                         ),
                         if (_links.containsKey(id))
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'delete',
-                            child: Text('リンクを削除'),
+                            child: Text(
+                              'リンクを削除',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
                           ),
                       ],
                     ),

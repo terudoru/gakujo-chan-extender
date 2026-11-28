@@ -4078,7 +4078,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   content: const Text('認証情報を読み込めません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
-                                        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('削除してオフ')),
+                                        TextButton(
+                                          style: gakujoDestructiveStyle(context),
+                                          onPressed: () => Navigator.pop(context, true),
+                                          child: const Text('削除してオフ'),
+                                        ),
                                       ],
                                     ),
                                   );
@@ -4129,12 +4133,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         actions: [
                           SettingsAction(
                             label: 'ログイン情報を削除',
+                            destructive: true,
                             icon: LucideIcons.logIn,
                             description: 'ログインの自動入力が止まります。',
                             run: clearLoginCredentials,
                           ),
                           SettingsAction(
                             label: '2FA秘密鍵を削除',
+                            destructive: true,
                             icon: LucideIcons.shieldOff,
                             description: '2段階認証の自動入力が止まります。',
                             run: clearTwoFactorSecret,
@@ -4606,6 +4612,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 },
                         ),
                         TextButton(
+                          style: gakujoDestructiveStyle(context),
                           onPressed: _starSyncGoogleAuth.currentEmail == null
                               ? null
                               : () => unawaited(_deleteSharedPlannerResults()),
@@ -5421,6 +5428,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           ),
           actions: [
             TextButton(
+              style: gakujoDestructiveStyle(context),
               onPressed: sorted.isEmpty
                   ? null
                   : () async {
@@ -5563,6 +5571,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             ),
             actions: [
               TextButton(
+                style: gakujoDestructiveStyle(context),
                 onPressed: isClearing
                     ? null
                     : () async {
@@ -5584,6 +5593,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   child: const Text('キャンセル'),
                                 ),
                                 FilledButton(
+                                  style: gakujoDestructiveStyle(
+                                    context,
+                                    filled: true,
+                                  ),
                                   onPressed: () =>
                                       Navigator.of(context).pop(true),
                                   child: const Text('削除する'),
@@ -6021,7 +6034,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             subtitle: Text(favorite.url),
                             trailing: GakujoIconButton(
                               tooltip: '削除',
-                              icon: const Icon(LucideIcons.trash2, size: 18),
+                              icon: Icon(
+                                LucideIcons.trash2,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                               onPressed: () async {
                                 try {
                                   await _activityStore.removeFavorite(
@@ -9775,6 +9792,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               // A timeout is not corruption; resetting would discard data.
               if (error is! TimeoutException)
                 TextButton(
+                  style: gakujoDestructiveStyle(context),
                   onPressed: () => Navigator.of(context).pop(
                     _SecureStorageRecoveryAction.reset,
                   ),
@@ -9834,6 +9852,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               child: const Text('キャンセル'),
             ),
             FilledButton(
+              style: gakujoDestructiveStyle(context, filled: true),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('リセット'),
             ),

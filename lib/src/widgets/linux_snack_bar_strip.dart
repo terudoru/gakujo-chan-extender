@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class LinuxSnackBarStrip extends StatefulWidget {
@@ -55,40 +56,56 @@ class _LinuxSnackBarStripState extends State<LinuxSnackBarStrip> {
   @override
   Widget build(BuildContext context) {
     final action = widget.snackBar.action;
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.inverseSurface,
-      child: DefaultTextStyle(
-        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: colors.onInverseSurface,
-            ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: widget.snackBar.content,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final bar = theme.snackBarTheme;
+    return Align(
+      alignment: Alignment.center,
+      heightFactor: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(gakujoSnackBarMargin),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: gakujoSnackBarMaxWidth),
+          child: Material(
+            color: bar.backgroundColor ?? colors.surfaceContainerLow,
+            shape: bar.shape,
+            child: DefaultTextStyle(
+              style: theme.textTheme.bodyMedium!.copyWith(
+                color: colors.onSurface,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: widget.snackBar.content,
+                    ),
+                  ),
+                  if (action != null)
+                    TextButton(
+                      onPressed: () {
+                        if (_dismissed) return;
+                        _dismiss();
+                        action.onPressed();
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: action.textColor ?? colors.primary,
+                        backgroundColor: action.backgroundColor,
+                      ),
+                      child: Text(action.label),
+                    ),
+                  IconButton(
+                    onPressed: _dismiss,
+                    color: colors.onSurface,
+                    icon: const Icon(LucideIcons.x, semanticLabel: '閉じる'),
+                  ),
+                ],
               ),
             ),
-            if (action != null)
-              TextButton(
-                onPressed: () {
-                  if (_dismissed) return;
-                  _dismiss();
-                  action.onPressed();
-                },
-                style: TextButton.styleFrom(
-                  foregroundColor: action.textColor ?? colors.inversePrimary,
-                  backgroundColor: action.backgroundColor,
-                ),
-                child: Text(action.label),
-              ),
-            IconButton(
-              onPressed: _dismiss,
-              color: colors.onInverseSurface,
-              icon: const Icon(LucideIcons.x, semanticLabel: '閉じる'),
-            ),
-          ],
+          ),
         ),
       ),
     );

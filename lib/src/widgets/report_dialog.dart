@@ -333,10 +333,9 @@ class _ReportDialogState extends State<ReportDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_sending,
     child: GakujoAlertDialog(
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
       title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
       content: SizedBox(
-        width: 640,
+        width: 512,
         child: SingleChildScrollView(
           padding: EdgeInsets.only(top: _receipt == null ? 8 : 0),
           child: _receipt != null

@@ -599,6 +599,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               ),
               actions: [
                 TextButton(
+                  style: gakujoDestructiveStyle(context),
                   onPressed: entries.isEmpty
                       ? null
                       : () async {

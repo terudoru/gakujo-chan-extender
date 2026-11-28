@@ -108,7 +108,6 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
                       horizontal: 8,
                       vertical: 8,
                     ),
-                    border: OutlineInputBorder(),
                   ),
                   onChanged: (_) {
                     setState(() {});

@@ -125,7 +125,7 @@ class GakujoZoomActions extends StatelessWidget {
     required this.canZoomOut,
     required this.canZoomIn,
     required this.onZoomOut,
-    required this.onReset,
+    this.onReset,
     required this.onZoomIn,
     this.iconSize = _toolbarIconSize,
   });
@@ -136,7 +136,7 @@ class GakujoZoomActions extends StatelessWidget {
   final bool canZoomOut;
   final bool canZoomIn;
   final VoidCallback onZoomOut;
-  final VoidCallback onReset;
+  final VoidCallback? onReset;
   final VoidCallback onZoomIn;
   final double iconSize;
 
@@ -156,27 +156,38 @@ class GakujoZoomActions extends StatelessWidget {
             height: _toolbarButtonExtent,
           ),
         ),
-        GakujoTooltip(
-          message: '100%に戻す',
-          child: TextButton(
-            onPressed: onReset,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              fixedSize: const Size(
-                _zoomResetButtonWidth,
-                _toolbarButtonExtent,
+        if (onReset == null)
+          SizedBox(
+            width: _zoomResetButtonWidth,
+            child: Center(
+              child: Text(
+                '$zoomPercent%',
+                style: TextStyle(color: colors.onSurfaceVariant),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(
-              '$zoomPercent%',
-              style: TextStyle(color: colors.onSurfaceVariant),
-              maxLines: 1,
-              overflow: TextOverflow.clip,
+          )
+        else
+          GakujoTooltip(
+            message: '100%に戻す',
+            child: TextButton(
+              onPressed: onReset,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                fixedSize: const Size(
+                  _zoomResetButtonWidth,
+                  _toolbarButtonExtent,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                '$zoomPercent%',
+                style: TextStyle(color: colors.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+              ),
             ),
           ),
-        ),
         GakujoIconButton(
           tooltip: '拡大',
           onPressed: canZoomIn ? onZoomIn : null,

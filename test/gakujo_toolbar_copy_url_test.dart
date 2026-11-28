@@ -344,7 +344,10 @@ void main() {
       try {
         await abortDuringFetch.mount();
         await abortDuringFetch.tap(find.byTooltip('メニュー'));
-        await tester.tap(find.text(copyLabel).hitTestable());
+        final copyItem = find.text(copyLabel);
+        await tester.ensureVisible(copyItem);
+        await tester.pumpAndSettle();
+        await tester.tap(copyItem.hitTestable());
         await tester.pump();
         await abortDuringFetch.emit('navigationStarting', _portal);
         inflight.complete(jsonEncode(jsonEncode(plannerMultiFetchPayload)));
@@ -661,6 +664,11 @@ class _Toolbar {
   }
 
   Future<void> tap(Finder target) async {
+    if (target.hitTestable().evaluate().isEmpty &&
+        target.evaluate().length == 1) {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+    }
     expect(target.hitTestable(), findsOneWidget);
     await tester.tap(target.hitTestable());
     await tester.pumpAndSettle();

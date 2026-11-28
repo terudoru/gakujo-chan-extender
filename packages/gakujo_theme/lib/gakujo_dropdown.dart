@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'gakujo_surfaces.dart';
 
@@ -18,15 +19,7 @@ class GakujoDropdownButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!GakujoSurfaceTheme.of(context).frostedOverlays) {
-      return DropdownButton<T>(
-        items: items,
-        value: value,
-        onChanged: onChanged,
-        isExpanded: isExpanded,
-      );
-    }
-    return _FrostedDropdown<T>(
+    return _AnchoredDropdown<T>(
       items: items,
       value: value,
       onChanged: onChanged,
@@ -52,10 +45,7 @@ class GakujoDropdownButtonFormField<T> extends DropdownButtonFormField<T> {
 
   @override
   FormFieldBuilder<T> get builder => (field) {
-    if (!GakujoSurfaceTheme.of(field.context).frostedOverlays) {
-      return super.builder(field);
-    }
-    return _FrostedDropdown<T>(
+    return _AnchoredDropdown<T>(
       items: _items,
       value: field.value,
       onChanged: onChanged == null ? null : field.didChange,
@@ -65,8 +55,8 @@ class GakujoDropdownButtonFormField<T> extends DropdownButtonFormField<T> {
   };
 }
 
-class _FrostedDropdown<T> extends StatelessWidget {
-  const _FrostedDropdown({
+class _AnchoredDropdown<T> extends StatelessWidget {
+  const _AnchoredDropdown({
     required this.items,
     required this.value,
     required this.onChanged,
@@ -90,7 +80,8 @@ class _FrostedDropdown<T> extends StatelessWidget {
       skipTraversal: true,
       child: Builder(
         builder: (context) {
-          final label = !isExpanded && selection != null
+          final fill = isExpanded || decoration != null;
+          final label = !fill && selection != null
               ? IndexedStack(
                   index: items.indexOf(selection),
                   children: [for (final item in items) item.child],
@@ -107,11 +98,12 @@ class _FrostedDropdown<T> extends StatelessWidget {
                 minHeight: decoration == null ? kMinInteractiveDimension : 24,
               ),
               child: Row(
-                mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
                 children: [
-                  if (isExpanded) Expanded(child: label) else label,
+                  if (fill) Expanded(child: label) else label,
                   Icon(
-                    Icons.arrow_drop_down,
+                    LucideIcons.chevronDown,
+                    size: 18,
                     color: enabled
                         ? theme.colorScheme.onSurfaceVariant
                         : theme.disabledColor,
@@ -125,7 +117,6 @@ class _FrostedDropdown<T> extends StatelessWidget {
             enabled: enabled,
             requestFocus: true,
             padding: EdgeInsets.zero,
-            matchAnchorWidth: true,
             onSelected: onChanged,
             itemBuilder: (context) => [
               for (final item in items)

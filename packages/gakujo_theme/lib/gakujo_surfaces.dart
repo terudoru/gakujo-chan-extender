@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -71,6 +72,28 @@ const gakujoAppBarBackdrop = GakujoFrostedSurface(
   child: SizedBox.expand(),
 );
 
+const gakujoControlRadius = 10.0;
+const gakujoSnackBarMargin = 16.0;
+const gakujoSnackBarMaxWidth = 560.0;
+
+ButtonStyle gakujoDestructiveStyle(
+  BuildContext context, {
+  bool filled = false,
+}) {
+  final error = Theme.of(context).colorScheme.error;
+  Color? enabledColor(Set<WidgetState> states) =>
+      states.contains(WidgetState.disabled) ? null : error;
+  return ButtonStyle(
+    foregroundColor: WidgetStateProperty.resolveWith(enabledColor),
+    iconColor: WidgetStateProperty.resolveWith(enabledColor),
+    backgroundColor: filled
+        ? WidgetStateProperty.resolveWith(
+            (states) => enabledColor(states)?.withValues(alpha: .12),
+          )
+        : null,
+  );
+}
+
 class GakujoSnackBar extends SnackBar {
   const GakujoSnackBar({
     super.key,
@@ -100,13 +123,22 @@ class GakujoSnackBar extends SnackBar {
 class _GakujoSnackBarState extends State<SnackBar> {
   @override
   Widget build(BuildContext context) {
-    return GakujoFrostedSurface(
-      child: SnackBar(
-        content: widget.content,
-        action: widget.action,
-        duration: widget.duration,
-        persist: widget.persist,
-        animation: widget.animation,
+    return Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: gakujoSnackBarMaxWidth + 2 * gakujoSnackBarMargin,
+        ),
+        child: GakujoFrostedSurface(
+          child: SnackBar(
+            content: widget.content,
+            action: widget.action,
+            duration: widget.duration,
+            persist: widget.persist,
+            animation: widget.animation,
+          ),
+        ),
       ),
     );
   }
@@ -257,7 +289,7 @@ class GakujoIconButton extends StatelessWidget {
   }
 }
 
-class GakujoPopupMenuButton<T> extends StatelessWidget {
+class GakujoPopupMenuButton<T> extends StatefulWidget {
   const GakujoPopupMenuButton({
     super.key,
     required this.itemBuilder,
@@ -270,7 +302,6 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
     this.padding = const EdgeInsets.all(8),
     this.constraints,
     this.requestFocus,
-    this.matchAnchorWidth = false,
   });
 
   final PopupMenuItemBuilder<T> itemBuilder;
@@ -283,99 +314,170 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final BoxConstraints? constraints;
   final bool? requestFocus;
-  final bool matchAnchorWidth;
+
+  @override
+  State<GakujoPopupMenuButton<T>> createState() =>
+      _GakujoPopupMenuButtonState<T>();
+}
+
+class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
+  static const _minWidth = 200.0;
+  static const _maxHeight = 320.0;
+  static const _rowHeight = 40.0;
+  // The SDK popup route keeps an 8 dp margin around the viewport.
+  static const _screenMargin = 8.0;
+  static const _gap = 4.0;
+  bool _expanded = false;
+
+  Future<void> _open() async {
+    if (_expanded) return;
+    final items = widget.itemBuilder(context);
+    if (items.isEmpty) return;
+    final anchor = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final rect =
+        anchor.localToGlobal(Offset.zero, ancestor: overlay) & anchor.size;
+    final media = MediaQuery.of(context);
+    final availableWidth =
+        overlay.size.width - media.padding.horizontal - 2 * _screenMargin;
+    final availableBelow =
+        overlay.size.height -
+        math.max(media.padding.bottom, media.viewInsets.bottom) -
+        _screenMargin -
+        rect.bottom -
+        _gap;
+    final availableAbove = rect.top - media.padding.top - _screenMargin - _gap;
+    final openAbove =
+        availableBelow < _rowHeight && availableAbove > availableBelow;
+    final maxHeight = math.min(
+      widget.constraints?.maxHeight ?? _maxHeight,
+      math.min(_maxHeight, openAbove ? availableAbove : availableBelow),
+    );
+    if (maxHeight <= 0 || availableWidth <= 0) return;
+    final maxWidth = math.min(
+      availableWidth,
+      widget.constraints?.maxWidth ?? availableWidth,
+    );
+    final width = math.min(
+      maxWidth,
+      math.max(
+        anchor.size.width,
+        math.max(_minWidth, widget.constraints?.minWidth ?? 0),
+      ),
+    );
+    final height = math.min(
+      maxHeight,
+      items.fold<double>(
+        8,
+        (total, item) =>
+            total + (item is PopupMenuItem<T> ? _rowHeight : item.height),
+      ),
+    );
+    final origin = openAbove ? rect.top - _gap - height : rect.bottom + _gap;
+    final frost = GakujoSurfaceTheme.of(context).frostedOverlays;
+    setState(() => _expanded = true);
+    // Keep a native popup route for focus, dismissal and the Linux WebView guard.
+    final selected = await showMenu<T>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTRB(rect.left, origin, rect.right, origin),
+        Offset.zero & overlay.size,
+      ),
+      constraints: BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        maxHeight: maxHeight,
+      ),
+      requestFocus: widget.requestFocus,
+      clipBehavior: Clip.antiAlias,
+      color: frost ? Colors.transparent : null,
+      surfaceTintColor: Colors.transparent,
+      menuPadding: EdgeInsets.zero,
+      items: [_PopupPanel<T>(items, frosted: frost)],
+    );
+    if (!mounted) return;
+    setState(() => _expanded = false);
+    if (selected != null) widget.onSelected?.call(selected);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final frost = GakujoSurfaceTheme.of(context).frostedOverlays;
-    final button = PopupMenuButton<T>(
-      itemBuilder: (context) {
-        final entries = itemBuilder(context);
-        if (!frost || entries.isEmpty) return entries;
-        return [
-          _FrostedPopupPanel(
-            entries,
-            matchAnchorWidth ? context.size?.width : null,
-          ),
-        ];
-      },
-      onSelected: onSelected,
-      tooltip: frost ? '' : tooltip,
-      icon: icon,
-      iconSize: iconSize,
-      enabled: enabled,
-      padding: padding,
-      constraints:
-          constraints ??
-          (frost && matchAnchorWidth
-              ? const BoxConstraints(minWidth: 112)
-              : null),
-      clipBehavior: frost ? Clip.antiAlias : Clip.none,
-      color: frost ? Colors.transparent : null,
-      surfaceTintColor: frost ? Colors.transparent : null,
-      menuPadding: frost ? EdgeInsets.zero : null,
-      requestFocus: requestFocus,
-      child: child,
-    );
-    return frost && tooltip != ''
-        ? GakujoTooltip(
-            message:
-                tooltip ?? MaterialLocalizations.of(context).showMenuTooltip,
-            child: button,
+    final theme = PopupMenuTheme.of(context);
+    final onPressed = widget.enabled ? _open : null;
+    final button = widget.child != null
+        ? InkWell(
+            onTap: onPressed,
+            canRequestFocus: widget.enabled,
+            borderRadius: BorderRadius.circular(10),
+            child: widget.child,
           )
-        : button;
+        : IconButton(
+            icon: widget.icon ?? Icon(Icons.adaptive.more),
+            iconSize: widget.iconSize ?? theme.iconSize,
+            padding: widget.padding,
+            color: theme.iconColor,
+            onPressed: onPressed,
+          );
+    final tooltip =
+        widget.tooltip ?? MaterialLocalizations.of(context).showMenuTooltip;
+    return Semantics(
+      expanded: _expanded,
+      button: true,
+      child: tooltip.isEmpty
+          ? button
+          : GakujoTooltip(message: tooltip, child: button),
+    );
   }
 }
 
-// Keep the framework's route, positioning and scrolling. Its sole entry
-// paints the panel before the individual items paint sibling content and ink.
-class _FrostedPopupPanel<T> extends PopupMenuEntry<T> {
-  const _FrostedPopupPanel(this.entries, this.anchorWidth);
+/// One backdrop across the menu, with SDK popup entries handling selection.
+class _PopupPanel<T> extends PopupMenuEntry<T> {
+  const _PopupPanel(this.entries, {required this.frosted});
 
   final List<PopupMenuEntry<T>> entries;
-  final double? anchorWidth;
+  final bool frosted;
 
   @override
-  double get height => entries.fold(0, (sum, entry) => sum + entry.height);
+  double get height => entries.fold(8, (sum, entry) => sum + entry.height);
 
   @override
   bool represents(T? value) => entries.any((entry) => entry.represents(value));
 
   @override
-  State<_FrostedPopupPanel<T>> createState() => _FrostedPopupPanelState<T>();
+  State<_PopupPanel<T>> createState() => _PopupPanelState<T>();
 }
 
-class _FrostedPopupPanelState<T> extends State<_FrostedPopupPanel<T>> {
+class _PopupPanelState<T> extends State<_PopupPanel<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final menu = PopupMenuTheme.of(context);
-    return GakujoFrostedSurface(
-      color:
-          menu.color ??
-          theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
-      child: _overlayInteractionTheme(
-        context,
-        ConstrainedBox(
-          constraints: BoxConstraints(minWidth: widget.anchorWidth ?? 0),
-          child: Padding(
-            padding:
-                menu.menuPadding ?? const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final entry in widget.entries)
-                  if (entry.runtimeType == PopupMenuItem<T>)
-                    _FrostedMenuItem(entry as PopupMenuItem<T>)
-                  else
-                    entry,
-              ],
-            ),
-          ),
+    final rows = _overlayInteractionTheme(
+      context,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final entry in widget.entries)
+              if (entry.runtimeType == PopupMenuItem<T>)
+                _FrostedMenuItem(entry as PopupMenuItem<T>)
+              else
+                entry,
+          ],
         ),
       ),
     );
+    return widget.frosted
+        ? GakujoFrostedSurface(
+            color:
+                menu.color ??
+                theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
+            child: rows,
+          )
+        : rows;
   }
 }
 
@@ -403,7 +505,7 @@ class _FrostedMenuItem<T> extends PopupMenuItem<T> {
         value: entry.value,
         enabled: entry.enabled,
         child: entry.child,
-        height: entry.height,
+        height: _GakujoPopupMenuButtonState._rowHeight,
         padding: entry.padding,
         onTap: entry.onTap,
         textStyle: entry.textStyle,

@@ -94,6 +94,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                       label: const Text('コピー'),
                                     ),
                                     TextButton.icon(
+                                      style: gakujoDestructiveStyle(context),
                                       onPressed: () async {
                                         final confirmed =
                                             await showGakujoDialog<bool>(
@@ -116,6 +117,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                                 child: const Text('キャンセル'),
                                               ),
                                               TextButton(
+                                                style: gakujoDestructiveStyle(context),
                                                 onPressed: () => Navigator.of(
                                                   confirmContext,
                                                 ).pop(true),

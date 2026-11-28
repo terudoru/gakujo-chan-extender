@@ -119,12 +119,12 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           final visible = queryStarredMessages(entries, query, sort);
           final size = MediaQuery.sizeOf(context);
           return GakujoAlertDialog(
-            constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
             title: _historyDialogTitle('スター付き連絡通知', returned),
             content: SizedBox(
-              width: 640,
-              height: size.height * .70,
+              width: 512,
+              height: visible.isEmpty ? null : size.height * .70,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(
@@ -132,7 +132,6 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                       labelText: '保存した通知を検索',
                       hintText: '表題・本文・差出人など',
                       prefixIcon: Icon(LucideIcons.search, size: 18),
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (value) => setDialogState(() => query = value),
                   ),
@@ -169,18 +168,18 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     ],
                   ),
                   const Divider(),
-                  Expanded(
-                    child: entries.isEmpty
-                        ? DialogEmptyState(
-                            icon: gakujoLayoutItemIcon('messageStars'),
-                            message: '連絡通知の☆で保存できます。',
-                          )
-                        : visible.isEmpty
-                        ? const DialogEmptyState(
-                            icon: LucideIcons.search,
-                            message: '一致する通知はありません。',
-                          )
-                        : ListView.separated(
+                  if (visible.isEmpty)
+                    DialogEmptyState(
+                      icon: entries.isEmpty
+                          ? gakujoLayoutItemIcon('messageStars')
+                          : LucideIcons.search,
+                      message: entries.isEmpty
+                          ? '連絡通知の☆で保存できます。'
+                          : '一致する通知はありません。',
+                    )
+                  else
+                    Expanded(
+                      child: ListView.separated(
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
@@ -223,18 +222,25 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                   tooltip: '連絡通知の操作',
                                   icon: Icon(gakujoLayoutItemIcon('menu')),
                                   iconSize: 18,
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
+                                  itemBuilder: (_) => [
+                                    const PopupMenuItem(
                                       value: 'open',
                                       child: Text('学務で開く'),
                                     ),
-                                    PopupMenuItem(
+                                    const PopupMenuItem(
                                       value: 'saved',
                                       child: Text('保存した内容を表示'),
                                     ),
                                     PopupMenuItem(
                                       value: 'remove',
-                                      child: Text('スターを外す'),
+                                      child: Text(
+                                        'スターを外す',
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                   onSelected: (action) async {

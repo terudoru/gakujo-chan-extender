@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -43,20 +44,27 @@ class _AppAboutSectionState extends State<AppAboutSection> {
     MaterialPageRoute<void>(
       builder: (context) {
         final theme = Theme.of(context);
-        final divider = theme.colorScheme.outlineVariant;
+        final colors = theme.colorScheme;
         return Theme(
           data: theme.copyWith(
             // LicensePage gives its Material and Card an explicit elevation.
             colorScheme: theme.colorScheme.copyWith(shadow: Colors.transparent),
             shadowColor: Colors.transparent,
-            cardColor: theme.scaffoldBackgroundColor,
+            cardColor: colors.surfaceContainerLow,
+            scaffoldBackgroundColor: colors.surfaceContainerLow,
+            highlightColor: Colors.transparent,
+            listTileTheme: theme.listTileTheme.copyWith(
+              selectedTileColor: colors.onSurface.withValues(alpha: .08),
+              shape: const _InsetLicenseTileShape(),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
             applyElevationOverlayColor: false,
             cardTheme: theme.cardTheme.copyWith(
               shadowColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
             ),
             dividerTheme: theme.dividerTheme.copyWith(
-              color: divider,
+              color: colors.outlineVariant,
               thickness: 1,
             ),
           ),
@@ -97,4 +105,37 @@ class _AppAboutSectionState extends State<AppAboutSection> {
       ],
     );
   }
+}
+
+// The stock list paints both its selected tile and an outer Ink background.
+// A local inset shape keeps the selectedTileColor inside the sidebar gutter.
+class _InsetLicenseTileShape extends ShapeBorder {
+  const _InsetLicenseTileShape();
+
+  Rect _inset(Rect rect) => Rect.fromLTRB(
+    rect.left + 12,
+    rect.top + 2,
+    rect.right - 12,
+    rect.bottom - 2,
+  );
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(
+        const BorderRadius.all(Radius.circular(gakujoControlRadius))
+            .toRRect(_inset(rect)),
+      );
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
 }

@@ -76,7 +76,12 @@ class NotificationHistoryDialog extends StatelessWidget {
                     key: PageStorageKey(index),
                     title: Text(entry.title),
                     subtitle: Text('${locale.formatCompactDate(date)} $time'),
+                    expandedAlignment: AlignmentDirectional.centerStart,
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    collapsedIconColor: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant,
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     children: [
                       if (entry.body.isNotEmpty)

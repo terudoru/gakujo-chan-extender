@@ -356,6 +356,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             child: const Text('キャンセル'),
           ),
           FilledButton(
+            style: gakujoDestructiveStyle(context, filled: true),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('リセット'),
           ),
@@ -483,6 +484,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     if (widget.status.value.status != StarSyncStatus.needsLegacyReset)
       SettingsAction(
         label: '同期データをリセット',
+        destructive: true,
         icon: LucideIcons.rotateCcw,
         description: 'ドライブ上のデータを削除',
         run: _resetDrive,
@@ -833,6 +835,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
             child: const Text('キャンセル'),
           ),
           FilledButton(
+            style: gakujoDestructiveStyle(context, filled: true),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('削除'),
           ),
@@ -890,7 +893,13 @@ class _DevicesDialogState extends State<_DevicesDialog> {
                     : GakujoIconButton(
                         tooltip: '削除',
                         onPressed: _busy ? null : () => _delete(device),
-                        icon: const Icon(LucideIcons.trash2, size: 18),
+                        icon: Icon(
+                          LucideIcons.trash2,
+                          size: 18,
+                          color: _busy
+                              ? null
+                              : Theme.of(context).colorScheme.error,
+                        ),
                       ),
               ),
           ],

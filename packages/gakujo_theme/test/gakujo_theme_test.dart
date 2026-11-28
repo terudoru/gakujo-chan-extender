@@ -24,8 +24,10 @@ void main() {
       _expectAA(colors.onSurface, background);
       _expectAA(colors.primary, background);
     }
-    _expectAA(colors.onInverseSurface, theme.snackBarTheme.backgroundColor!);
-    _expectAA(colors.inversePrimary, theme.snackBarTheme.backgroundColor!);
+    _expectAA(colors.onSurface, theme.snackBarTheme.backgroundColor!);
+    _expectAA(colors.primary, theme.snackBarTheme.backgroundColor!);
+    expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+    expect(theme.snackBarTheme.insetPadding, const EdgeInsets.all(16));
 
     final linux = gakujoTheme(
       platform: TargetPlatform.linux,
@@ -133,10 +135,15 @@ void main() {
                   initialValue: 2,
                   decoration: const InputDecoration(labelText: 'Choices'),
                   onChanged: (value) => selection = value,
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('First')),
-                    DropdownMenuItem(value: 2, child: Text('Second')),
-                    DropdownMenuItem(value: 3, child: Text('Third')),
+                  items: [
+                    const DropdownMenuItem(value: 1, child: Text('First')),
+                    const DropdownMenuItem(value: 2, child: Text('Second')),
+                    const DropdownMenuItem(value: 3, child: Text('Third')),
+                    for (var value = 4; value <= 20; value++)
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text('Option $value'),
+                      ),
                   ],
                 ),
               ),
@@ -147,7 +154,16 @@ void main() {
 
     await tester.tap(find.byKey(field));
     await tester.pumpAndSettle();
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    final backdrop = find.byType(BackdropFilter);
+    expect(backdrop, findsOneWidget);
+    final viewport = find.ancestor(
+      of: backdrop,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final bounds = tester.getRect(viewport);
+    expect(bounds.top, greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(field)).dy));
+    expect(bounds.width, 250);
+    expect(bounds.height, inInclusiveRange(40, 320));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

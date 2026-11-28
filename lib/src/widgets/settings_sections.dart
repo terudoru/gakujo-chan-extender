@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'gakujo_toolbar_actions.dart';
 import 'settings_search.dart';
 
 import '../gakujo_app_settings.dart';
@@ -45,10 +47,17 @@ const List<List<GakujoFeatureFlag>> settingsFeatureFlagGroups = [
 ];
 
 class SettingsSubheading extends StatelessWidget {
-  const SettingsSubheading(this.title, {super.key, this.status, this.help});
+  const SettingsSubheading(
+    this.title, {
+    super.key,
+    this.status,
+    this.positiveStatus = false,
+    this.help,
+  });
 
   final String title;
   final String? status;
+  final bool positiveStatus;
   final String? help;
 
   @override
@@ -66,8 +75,12 @@ class SettingsSubheading extends StatelessWidget {
         ),
         if (status case final label?)
           Badge(
-            backgroundColor: colors.secondaryContainer,
-            textColor: colors.onSecondaryContainer,
+            backgroundColor: positiveStatus
+                ? colors.primary.withValues(alpha: .12)
+                : colors.surfaceContainerHighest,
+            textColor: positiveStatus
+                ? colors.primary
+                : colors.onSurfaceVariant,
             label: Text(label),
           ),
         if (help case final message?)
@@ -119,7 +132,6 @@ class TwoFactorSecretSection extends StatelessWidget {
           controller: controller,
           decoration: const InputDecoration(
             label: SettingsSearchLabel('2FA秘密鍵（長いBase32文字列）'),
-            border: OutlineInputBorder(),
           ),
           obscureText: true,
           enableSuggestions: false,
@@ -142,6 +154,7 @@ class TwoFactorSecretSection extends StatelessWidget {
               ),
               if (onClear case final clear?)
                 TextButton.icon(
+                  style: gakujoDestructiveStyle(context),
                   onPressed: () => unawaited(clear()),
                   icon: const Icon(LucideIcons.trash2),
                   label: const Text('秘密鍵を削除'),
@@ -203,7 +216,11 @@ class LoginCredentialsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettingsSubheading('ログイン自動入力', status: status),
+          SettingsSubheading(
+            'ログイン自動入力',
+            status: status,
+            positiveStatus: isConfigured,
+          ),
           const SizedBox(height: 8),
           const Text('端末内に保存'),
           const SizedBox(height: 12),
@@ -211,7 +228,6 @@ class LoginCredentialsSection extends StatelessWidget {
             controller: loginIdController,
             decoration: const InputDecoration(
               label: SettingsSearchLabel('ログインID'),
-              border: OutlineInputBorder(),
             ),
             autofillHints: const [
               AutofillHints.username,
@@ -228,7 +244,6 @@ class LoginCredentialsSection extends StatelessWidget {
             controller: passwordController,
             decoration: const InputDecoration(
               label: SettingsSearchLabel('パスワード'),
-              border: OutlineInputBorder(),
             ),
             autofillHints: const [AutofillHints.password],
             obscureText: true,
@@ -252,6 +267,7 @@ class LoginCredentialsSection extends StatelessWidget {
                 ),
                 if (onClear case final clear?)
                   TextButton.icon(
+                    style: gakujoDestructiveStyle(context),
                     onPressed: () => unawaited(clear()),
                     icon: const Icon(LucideIcons.trash2),
                     label: const Text('ログイン情報を削除'),
@@ -298,7 +314,6 @@ class DownloadDestinationSection extends StatelessWidget {
           onChanged: onSaveModeChanged,
           decoration: const InputDecoration(
             label: SettingsSearchLabel('ファイル保存モード'),
-            border: OutlineInputBorder(),
           ),
         ),
         if (saveMode.needsConfiguredRoot) ...[
@@ -306,7 +321,6 @@ class DownloadDestinationSection extends StatelessWidget {
           InputDecorator(
             decoration: const InputDecoration(
               label: SettingsSearchLabel('保存先フォルダ'),
-              border: OutlineInputBorder(),
             ),
             child: Text(rootLabel),
           ),
@@ -507,7 +521,6 @@ class GakujoPageModeSection extends StatelessWidget {
           onChanged: onChanged,
           decoration: const InputDecoration(
             label: SettingsSearchLabel('開く画面'),
-            border: OutlineInputBorder(),
           ),
         ),
       ],
@@ -531,7 +544,6 @@ class GakujoStartupPageSection extends StatelessWidget {
     onChanged: onChanged,
     decoration: const InputDecoration(
       label: SettingsSearchLabel('起動時に開くページ'),
-      border: OutlineInputBorder(),
     ),
   );
 }
@@ -562,7 +574,6 @@ class GakujoDesktopZoomSection extends StatelessWidget {
         },
         decoration: const InputDecoration(
           label: SettingsSearchLabel('起動時の表示倍率'),
-          border: OutlineInputBorder(),
         ),
       ),
       if (settings.startup == GakujoStartupZoom.fixed)
@@ -571,19 +582,12 @@ class GakujoDesktopZoomSection extends StatelessWidget {
           child: InputDecorator(
             decoration: const InputDecoration(
               label: SettingsSearchLabel('固定の表示倍率'),
-              border: OutlineInputBorder(),
             ),
-            child: DropdownButtonHideUnderline(
-              child: GakujoDropdownButton<int>(
-                isExpanded: true,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GakujoFixedZoomStepper(
                 value: settings.fixedPercent,
-                items: [
-                  for (var value = 50; value <= 200; value++)
-                    DropdownMenuItem(value: value, child: Text('$value%')),
-                ],
-                onChanged: (value) {
-                  if (value != null) onFixedPercentChanged(value);
-                },
+                onChanged: onFixedPercentChanged,
               ),
             ),
           ),
@@ -598,10 +602,47 @@ class GakujoDesktopZoomSection extends StatelessWidget {
         },
         decoration: const InputDecoration(
           label: SettingsSearchLabel('拡大・縮小の刻み'),
-          border: OutlineInputBorder(),
         ),
       ),
     ],
+  );
+}
+
+class GakujoFixedZoomStepper extends StatelessWidget {
+  const GakujoFixedZoomStepper({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  void _step(int direction) {
+    final next = (value + direction).clamp(
+      (GakujoDesktopZoomSettings.minimum * 100).round(),
+      (GakujoDesktopZoomSettings.maximum * 100).round(),
+    );
+    if (next != value) onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _step(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () => _step(1),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(1),
+    },
+    child: Focus(
+      child: GakujoZoomActions(
+        zoomPercent: value,
+        canZoomOut: value > GakujoDesktopZoomSettings.minimum * 100,
+        canZoomIn: value < GakujoDesktopZoomSettings.maximum * 100,
+        onZoomOut: () => _step(-1),
+        onZoomIn: () => _step(1),
+      ),
+    ),
   );
 }
 
@@ -626,7 +667,6 @@ class GakujoAutoBackupSection extends StatelessWidget {
         onChanged: onIntervalChanged,
         decoration: const InputDecoration(
           label: SettingsSearchLabel('自動バックアップの間隔'),
-          border: OutlineInputBorder(),
         ),
       ),
       const SizedBox(height: 16),
@@ -637,7 +677,6 @@ class GakujoAutoBackupSection extends StatelessWidget {
         onChanged: onGenerationsChanged,
         decoration: const InputDecoration(
           label: SettingsSearchLabel('残す世代数'),
-          border: OutlineInputBorder(),
         ),
       ),
     ],
@@ -661,7 +700,6 @@ class GakujoReportInitialSortSection extends StatelessWidget {
         onChanged: onChanged,
         decoration: const InputDecoration(
           label: SettingsSearchLabel('課題一覧の初期並び順'),
-          border: OutlineInputBorder(),
         ),
       );
 }
@@ -893,7 +931,6 @@ class NotificationTopicsSection extends StatelessWidget {
                       decoration: const InputDecoration(
                         label: SettingsSearchLabel('通知するキーワード'),
                         hintText: '例: 授業連絡、休講、締切',
-                        border: OutlineInputBorder(),
                       ),
                       textInputAction: TextInputAction.done,
                       onChanged: onKeywordInputChanged,
@@ -989,7 +1026,6 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
                 decoration: const InputDecoration(
                   label: SettingsSearchLabel('キーワード'),
                   hintText: '例: アンケート',
-                  border: OutlineInputBorder(),
                 ),
                 textInputAction: TextInputAction.done,
                 onChanged: onChanged,

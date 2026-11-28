@@ -999,12 +999,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        usesOfficialGoogleAutomaticImport
-                            ? 'Windows・Linuxでは「自動で選ぶ」でGoogle連携を開きます。設定の反映にはiCalendarを選択'
-                            : '学務のGoogle連携を使用。タームと授業なしの日は自動判定',
-                      ),
-                      const SizedBox(height: 12),
                       GakujoDropdownButtonFormField<GakujoCalendarImportMethod>(
                         isExpanded: true,
                         initialValue: selectedSettings.method,
@@ -1099,9 +1093,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: const Text('授業なしの日・授業振替日を反映する'),
-                        subtitle: const Text(
-                          '授業なしの日を除外し、振替先の曜日を反映',
-                        ),
                         value: selectedSettings.includeNoClassDates,
                         onChanged: usesOfficialGoogleAutomaticImport
                             ? null
@@ -1116,9 +1107,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: const Text('休講・補講・教室変更を反映する'),
-                        subtitle: const Text(
-                          '休講を除外し、補講・教室変更を反映',
-                        ),
                         value: selectedSettings.applyClassChanges,
                         onChanged: usesOfficialGoogleAutomaticImport
                             ? null
@@ -1138,22 +1126,6 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         ),
                         onChanged: (_) => setDialogState(() {}),
                       ),
-                      if (selectedSettings.method ==
-                          GakujoCalendarImportMethod.officialGoogle) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          '学務の日付範囲を使用。ターム自動判定は「自動で選ぶ」か「端末のカレンダーへ直接追加」',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                      if (!_calendarService.supportsDirectSync &&
-                          !usesOfficialGoogleAutomaticImport) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Windows・LinuxではiCalendarを既定のアプリで開く',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
                       // Rarely used; kept here so the buttons below stay on
                       // one row instead of taking half the dialog.
                       const SizedBox(height: 8),

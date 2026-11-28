@@ -154,6 +154,8 @@ void main() {
     await tap(menu);
     expect(find.text('通知履歴'), findsOneWidget);
     await capture('02-toolbar-menu');
+    await tester.ensureVisible(find.text('通知履歴'));
+    await tester.pumpAndSettle();
     final menuMouse = await tester.createGesture(
       kind: ui.PointerDeviceKind.mouse,
     );
@@ -197,7 +199,7 @@ void main() {
     await closeRoute();
 
     await tap(menu);
-    await tap(find.text('履修手帖'));
+    await revealAndTap('履修手帖');
     expect(find.byType(HostedPlannerPage), findsOneWidget);
     expect(find.byType(Texture), findsOneWidget);
     await capture('20-hosted-planner');
@@ -281,13 +283,20 @@ void main() {
         }
         await capture('43-toolbar-layout-editor-scrolled');
         await closeRoute();
-        final zoom = find.byType(GakujoDropdownButton<int>);
+        final zoom = find.byType(GakujoFixedZoomStepper);
         await tester.ensureVisible(zoom);
         await tester.pumpAndSettle();
-        await tap(zoom);
-        expect(find.text('100%').hitTestable(), findsOneWidget);
+        final down = find.descendant(of: zoom, matching: find.byTooltip('縮小'));
+        final up = find.descendant(of: zoom, matching: find.byTooltip('拡大'));
+        await tap(down);
+        expect(
+          find.descendant(of: zoom, matching: find.text('99%')),
+          findsOneWidget,
+        );
+        expect(prefs.savedSettings!.desktopZoomSettings.fixedPercent, 99);
         await capture('37-fixed-zoom-dropdown');
-        await closeRoute();
+        await tap(up);
+        expect(prefs.savedSettings!.desktopZoomSettings.fixedPercent, 100);
         await revealAndTap('除外キーワード');
         await Scrollable.ensureVisible(tester.element(find.text('除外キーワード')));
         await tester.pumpAndSettle();

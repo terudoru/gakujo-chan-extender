@@ -29,7 +29,7 @@ ThemeData gakujoTheme({
     visualDensity: isDesktop ? VisualDensity.compact : null,
     appBarElevation: 0,
     subThemesData: const FlexSubThemesData(
-      defaultRadius: 10,
+      defaultRadius: gakujoControlRadius,
       dialogRadius: 16,
       dialogBackgroundSchemeColor: SchemeColor.surfaceContainerLow,
       popupMenuRadius: 10,
@@ -87,14 +87,17 @@ ThemeData gakujoTheme({
           )
         : null,
     snackBarTheme: theme.snackBarTheme.copyWith(
+      behavior: SnackBarBehavior.floating,
+      insetPadding: const EdgeInsets.all(gakujoSnackBarMargin),
       backgroundColor: surfaces.frostedOverlays
-          ? colors.inverseSurface.withValues(alpha: .88)
-          : colors.inverseSurface,
-      shape: surfaces.frostedOverlays ? surfaceShape(8) : null,
+          ? overlayColor
+          : colors.surfaceContainerLow,
+      shape: surfaceShape(gakujoControlRadius),
       contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
-        color: theme.colorScheme.onInverseSurface,
+        color: colors.onSurface,
       ),
-      actionTextColor: theme.colorScheme.inversePrimary,
+      actionTextColor: colors.primary,
+      closeIconColor: colors.onSurfaceVariant,
     ),
     dialogTheme: theme.dialogTheme.copyWith(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),

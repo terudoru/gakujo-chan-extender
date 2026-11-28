@@ -224,10 +224,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '科目別に保存。'
-                  '自分の共有していないフォルダを選択。',
-                ),
+                const Text('自分の共有していないフォルダを選択。'),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -238,10 +235,6 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '選べないときは、子フォルダから1つ上を選択',
-                  style: theme.textTheme.bodySmall,
-                ),
                 if (_selectedId != null && _parentId != null &&
                     widget.pickParent != null)
                   OutlinedButton(

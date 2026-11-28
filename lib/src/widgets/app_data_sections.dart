@@ -18,6 +18,7 @@ class SettingsAction {
     required this.icon,
     required this._run,
     this.description,
+    this.destructive = false,
   }) : choices = const [];
 
   const SettingsAction.chooser({
@@ -25,12 +26,14 @@ class SettingsAction {
     required this.icon,
     required this.choices,
   }) : _run = null,
-       description = null;
+       description = null,
+       destructive = false;
 
   final String label;
   final IconData icon;
   final Future<void> Function()? _run;
   final String? description;
+  final bool destructive;
   final List<SettingsAction> choices;
 
   Future<void> run() => _run!();
@@ -49,6 +52,12 @@ Future<SettingsAction?> chooseSettingsAction(
       children: [
         for (final action in actions)
           ListTile(
+            textColor: action.destructive
+                ? Theme.of(context).colorScheme.error
+                : null,
+            iconColor: action.destructive
+                ? Theme.of(context).colorScheme.error
+                : null,
             leading: Icon(action.icon, size: 18),
             title: Text(action.label),
             subtitle: action.description == null
@@ -146,6 +155,9 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
   @override
   Widget build(BuildContext context) {
     final chooser = widget.chooser;
+    final destructiveChooser =
+        widget.actions.isNotEmpty &&
+        widget.actions.every((action) => action.destructive);
     final onChoose =
         chooser != null && widget.enabled && _activeDataAction == null
         ? () => unawaited(_choose(chooser.label, widget.actions))
@@ -176,6 +188,9 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
             if (chooser != null)
               OutlinedButton.icon(
                 onPressed: onChoose,
+                style: destructiveChooser
+                    ? gakujoDestructiveStyle(context)
+                    : null,
                 icon: Icon(chooser.icon),
                 label: SettingsSearchLabel(chooser.label),
               )
@@ -183,6 +198,9 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
               for (final action in widget.actions)
                 OutlinedButton.icon(
                   onPressed: _dataAction(action),
+                  style: action.destructive
+                      ? gakujoDestructiveStyle(context)
+                      : null,
                   icon: Icon(action.icon),
                   label: SettingsSearchLabel(action.label),
                 ),

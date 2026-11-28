@@ -27,6 +27,34 @@ import 'package:morebettergakujo_flutter/src/star_sync/star_sync_transport.dart'
 import 'support/memory_secure_storage.dart';
 
 void main() {
+  testWidgets('fixed zoom increments one percent by button and arrow', (
+    tester,
+  ) async {
+    var value = 199;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => GakujoFixedZoomStepper(
+              value: value,
+              onChanged: (next) => setState(() => value = next),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(value, 200);
+    expect(find.text('200%'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(value, 200);
+    await tester.tap(find.byTooltip('縮小'));
+    await tester.pumpAndSettle();
+    expect(value, 199);
+  });
+
   group('local restore mirror', () {
     const backup = GakujoBackupImport(version: 2, messageExcludeKeywords: ['restored']);
 

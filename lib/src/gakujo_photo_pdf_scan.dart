@@ -397,7 +397,10 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
           GakujoIconButton(
             tooltip: '${index + 1}ページを削除',
             onPressed: _busy ? null : () => _removePhoto(index),
-            icon: const Icon(LucideIcons.trash2),
+            icon: Icon(
+              LucideIcons.trash2,
+              color: _busy ? null : Theme.of(context).colorScheme.error,
+            ),
           ),
           if (!_busy)
             ReorderableDragStartListener(

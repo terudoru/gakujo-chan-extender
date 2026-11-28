@@ -361,6 +361,7 @@ void main() {
 
         await tester.tap(find.byTooltip('メニュー').hitTestable());
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('再読み込み'));
         await tester.tap(find.text('再読み込み').hitTestable());
         await tester.pumpAndSettle();
         expect(reloads, 1);
