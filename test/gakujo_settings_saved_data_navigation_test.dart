@@ -224,7 +224,7 @@ void checkSettingsShortcuts(double width) {
         return ModalRoute.of(tester.element(shortcut))!;
       }
 
-      final downloadsShortcut = find.widgetWithText(OutlinedButton, 'ダウンロード記録');
+      final downloadsShortcut = find.widgetWithText(ListTile, 'ダウンロード記録');
       Future<Finder> savedDataAction(String title, Finder shortcut) async {
         if (shortcut != downloadsShortcut) return shortcut;
         await tap(shortcut);
@@ -370,7 +370,7 @@ void checkSettingsShortcuts(double width) {
         ]) {
           final shortcut = switch (title) {
             'ダウンロード履歴' || '失敗したダウンロード' || '授業ごとの資料' => downloadsShortcut,
-            _ => find.widgetWithText(OutlinedButton, title),
+            _ => find.widgetWithText(ListTile, title),
           };
           final owner = await settings(shortcut);
           final read = pending = _PendingRead(key);

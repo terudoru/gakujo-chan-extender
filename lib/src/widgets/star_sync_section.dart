@@ -711,21 +711,24 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         ],
         if (_error != null) Text(_error!),
         if (_busy && !_choosingGoogleSetup) _googleProgress(),
-        Wrap(
+        SettingsSearchColumn(
           spacing: 8,
-          runSpacing: 8,
-          children: settingsSearchRows([
-            OutlinedButton(
-              onPressed: _busy || status.syncing
-                  ? null
-                  : () => _run(widget.onSyncNow),
-              child: const SettingsSearchLabel('今すぐ同期'),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: _busy || status.syncing
+                    ? null
+                    : () => _run(widget.onSyncNow),
+                child: const SettingsSearchLabel('今すぐ同期'),
+              ),
             ),
-            OutlinedButton(
-              onPressed: _busy ? null : _chooseManagement,
-              child: const SettingsSearchLabel('同期の管理'),
+            SettingsNavigationRow(
+              label: '同期の管理',
+              icon: LucideIcons.settings,
+              onTap: _busy ? null : _chooseManagement,
             ),
-          ]),
+          ],
         ),
       ],
     );

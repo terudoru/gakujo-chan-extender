@@ -86,21 +86,20 @@ class _AppAboutSectionState extends State<AppAboutSection> {
         const SettingsSubheading('More Better Gakujo'),
         Text('バージョン ${_version ?? '—'}'),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: settingsSearchRows([
-            OutlinedButton.icon(
-              onPressed: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
-              icon: const Icon(LucideIcons.externalLink),
-              label: const SettingsSearchLabel('アプリの説明'),
+        SettingsSearchColumn(
+          children: [
+            SettingsNavigationRow(
+              label: 'アプリの説明',
+              icon: LucideIcons.externalLink,
+              showDivider: true,
+              onTap: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
             ),
-            OutlinedButton.icon(
-              onPressed: _showLicenses,
-              icon: const Icon(LucideIcons.fileText),
-              label: const SettingsSearchLabel('オープンソースライセンス'),
+            SettingsNavigationRow(
+              label: 'オープンソースライセンス',
+              icon: LucideIcons.fileText,
+              onTap: _showLicenses,
             ),
-          ]),
+          ],
         ),
       ],
     );

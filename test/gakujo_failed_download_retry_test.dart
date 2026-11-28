@@ -249,7 +249,7 @@ void main() {
       }
 
       Future<void> openFailedList() async {
-        await _tap(tester, find.widgetWithText(OutlinedButton, 'ダウンロード記録'));
+        await _tap(tester, find.widgetWithText(ListTile, 'ダウンロード記録'));
         await _tap(tester, find.widgetWithText(ListTile, '失敗したダウンロード'));
       }
 

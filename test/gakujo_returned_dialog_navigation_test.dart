@@ -347,7 +347,7 @@ class _Page {
       await tap(find.text('保存データ'));
       final favorite = kind == 'favorites';
       await tap(
-        find.widgetWithText(OutlinedButton, favorite ? 'お気に入り' : '保存済み課題一覧'),
+        find.widgetWithText(ListTile, favorite ? 'お気に入り' : '保存済み課題一覧'),
       );
       expect(_return, findsNothing);
       await tap(find.text(favorite ? 'Fixture timetable' : 'Fixture reports'));

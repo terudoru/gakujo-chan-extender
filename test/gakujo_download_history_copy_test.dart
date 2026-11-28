@@ -199,7 +199,7 @@ void main() {
       try {
         // The app's shared storage queues need one widget-test clock across mounts.
         for (final shortcut in ['ダウンロード履歴', '授業ごとの資料']) {
-          final button = find.widgetWithText(OutlinedButton, 'ダウンロード記録');
+          final button = find.widgetWithText(ListTile, 'ダウンロード記録');
           final pops = _Pops();
           late ModalRoute<dynamic> settings;
           Future<void> openSettings() async {

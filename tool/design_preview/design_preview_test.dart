@@ -313,6 +313,16 @@ void main() {
         await closeRoute();
       }
       if (name == '17-settings-saved-data') {
+        final rows = [
+          for (final label in ['ダウンロード記録', '保存済み課題一覧', '下書き', 'お気に入り', 'データ管理'])
+            tester.getRect(find.widgetWithText(ListTile, label)),
+        ];
+        for (final (index, row) in rows.indexed) {
+          expect(row.height, 48);
+          expect(row.left, rows.first.left);
+          expect(row.right, rows.first.right);
+          if (index > 0) expect(row.top - rows[index - 1].bottom, 1);
+        }
         for (final (label, filename, row) in [
           ('ダウンロード履歴', '25-download-history', '講義資料.pdf'),
           ('失敗したダウンロード', '26-failed-downloads', '課題の説明.pdf'),
@@ -348,6 +358,14 @@ void main() {
     await capture('10-support-choices');
     await tap(find.text('アプリから報告する'));
     expect(find.byType(ReportDialog), findsOneWidget);
+    final close = tester.getCenter(find.widgetWithText(TextButton, '閉じる'));
+    final send = tester.getCenter(find.widgetWithText(FilledButton, '送信'));
+    final disclosure = tester.getRect(
+      find.text('入力内容・アプリのバージョン・OS・診断情報を開発者に送信'),
+    );
+    expect(close.dy, send.dy);
+    expect(close.dx, lessThan(send.dx));
+    expect(disclosure.bottom, lessThan(close.dy));
     await capture('11-report');
     await tap(find.byKey(const ValueKey('report-type')));
     expect(find.text('機能追加の要望'), findsOneWidget);

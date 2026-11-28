@@ -560,16 +560,20 @@ class _ReportDialogState extends State<ReportDialog> {
         ),
       ),
       actions: [
-        if (_receipt == null)
-          SizedBox(
-            width: 640,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        SizedBox(
+          width: 512,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_receipt == null) ...[
                 Text(
                   _type == ReportType.bug && !_omitDiagnostics
                       ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
                       : '入力内容・アプリのバージョン・OSを開発者に送信',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 if (_message case final message?)
                   Focus(
@@ -584,22 +588,36 @@ class _ReportDialogState extends State<ReportDialog> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 8),
               ],
-            ),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                overflowAlignment: OverflowBarAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: _sending
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: const Text('閉じる'),
+                  ),
+                  if (_receipt != null)
+                    FilledButton(
+                      onPressed: _anotherReport,
+                      child: const Text('もう1件送る'),
+                    )
+                  else
+                    FilledButton(
+                      onPressed: _sending || _loadingVersion
+                          ? null
+                          : () => unawaited(_submit()),
+                      child: Text(_sending ? '送信中…' : '送信'),
+                    ),
+                ],
+              ),
+            ],
           ),
-        TextButton(
-          onPressed: _sending ? null : () => Navigator.of(context).pop(),
-          child: const Text('閉じる'),
         ),
-        if (_receipt != null)
-          FilledButton(onPressed: _anotherReport, child: const Text('もう1件送る'))
-        else
-          FilledButton(
-            onPressed: _sending || _loadingVersion
-                ? null
-                : () => unawaited(_submit()),
-            child: Text(_sending ? '送信中…' : '送信'),
-          ),
       ],
     ),
   );

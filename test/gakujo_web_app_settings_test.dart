@@ -2200,18 +2200,18 @@ void main() {
       ),
     );
 
-    expect(find.byType(OutlinedButton), findsNWidgets(5));
-    final downloads = find.widgetWithText(OutlinedButton, 'ダウンロード記録');
+    expect(find.byType(ListTile), findsNWidgets(5));
+    final downloads = find.widgetWithText(ListTile, 'ダウンロード記録');
     for (final label in ['ダウンロード履歴', '失敗したダウンロード', '授業ごとの資料']) {
       await tester.tap(downloads);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile, label));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.widgetWithText(OutlinedButton, '保存済み課題一覧'));
-    await tester.tap(find.widgetWithText(OutlinedButton, '下書き'));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'お気に入り'));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'データ管理'));
+    await tester.tap(find.widgetWithText(ListTile, '保存済み課題一覧'));
+    await tester.tap(find.widgetWithText(ListTile, '下書き'));
+    await tester.tap(find.widgetWithText(ListTile, 'お気に入り'));
+    await tester.tap(find.widgetWithText(ListTile, 'データ管理'));
     await tester.pump();
 
     expect(

@@ -394,6 +394,53 @@ class SettingsRadioGroup<T> extends StatelessWidget {
 
 const settingsExpansionDuration = Duration(milliseconds: 200);
 
+class SettingsNavigationRow extends StatelessWidget {
+  const SettingsNavigationRow({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.showDivider = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tile = ListTile(
+      minTileHeight: 48,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, size: 18),
+      title: SettingsSearchLabel(label),
+      trailing: Icon(
+        LucideIcons.chevronRight,
+        size: 18,
+        color: onTap == null
+            ? theme.disabledColor
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      enabled: onTap != null,
+      onTap: onTap,
+    );
+    if (!showDivider) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: theme.colorScheme.outlineVariant,
+        ),
+      ],
+    );
+  }
+}
+
 class SettingsExpansionSection extends StatefulWidget {
   const SettingsExpansionSection({
     super.key,

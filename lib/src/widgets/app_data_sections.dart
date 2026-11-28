@@ -127,6 +127,14 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
     };
   }
 
+  Widget _actionButton(BuildContext context, SettingsAction action) =>
+      OutlinedButton.icon(
+        onPressed: _dataAction(action),
+        style: action.destructive ? gakujoDestructiveStyle(context) : null,
+        icon: Icon(action.icon),
+        label: SettingsSearchLabel(action.label),
+      );
+
   Future<void> _runDataAction(
     String label,
     Future<void> Function() action,
@@ -181,31 +189,46 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: settingsSearchRows([
-            if (chooser != null)
-              OutlinedButton.icon(
-                onPressed: onChoose,
-                style: destructiveChooser
-                    ? gakujoDestructiveStyle(context)
-                    : null,
-                icon: Icon(chooser.icon),
-                label: SettingsSearchLabel(chooser.label),
-              )
-            else
-              for (final action in widget.actions)
+        if (chooser == null &&
+            widget.actions.any((action) => action.choices.isNotEmpty))
+          SettingsSearchColumn(
+            children: [
+              for (final (index, action) in widget.actions.indexed)
+                if (action.choices.isNotEmpty)
+                  SettingsNavigationRow(
+                    label: action.label,
+                    icon: action.icon,
+                    onTap: _dataAction(action),
+                    showDivider:
+                        index + 1 < widget.actions.length &&
+                        widget.actions[index + 1].choices.isNotEmpty,
+                  )
+                else
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _actionButton(context, action),
+                  ),
+            ],
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: settingsSearchRows([
+              if (chooser != null)
                 OutlinedButton.icon(
-                  onPressed: _dataAction(action),
-                  style: action.destructive
+                  onPressed: onChoose,
+                  style: destructiveChooser
                       ? gakujoDestructiveStyle(context)
                       : null,
-                  icon: Icon(action.icon),
-                  label: SettingsSearchLabel(action.label),
-                ),
-          ]),
-        ),
+                  icon: Icon(chooser.icon),
+                  label: SettingsSearchLabel(chooser.label),
+                )
+              else
+                for (final action in widget.actions)
+                  _actionButton(context, action),
+            ]),
+          ),
         if (_activeDataAction != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -450,67 +473,62 @@ class AppDataShortcutsSection extends StatelessWidget {
   final Future<void> Function() onShowDataManagement;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: settingsSearchRows([
-            OutlinedButton.icon(
-              onPressed: () async {
-                final choice = await chooseSettingsAction(
-                  context,
-                  title: 'ダウンロード記録',
-                  actions: [
-                    SettingsAction(
-                      label: 'ダウンロード履歴',
-                      icon: LucideIcons.history,
-                      run: onShowDownloadHistory,
-                    ),
-                    SettingsAction(
-                      label: '失敗したダウンロード',
-                      icon: LucideIcons.circleAlert,
-                      run: onShowFailedDownloads,
-                    ),
-                    SettingsAction(
-                      label: '授業ごとの資料',
-                      icon: LucideIcons.folders,
-                      run: onShowCourseMaterials,
-                    ),
-                  ],
-                );
-                await choice?.run();
-              },
-              icon: const Icon(LucideIcons.history),
-              label: const SettingsSearchLabel('ダウンロード記録'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(onShowCachedReports()),
-              icon: const Icon(LucideIcons.clipboardList),
-              label: const SettingsSearchLabel('保存済み課題一覧'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(onShowDrafts()),
-              icon: const Icon(LucideIcons.filePenLine),
-              label: const SettingsSearchLabel('下書き'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(onShowFavorites()),
-              icon: const Icon(LucideIcons.bookmark),
-              label: const SettingsSearchLabel('お気に入り'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(onShowDataManagement()),
-              icon: const Icon(LucideIcons.database),
-              label: const SettingsSearchLabel('データ管理'),
-            ),
-          ]),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => SettingsSearchColumn(
+    children: [
+      SettingsNavigationRow(
+        label: 'ダウンロード記録',
+        icon: LucideIcons.history,
+        showDivider: true,
+        onTap: () async {
+          final choice = await chooseSettingsAction(
+            context,
+            title: 'ダウンロード記録',
+            actions: [
+              SettingsAction(
+                label: 'ダウンロード履歴',
+                icon: LucideIcons.history,
+                run: onShowDownloadHistory,
+              ),
+              SettingsAction(
+                label: '失敗したダウンロード',
+                icon: LucideIcons.circleAlert,
+                run: onShowFailedDownloads,
+              ),
+              SettingsAction(
+                label: '授業ごとの資料',
+                icon: LucideIcons.folders,
+                run: onShowCourseMaterials,
+              ),
+            ],
+          );
+          await choice?.run();
+        },
+      ),
+      SettingsNavigationRow(
+        label: '保存済み課題一覧',
+        icon: LucideIcons.clipboardList,
+        onTap: () => unawaited(onShowCachedReports()),
+        showDivider: true,
+      ),
+      SettingsNavigationRow(
+        label: '下書き',
+        icon: LucideIcons.filePenLine,
+        onTap: () => unawaited(onShowDrafts()),
+        showDivider: true,
+      ),
+      SettingsNavigationRow(
+        label: 'お気に入り',
+        icon: LucideIcons.bookmark,
+        onTap: () => unawaited(onShowFavorites()),
+        showDivider: true,
+      ),
+      SettingsNavigationRow(
+        label: 'データ管理',
+        icon: LucideIcons.database,
+        onTap: () => unawaited(onShowDataManagement()),
+      ),
+    ],
+  );
 }
 
 class AppIntegrationSection extends StatelessWidget {

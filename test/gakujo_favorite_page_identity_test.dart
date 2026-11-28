@@ -394,7 +394,7 @@ Future<void> _selectFavorite(
         ),
       );
       await tap(savedData);
-      await tap(find.widgetWithText(OutlinedButton, 'お気に入り'));
+      await tap(find.widgetWithText(ListTile, 'お気に入り'));
       final tile = find.widgetWithText(ListTile, row.title);
       expect(tile.hitTestable(), findsOneWidget);
       expect(

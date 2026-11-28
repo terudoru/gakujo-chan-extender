@@ -125,11 +125,12 @@ void main() {
         onRestoreBackup: (_) async {},
       ),
     );
-    expect(find.byType(OutlinedButton), findsNWidgets(4));
+    expect(find.widgetWithText(OutlinedButton, '今すぐ同期'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '同期の管理'), findsOneWidget);
     Future<void> openChoice(String label) async {
-      final button = find.widgetWithText(OutlinedButton, label);
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      final row = find.widgetWithText(ListTile, label);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
       await tester.pumpAndSettle();
     }
 

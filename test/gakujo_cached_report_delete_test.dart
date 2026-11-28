@@ -166,7 +166,7 @@ void main() {
         await tester.binding.setSurfaceSize(null);
       });
 
-      final shortcut = find.widgetWithText(OutlinedButton, '保存済み課題一覧');
+      final shortcut = find.widgetWithText(ListTile, '保存済み課題一覧');
       final close = find.widgetWithText(TextButton, '閉じる').hitTestable();
       final delete = find.widgetWithText(TextButton, '削除').hitTestable();
       Future<void> tap(Finder target) async {
