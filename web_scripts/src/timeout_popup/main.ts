@@ -1,12 +1,9 @@
-export {};
+import { X } from 'lucide';
+import { injectedButton, styleInjected } from '../shared/design.js';
+
 function timeoutPopup() {
-  function addButton(banner: HTMLElement, label: string, action: EventListener) {
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.style.cssText = 'font:inherit;padding:8px 12px;min-height:44px;' +
-      'color:#332701;background:#fff;border:1px solid #b38b00;' +
-      'border-radius:4px;cursor:pointer;';
+  function addButton(banner: HTMLElement, label: string, action: EventListener, primary: boolean) {
+    var button = injectedButton(document, label, primary ? { primary } : { icon: X });
     button.addEventListener('click', action);
     banner.appendChild(button);
   }
@@ -17,11 +14,11 @@ function timeoutPopup() {
       banner = document.createElement('div');
       banner.id = 'mbg-timeout-banner';
       banner.setAttribute('role', 'status');
+      styleInjected(banner, document, 'surface');
       banner.style.cssText = 'position:fixed;top:0;left:0;right:0;' +
         'z-index:2147483647;box-sizing:border-box;padding:12px 16px;' +
         'display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;' +
-        'font:16px/1.5 sans-serif;color:#332701;background:#fff3cd;' +
-        'border-bottom:1px solid #b38b00;max-height:100vh;overflow:auto;';
+        'max-height:100vh;overflow:auto;';
       (document.body || document.documentElement).appendChild(banner);
     }
     banner.textContent = '';
@@ -48,11 +45,11 @@ function timeoutPopup() {
           window.extendSession();
           banner!.remove();
         }
-      });
+      }, true);
     }
     addButton(banner, '閉じる', function() {
       banner!.remove();
-    });
+    }, false);
     return banner;
   }
 

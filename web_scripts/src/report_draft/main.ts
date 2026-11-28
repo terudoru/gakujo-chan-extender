@@ -1,4 +1,5 @@
 import { watchPage } from '../shared/page_watch.js';
+import { injectedButton, styleInjected } from '../shared/design.js';
 import { directFrameDocuments } from '../shared/direct_frame_documents.js';
 import { cleanupMigrationSources, rememberMigration } from './storage_helpers.js';
 export {};
@@ -507,12 +508,9 @@ function reportDraft() {
     }
     status = doc.createElement('div');
     status.id = 'mbg-report-draft-status';
+    styleInjected(status, doc, 'surface');
     status.style.margin = '8px 0';
     status.style.padding = '6px 8px';
-    status.style.border = '1px solid #8eb79a';
-    status.style.background = '#eef8f0';
-    status.style.color = '#234231';
-    status.style.fontSize = '12px';
     status.style.display = 'flex';
     status.style.gap = '8px';
     status.style.alignItems = 'center';
@@ -523,10 +521,7 @@ function reportDraft() {
     label.textContent = '入力すると下書きを保存します';
     status.appendChild(label);
 
-    var clearButton = doc.createElement('button');
-    clearButton.type = 'button';
-    clearButton.textContent = '下書きを削除';
-    clearButton.style.fontSize = '12px';
+    var clearButton = injectedButton(doc, '下書きを削除');
     function clearStoredDraft() {
       var store = status!.__MBG_REPORT_DRAFT_STORE;
       var key = status!.__MBG_REPORT_DRAFT_KEY;
@@ -566,18 +561,14 @@ function reportDraft() {
       updateStatus(doc, '下書きを削除しました');
     }
     clearButton.addEventListener('click', clearStoredDraft);
-    var retryButton = doc.createElement('button');
+    var retryButton = injectedButton(doc, '再試行', { primary: true });
     retryButton.id = 'mbg-report-draft-retry';
-    retryButton.type = 'button';
-    retryButton.textContent = '再試行';
     retryButton.style.display = 'none';
     retryButton.addEventListener('click', function() {
       if (status!.__MBG_REPORT_DRAFT_RETRY) status!.__MBG_REPORT_DRAFT_RETRY();
     });
-    var replaceButton = doc.createElement('button');
+    var replaceButton = injectedButton(doc, '下書きで置き換える');
     replaceButton.id = 'mbg-report-draft-replace';
-    replaceButton.type = 'button';
-    replaceButton.textContent = '下書きで置き換える';
     replaceButton.style.display = 'none';
     replaceButton.addEventListener('click', function() {
       if (status!.__MBG_REPORT_DRAFT_REPLACE) status!.__MBG_REPORT_DRAFT_REPLACE();

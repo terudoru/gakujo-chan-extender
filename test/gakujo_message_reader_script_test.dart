@@ -14,7 +14,7 @@ void main() {
     expect(script, contains('document.getElementById("main-frame-if")'));
     expect(script, contains('|| document'));
     expect(script, contains('doc.querySelector("table.normal:nth-child(9)")'));
-    expect(script, contains('指定した個数を既読にする'));
+    expect(script, contains('既読にする'));
     expect(script, contains('既読にする数(半角数字)'));
     expect(script, contains('credentials: "include"'));
     expect(script, contains('if (response.ok)'));
@@ -349,7 +349,7 @@ void main() {
       ]);
       expect(result['controlsOutsideMessageRows'], isTrue);
       expect(result['controlsVisibleAfterFirstRowHidden'], isTrue);
-      expect(result['buttonText'], '指定した個数を既読にする');
+      expect(result['buttonText'], '既読にする');
       expect(result['inputType'], 'number');
       expect(result['defaultValue'], '5');
       expect(result['statusLive'], 'polite');

@@ -66,6 +66,7 @@ function doc(url?: any) {
   const root: any = new Element('html'); root.ownerDocument = root;
   root.baseURI = base + url; root.URL = root.baseURI; root.location = {href: root.baseURI};
   root.createElement = tag => { const e: any = new Element(tag); e.ownerDocument = root; return e; };
+  root.createElementNS = (_, tag) => root.createElement(tag);
   root.getElementById = id => id === 'main-frame-if' ? root.frame || null
     : root.querySelectorAll('style').find(e => e.id === id) || null;
   root.head = root.appendChild(root.createElement('head'));
@@ -151,7 +152,7 @@ context.setInterval = fn => { intervals.set(++intervalId, fn); return intervalId
 context.clearInterval = id => intervals.delete(id);
 vm.createContext(context);
 const counts: any = [], buttonTexts: any = [], pressedStates: any = [], intervalCounts: any = [], listenerCounts: any = [];
-const styleCounts: any = [], styleTexts: any = [], outerStyleCounts: any = [], rowTexts: any = [];
+const styleCounts: any = [], styleTexts: any = [], outerStyleCounts: any = [], rowTexts: any = [], icons: any = [];
 const headerQueryCounts: any = [], urlParseCounts: any = [], rowCellReadCounts: any = [];
 const detailSaveCounts: number[] = [];
 let timerReadsUnchanged = true, headersAfterClick;
@@ -178,11 +179,12 @@ scripts.forEach((script, index) => {
   const buttons: any = inner.querySelectorAll('button');
   counts.push(buttons.length);
   buttonTexts.push(buttons[0] ? buttons[0].textContent : null);
+  icons.push(buttons[0]?.children[0]?.tagName);
   pressedStates.push(buttons[0] ? buttons[0].getAttribute('aria-pressed') : null);
   const styles: any = inner.querySelectorAll('style');
-  styleCounts.push(styles.length);
+  styleCounts.push(styles.filter(style => style.id === 'mbg-message-star-style').length);
   styleTexts.push(inner.getElementById('mbg-message-star-style')?.textContent || null);
-  outerStyleCounts.push(outer.querySelectorAll('style').length);
+  outerStyleCounts.push(outer.querySelectorAll('style').filter(style => style.id === 'mbg-message-star-style').length);
   rowTexts.push(inner.heading.closest('tr')?.innerText || null);
   intervalCounts.push(intervals.size);
   listenerCounts.push(inner.listeners.click ? 1 : 0);
@@ -236,11 +238,11 @@ if (scenario === 'navigate' || remembers) {
   rememberedAfterNavigation = JSON.parse(storage.get(storageKey) || 'null');
   oldListListenerRemoved = !oldList.listeners.click;
   oldListButtonCount = oldList.querySelectorAll('button').length;
-  oldListStyleCount = oldList.querySelectorAll('style').length;
+  oldListStyleCount = Number(Boolean(oldList.getElementById('mbg-message-star-style')));
   navigatedTitle = inner.heading.textContent;
   navigatedButtonText = inner.querySelector('button')?.textContent ?? null;
   navigatedPressed = inner.querySelector('button')?.getAttribute('aria-pressed') || null;
-  navigatedStyleCount = inner.querySelectorAll('style').length;
+  navigatedStyleCount = Number(Boolean(inner.getElementById('mbg-message-star-style')));
   if (remembers) {
     if (inner.querySelector('button')) {
       for (const callback of intervals.values()) callback();
@@ -267,14 +269,14 @@ if (scenario === 'navigate' || remembers) {
     inner = detail(false, false, true); inner.heading.textContent = heading;
     outer.frame.contentWindow.document = inner;
     for (const callback of intervals.values()) callback();
-    oldDetailStyleCount = oldDetail.querySelectorAll('style').length;
+    oldDetailStyleCount = Number(Boolean(oldDetail.getElementById('mbg-message-star-style')));
     reloadedButtonText = inner.querySelector('button')?.textContent ?? null;
     reloadedPressed = inner.querySelector('button')?.getAttribute('aria-pressed') || null;
-    reloadedStyleCount = inner.querySelectorAll('style').length;
+    reloadedStyleCount = Number(Boolean(inner.getElementById('mbg-message-star-style')));
     rememberedAfterReload = JSON.parse(storage.get(storageKey) || 'null');
   }
 }
-process.stdout.write(JSON.stringify({counts, buttonTexts, pressedStates, styleCounts, styleTexts,
+process.stdout.write(JSON.stringify({counts, buttonTexts, icons, pressedStates, styleCounts, styleTexts,
   outerStyleCounts, originalRowText, rowTexts, intervalCounts, listenerCounts, beforeTitle, label, buttonTitle,
   prevented, stopped, messages, navigatedTitle, navigatedButtonText, navigatedPressed,
   navigatedStyleCount, reloadedButtonText, reloadedPressed, reloadedStyleCount, capture,

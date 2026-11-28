@@ -47,6 +47,7 @@ function createDocument() {
   return {
     body,
     createElement: tagName => new Element(tagName),
+    createElementNS: (_, tagName) => new Element(tagName),
     addEventListener: (name, callback) => body.addEventListener(name, callback),
     getElementById: id => descendants(body).find(element => element.id === id) || null
   };
@@ -163,7 +164,7 @@ if (['extend', 'extendMissing', 'extendNotFunction', 'iframeExtend'].includes(sc
   firstBanner.children.find(child => child.textContent === '延長する').click();
 }
 if (scenario === 'closeWarning' || scenario === 'closeExpired') {
-  firstBanner.children.find(child => child.textContent === '閉じる').click();
+  firstBanner.children.find(child => child.attributes['aria-label'] === '閉じる').click();
 }
 const banner: any = doc.getElementById('mbg-timeout-banner');
 process.stdout.write(JSON.stringify({
@@ -172,7 +173,8 @@ process.stdout.write(JSON.stringify({
   frameBannerCount: scenario === 'frameDenied' || scenario === 'frameDeniedOnLoad' ? null
     : descendants(frameWindow.document.body).filter(element => element.id === 'mbg-timeout-banner').length,
   message: banner ? banner.children[0].textContent : null,
-  buttons: banner ? banner.children.filter(child => child.tagName === 'button').map(child => child.textContent) : [],
+  buttons: banner ? banner.children.filter(child => child.tagName === 'button')
+    .map(child => child.attributes['aria-label'] || child.textContent) : [],
   sameBanner: banner === firstBanner,
   sameTopWrapper, sameFrameWrapper, listenerCount: listeners.length,
   loginObserverCount: doc.body.listeners.submit?.length ?? 0,

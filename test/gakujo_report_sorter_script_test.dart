@@ -14,9 +14,9 @@ void main() {
     expect(script, contains('|| document'));
     expect(script,
         contains('doc.querySelector("#enqListForm table:nth-of-type(2)")'));
-    expect(script, contains('タイトルでソート'));
-    expect(script, contains('開講番号でソート'));
-    expect(script, contains('提出期間でソート'));
+    expect(script, contains('タイトル順'));
+    expect(script, contains('開講番号順'));
+    expect(script, contains('提出期間順'));
     expect(script, contains('一時保存|Temporarily saved'));
     expect(script, contains('cell.style.color = "blue"'));
     expect(script, contains('sortByDate();'));

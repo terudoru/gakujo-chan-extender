@@ -1,4 +1,5 @@
 import { acceptsAttachment, setAssignmentAttachments } from '../shared/assignment_attachment.js';
+import { styleInjected } from '../shared/design.js';
 
 export function isFileDrag(event: DragEvent) {
   return Array.from(event.dataTransfer?.types || []).includes('Files');
@@ -9,16 +10,18 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
   const zone = doc.createElement('span');
   const info = doc.createElement('span');
   const caption = doc.createElement('span');
-  caption.textContent = 'ファイルをここにドロップ';
+  caption.textContent = 'ファイルをドロップ';
   info.setAttribute('aria-live', 'polite');
   info.style.cssText = 'display:block';
   zone.setAttribute('data-mbg-attachment-drop', '');
-  zone.style.cssText = 'box-sizing:border-box;display:block;width:fit-content;max-width:100%;' +
-    'margin:6px 0;padding:8px 12px;border:1px dashed currentColor;border-radius:4px';
+  styleInjected(zone, doc, 'surface');
+  zone.style.cssText = 'display:block;width:fit-content;max-width:100%;' +
+    'margin:6px 0;padding:8px 12px;border-style:dashed';
   zone.append(caption, info);
 
   function highlight(active: boolean) {
-    zone.style.backgroundColor = active ? 'rgba(41,110,234,.16)' : '';
+    zone.style.backgroundColor = active ? 'var(--mbg-preview-hover)' : '';
+    zone.style.borderColor = active ? 'var(--mbg-preview-primary)' : '';
   }
 
   zone.addEventListener('dragover', event => {

@@ -1,4 +1,5 @@
 import { watchPage } from '../shared/page_watch.js';
+import { injectedButton } from '../shared/design.js';
 import { createAttachmentDropZone, isFileDrag } from './desktop_drop.js';
 import { acceptsAttachment, setAssignmentAttachment } from '../shared/assignment_attachment.js';
 
@@ -113,11 +114,9 @@ function installAssignmentAttachment() {
         }
         if (group.previousSibling !== input) input.after(group);
         function button(label: string, kind: 'scan' | 'share') {
-          const element = doc.createElement('button');
-          element.type = 'button';
-          element.textContent = label;
+          const element = injectedButton(doc, label);
           element.setAttribute('data-mbg-' + kind + '-attachment', '');
-          element.style.cssText = 'margin:4px 8px;padding:6px 10px';
+          element.style.margin = '4px 6px';
           element.addEventListener('click', event => { if (event.isTrusted) start(input, kind); });
           return element;
         }

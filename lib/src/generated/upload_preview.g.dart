@@ -438,6 +438,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   --mbg-preview-primary: #276749;
   --mbg-preview-on-primary: #fff;
   --mbg-preview-hover: rgba(27, 27, 27, .08);
+  --mbg-preview-error: #b00020;
   --mbg-preview-font: "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
 `;
   var controls = `
@@ -488,6 +489,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     border: 1px solid var(--mbg-preview-divider);
     border-radius: 8px;
   }
+  .mbg-design-surface[data-mbg-upload-compression-owned]:empty { display: none; }
   :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button) {
     box-sizing: border-box;
     flex: none;

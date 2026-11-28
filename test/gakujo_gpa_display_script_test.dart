@@ -52,8 +52,10 @@ void main() {
     expect(script, contains('gradeTable.headerRowIndex + 1'));
     expect(script, contains('__MBG_GPA_DISPLAY_WATCH_DISPOSE'));
     expect(script, contains('.mbg-gpa-display'));
-    expect(script, contains('display.style.background = "transparent"'));
-    expect(script, contains('display.style.border = "0"'));
+    expect(
+      script,
+      contains('styleInjected(display, headerCell.ownerDocument, "text")'),
+    );
     expect(script, contains('display.style.display = "block"'));
   });
 

@@ -1,5 +1,6 @@
 import { watchPage } from '../shared/page_watch.js';
 import { mainFrameDocument } from '../shared/main_frame_document.js';
+import { injectedButton } from '../shared/design.js';
 declare const __mbgConfig: { initialSort?: string };
 function reportSorter() {
   var version = 6;
@@ -164,11 +165,10 @@ function reportSorter() {
     if (!target || document.getElementById(id)) {
       return;
     }
-    var button = document.createElement('button');
+    var button = injectedButton(document, label);
     button.id = id;
-    button.type = 'button';
     button.setAttribute('data-mbg-report-sorter-owned', 'true');
-    button.textContent = label;
+    button.style.margin = '2px';
     button.addEventListener('click', handler);
     target.appendChild(button);
   }
@@ -186,9 +186,9 @@ function reportSorter() {
         });
       return false;
     }
-    addButton('mbg-report-title-button', 'タイトルでソート', sortByTitle);
-    addButton('mbg-report-number-button', '開講番号でソート', sortByNumber);
-    addButton('mbg-report-date-button', '提出期間でソート', sortByDate);
+    addButton('mbg-report-title-button', 'タイトル順', sortByTitle);
+    addButton('mbg-report-number-button', '開講番号順', sortByNumber);
+    addButton('mbg-report-date-button', '提出期間順', sortByDate);
     colorTemporarySaved(table);
     if (!sortedTables.has(table)) {
       sortedTables.add(table);

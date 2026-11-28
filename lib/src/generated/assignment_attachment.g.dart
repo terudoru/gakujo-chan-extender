@@ -12,6 +12,23 @@ String gakujoAssignmentAttachmentJs(Map<String, Object?> config) =>
 const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
 "use strict";
 (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+
   // web_scripts/src/shared/page_watch.ts
   function collectPageDocuments(win) {
     var docs = [];
@@ -140,6 +157,203 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     };
   }
 
+  // web_scripts/node_modules/lucide/dist/esm/defaultAttributes.mjs
+  var defaultAttributes = {
+    xmlns: "http://www.w3.org/2000/svg",
+    width: 24,
+    height: 24,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": 2,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round"
+  };
+
+  // web_scripts/node_modules/lucide/dist/esm/createElement.mjs
+  var createSVGElement = ([tag, attrs, children]) => {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((name) => {
+      element.setAttribute(name, String(attrs[name]));
+    });
+    if (children == null ? void 0 : children.length) {
+      children.forEach((child) => {
+        const childElement = createSVGElement(child);
+        element.appendChild(childElement);
+      });
+    }
+    return element;
+  };
+  var createElement = (iconNode, customAttrs = {}) => {
+    const tag = "svg";
+    const attrs = __spreadValues(__spreadValues({}, defaultAttributes), customAttrs);
+    return createSVGElement([tag, attrs, iconNode]);
+  };
+
+  // web_scripts/src/shared/design.ts
+  var designPalette = `
+  --mbg-preview-surface: #f9f9f9;
+  --mbg-preview-background: #fff;
+  --mbg-preview-container: #eee;
+  --mbg-preview-on-surface: #1b1b1b;
+  --mbg-preview-divider: #c6c6c6;
+  --mbg-preview-primary: #276749;
+  --mbg-preview-on-primary: #fff;
+  --mbg-preview-hover: rgba(27, 27, 27, .08);
+  --mbg-preview-error: #b00020;
+  --mbg-preview-font: "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+`;
+  var controls = `
+  /* Lucide Icons (ISC) and icons derived from Feather (MIT)
+
+  Copyright (c) 2026 Lucide Icons and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  Copyright (c) 2013-present Cole Bemis
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE. */
+
+  .mbg-design {
+    ${designPalette}
+    color: var(--mbg-preview-on-surface);
+    font: 13px/1.4 var(--mbg-preview-font);
+  }
+  .mbg-design-surface {
+    box-sizing: border-box;
+    background: var(--mbg-preview-surface);
+    border: 1px solid var(--mbg-preview-divider);
+    border-radius: 8px;
+  }
+  .mbg-design-surface[data-mbg-upload-compression-owned]:empty { display: none; }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button) {
+    box-sizing: border-box;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--mbg-preview-on-surface);
+    font: 13px/1.4 var(--mbg-preview-font);
+    cursor: pointer;
+  }
+  .mbg-design-button {
+    min-height: 30px;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--mbg-preview-divider);
+    background: var(--mbg-preview-background);
+    vertical-align: middle;
+  }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button.mbg-design-icon) {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button)[hidden] { display: none; }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button):disabled { opacity: .38; cursor: default; }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button):enabled:hover { background: var(--mbg-preview-hover); }
+  :is(.mbg-preview-dialog .mbg-preview-button--primary, .mbg-design-button.mbg-design-primary) {
+    background: var(--mbg-preview-primary);
+    color: var(--mbg-preview-on-primary);
+    border-color: var(--mbg-preview-primary);
+  }
+  :is(.mbg-preview-dialog .mbg-preview-button--primary, .mbg-design-button.mbg-design-primary):enabled:hover {
+    background: linear-gradient(var(--mbg-preview-hover), var(--mbg-preview-hover)) var(--mbg-preview-primary);
+  }
+  .mbg-design-button[aria-pressed="true"] {
+    color: var(--mbg-preview-primary);
+  }
+  .mbg-design-button[aria-pressed="true"] svg { fill: currentColor; }
+  :is(.mbg-preview-dialog .mbg-preview-field, .mbg-design-field) {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    font: inherit;
+    border: 1px solid var(--mbg-preview-divider);
+    border-radius: 8px;
+    background: var(--mbg-preview-background);
+    color: var(--mbg-preview-on-surface);
+  }
+  :is(.mbg-preview-dialog .mbg-preview-button, .mbg-preview-dialog .mbg-preview-field,
+      .mbg-design-button, .mbg-design-field):focus-visible {
+    outline: 2px solid var(--mbg-preview-primary);
+    outline-offset: 1px;
+  }
+`;
+  var styleKey = Symbol.for("mbg.injected-design.styles");
+  function installDesignStyles(doc) {
+    var _a;
+    const target = doc;
+    if (target[styleKey]) return;
+    const Sheet = (_a = doc.defaultView) == null ? void 0 : _a.CSSStyleSheet;
+    if (Sheet && "adoptedStyleSheets" in doc && "replaceSync" in Sheet.prototype) {
+      const sheet = new Sheet();
+      sheet.replaceSync(controls);
+      doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+    } else if (doc.head) {
+      const style = doc.createElement("style");
+      style.textContent = controls;
+      doc.head.appendChild(style);
+    }
+    target[styleKey] = true;
+  }
+  function lucideIcon(icon, size = 20) {
+    return createElement(icon, {
+      width: size,
+      height: size,
+      "aria-hidden": "true",
+      focusable: "false"
+    });
+  }
+  function styleInjected(element, doc, kind, primary = false) {
+    const classes = kind === "icon" ? "mbg-design-button mbg-design-icon" : "mbg-design-" + kind;
+    element.className = [element.className, "mbg-design", classes, primary ? "mbg-design-primary" : ""].filter(Boolean).join(" ");
+    installDesignStyles(doc);
+  }
+  function injectedButton(doc, label, options = {}) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    if (options.icon) {
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.appendChild(lucideIcon(options.icon));
+    } else {
+      button.textContent = label;
+    }
+    styleInjected(button, doc, options.icon ? "icon" : "button", options.primary);
+    return button;
+  }
+
   // web_scripts/src/shared/assignment_attachment.ts
   function acceptsAttachment(input, name, mime) {
     const filters = input.accept.toLowerCase().split(",").map((value) => value.trim()).filter(Boolean);
@@ -181,14 +395,16 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     const zone = doc.createElement("span");
     const info = doc.createElement("span");
     const caption = doc.createElement("span");
-    caption.textContent = "ファイルをここにドロップ";
+    caption.textContent = "ファイルをドロップ";
     info.setAttribute("aria-live", "polite");
     info.style.cssText = "display:block";
     zone.setAttribute("data-mbg-attachment-drop", "");
-    zone.style.cssText = "box-sizing:border-box;display:block;width:fit-content;max-width:100%;margin:6px 0;padding:8px 12px;border:1px dashed currentColor;border-radius:4px";
+    styleInjected(zone, doc, "surface");
+    zone.style.cssText = "display:block;width:fit-content;max-width:100%;margin:6px 0;padding:8px 12px;border-style:dashed";
     zone.append(caption, info);
     function highlight(active) {
-      zone.style.backgroundColor = active ? "rgba(41,110,234,.16)" : "";
+      zone.style.backgroundColor = active ? "var(--mbg-preview-hover)" : "";
+      zone.style.borderColor = active ? "var(--mbg-preview-primary)" : "";
     }
     zone.addEventListener("dragover", (event) => {
       if (!isFileDrag(event)) return;
@@ -239,7 +455,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     let request = null;
     let transfer = null;
     let requestAckTimer;
-    const controls = /* @__PURE__ */ new WeakMap();
+    const controls2 = /* @__PURE__ */ new WeakMap();
     const dropDocuments = /* @__PURE__ */ new WeakSet();
     function hiddenValues(form) {
       return JSON.stringify(Array.from(
@@ -295,11 +511,9 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
         }
         for (const input of Array.from(doc.querySelectorAll("input[type=file]"))) {
           let button2 = function(label, kind) {
-            const element = doc.createElement("button");
-            element.type = "button";
-            element.textContent = label;
+            const element = injectedButton(doc, label);
             element.setAttribute("data-mbg-" + kind + "-attachment", "");
-            element.style.cssText = "margin:4px 8px;padding:6px 10px";
+            element.style.margin = "4px 6px";
             element.addEventListener("click", (event) => {
               if (event.isTrusted) start(input, kind);
             });
@@ -307,13 +521,13 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
           };
           var button = button2;
           if (!input.parentNode) continue;
-          let group = controls.get(input);
+          let group = controls2.get(input);
           if (!group) {
             group = doc.createElement("span");
             group.appendChild(button2("共有したファイルを添付", "share"));
             if (__mbgConfig.scan) group.appendChild(button2("撮ってPDFにする", "scan"));
             if (__mbgConfig.drop) group.appendChild(createAttachmentDropZone(input));
-            controls.set(input, group);
+            controls2.set(input, group);
           }
           group.querySelector("[data-mbg-share-attachment]").hidden = !shared;
           const scan = group.querySelector("[data-mbg-scan-attachment]");

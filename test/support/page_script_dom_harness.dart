@@ -9,18 +9,31 @@ Future<Map<String, dynamic>> evaluatePageScriptLifecycle({
   required String teardownScript,
   bool runOnce = false,
 }) async {
-  final result = await Process.run(
+  final directory = await Directory.systemTemp.createTemp('gakujo_page_script_');
+  final ProcessResult result;
+  try {
+    // Several generated bundles can exceed Windows' command-line length.
+    final scripts = File('${directory.path}/scripts.json');
+    await scripts.writeAsString(jsonEncode({
+      'buildScript': buildScript,
+      'teardownScript': teardownScript,
+    }));
+    result = await Process.run(
       'node',
       [
         'test/support/page_script_dom_harness.cts',
         feature,
-        buildScript,
-        teardownScript,
+        '--scripts-file',
+        scripts.path,
         '',
         if (runOnce) 'once',
       ],
       stdoutEncoding: utf8,
-      stderrEncoding: utf8);
+      stderrEncoding: utf8,
+    );
+  } finally {
+    await directory.delete(recursive: true);
+  }
 
   expect(
     result.exitCode,

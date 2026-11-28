@@ -10,6 +10,7 @@ export const designPalette = `
   --mbg-preview-primary: #276749;
   --mbg-preview-on-primary: #fff;
   --mbg-preview-hover: rgba(27, 27, 27, .08);
+  --mbg-preview-error: #b00020;
   --mbg-preview-font: "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
 `;
 
@@ -63,6 +64,7 @@ const controls = `
     border: 1px solid var(--mbg-preview-divider);
     border-radius: 8px;
   }
+  .mbg-design-surface[data-mbg-upload-compression-owned]:empty { display: none; }
   :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button) {
     box-sizing: border-box;
     flex: none;
@@ -164,14 +166,17 @@ export function styleInjected(
 export function injectedButton(
   doc: Document,
   label: string,
-  options: { icon?: IconNode; iconOnly?: boolean; primary?: boolean } = {},
+  options: { icon?: IconNode; primary?: boolean } = {},
 ) {
   const button = doc.createElement('button');
   button.type = 'button';
-  button.title = label;
-  button.setAttribute('aria-label', label);
-  if (!options.iconOnly) button.textContent = label;
-  if (options.icon) button.insertBefore(lucideIcon(options.icon, options.iconOnly ? 20 : 16), button.firstChild);
-  styleInjected(button, doc, options.iconOnly ? 'icon' : 'button', options.primary);
+  if (options.icon) {
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.appendChild(lucideIcon(options.icon));
+  } else {
+    button.textContent = label;
+  }
+  styleInjected(button, doc, options.icon ? 'icon' : 'button', options.primary);
   return button;
 }

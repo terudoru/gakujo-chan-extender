@@ -30,17 +30,14 @@ void main() {
       expect(result['buttonTitle'], 'スター: 授業のお知らせ');
       expect(result['counts'], [1, 1, 1, 1]);
       expect(result['buttonTexts'], ['', '', '', '']);
+      expect(result['icons'], ['SVG', 'SVG', 'SVG', 'SVG']);
       expect(result['pressedStates'], ['false', 'true', 'true', 'false']);
       expect(result['styleCounts'], [1, 1, 1, 1]);
       expect(result['outerStyleCounts'],
           scenario == 'iframe' ? [0, 0, 0, 0] : [1, 1, 1, 1]);
       expect(
         (result['styleTexts'] as List).whereType<String>(),
-        everyElement(allOf(
-          contains('button[data-mbg-message-star]::before { content: "☆"; }'),
-          contains(
-              'button[data-mbg-message-star][aria-pressed="true"]::before { content: "★"; }'),
-        )),
+        everyElement(contains('button[data-mbg-message-star] svg')),
       );
       expect(result['rowTexts'], everyElement(result['originalRowText']));
       expect(result['originalRowText'], isNot(contains(RegExp('[☆★]'))));

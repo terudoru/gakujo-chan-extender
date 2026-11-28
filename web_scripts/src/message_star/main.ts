@@ -1,4 +1,6 @@
+import { Star } from 'lucide';
 import { watchPage } from '../shared/page_watch.js';
+import { injectedButton } from '../shared/design.js';
 import { messageOnclickUrl, readSmartphoneMessageRow } from '../shared/smartphone_message_rows.js';
 import { mainFrameFirstDocuments } from '../shared/main_frame_document.js';
 
@@ -82,9 +84,8 @@ function messageStar() {
     if (doc.getElementById('mbg-message-star-style')) return;
     var style = doc.createElement('style');
     style.id = 'mbg-message-star-style';
-    // Generated content keeps stars out of scanned row text and dedupe keys.
-    style.textContent = 'button[data-mbg-message-star]::before { content: "☆"; }' +
-      'button[data-mbg-message-star][aria-pressed="true"]::before { content: "★"; }';
+    // Treat the inline SVG as part of the button in pointer events.
+    style.textContent = 'button[data-mbg-message-star] svg { pointer-events: none; }';
     (doc.head || doc.documentElement).appendChild(style);
     styles.push(style);
   }
@@ -93,16 +94,11 @@ function messageStar() {
     ensureStyle(doc);
     var message = initialData || data();
     var label = 'スター: ' + message!.title;
-    var button = doc.createElement('button');
-    button.type = 'button';
+    var button = injectedButton(doc, label, { icon: Star });
     button.setAttribute('data-mbg-message-star', 'true');
-    button.setAttribute('aria-label', label);
-    button.title = label;
     // A 36 px target with clear gaps, so a press meant for the star does not
     // land on the neighbouring checkbox or title link.
-    button.style.cssText = 'font:inherit;font-size:22px;line-height:1;box-sizing:border-box;' +
-      'display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;' +
-      'min-width:36px;min-height:36px;padding:4px 8px;margin:2px 10px 2px 6px;cursor:pointer;touch-action:manipulation;';
+    button.style.cssText = 'vertical-align:middle;margin:2px 10px 2px 6px;touch-action:manipulation;';
     button.addEventListener('click', function(event) {
       event.preventDefault();
       event.stopPropagation();

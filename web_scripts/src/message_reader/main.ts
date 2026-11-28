@@ -1,4 +1,5 @@
 import { watchPage } from '../shared/page_watch.js';
+import { injectedButton, styleInjected } from '../shared/design.js';
 import { mainFrameDocument, mainFrameFirstDocuments } from '../shared/main_frame_document.js';
 function messageReader() {
   var version = 9;
@@ -253,6 +254,8 @@ function messageReader() {
     status.id = 'mbg-read-status';
     status.setAttribute('data-mbg-message-reader-owned', 'true');
     status.setAttribute('aria-live', 'polite');
+    styleInjected(status, controlsDocument, 'text');
+    status.style.marginInlineStart = '6px';
     target.appendChild(status);
     return status;
   }
@@ -273,7 +276,7 @@ function messageReader() {
     confirmTimer = null;
     confirmCount = null;
     if (button) {
-      button.textContent = '指定した個数を既読にする';
+      button.textContent = '既読にする';
     }
   }
 
@@ -368,11 +371,10 @@ function messageReader() {
       return false;
     }
     if (!controlsDocument.getElementById('mbg-read-button')) {
-      var button = controlsDocument.createElement('button');
+      var button = injectedButton(controlsDocument, '既読にする', { primary: true });
       button.id = 'mbg-read-button';
-      button.type = 'button';
       button.setAttribute('data-mbg-message-reader-owned', 'true');
-      button.textContent = '指定した個数を既読にする';
+      button.style.margin = '2px 6px 2px 2px';
       target.appendChild(button);
     }
     // A disposed version may leave its owned button disabled by an old batch.
@@ -392,6 +394,9 @@ function messageReader() {
       input.defaultValue = '5';
       input.pattern = '\\d*';
       input.placeholder = '既読にする数(半角数字)';
+      input.setAttribute('aria-label', '既読にする件数');
+      styleInjected(input, controlsDocument, 'field');
+      input.style.width = '5em';
       target.appendChild(input);
     }
     statusElement(target);

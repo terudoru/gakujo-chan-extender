@@ -1,5 +1,6 @@
 import { watchPage } from '../shared/page_watch.js';
 import { collectFrameDocuments } from '../shared/frame_documents.js';
+import { injectedButton, styleInjected } from '../shared/design.js';
 interface GradeTable {
   table: HTMLTableElement;
   headerCell: HTMLElement;
@@ -248,13 +249,11 @@ function gpaDisplay() {
     display = headerCell.ownerDocument.createElement('div');
     display.className = 'mbg-gpa-display';
     display.setAttribute('data-mbg-gpa-display-owned', 'true');
+    styleInjected(display, headerCell.ownerDocument, 'text');
     display.textContent = text;
     display.title = title;
     display.style.marginTop = '1px';
     display.style.padding = '0';
-    display.style.border = '0';
-    display.style.background = 'transparent';
-    display.style.color = 'inherit';
     display.style.fontSize = '10px';
     display.style.fontWeight = '700';
     display.style.lineHeight = '1.1';
@@ -351,11 +350,10 @@ function gpaDisplay() {
     if (!target || document.getElementById(id)) {
       return;
     }
-    var button = document.createElement('button');
+    var button = injectedButton(document, label);
     button.id = id;
-    button.type = 'button';
     button.setAttribute('data-mbg-gpa-display-owned', 'true');
-    button.textContent = label;
+    button.style.margin = '2px';
     button.addEventListener('click', handler);
     target.appendChild(button);
   }

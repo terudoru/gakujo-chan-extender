@@ -1,8 +1,10 @@
 import type {} from 'node:fs';
 const vm: any = require('node:vm');
 const feature: any = process.argv[2];
-const buildScript: any = process.argv[3];
-const teardownScript: any = process.argv[4];
+const scripts = process.argv[3] === '--scripts-file'
+  ? JSON.parse(require('node:fs').readFileSync(process.argv[4], 'utf8'))
+  : {buildScript: process.argv[3], teardownScript: process.argv[4]};
+const {buildScript, teardownScript} = scripts;
 const scenario: any = process.argv[5] ? JSON.parse(process.argv[5]) : null;
 
 const featureConfig: any = {

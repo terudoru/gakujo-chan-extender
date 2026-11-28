@@ -1,6 +1,7 @@
 import { readBoundedOfficeStream, validateOfficeDirectory } from '../shared/office_zip.js';
 import { directFrameDocuments } from '../shared/direct_frame_documents.js';
 import { watchPage } from '../shared/page_watch.js';
+import { styleInjected } from '../shared/design.js';
 import { mbgValidateImage } from '../shared/image_bounds.js';
 import { MAX_PDF_BYTES, type QpdfWorkerRequest, type QpdfWorkerResponse } from '../shared/qpdf_worker_messages.js';
 
@@ -518,7 +519,8 @@ function uploadCompression() {
     status = doc.createElement('div');
     status.setAttribute('data-mbg-upload-compression-owned', 'true');
     status.setAttribute('role', 'status');
-    status.style.cssText = 'margin:4px 0;font-size:12px;line-height:1.4;';
+    styleInjected(status, doc, 'surface');
+    status.style.cssText = 'margin:4px 0;padding:4px 8px;width:fit-content;max-width:100%;font-size:12px';
     if (input.parentNode) {
       input.parentNode.insertBefore(status, input.nextSibling);
     }
@@ -529,7 +531,7 @@ function uploadCompression() {
   function showStatus(input: HTMLInputElement, message: string, isError: boolean) {
     var status = statusFor(input);
     status.textContent = message;
-    status.style.color = isError ? '#b00020' : '#1b5e20';
+    status.style.color = isError ? 'var(--mbg-preview-error)' : '';
   }
 
   function replayChange(input: HTMLInputElement) {

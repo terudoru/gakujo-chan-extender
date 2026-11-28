@@ -1,4 +1,5 @@
 import { watchPage } from '../shared/page_watch.js';
+import { styleInjected } from '../shared/design.js';
 import { largerMessageListPage } from '../shared/message_list_paging.js';
 import { mainFrameFirstDocuments } from '../shared/main_frame_document.js';
 
@@ -90,9 +91,8 @@ function messageFilter() {
     if (!status) {
       status = statusDoc.createElement('span');
       status.id = 'mbg-message-filter-status';
+      styleInjected(status, statusDoc, 'text');
       status.style.marginLeft = '8px';
-      status.style.fontSize = '12px';
-      status.style.color = '#31543f';
     }
     if (status.parentNode !== target) {
       if (listTable) target.insertBefore(status, listTable);
@@ -123,6 +123,7 @@ function messageFilter() {
     // bulk-read, star and activity scripts.
     toolbar = doc.createElement('caption');
     toolbar.id = 'mbg-message-search';
+    styleInjected(toolbar, doc, 'text');
     toolbar.style.textAlign = 'start';
     toolbar.style.padding = '6px 0';
     toolbar.style.captionSide = 'top';
@@ -130,7 +131,7 @@ function messageFilter() {
     input.type = 'search';
     input.placeholder = '連絡通知を検索';
     input.ariaLabel = '連絡通知を検索';
-    input.style.font = 'inherit';
+    styleInjected(input, doc, 'field');
     input.style.maxWidth = '100%';
     var storageKey = 'mbg-message-search-query';
     try { input.value = window.sessionStorage.getItem(storageKey) || ''; } catch (_) {}
@@ -150,7 +151,7 @@ function messageFilter() {
     count.style.marginInlineStart = '8px';
     toolbar.appendChild(count);
     var hint = doc.createElement('div');
-    hint.textContent = 'このページの表題・差出人・ジャンル・日付などを検索（本文を除く）';
+    hint.textContent = 'このページ内を検索（本文を除く）';
     hint.style.fontSize = '12px';
     toolbar.appendChild(hint);
     if (doc.location?.origin === 'https://gakujo.iess.niigata-u.ac.jp') {
