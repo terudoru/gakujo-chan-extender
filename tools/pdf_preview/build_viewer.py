@@ -67,6 +67,21 @@ def main() -> None:
     subprocess.run(['git', 'apply', '--directory=tools/pdf_preview/build/web',
                     'tools/pdf_preview/pdfium_client.patch'], cwd=ROOT, check=True)
     WASM.write_bytes(pdfium)
+    # Flutter emits a hash manifest before the verified PDFium file is staged.
+    bootstrap = WEB / 'flutter_bootstrap.js'
+    before, config_line = bootstrap.read_bytes().decode('utf-8').split(
+        '_flutter.buildConfig = ', 1
+    )
+    config, after = config_line.split(';\n', 1)
+    config = json.loads(config)
+    config['wasmHashes']['assets/packages/pdfrx/assets/pdfium.wasm'] = PDFIUM_SHA256
+    bootstrap.write_bytes(
+        (before + '_flutter.buildConfig = ' +
+         json.dumps(config, separators=(',', ':')) + ';\n' + after).encode('utf-8')
+    )
+    notices = WEB / 'assets' / 'NOTICES'
+    notices.write_bytes(notices.read_bytes().replace(b'\r\n', b'\n'))
+
     # The desktop app bundles fonts from this directory. The viewer uses
     # only the regular Lucide family, so omit the unused weight variants.
     manifest = WEB / 'assets' / 'FontManifest.json'

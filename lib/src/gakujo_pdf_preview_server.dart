@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'generated/popup_relay.g.dart';
+import 'gakujo_external_url.dart';
 
 /// Serves only bundled viewer resources. PDF bytes never pass through HTTP.
 class GakujoPdfPreviewServer {
@@ -224,12 +225,8 @@ class GakujoPdfPreviewServer {
     if (action == 'clipboard') {
       await _writeClipboard(text);
     } else {
-      final url = Uri.tryParse(text);
-      if (url == null ||
-          (url.scheme != 'https' && url.scheme != 'http') ||
-          url.host.isEmpty ||
-          url.userInfo.isNotEmpty ||
-          text.contains(RegExp(r'[\x00-\x20\x7f\\]'))) {
+      final url = parseExternalHttpUrl(text);
+      if (url == null) {
         response.statusCode = HttpStatus.badRequest;
         return;
       }

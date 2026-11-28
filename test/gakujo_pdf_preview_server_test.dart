@@ -29,6 +29,50 @@ class _FileBundle extends CachingAssetBundle {
 }
 
 void main() {
+  test(
+    'open-link accepts only absolute HTTP URLs on the protected route',
+    () async {
+      final opened = <Uri>[];
+      final server = GakujoPdfPreviewServer(
+        bundle: _ViewerBundle(),
+        openExternalLink: (url) async {
+          opened.add(url);
+          return true;
+        },
+      );
+      final client = HttpClient()..findProxy = (_) => 'DIRECT';
+      addTearDown(() async {
+        client.close(force: true);
+        await server.close();
+      });
+      final endpoint = (await server.start()).resolve('open-link');
+      Future<int> post(Uri target, String value) async {
+        final request = await client.postUrl(target);
+        request.headers.contentType = ContentType.text;
+        request.headers.set('Origin', 'null');
+        request.write(value);
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      const valid = 'https://example.com/path?a=1&b=2';
+      expect(await post(endpoint.resolve('/invalid/open-link'), valid), 404);
+      for (final invalid in [
+        '/relative',
+        'https://@example.com',
+        'https://user@example.com',
+        'javascript:alert(1)',
+        'data:text/plain,abc',
+        'file:///test',
+      ]) {
+        expect(await post(endpoint, invalid), 400, reason: invalid);
+      }
+      expect(await post(endpoint, valid), 204);
+      expect(opened, [Uri.parse(valid)]);
+    },
+  );
+
   test('retries a failed bind and shares pending and successful starts', () async {
     final server = GakujoPdfPreviewServer(bundle: _ViewerBundle());
     final client = HttpClient()..findProxy = (_) => 'DIRECT';

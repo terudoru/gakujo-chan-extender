@@ -24,6 +24,8 @@ import 'text_view.dart';
 import 'clipboard_messenger.dart';
 import 'viewer_actions_web.dart';
 import 'preview_app.dart';
+import 'preview_links.dart';
+import 'preview_qr.dart';
 
 const _maxPdfBytes = 512 * 1024 * 1024;
 const _maxPdfPages = 2000;
@@ -71,6 +73,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   String? _textNote;
   final textSearcher = ValueNotifier<BoundedPdfTextSearcher?>(null);
   final _fontManager = SerialPdfFontManager();
+  final _qrLinks = PdfQrLinks();
   VoidCallback? _releaseDocument;
   Future<String?>? _pendingPassword;
   String? _lastPassword;
@@ -325,6 +328,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         title: _title,
         bytes: _imageData!,
         onMessage: _postPreviewMessage,
+        onOpenLink: _openExternalLink,
         zoomController: _nativeZoom,
       );
     }
@@ -334,6 +338,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         text: _textData!,
         note: _textNote,
         onMessage: _postPreviewMessage,
+        onOpenLink: _openExternalLink,
         zoomController: _nativeZoom,
       );
     }
@@ -769,18 +774,52 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                           ? bytesDownloaded / totalBytes
                                           : null,
                                     ),
-                            //
-                            // Link handling example
-                            //
-                            linkHandlerParams: PdfLinkHandlerParams(
-                              onLinkTap: (link) {
-                                if (link.dest != null) {
-                                  unawaited(controller.goToDest(link.dest));
-                                } else if (link.url != null) {
-                                  unawaited(_openExternalLink(link.url!));
-                                }
-                              },
-                            ),
+                            // pdfrx loads PDF annotations and PDFium text-detected links.
+                            linkWidgetBuilder: (context, link, size) {
+                              final destination = link.dest;
+                              if (destination != null) {
+                                return GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => unawaited(
+                                    controller.goToDest(destination),
+                                  ),
+                                );
+                              }
+                              final url = previewHttpUrl(
+                                link.url?.toString() ?? '',
+                              );
+                              if (url == null) return null;
+                              return Tooltip(
+                                message: url.toString(),
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        unawaited(_openExternalLink(url)),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withAlpha(36),
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                            pageOverlaysBuilder: (context, pageRect, page) => [
+                              if (page.isLoaded)
+                                Positioned(
+                                  right: 4,
+                                  top: 4,
+                                  child: PreviewQrButton(
+                                    link: _qrLinks.scan(page),
+                                    onOpen: _openExternalLink,
+                                  ),
+                                ),
+                            ],
                             pagePaintCallbacks: [
                               if (textSearcher.value != null)
                                 textSearcher.value!.pageTextMatchPaintCallback,

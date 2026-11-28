@@ -6,16 +6,25 @@ import 'package:flutter/gestures.dart';
 
 import 'preview_app.dart'
     show PreviewMenuLabel, PreviewZoomController, previewToolbarIconSize;
+import 'preview_qr.dart';
 
 /// Titles carry arbitrary file names, so name the bundled fonts explicitly.
 const previewTitleStyle = TextStyle(fontFamily: 'MBGPreviewUI', fontFamilyFallback: ['Unifont']);
 
 class ImagePreview extends StatefulWidget {
-  const ImagePreview({super.key, required this.title, required this.bytes, required this.onMessage, this.zoomController});
+  const ImagePreview({
+    super.key,
+    required this.title,
+    required this.bytes,
+    required this.onMessage,
+    this.zoomController,
+    this.onOpenLink,
+  });
   final String title;
   final Uint8List bytes;
   final ValueChanged<String> onMessage;
   final PreviewZoomController? zoomController;
+  final ValueChanged<Uri>? onOpenLink;
 
   @override
   State<ImagePreview> createState() => _ImagePreviewState();
@@ -26,6 +35,7 @@ class _ImagePreviewState extends State<ImagePreview> {
   final _viewerKey = GlobalKey();
   int _rotation = 0;
   bool _reported = false;
+  Future<Uri?>? _qr;
   double _scale = 1;
 
   @override
@@ -33,6 +43,11 @@ class _ImagePreviewState extends State<ImagePreview> {
     super.initState();
     _transform.addListener(_updateScale);
     widget.zoomController?.addListener(_nativeZoom);
+    _scanQr();
+  }
+
+  void _scanQr() {
+    _qr = widget.onOpenLink == null ? null : previewImageQr(widget.bytes);
   }
 
   void _nativeZoom() {
@@ -65,6 +80,10 @@ class _ImagePreviewState extends State<ImagePreview> {
   @override
   void didUpdateWidget(ImagePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.bytes != oldWidget.bytes ||
+        (widget.onOpenLink == null) != (oldWidget.onOpenLink == null)) {
+      _scanQr();
+    }
     if (widget.zoomController != oldWidget.zoomController) {
       oldWidget.zoomController?.removeListener(_nativeZoom);
       widget.zoomController?.addListener(_nativeZoom);
@@ -127,6 +146,8 @@ class _ImagePreviewState extends State<ImagePreview> {
               style: previewTitleStyle,
             ),
             actions: [
+              if (_qr case final link?)
+                PreviewQrButton(link: link, onOpen: widget.onOpenLink!),
               GakujoIconButton(
                 tooltip: '縮小',
                 onPressed: () => _zoom(1 / 1.2),

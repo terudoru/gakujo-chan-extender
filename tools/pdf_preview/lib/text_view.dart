@@ -2,21 +2,32 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 
 import 'image_view.dart' show previewTitleStyle;
+import 'preview_links.dart';
 import 'preview_app.dart'
     show PreviewMenuLabel, PreviewZoomController, previewToolbarIconSize;
 
 class TextPreview extends StatefulWidget {
-  const TextPreview({super.key, required this.title, required this.text, this.note, required this.onMessage, this.zoomController});
+  const TextPreview({
+    super.key,
+    required this.title,
+    required this.text,
+    this.note,
+    required this.onMessage,
+    this.zoomController,
+    this.onOpenLink,
+  });
   final String title;
   final String text;
   final String? note;
   final ValueChanged<String> onMessage;
   final PreviewZoomController? zoomController;
+  final ValueChanged<Uri>? onOpenLink;
 
   @override
   State<TextPreview> createState() => _TextPreviewState();
@@ -151,11 +162,11 @@ class _TextPreviewState extends State<TextPreview> {
     unawaited(_scrollToCurrent());
   }
 
-  InlineSpan _lineSpan(int line, ColorScheme colors) {
+  List<TextSpan> _lineSpans(int line, ColorScheme colors) {
     final text = _lines[line];
     final indices = _byLine[line];
-    if (indices == null) return TextSpan(text: text.isEmpty ? ' ' : text);
-    final spans = <InlineSpan>[];
+    if (indices == null) return [TextSpan(text: text.isEmpty ? ' ' : text)];
+    final spans = <TextSpan>[];
     var offset = 0;
     for (final index in indices) {
       final match = _matches[index];
@@ -177,7 +188,7 @@ class _TextPreviewState extends State<TextPreview> {
       offset = match.end;
     }
     spans.add(TextSpan(text: text.substring(offset)));
-    return TextSpan(children: spans);
+    return spans;
   }
 
   @override
@@ -377,9 +388,11 @@ class _TextPreviewState extends State<TextPreview> {
                               itemCount: _lines.length,
                               itemExtentBuilder: (index, dimensions) =>
                                   _height(index),
-                              itemBuilder: (context, index) => Text.rich(
-                                _lineSpan(index, colors),
+                              itemBuilder: (context, index) => _PreviewTextLine(
+                                text: _lines[index],
+                                spans: _lineSpans(index, colors),
                                 style: _style.copyWith(color: documentTextColor),
+                                onOpen: widget.onOpenLink,
                               ),
                             ),
                           ),
@@ -400,5 +413,102 @@ class _TextPreviewState extends State<TextPreview> {
         ),
       ),
     );
+  }
+}
+
+class _PreviewTextLine extends StatefulWidget {
+  const _PreviewTextLine({
+    required this.text,
+    required this.spans,
+    required this.style,
+    required this.onOpen,
+  });
+
+  final String text;
+  final List<TextSpan> spans;
+  final TextStyle style;
+  final ValueChanged<Uri>? onOpen;
+
+  @override
+  State<_PreviewTextLine> createState() => _PreviewTextLineState();
+}
+
+class _PreviewTextLineState extends State<_PreviewTextLine> {
+  final _recognizers = <Uri, TapGestureRecognizer>{};
+
+  void _clearRecognizers() {
+    for (final recognizer in _recognizers.values) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void didUpdateWidget(_PreviewTextLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) _clearRecognizers();
+  }
+
+  @override
+  void dispose() {
+    _clearRecognizers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final links = widget.onOpen == null
+        ? const <({int start, int end, Uri url})>[]
+        : previewTextLinks(widget.text).toList();
+    if (links.isEmpty) {
+      return Text.rich(TextSpan(children: widget.spans), style: widget.style);
+    }
+    final spans = <TextSpan>[];
+    var offset = 0;
+    var index = 0;
+    for (final span in widget.spans) {
+      final text = span.text!;
+      final end = offset + text.length;
+      var start = offset;
+      while (start < end && index < links.length) {
+        final link = links[index];
+        if (link.start >= end) break;
+        if (start < link.start) {
+          spans.add(
+            TextSpan(
+              text: text.substring(start - offset, link.start - offset),
+              style: span.style,
+            ),
+          );
+          start = link.start;
+        }
+        final stop = math.min(end, link.end);
+        final recognizer = _recognizers.putIfAbsent(
+          link.url,
+          () =>
+              TapGestureRecognizer()
+                ..onTap = () => widget.onOpen?.call(link.url),
+        );
+        spans.add(
+          TextSpan(
+            text: text.substring(start - offset, stop - offset),
+            style: (span.style ?? const TextStyle()).copyWith(
+              decoration: TextDecoration.underline,
+              color: span.style?.color ?? const Color(0xff276749),
+            ),
+            recognizer: recognizer,
+            mouseCursor: SystemMouseCursors.click,
+          ),
+        );
+        start = stop;
+        if (stop == link.end) index++;
+      }
+      if (start < end)
+        spans.add(
+          TextSpan(text: text.substring(start - offset), style: span.style),
+        );
+      offset = end;
+    }
+    return Text.rich(TextSpan(children: spans), style: widget.style);
   }
 }
