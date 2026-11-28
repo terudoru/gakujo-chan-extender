@@ -273,11 +273,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: GakujoSurfaceTheme.of(context).windowBackdrop
-        ? Colors.transparent
-        : null,
     appBar: AppBar(
-      flexibleSpace: gakujoAppBarBackdrop,
       leading: ModalRoute.of(context)?.impliesAppBarDismissal == true
           ? GakujoIconButton(
               icon: const Icon(LucideIcons.arrowLeftDir, size: 20),

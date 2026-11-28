@@ -69,9 +69,7 @@ ThemeData gakujoTheme({
   return theme.copyWith(
     extensions: [...theme.extensions.values, surfaces],
     pageTransitionsTheme: _gakujoPageTransitions,
-    scaffoldBackgroundColor: surfaces.windowBackdrop
-        ? colors.surface.withValues(alpha: .85)
-        : null,
+    scaffoldBackgroundColor: colors.surface,
     popupMenuTheme: surfaces.frostedOverlays
         ? theme.popupMenuTheme.copyWith(
             color: overlayColor,
@@ -114,7 +112,7 @@ ThemeData gakujoTheme({
       clipBehavior: surfaces.frostedOverlays ? Clip.antiAlias : null,
     ),
     appBarTheme: theme.appBarTheme.copyWith(
-      backgroundColor: surfaces.frostedChrome
+      backgroundColor: previewChrome
           ? colors.surface.withValues(alpha: .85)
           : null,
       shape: Border(

@@ -13,9 +13,10 @@ void main() {
     final colors = theme.colorScheme;
     final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
 
+    expect(theme.scaffoldBackgroundColor, colors.surface);
+    expect(theme.appBarTheme.backgroundColor, colors.surface);
     for (final background in [
-      theme.scaffoldBackgroundColor,
-      theme.appBarTheme.backgroundColor!,
+      colors.surface.withValues(alpha: .85),
       theme.dialogTheme.backgroundColor!,
       theme.popupMenuTheme.color!,
       tooltip.color!,

@@ -117,6 +117,7 @@ class _AnchoredDropdown<T> extends StatelessWidget {
             enabled: enabled,
             requestFocus: true,
             padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(maxHeight: 320),
             onSelected: onChanged,
             itemBuilder: (context) => [
               for (final item in items)

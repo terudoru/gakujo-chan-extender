@@ -64,7 +64,7 @@ class SettingsSubheading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Wrap(
+    final heading = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -95,6 +95,9 @@ class SettingsSubheading extends StatelessWidget {
           ),
       ],
     );
+    return SettingsSearchScope.maybeOf(context)?.showAll == false
+        ? Padding(padding: const EdgeInsets.only(top: 16), child: heading)
+        : heading;
   }
 }
 

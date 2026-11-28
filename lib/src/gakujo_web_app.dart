@@ -2667,6 +2667,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         backgroundColor: windowBackdrop ? Colors.transparent : null,
         appBar: compactPreviewForKeyboard ? null : _wrapToolbar(AppBar(
           flexibleSpace: gakujoAppBarBackdrop,
+          backgroundColor: windowBackdrop
+              ? Theme.of(context).colorScheme.surface.withValues(alpha: .85)
+              : null,
           toolbarHeight: _compactToolbarHeight,
           automaticallyImplyLeading: false,
           titleSpacing: 0,
@@ -4939,14 +4942,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
               ];
 
-              final windowBackdrop = GakujoSurfaceTheme.of(context)
-                  .windowBackdrop;
               return Dialog.fullscreen(
-                backgroundColor: windowBackdrop ? Colors.transparent : null,
+                backgroundColor: Theme.of(dialogContext).colorScheme.surface,
                 child: Scaffold(
-                  backgroundColor: windowBackdrop ? Colors.transparent : null,
                   appBar: AppBar(
-                    flexibleSpace: gakujoAppBarBackdrop,
                     leading: GakujoIconButton(
                       icon: const Icon(LucideIcons.arrowLeftDir),
                       iconSize: _toolbarIconSize,

@@ -319,7 +319,6 @@ class GakujoPopupMenuButton<T> extends StatefulWidget {
 
 class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
   static const _minWidth = 200.0;
-  static const _maxHeight = 320.0;
   static const _rowHeight = 40.0;
   // The SDK popup route keeps an 8 dp margin around the viewport.
   static const _screenMargin = 8.0;
@@ -345,10 +344,19 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
         rect.bottom -
         _gap;
     final availableAbove = rect.top - media.padding.top - _screenMargin - _gap;
+    final entryHeights = [
+      for (final item in items)
+        item.runtimeType == (PopupMenuItem<T>) ? _rowHeight : item.height,
+    ];
+    final totalHeight = entryHeights.fold(8.0, (total, row) => total + row);
+    final preferredHeight = math.min(
+      widget.constraints?.maxHeight ?? double.infinity,
+      totalHeight,
+    );
     final openAbove =
-        availableBelow < _rowHeight && availableAbove > availableBelow;
+        availableBelow < preferredHeight && availableAbove > availableBelow;
     final maxHeight = math.min(
-      widget.constraints?.maxHeight ?? _maxHeight,
+      preferredHeight,
       openAbove ? availableAbove : availableBelow,
     );
     if (maxHeight <= 0 || availableWidth <= 0) return;
@@ -365,11 +373,9 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
     );
     var contentHeight = 8.0;
     var wholeRowHeight = 0.0;
-    for (final item in items) {
-      contentHeight += item.runtimeType == (PopupMenuItem<T>)
-          ? _rowHeight
-          : item.height;
-      if (contentHeight <= maxHeight && item is! PopupMenuDivider) {
+    for (var index = 0; index < items.length; index++) {
+      contentHeight += entryHeights[index];
+      if (contentHeight <= maxHeight && items[index] is! PopupMenuDivider) {
         wholeRowHeight = contentHeight;
       }
     }
