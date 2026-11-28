@@ -14,6 +14,7 @@ import '../star_sync/star_sync_transport.dart';
 import 'app_data_sections.dart';
 import 'dialog_empty_state.dart';
 import 'settings_sections.dart';
+import 'settings_search.dart';
 
 String _units(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -516,7 +517,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         valueListenable: widget.status,
         builder: (context, status, _) {
           final drive = _canUseDriveBackup(status);
-          return Column(
+          return SettingsSearchColumn(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildSync(context, status),
@@ -535,8 +536,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
                   if (backups.isEmpty) const Text('バックアップはありません'),
                   for (final backup in backups)
                     ListTile(
-                      title: Text(backup.isThisDevice ? 'この端末' : '他の端末'),
-                      subtitle: Text(
+                      title: SettingsSearchLabel(
+                        backup.isThisDevice ? 'この端末' : '他の端末',
+                      ),
+                      subtitle: SettingsSearchLabel(
                         backup.lastModified == null
                             ? '日時不明'
                             : _date(backup.lastModified!),
@@ -554,7 +557,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       if (!widget.googleAvailable) {
         return const Text('Google ドライブ同期は利用できません');
       }
-      return Column(
+      return SettingsSearchColumn(
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -568,7 +571,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             const SizedBox(height: 8),
             FilledButton(
               onPressed: _busy ? null : _startGoogle,
-              child: const Text('Google ドライブで同期'),
+              child: const SettingsSearchLabel('Google ドライブで同期'),
             ),
           ],
           // Local data is per device, not per Gakujo account.
@@ -580,7 +583,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       );
     }
     if (status.status == StarSyncStatus.accountMismatch) {
-      return Column(
+      return SettingsSearchColumn(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -590,13 +593,13 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
-            child: const Text('同期を無効にする'),
+            child: const SettingsSearchLabel('同期を無効にする'),
           ),
         ],
       );
     }
     if (status.status == StarSyncStatus.accountReturned) {
-      return Column(
+      return SettingsSearchColumn(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('停止中にこの端末で行った変更も同期しますか？'),
@@ -604,17 +607,17 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           if (_busy) const LinearProgressIndicator(),
           FilledButton(
             onPressed: _busy ? null : _chooseResume,
-            child: const Text('同期を再開'),
+            child: const SettingsSearchLabel('同期を再開'),
           ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
-            child: const Text('同期を無効にする'),
+            child: const SettingsSearchLabel('同期を無効にする'),
           ),
         ],
       );
     }
     if (status.status == StarSyncStatus.needsGoogleSignIn) {
-      return Column(
+      return SettingsSearchColumn(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Google へのログインが切れました。'),
@@ -630,11 +633,11 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           if (widget.googleEmail() != null)
             OutlinedButton(
               onPressed: _busy ? null : _reSignInGoogle,
-              child: const Text('Google に再ログイン'),
+              child: const SettingsSearchLabel('Google に再ログイン'),
             ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
-            child: const Text('同期を無効にする'),
+            child: const SettingsSearchLabel('同期を無効にする'),
           ),
         ],
       );
@@ -649,7 +652,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
                   ? 'まだ同期していません'
                   : '最終同期: ${_date(status.lastSyncAt!)}');
     final cooldown = status.cooldownUntil?.toLocal();
-    return Column(
+    return SettingsSearchColumn(
       spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -681,7 +684,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           ),
           OutlinedButton(
             onPressed: _busy ? null : _resetDrive,
-            child: const Text('作り直す'),
+            child: const SettingsSearchLabel('作り直す'),
           ),
         ],
         if (widget.collectionEnabled != null &&
@@ -695,7 +698,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           }.entries)
             SwitchListTile(
               key: ValueKey(item.key),
-              title: Text(item.value),
+              title: SettingsSearchLabel(item.value),
               value: widget.collectionEnabled!(item.key),
               onChanged: _busy || status.syncing
                   ? null
@@ -709,18 +712,18 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
+          children: settingsSearchRows([
             OutlinedButton(
               onPressed: _busy || status.syncing
                   ? null
                   : () => _run(widget.onSyncNow),
-              child: const Text('今すぐ同期'),
+              child: const SettingsSearchLabel('今すぐ同期'),
             ),
             OutlinedButton(
               onPressed: _busy ? null : _chooseManagement,
-              child: const Text('同期の管理'),
+              child: const SettingsSearchLabel('同期の管理'),
             ),
-          ],
+          ]),
         ),
       ],
     );

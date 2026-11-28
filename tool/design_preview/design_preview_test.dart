@@ -56,6 +56,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
+    final prefs = _PreviewPrefs();
     final frame = GlobalKey();
     final navigator = GlobalKey<NavigatorState>();
     final output = Directory(p.join('build', 'design_preview'));
@@ -75,7 +76,7 @@ void main() {
               themeMode: ThemeMode.light,
               home: GakujoWebApp(
                 appSettingsStore: settingsStore,
-                localPrefsStore: _PreviewPrefs(),
+                localPrefsStore: prefs,
                 updateService: _PreviewUpdates(
                   available: settingsStore == null,
                 ),
@@ -339,6 +340,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('アップデートの通知'), findsNothing);
+    expect(
+      find
+          .descendant(
+            of: pane,
+            matching: find.widgetWithText(SwitchListTile, '提出期限の通知'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: pane, matching: find.byType(CheckboxListTile)),
+      findsWidgets,
+    );
     await capture('39-settings-search-results');
     await tap(result);
     expect(find.text('通知する提出期限').hitTestable(), findsOneWidget);
@@ -346,6 +360,17 @@ void main() {
     await capture('40-settings-search-highlight');
     await tester.pump(const Duration(milliseconds: 750));
     await tester.pumpAndSettle();
+
+    const flag = GakujoFeatureFlag.deadlineNotifications;
+    final deadlineToggle = find.widgetWithText(SwitchListTile, flag.label);
+    await tester.enterText(search, '提出期限の通知');
+    await tester.pumpAndSettle();
+    await tap(deadlineToggle);
+    expect(prefs.savedSettings!.isFeatureEnabled(flag), isFalse);
+    await tap(find.text('通知 › ${flag.label}'));
+    expect(tester.widget<SwitchListTile>(deadlineToggle).value, isFalse);
+    await tap(deadlineToggle);
+    expect(prefs.savedSettings!.isFeatureEnabled(flag), isTrue);
     await tap(find.byTooltip('閉じる'));
 
     tester.view.physicalSize = const Size(900, 800);
@@ -577,6 +602,13 @@ void _mockPlatform(WidgetTester tester, Directory data) {
 }
 
 class _PreviewPrefs extends Fake implements GakujoLocalPrefsStore {
+  GakujoAppSettings? savedSettings;
+
+  @override
+  Future<void> saveAppSettings(GakujoAppSettings settings) async {
+    savedSettings = settings;
+  }
+
   @override
   Future<GakujoLocalPrefs?> load() async => null;
 

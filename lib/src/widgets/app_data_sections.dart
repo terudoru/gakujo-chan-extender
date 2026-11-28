@@ -10,6 +10,7 @@ import '../report_form.dart';
 import 'gakujo_toolbar_actions.dart';
 import 'report_dialog.dart';
 import 'settings_sections.dart';
+import 'settings_search.dart';
 
 class SettingsAction {
   const SettingsAction({
@@ -171,21 +172,21 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
+          children: settingsSearchRows([
             if (chooser != null)
               OutlinedButton.icon(
                 onPressed: onChoose,
                 icon: Icon(chooser.icon),
-                label: Text(chooser.label),
+                label: SettingsSearchLabel(chooser.label),
               )
             else
               for (final action in widget.actions)
                 OutlinedButton.icon(
                   onPressed: _dataAction(action),
                   icon: Icon(action.icon),
-                  label: Text(action.label),
+                  label: SettingsSearchLabel(action.label),
                 ),
-          ],
+          ]),
         ),
         if (_activeDataAction != null)
           Padding(
@@ -319,11 +320,10 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => SettingsSearchColumn(
     crossAxisAlignment: CrossAxisAlignment.stretch,
+    heading: const SettingsSubheading('アップデート'),
     children: [
-      const SettingsSubheading('アップデート'),
-      const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton.icon(
@@ -336,7 +336,7 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(LucideIcons.download),
-          label: Text(_isCheckingForUpdates ? '確認中...' : '確認'),
+          label: SettingsSearchLabel(_isCheckingForUpdates ? '確認中...' : '確認'),
         ),
       ),
       FeatureFlagsSection(
@@ -439,7 +439,7 @@ class AppDataShortcutsSection extends StatelessWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
+          children: settingsSearchRows([
             OutlinedButton.icon(
               onPressed: () async {
                 final choice = await chooseSettingsAction(
@@ -466,29 +466,29 @@ class AppDataShortcutsSection extends StatelessWidget {
                 await choice?.run();
               },
               icon: const Icon(LucideIcons.history),
-              label: const Text('ダウンロード記録'),
+              label: const SettingsSearchLabel('ダウンロード記録'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowCachedReports()),
               icon: const Icon(LucideIcons.clipboardList),
-              label: const Text('保存済み課題一覧'),
+              label: const SettingsSearchLabel('保存済み課題一覧'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowDrafts()),
               icon: const Icon(LucideIcons.filePenLine),
-              label: const Text('下書き'),
+              label: const SettingsSearchLabel('下書き'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowFavorites()),
               icon: const Icon(LucideIcons.bookmark),
-              label: const Text('お気に入り'),
+              label: const SettingsSearchLabel('お気に入り'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowDataManagement()),
               icon: const Icon(LucideIcons.database),
-              label: const Text('データ管理'),
+              label: const SettingsSearchLabel('データ管理'),
             ),
-          ],
+          ]),
         ),
       ],
     );
@@ -505,17 +505,16 @@ class AppIntegrationSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return SettingsSearchColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      heading: const SettingsSubheading('カレンダー'),
       children: [
-        const SettingsSubheading('カレンダー'),
-        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             onPressed: () => unawaited(onScheduleIntegration()),
             icon: const Icon(LucideIcons.calendarCheck),
-            label: const Text('スケジュール連携'),
+            label: const SettingsSearchLabel('スケジュール連携'),
           ),
         ),
       ],

@@ -1,11 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../gakujo_app_settings.dart';
+import 'settings_search.dart';
 import 'settings_sections.dart';
 
 enum SettingsSectionId {
@@ -59,8 +60,18 @@ class SettingsWorkspace extends StatefulWidget {
   State<SettingsWorkspace> createState() => SettingsWorkspaceState();
 }
 
-typedef _SettingLabel = ({String title, String subtitle, Element element});
-typedef _SearchResult = ({SettingsSectionId section, String? label});
+typedef _SettingLabel = ({
+  String title,
+  String subtitle,
+  Element element,
+  List<Element> rows,
+  Element? headingGroup,
+});
+typedef _SearchResult = ({
+  SettingsSectionId section,
+  String? label,
+  Element? target,
+});
 
 class SettingsWorkspaceState extends State<SettingsWorkspace> {
   final _search = TextEditingController();
@@ -70,6 +81,11 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
   );
   final _viewport = GlobalKey();
+  final _paneScroll = ScrollController(keepScrollOffset: false);
+  final _sectionOffsets = <SettingsSectionId, double>{};
+  int _scrollRevision = 0;
+  bool _restoringOffset = false;
+  String _query = '';
   final _sectionBodies = {
     for (final section in SettingsSectionId.values) section: GlobalKey(),
   };
@@ -81,12 +97,18 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       widget.initialSection ?? widget.sections.first.id;
   bool _selectedInSession = false;
   List<_SearchResult> _results = const [];
+  Set<BuildContext> _visibleResults = const {};
+  List<String> get _searchTerms =>
+      settingsSearchText(_query)
+          .split(' ')
+          .where((word) => word.isNotEmpty)
+          .toList();
   Rect? _highlight;
   Timer? _highlightTimer;
   int _revealRevision = 0;
 
   bool _wide = false;
-  bool get _searching => _search.text.trim().isNotEmpty;
+  bool get _searching => _query.trim().isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
       widget.sections.firstWhere((section) => section.id == id);
@@ -102,10 +124,21 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   @override
+  void didUpdateWidget(SettingsWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_searching && _wide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searching && _wide) _refreshResults();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
     _sidebarRows.dispose();
+    _paneScroll.dispose();
     _highlightTimer?.cancel();
     for (final controller in _accordion.values) {
       controller.dispose();
@@ -122,8 +155,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   void _select(SettingsSectionId id) {
     _revealRevision++;
     if (_selected != id) {
+      _saveSectionOffset();
       if (!_sidebarRows.hasFocus) FocusScope.of(context).unfocus();
       setState(() => _selected = id);
+      _restorePaneOffset();
       _remember(_section(id));
     }
     _clearHighlight();
@@ -252,32 +287,77 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   void _searchChanged(String value) {
     _revealRevision++;
     _clearHighlight();
-    final terms = _searchText(value)
-        .split(' ')
-        .where((word) => word.isNotEmpty);
+    final wasSearching = _searching;
+    if (!wasSearching) _saveSectionOffset();
+    _query = value;
+    _refreshResults(force: true);
+    if (_searching != wasSearching) _restorePaneOffset();
+  }
+
+  void _saveSectionOffset() {
+    if (!_searching && !_restoringOffset && _paneScroll.hasClients) {
+      _sectionOffsets[_selected] = _paneScroll.offset;
+    }
+  }
+
+  void _restorePaneOffset() {
+    final revision = ++_scrollRevision;
+    _restoringOffset = true;
+    final offset = _searching ? 0.0 : _sectionOffsets[_selected] ?? 0.0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _scrollRevision) return;
+      _restoringOffset = false;
+      if (_paneScroll.hasClients) {
+        _paneScroll.jumpTo(
+          offset.clamp(0.0, _paneScroll.position.maxScrollExtent),
+        );
+      }
+    });
+  }
+
+  void _refreshResults({bool force = false}) {
+    final terms = _searchTerms;
     final matches = <_SearchResult>[];
+    final visible = <BuildContext>{};
     if (terms.isNotEmpty) {
       bool matchesTerms(String text) {
-        final normalized = _searchText(text);
+        final normalized = settingsSearchText(text);
         return terms.every(normalized.contains);
       }
 
       for (final section in widget.sections) {
-        final labels = _labels(section.id);
-        final settings = labels.where(
-          (label) =>
-              matchesTerms('${section.title} ${label.title} ${label.subtitle}'),
-        );
-        if (settings.isNotEmpty) {
-          matches.addAll(
-            settings.map((label) => (section: section.id, label: label.title)),
-          );
-        } else if (matchesTerms('${section.title} ${section.subtitle}')) {
-          matches.add((section: section.id, label: null));
+        final titles = <String>{};
+        for (final label in _labels(section.id)) {
+          if (!matchesTerms(
+            '${section.title} ${label.title} ${label.subtitle}',
+          )) {
+            continue;
+          }
+          if (titles.add(label.title)) {
+            matches.add((
+              section: section.id,
+              label: label.title,
+              target: label.element,
+            ));
+          }
+          visible.addAll(label.rows);
+          if (label.headingGroup case final group?) visible.add(group);
+        }
+        if (titles.isEmpty &&
+            matchesTerms('${section.title} ${section.subtitle}')) {
+          matches.add((section: section.id, label: null, target: null));
         }
       }
     }
-    setState(() => _results = matches);
+    if (!force &&
+        listEquals(matches, _results) &&
+        setEquals(visible, _visibleResults)) {
+      return;
+    }
+    setState(() {
+      _results = matches;
+      _visibleResults = visible;
+    });
   }
 
   void _clearSearch() {
@@ -291,12 +371,16 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     unawaited(
       _reveal(
         result.section,
-        () => result.label == null
-            ? _sectionBodies[result.section]?.currentContext
-            : _labels(result.section)
-                  .where((label) => label.title == result.label)
-                  .firstOrNull
-                  ?.element,
+        () {
+          if (result.label == null) {
+            return _sectionBodies[result.section]?.currentContext;
+          }
+          if (result.target case final target? when target.mounted) return target;
+          return _labels(result.section)
+              .where((label) => label.title == result.label)
+              .firstOrNull
+              ?.element;
+        },
         highlight: result.label != null,
       ),
     );
@@ -305,9 +389,13 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   // Discover controls in the mounted section bodies, including its closed
   // expansion tiles. The same widget provides both the text and scroll target.
   List<_SettingLabel> _labels(SettingsSectionId section) {
-    final labels = <String, _SettingLabel>{};
-    void visit(Element element) {
+    final labels = <_SettingLabel>[];
+    void visit(Element element, List<Element> rows, (Element, Widget)? group) {
       final widget = element.widget;
+      if (widget is SettingsSearchRow) rows = [...rows, element];
+      if (widget case SettingsSearchColumn(heading: final heading?)) {
+        group = (element, heading);
+      }
       final (title, subtitle) = switch (widget) {
         SettingsSubheading(:final title) => (title, ''),
         InputDecorator(:final decoration) => (
@@ -319,20 +407,26 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           _widgetText(subtitle),
         ),
         FilterChip(:final label) => (_widgetText(label), ''),
+        InputChip(:final label) => (_widgetText(label), ''),
         ButtonStyleButton() => (_firstText(element), ''),
         _ => (null, ''),
       };
       if (title != null && title.isNotEmpty) {
-        labels.putIfAbsent(
-          title,
-          () => (title: title, subtitle: subtitle ?? '', element: element),
-        );
+        labels.add((
+          title: title,
+          subtitle: subtitle ?? '',
+          element: element,
+          rows: rows,
+          headingGroup: identical(widget, group?.$2) ? group?.$1 : null,
+        ));
       }
-      element.visitChildren(visit);
+      element.visitChildren((child) => visit(child, rows, group));
     }
 
-    _sectionBodies[section]?.currentContext?.visitChildElements(visit);
-    return labels.values.toList();
+    _sectionBodies[section]?.currentContext?.visitChildElements(
+      (child) => visit(child, const [], null),
+    );
+    return labels;
   }
 
   Widget _body(SettingsPageSection section) =>
@@ -540,6 +634,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   Widget _scrollPane(Widget child) => SingleChildScrollView(
+    controller: _paneScroll,
     padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
     child: Center(
       child: ConstrainedBox(
@@ -549,65 +644,69 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     ),
   );
 
-  Widget _searchPane(BuildContext context) {
+  Widget _emptyResults(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    if (_results.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.search, size: 20, color: colors.onSurfaceVariant),
-            const SizedBox(height: 8),
-            Text('該当なし', style: theme.textTheme.bodyMedium),
-          ],
-        ),
-      );
-    }
-    final groups = <SettingsSectionId, List<_SearchResult>>{};
-    for (final result in _results) {
-      (groups[result.section] ??= []).add(result);
-    }
-    return _scrollPane(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final MapEntry(key: id, value: results) in groups.entries) ...[
-            _heading(context, _section(id)),
-            const SizedBox(height: 10),
-            for (final result in results)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurface,
-                    padding: EdgeInsets.zero,
-                  ),
-                  onPressed: () => _openResult(result),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      color: colors.primary.withValues(alpha: .10),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      child: Text(result.label ?? _section(id).subtitle),
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 20),
-          ],
+          Icon(
+            LucideIcons.search,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 8),
+          Text('該当なし', style: theme.textTheme.bodyMedium),
         ],
+      ),
+    );
+  }
+
+  // Keep settings in the same render tree as the query changes. Filtering
+  // preserves field focus, controllers, and in-progress actions.
+  Widget _sectionPane(
+    BuildContext context,
+    SettingsPageSection section,
+    Map<SettingsSectionId, bool> groups,
+    List<String> terms,
+  ) {
+    final matches = groups.containsKey(section.id);
+    final visible = _searching ? matches : section.id == _selected;
+    return Offstage(
+      key: ValueKey(section.id),
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: ExcludeFocus(
+          excluding: !visible,
+          child: SettingsSearchScope(
+            terms: matches ? terms : const [],
+            visible: _visibleResults,
+            showAll: !matches || groups[section.id]!,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _heading(context, section),
+                SizedBox(height: _searching ? 10 : 20),
+                _body(section),
+                if (_searching) const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _widePane(BuildContext context) {
     final theme = Theme.of(context);
+    final groups = <SettingsSectionId, bool>{};
+    if (_searching) {
+      for (final result in _results) {
+        groups[result.section] = result.label == null;
+      }
+    }
+    final terms = _searchTerms;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -620,35 +719,23 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
               key: _viewport,
               fit: StackFit.expand,
               children: [
-                for (final section in widget.sections)
-                  Offstage(
-                    offstage: _searching || section.id != _selected,
-                    child: TickerMode(
-                      enabled: !_searching && section.id == _selected,
-                      child: ExcludeFocus(
-                        excluding: _searching || section.id != _selected,
-                        child: NotificationListener<UserScrollNotification>(
-                          onNotification: (_) {
-                            _clearHighlight();
-                            return false;
-                          },
-                          child: _scrollPane(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _heading(context, section),
-                                const SizedBox(height: 20),
-                                _body(section),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                NotificationListener<UserScrollNotification>(
+                  onNotification: (_) {
+                    _clearHighlight();
+                    return false;
+                  },
+                  child: _scrollPane(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final section in widget.sections)
+                          _sectionPane(context, section, groups, terms),
+                      ],
                     ),
                   ),
-                if (_searching)
-                  _searchPane(context)
-                else if (_highlight case final bounds?)
+                ),
+                if (_searching && groups.isEmpty) _emptyResults(context),
+                if (_highlight case final bounds?)
                   Positioned.fromRect(
                     rect: bounds,
                     child: IgnorePointer(
@@ -675,7 +762,13 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final wasWide = _wide;
       _wide = constraints.maxWidth >= SettingsWorkspace.wideBreakpoint;
+      if (_wide && !wasWide && _searching) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _wide && _searching) _refreshResults();
+        });
+      }
       return _wide
           ? _widePane(context)
           : Material(
@@ -686,8 +779,11 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   );
 }
 
-String? _widgetText(Widget? widget) =>
-    widget is Text ? widget.data ?? widget.textSpan?.toPlainText() : null;
+String? _widgetText(Widget? widget) => switch (widget) {
+  SettingsSearchLabel(:final text) => text,
+  Text(:final data, :final textSpan) => data ?? textSpan?.toPlainText(),
+  _ => null,
+};
 
 String? _firstText(Element element) {
   final text = _widgetText(element.widget);
@@ -696,11 +792,3 @@ String? _firstText(Element element) {
   element.visitChildren((child) => childText ??= _firstText(child));
   return childText;
 }
-
-String _searchText(String value) => normalizeGakujoSearchText(
-  String.fromCharCodes(
-    value.runes.map(
-      (code) => code >= 0x3041 && code <= 0x3096 ? code + 0x60 : code,
-    ),
-  ),
-);

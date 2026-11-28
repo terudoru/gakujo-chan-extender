@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'settings_sections.dart';
+import 'settings_search.dart';
 
 const appPageUrl = 'https://terudoru.com/apps/more-better-gakujo-flutter';
 
@@ -49,11 +50,11 @@ class _AppAboutSectionState extends State<AppAboutSection> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
+          children: settingsSearchRows([
             OutlinedButton.icon(
               onPressed: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
               icon: const Icon(LucideIcons.externalLink),
-              label: const Text('アプリの説明'),
+              label: const SettingsSearchLabel('アプリの説明'),
             ),
             OutlinedButton.icon(
               onPressed: () => showLicensePage(
@@ -63,9 +64,9 @@ class _AppAboutSectionState extends State<AppAboutSection> {
                 applicationLegalese: 'MIT License\n非公式アプリ',
               ),
               icon: const Icon(LucideIcons.fileText),
-              label: const Text('オープンソースライセンス'),
+              label: const SettingsSearchLabel('オープンソースライセンス'),
             ),
-          ],
+          ]),
         ),
       ],
     );

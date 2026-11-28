@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_search.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_sections.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 
@@ -24,6 +26,7 @@ Future<void> _show(
   GlobalKey<SettingsWorkspaceState>? workspace,
   GlobalKey? downloads,
   bool reducedMotion = false,
+  ValueNotifier<GakujoAppSettings>? preferences,
 }) async {
   await tester.binding.setSurfaceSize(Size(width, 700));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -51,26 +54,42 @@ Future<void> _show(
                   SettingsSectionId.login => const SettingsSubheading(
                     'ログイン自動入力',
                   ),
-                  SettingsSectionId.downloads => Column(
+                  SettingsSectionId.downloads => SettingsSearchColumn(
                     children: [
                       const SizedBox(height: 1000),
                       SwitchListTile(
                         key: downloads,
-                        title: const Text('Google ドライブにも保存'),
+                        title: const SettingsSearchLabel('Google ドライブにも保存'),
                         value: false,
                         onChanged: (_) {},
                       ),
                     ],
                   ),
-                  SettingsSectionId.notifications => Column(
+                  SettingsSectionId.notifications => SettingsSearchColumn(
                     children: [
+                      if (preferences != null)
+                        ValueListenableBuilder(
+                          valueListenable: preferences,
+                          builder: (context, settings, _) =>
+                              FeatureFlagsSection(
+                                settings: settings,
+                                flags: settingsNotificationFeatureFlags,
+                                title: null,
+                                onChanged: (flag, enabled) =>
+                                    preferences.value = settings.copyWith(
+                                      disabledFeatureFlags: {
+                                        if (!enabled) flag,
+                                      },
+                                    ),
+                              ),
+                        ),
                       const SizedBox(height: 900),
                       SettingsExpansionSection(
                         title: '通知の詳細',
                         icon: LucideIcons.bell,
                         child: SwitchListTile(
-                          title: const Text('締切リマインド'),
-                          subtitle: const Text('提出期限の前に通知'),
+                          title: const SettingsSearchLabel('締切リマインド'),
+                          subtitle: const SettingsSearchLabel('提出期限の前に通知'),
                           value: false,
                           onChanged: (_) {},
                         ),
@@ -160,6 +179,8 @@ void main() {
         await tester.pump();
         expect(result, findsOneWidget);
       }
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SwitchListTile, '締切リマインド'), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -194,7 +215,11 @@ void main() {
     expect(inPane('保存データの設定'), findsOneWidget);
     expect(inPane('ログイン'), findsNothing);
     expect(inPane('ログイン自動入力'), findsNothing);
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(
+      find.widgetWithText(SwitchListTile, 'Google ドライブにも保存'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(SwitchListTile, '締切リマインド'), findsNothing);
 
     await tester.enterText(search, '該当する設定がない検索');
     await tester.pumpAndSettle();
@@ -204,6 +229,46 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(inPane('ログイン自動入力'), findsOneWidget);
+  });
+
+  testWidgets('a switch in search updates the preference and stays mounted', (
+    tester,
+  ) async {
+    const flag = GakujoFeatureFlag.deadlineNotifications;
+    final preferences = ValueNotifier(const GakujoAppSettings());
+    addTearDown(preferences.dispose);
+    await _show(tester, 1280, preferences: preferences, reducedMotion: true);
+    final search = find.byKey(SettingsWorkspace.searchKey);
+    final pane = find.byKey(SettingsWorkspace.paneKey);
+    final tile = find.widgetWithText(SwitchListTile, flag.label);
+    final result = find.text('通知 › ${flag.label}');
+
+    await tester.tap(find.text('通知'));
+    await tester.pumpAndSettle();
+    final originalElement = tester.element(tile);
+    await tester.enterText(search, '提出期限の通知');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: pane, matching: tile).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.element(tile), same(originalElement));
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(preferences.value.isFeatureEnabled(flag), isFalse);
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    expect(result, findsOneWidget);
+    expect(find.byType(FilterChip), findsNothing);
+
+    await tester.tap(result);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(tester.element(tile), same(originalElement));
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.byKey(SettingsWorkspace.highlightKey), findsOneWidget);
   });
 
   testWidgets('arrows move through sidebar sections and results, Enter opens', (

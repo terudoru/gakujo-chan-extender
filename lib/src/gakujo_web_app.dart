@@ -128,6 +128,7 @@ import 'widgets/linux_find_bar.dart';
 import 'widgets/linux_download_strip.dart';
 import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
+import 'widgets/settings_search.dart';
 import 'widgets/settings_sections.dart';
 import 'widgets/settings_workspace.dart';
 import 'widgets/notification_history_dialog.dart';
@@ -4030,7 +4031,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'ログイン',
                   icon: LucideIcons.circleUser,
                   subtitle: 'ログイン情報・2FA・ログイン状態の維持',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       LoginCredentialsSection(
@@ -4155,13 +4156,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '学務情報システムの画面',
                   icon: LucideIcons.panelTop,
                   subtitle: '開く画面・︙メニュー・自動圧縮',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(gakujoLayoutItemIcon('menu'), size: 18),
-                        title: const Text('ツールバーとメニューを編集'),
+                        title: const SettingsSearchLabel('ツールバーとメニューを編集'),
                         trailing: const Icon(LucideIcons.chevronRight, size: 18),
                         onTap: () => unawaited(_editToolbarLinks(dialogContext)),
                       ),
@@ -4341,7 +4342,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       );
                     }
                   },
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       FeatureFlagsSection(
@@ -4479,7 +4480,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '通知',
                   icon: LucideIcons.bell,
                   subtitle: '提出期限・リマインド・連絡通知',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       FeatureFlagsSection(
@@ -4556,7 +4557,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '外部連携',
                   icon: LucideIcons.calendarCheck,
                   subtitle: 'カレンダー・外部サービス',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppIntegrationSection(
@@ -4568,8 +4569,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       SwitchListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('外部サービスを開く前に確認'),
-                        subtitle: const Text('AKIKO（空き講義室検索・CIRCLE 運営）'),
+                        title: const SettingsSearchLabel('外部サービスを開く前に確認'),
+                        subtitle: const SettingsSearchLabel(
+                          'AKIKO（空き講義室検索・CIRCLE 運営）',
+                        ),
                         value: !_externalServiceNoticeDismissed,
                         onChanged: (confirm) async {
                           await _setExternalServiceNoticeDismissed(!confirm);
@@ -4579,7 +4582,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (googleAvailable) ...[
                         const Divider(height: 32),
                         SwitchListTile(
-                          title: const Text('学務の照会結果を履修手帖に自動共有'),
+                          title: const SettingsSearchLabel('学務の照会結果を履修手帖に自動共有'),
                           value: _plannerShareEnabled,
                           onChanged: !_plannerShareLoaded
                               ? null
@@ -4606,7 +4609,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           onPressed: _starSyncGoogleAuth.currentEmail == null
                               ? null
                               : () => unawaited(_deleteSharedPlannerResults()),
-                          child: const Text('共有した照会結果をGoogleから削除'),
+                          child: const SettingsSearchLabel(
+                            '共有した照会結果をGoogleから削除',
+                          ),
                         ),
                       ],
                     ],
@@ -4617,7 +4622,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '同期とバックアップ',
                   icon: LucideIcons.refreshCw,
                   subtitle: '端末間の同期・バックアップ',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SettingsSubheading('端末間の同期'),
@@ -4841,7 +4846,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '保存データ',
                   icon: LucideIcons.database,
                   subtitle: '履歴・資料・下書き・お気に入り',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppDataShortcutsSection(
@@ -4867,7 +4872,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'このアプリについて',
                   icon: LucideIcons.info,
                   subtitle: 'バージョン・アップデート',
-                  child: Column(
+                  child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppAboutSection(
