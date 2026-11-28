@@ -287,7 +287,8 @@ function documentSnapshot(doc: any) {
   return {
     searchQuery: search?.querySelector('input').value ?? null,
     searchCount: search?.querySelector('span').textContent ?? null,
-    searchHint: search?.querySelector('div').textContent ?? null,
+    searchHint: search?.querySelector('div')?.textContent ?? null,
+    searchPlaceholder: search?.querySelector('input')?.placeholder ?? null,
     searchInList: !!search && search.parentNode === table,
     searchLargerHref: search?.querySelector('a')?.href ?? null,
     rowDisplays: rows.map((row: any) => row.style.display || ''),

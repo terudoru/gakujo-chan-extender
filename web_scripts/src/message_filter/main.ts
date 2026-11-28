@@ -129,7 +129,7 @@ function messageFilter() {
     toolbar.style.captionSide = 'top';
     var input = doc.createElement('input');
     input.type = 'search';
-    input.placeholder = '連絡通知を検索';
+    input.placeholder = '表題・差出人などで検索';
     input.ariaLabel = '連絡通知を検索';
     styleInjected(input, doc, 'field');
     input.style.maxWidth = '100%';
@@ -150,18 +150,16 @@ function messageFilter() {
     count.ariaLive = 'polite';
     count.style.marginInlineStart = '8px';
     toolbar.appendChild(count);
-    var hint = doc.createElement('div');
-    hint.textContent = 'ページ内を検索（本文を除く）';
-    hint.style.fontSize = '12px';
-    toolbar.appendChild(hint);
     if (doc.location?.origin === 'https://gakujo.iess.niigata-u.ac.jp') {
       var larger = largerMessageListPage(doc, doc.location.origin + '/campusweb/');
       if (larger) {
+        var hint = doc.createElement('div');
+        hint.style.fontSize = '12px';
         var link = doc.createElement('a');
         link.href = larger.url;
         link.textContent = larger.count + '件表示して検索';
-        hint.appendChild(doc.createTextNode(' '));
         hint.appendChild(link);
+        toolbar.appendChild(hint);
       }
     }
     table.insertBefore(toolbar, table.firstChild);

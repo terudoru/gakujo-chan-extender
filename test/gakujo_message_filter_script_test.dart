@@ -94,8 +94,8 @@ void main() {
         null,
         '2件中1件',
       ]);
-      expect(result.first['searchHint'], contains('ページ内を検索（本文を除く）'));
-      expect(result.first['searchHint'], contains('本文を除く'));
+      expect(result.first['searchHint'], isNull);
+      expect(result.first['searchPlaceholder'], '表題・差出人などで検索');
       expect(result.first['enterPrevented'], isTrue);
       expect(result.first['enterStopped'], isTrue);
     },
