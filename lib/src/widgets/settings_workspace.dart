@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -484,12 +485,14 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     ),
   );
 
-  Widget _sidebar(BuildContext context) {
+  Widget _sidebar(BuildContext context, double availableWidth) {
     final colors = Theme.of(context).colorScheme;
     final surface = GakujoSurfaceTheme.of(context);
+    final fontSize = Theme.of(context).textTheme.bodyMedium?.fontSize ?? 14;
+    final scale = MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;
     return SizedBox(
       key: SettingsWorkspace.sidebarKey,
-      width: 232,
+      width: math.min(232 * scale.clamp(1.0, 1.6), availableWidth - 560),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -548,7 +551,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                             for (final section in widget.sections)
                               _navigationTile(
                                 context,
-                                title: Text(section.title),
+                                title: _sidebarTitle(section.title),
                                 icon: section.icon,
                                 selected: section.id == _selected,
                                 onTap: () => _select(section.id),
@@ -570,6 +573,32 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _sidebarTitle(String title) {
+    final wrapped = switch (title) {
+      '学務情報システムの画面' => '学務情報システム\nの画面',
+      '同期とバックアップ' => '同期と\nバックアップ',
+      'このアプリについて' => 'このアプリ\nについて',
+      _ => null,
+    };
+    if (wrapped == null) return Text(title);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = TextPainter.computeWidth(
+          text: TextSpan(
+            text: title,
+            style: DefaultTextStyle.of(context).style,
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+        );
+        return width <= constraints.maxWidth
+            ? Text(title)
+            : Text(wrapped, semanticsLabel: title);
+      },
     );
   }
 
@@ -603,7 +632,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         dense: true,
         visualDensity: VisualDensity.standard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        minVerticalPadding: 0,
+        minVerticalPadding: 6,
         minTileHeight: 40,
         minLeadingWidth: 16,
         horizontalTitleGap: 8,
@@ -694,7 +723,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     );
   }
 
-  Widget _widePane(BuildContext context) {
+  Widget _widePane(BuildContext context, double availableWidth) {
     final theme = Theme.of(context);
     final groups = <SettingsSectionId, bool>{};
     if (_searching) {
@@ -706,7 +735,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _sidebar(context),
+        _sidebar(context, availableWidth),
         Expanded(
           child: Material(
             key: SettingsWorkspace.paneKey,
@@ -770,7 +799,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         });
       }
       return _wide
-          ? _widePane(context)
+          ? _widePane(context, constraints.maxWidth)
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: _narrow(),

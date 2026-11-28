@@ -152,6 +152,40 @@ void main() {
       await tap(text);
     }
 
+    Future<void> captureSettingsKeyboard() async {
+      final saveButtons = find.widgetWithText(FilledButton, '保存');
+      expect(saveButtons, findsNWidgets(2));
+      for (var index = 0; index < 2; index++) {
+        final surface = find.descendant(
+          of: saveButtons.at(index),
+          matching: find.byType(Material),
+        );
+        expect(tester.getSize(surface.first).height, 32);
+      }
+      final searchField = find.byKey(SettingsWorkspace.searchKey);
+      await tap(searchField);
+      bool focusInside(Key key) {
+        var matches = false;
+        FocusManager.instance.primaryFocus!.context!.visitAncestorElements((
+          element,
+        ) {
+          matches = element.widget.key == key;
+          return !matches;
+        });
+        return matches;
+      }
+
+      for (var index = 0; index < 8; index++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(focusInside(SettingsWorkspace.sidebarKey), isTrue);
+      }
+      await capture('06-settings-keyboard');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(focusInside(SettingsWorkspace.paneKey), isTrue);
+    }
+
     final menu = find.byTooltip('メニュー');
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.bySemanticsLabel('WebViewを準備中'), findsOneWidget);
@@ -185,28 +219,7 @@ void main() {
       _expectNamedButtons(tester);
       await capture('06-settings');
       final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
-      final searchField = find.byKey(SettingsWorkspace.searchKey);
-      await tap(searchField);
-      bool focusInside(Key key) {
-        var matches = false;
-        FocusManager.instance.primaryFocus!.context!.visitAncestorElements((
-          element,
-        ) {
-          matches = element.widget.key == key;
-          return !matches;
-        });
-        return matches;
-      }
-
-      for (var index = 0; index < 8; index++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pumpAndSettle();
-        expect(focusInside(SettingsWorkspace.sidebarKey), isTrue);
-      }
-      await capture('06-settings-keyboard');
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      expect(focusInside(SettingsWorkspace.paneKey), isTrue);
+      await captureSettingsKeyboard();
       for (final (label, name) in [
         ('学務情報システムの画面', '08-settings-appearance'),
         ('ダウンロード', '14-settings-downloads'),
@@ -367,6 +380,7 @@ void main() {
     Finder sidebarSection(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
     await capture('06-settings');
+    await captureSettingsKeyboard();
 
     for (final (label, name) in [
       ('ログイン', '07-settings-login'),
