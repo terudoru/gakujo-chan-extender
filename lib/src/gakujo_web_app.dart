@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -688,6 +689,9 @@ String secureStorageRecoveryGuidance(
 
 const _offlineRetryStatus = 'オフラインのようです。接続が戻ると自動で再読み込みします';
 const _manualReloadStatus = '読み込めませんでした。接続を確認して再読み込みを押してください';
+const _pausedAutoLoginStatus = '自動ログインを一時停止中です。アプリに戻るか、設定でログイン情報を保存すると再開します';
+
+enum _StatusKind { hidden, loading, notice }
 
 bool _isHiddenOrPaused(AppLifecycleState? state) =>
     state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
@@ -1971,7 +1975,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   late final bool _debugAllowed;
   String? _currentPageUrl;
   String? _lastAllowedPageUrl;
-  final _status = ValueNotifier('準備中');
+  final _status = ValueNotifier((kind: _StatusKind.hidden, message: ''));
   SnackBar? _linuxSnackBar;
   final _linuxDownloads = <String, LinuxDownloadProgress>{};
   bool _linuxFindOpen = false;
@@ -2619,31 +2623,41 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         )),
         body: Column(
           children: [
-            if (!compactPreviewForKeyboard) Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: SafeArea(
-                top: false,
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
+            if (!compactPreviewForKeyboard)
+              ValueListenableBuilder(
+                valueListenable: _status,
+                builder: (context, status, _) => switch (status.kind) {
+                  _StatusKind.hidden => const SizedBox.shrink(),
+                  _StatusKind.loading => const LinearProgressIndicator(
+                    minHeight: 2,
+                    semanticsLabel: 'ページを読み込み中',
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: _status,
-                      builder: (context, status, _) => Text(
-                        status,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+                  _StatusKind.notice => Material(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            status.message,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                },
               ),
-            ),
             if (defaultTargetPlatform == TargetPlatform.linux &&
                 _linuxSnackBar != null)
               LinuxSnackBarStrip(
@@ -2711,6 +2725,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Widget _buildCustomToolbar() {
     final layout = _toolbarLayout ?? GakujoToolbarLayout.defaults();
+    final theme = Theme.of(context);
+    final menuLabelStyle = WidgetStateProperty.resolveWith<TextStyle?>(
+      (states) => theme.textTheme.bodyMedium?.copyWith(
+        color: states.contains(WidgetState.disabled)
+            ? theme.disabledColor
+            : theme.colorScheme.onSurface,
+      ),
+    );
     return GakujoCustomToolbar(
       gpa: _reportedGpa,
       items: layout.toolbar
@@ -2757,8 +2779,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           return PopupMenuButton<String>(
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 112, maxWidth: 336),
             iconSize: _toolbarIconSize,
-            icon: const Icon(Icons.more_vert),
+            icon: Icon(gakujoLayoutItemIcon(id)),
             onSelected: (id) => unawaited(_selectLayoutItem(id, layout)),
             itemBuilder: (_) => [
               for (final entry in layout.menu)
@@ -2767,6 +2790,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 else if (entry != 'zoom' || _supportsDesktopZoom)
                   PopupMenuItem(
                     value: entry,
+                    height: 40,
+                    labelTextStyle: menuLabelStyle,
                     enabled: _layoutItemEnabled(entry),
                     child: entry == 'gpa'
                         ? GakujoGpaTaunt(gpa: _reportedGpa)
@@ -2799,7 +2824,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               _changeDesktopZoomBy(_desktopZoomStep),
                             ),
                           )
-                        : Text(layout.label(entry)),
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                gakujoLayoutItemIcon(
+                                  entry,
+                                  destination: layout.links[entry]?.destination,
+                                ),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 12),
+                              Flexible(child: Text(layout.label(entry))),
+                            ],
+                          ),
                   ),
             ],
           );
@@ -2812,20 +2850,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           onPressed: _layoutItemEnabled(id)
               ? () => unawaited(_selectLayoutItem(id, layout))
               : null,
-          icon: Icon(switch (id) {
-            'reload' => Icons.refresh,
-            'home' => Icons.home_outlined,
-            'messageStars' => Icons.star_outline,
-            'akiko' => Icons.meeting_room_outlined,
-            'settings' => Icons.settings,
-            'hostedPlanner' || 'coursePlanner' => Icons.calendar_month,
-            'notificationHistory' => Icons.notifications_outlined,
-            'copyCoursePlanner' || 'copyUrl' => Icons.copy,
-            'registrationAssist' => Icons.edit_calendar,
-            'addFavorite' => Icons.bookmark_add_outlined,
-            'openExternal' => Icons.open_in_new,
-            _ => Icons.link,
-          }),
+          icon: Icon(
+            gakujoLayoutItemIcon(
+              id,
+              destination: layout.links[id]?.destination,
+            ),
+          ),
         );
       },
     );
@@ -3968,7 +3998,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               final sections = [
                 SettingsExpansionSection(
                   title: 'ログイン',
-                  icon: Icons.account_circle_outlined,
+                  icon: LucideIcons.circleUser,
                   subtitle: 'ログイン情報・2FA・ログイン状態の維持',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4092,7 +4122,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsExpansionSection(
                   title: '学務情報システムの画面',
-                  icon: Icons.web_asset_outlined,
+                  icon: LucideIcons.panelTop,
                   subtitle: '開く画面・︙メニュー・自動圧縮',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4218,7 +4248,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       const SizedBox(height: 16),
                       SettingsExpansionSection(
                         title: '除外キーワード',
-                        icon: Icons.filter_alt_outlined,
+                        icon: LucideIcons.listFilter,
                         focusNodeOnExpand: messageExcludeKeywordFocusNode,
                         child: MessageExcludeKeywordsSection(
                           keywords: _appSettings.messageExcludeKeywords,
@@ -4268,7 +4298,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 SettingsExpansionSection(
                   controller: downloadsSectionController,
                   title: 'ダウンロード',
-                  icon: Icons.folder_outlined,
+                  icon: LucideIcons.folderDown,
                   subtitle: '保存方法・保存先・Google ドライブ',
                   onExpansionChanged: (expanded) {
                     if (expanded &&
@@ -4416,7 +4446,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsExpansionSection(
                   title: '通知',
-                  icon: Icons.notifications_outlined,
+                  icon: LucideIcons.bell,
                   subtitle: '提出期限・リマインド・連絡通知',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4492,7 +4522,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsExpansionSection(
                   title: '外部連携',
-                  icon: Icons.event_available_outlined,
+                  icon: LucideIcons.calendarCheck,
                   subtitle: 'カレンダー・外部サービス',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4555,7 +4585,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 SettingsExpansionSection(
                   controller: syncSectionController,
                   title: '同期とバックアップ',
-                  icon: Icons.sync,
+                  icon: LucideIcons.refreshCw,
                   subtitle: '端末間の同期・バックアップ',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4780,7 +4810,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsExpansionSection(
                   title: '保存データ',
-                  icon: Icons.storage_outlined,
+                  icon: LucideIcons.database,
                   subtitle: '履歴・資料・下書き・お気に入り',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4805,7 +4835,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsExpansionSection(
                   title: 'このアプリについて',
-                  icon: Icons.info_outline,
+                  icon: LucideIcons.info,
                   subtitle: 'バージョン・アップデート',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5718,7 +5748,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _checkForUpdates() async {
-    _setStatus('更新を確認しています');
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final info = await _updateService.checkLatestRelease(
@@ -5727,11 +5756,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       if (!mounted) {
         return;
       }
-      _setStatus(
-        info.hasUpdate
-            ? 'アップデートがあります: ${info.latestVersion}'
-            : '最新版です: ${info.currentVersion}',
-      );
       await _showUpdateCheckResult(info);
     } on Object catch (error, stackTrace) {
       developer.log(
@@ -6579,7 +6603,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       return;
     }
     _offlineRetryNavigationRevision = null;
-    if (_status.value == _offlineRetryStatus) _setStatus(_manualReloadStatus);
+    if (_status.value.message == _offlineRetryStatus) {
+      _setStatus(_manualReloadStatus);
+    }
   }
 
   Future<void> _reloadAfterConnectivityRestored() async {
@@ -6591,7 +6617,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _beginNavigation();
     _offlineAutoReloads += 1;
     final navigationRevision = _navigationRevision;
-    _setStatus('接続が戻ったので再読み込みしました');
+    _setStatus('接続が戻りました。再読み込みします');
     try {
       // Android's reload() keeps the error page's 1:1 scale, so the desktop
       // page would not fit the width; a fresh load resets the overview.
@@ -6882,7 +6908,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         GakujoQuickJumpScript.build(label),
       );
       if (_boolFromJavaScriptResult(result)) {
-        _setStatus('$label へ移動します');
         return true;
       }
     } catch (error, stackTrace) {
@@ -7656,7 +7681,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _pendingLoginRestoreUrl = recoveryUrl;
       _loginRestoreAttempted = false;
     }
-    _setStatus('ログインが切れた可能性があります: ${_displayUrl(url)}');
+    _setStatus('ログインが切れた可能性があります');
     if (!mounted ||
         recoveryUrl == null ||
         !AllowedWebOrigins.canLoad(recoveryUrl, debugAllowed: _debugAllowed)) {
@@ -8427,7 +8452,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         final hasCredentials = decoded['hasCredentials'] == true;
         final status = _protectedSecretPromptGate.paused &&
                 (event == 'challenge' || event == 'ready-no-submit')
-            ? '自動ログインを一時停止中です。アプリをバックグラウンドから戻すか、設定でログイン情報を保存すると再開します'
+            ? _pausedAutoLoginStatus
             : gakujoLoginAutofillStatus(event, hasCredentials);
         if (event == 'submit-blocked' ||
             (event == 'ready-no-submit' && hasCredentials)) {
@@ -8737,7 +8762,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (isAuthenticationCancellation(error)) {
       _protectedSecretPromptGate.cancel();
       if (mounted && revision == _navigationRevision) {
-        _setStatus('自動ログインを一時停止中です。アプリをバックグラウンドから戻すか、設定でログイン情報を保存すると再開します');
+        _setStatus(_pausedAutoLoginStatus);
       }
       return;
     }
@@ -9173,7 +9198,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _captureNavigationRecoveryCandidate(url);
         },
         onDownloadStarting: _handleNativeDownload,
-        onDocumentStarted: _beginCourseDocument,
+        onDocumentStarted: () {
+          _beginCourseDocument();
+          _setStatus('', kind: _StatusKind.loading);
+        },
         onPageStarted: (url) {
           _closeLinuxFind();
           if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
@@ -9201,7 +9229,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             _lastAllowedPageUrl = url;
           }
           unawaited(_refreshNavigationState(revision: _navigationRevision));
-          _setStatus('読み込み中: ${_displayUrl(url)}');
         },
         onPageFinished: (url) async {
           final navigationRevision = _navigationRevision;
@@ -9260,6 +9287,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           }
           if (stillCurrent()) {
             _pendingPageFinishedNavigationRevision = null;
+            if (_status.value.kind == _StatusKind.loading) {
+              _setStatus('', kind: _StatusKind.hidden);
+            }
           }
           GakujoPortalAuthState? finishedAuthState;
           var finishedNormally = false;
@@ -9288,7 +9318,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             final loginUrl = _looksLikeLoginOrTimeoutUrl(url);
             if (loginUrl) _invalidateLoginUrl(url);
             final identityRevision = _loginIdentity.revision;
-            _setStatus('表示中: ${_displayUrl(url)}');
             final authState = await _readPortalAuthState(stillValid: stillCurrent);
             finishedAuthState = authState;
             if (!stillCurrent()) {
@@ -9970,7 +9999,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
     _loginRestoreAttempted = true;
     _pendingLoginRestoreUrl = null;
-    _setStatus('前回のページに戻ります: ${_displayUrl(restoreUrl)}');
     _beginPendingMessageNavigation(restoreUrl);
     await _controller.loadUrl(restoreUrl);
   }
@@ -10410,14 +10438,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  void _setStatus(String status) {
+  void _setStatus(String status, {_StatusKind kind = _StatusKind.notice}) {
     if (!mounted) {
       return;
     }
 
-    _status.value = gakujoUserFacingMessage(
-      status,
-      platform: defaultTargetPlatform,
+    _status.value = (
+      kind: kind,
+      message: gakujoUserFacingMessage(status, platform: defaultTargetPlatform),
     );
   }
 

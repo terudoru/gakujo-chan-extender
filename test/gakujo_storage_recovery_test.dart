@@ -277,7 +277,7 @@ void main() {
     await tester.ensureVisible(find.text('初期状態に戻す'));
     await tester.tap(find.text('初期状態に戻す'));
     await tester.pumpAndSettle();
-    final existing = find.text('成績へ移動');
+    final existing = find.text('成績');
     await tester.ensureVisible(existing);
     await tester.tap(existing);
     await tester.pumpAndSettle();
@@ -292,7 +292,7 @@ void main() {
     await tester.tap(find.byTooltip('メニュー'));
     await tester.pumpAndSettle();
     expect(find.text('ツールバーとメニューを編集'), findsNothing);
-    expect(find.text('成績へ移動'), findsNothing);
+    expect(find.text('成績'), findsNothing);
     expect(menuStore.links.first.label, '成績表');
     await tester.tap(find.text('成績表'));
     await tester.pumpAndSettle();
@@ -332,7 +332,7 @@ void main() {
         final sink = eventSinks[windowsEvents.name]!;
         sink.success({'type': 'urlChanged', 'value': url});
         await tester.pumpAndSettle();
-        expect(find.text('読み込み中: $url'), findsOneWidget);
+        expect(find.text('読み込み中: $url'), findsNothing);
 
         final pendingHooks = popupPause = Completer<void>();
         final autofill = methodCalls.where((call) => call.endsWith('Autofill'));
@@ -379,16 +379,10 @@ void main() {
                 .map((text) => text.data)
                 .whereType<String>();
             final ui = <String, bool>{
-              'preparing': texts.contains('準備中'),
-              'loadingPortal': texts.any(
-                (text) =>
-                    text.startsWith('読み込み中:') &&
-                    text.contains('campusportal.do'),
-              ),
-              'displayingPortal': texts.any(
-                (text) =>
-                    text.startsWith('表示中:') && text.contains('campusportal.do'),
-              ),
+              'loading': find
+                  .byType(LinearProgressIndicator)
+                  .evaluate()
+                  .isNotEmpty,
               'recovery': texts.contains('保存データにアクセスできません'),
               'setup': texts.contains('初回セットアップ'),
             };

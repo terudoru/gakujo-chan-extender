@@ -1,6 +1,7 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'src/app_licenses.dart';
 import 'src/debug_launch_config.dart';
@@ -9,6 +10,7 @@ import 'src/linux_overlay_guard.dart';
 import 'src/web_view_service.dart';
 
 Future<void> main() async {
+  LucideIcons.forceCompileTimeTreeShaking();
   WidgetsFlutterBinding.ensureInitialized();
   registerBundledLicenses();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
@@ -30,7 +32,7 @@ ThemeData buildGakujoTheme(TargetPlatform platform) {
   final theme = FlexThemeData.light(
     colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
     keyColors: const FlexKeyColors(keepPrimary: true),
-    tones: const FlexTones.light(neutralChroma: 1, neutralVariantChroma: 3),
+    tones: const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
     blendLevel: 0,
     useMaterial3: true,
     visualDensity: isDesktop ? VisualDensity.compact : null,

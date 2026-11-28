@@ -81,7 +81,7 @@ void main() {
             },
           );
           await page.tap(find.byTooltip('メニュー'));
-          expect(find.byIcon(Icons.more_vert), findsOneWidget);
+          expect(find.byIcon(gakujoLayoutItemIcon('menu')), findsOneWidget);
           expect(find.text('履修プランナー'), findsNothing);
           await page.tap(find.text('履修手帖を開く'));
           expect(launches, hasLength(1));
@@ -424,7 +424,7 @@ void main() {
         expect(await page.readClipboard(), _cleanA);
         expect(page.notices, [_success]);
         expect(page.home.isCurrent, isTrue);
-        expect(find.textContaining(_b).hitTestable(), findsOneWidget);
+        expect(find.textContaining(_b).hitTestable(), findsNothing);
         await page.copy(_cleanB);
         expect(await page.readClipboard(), _cleanB);
       });
@@ -656,7 +656,8 @@ class _Toolbar {
     );
     if (url == _a) await _waitFor(_pageFinished, 'portal page finished');
     await tester.pumpAndSettle();
-    expect(find.textContaining(url).hitTestable(), findsOneWidget);
+    expect(find.textContaining(url).hitTestable(), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   }
 
   Future<void> tap(Finder target) async {

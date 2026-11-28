@@ -25,15 +25,23 @@ void main() {
           name: 'フォーム',
           address: 'https://example.test/form?a=1&a=2#section',
         )!;
-        await store.save([custom, renamed]);
+        final reports = GakujoQuickJumpDestination.reports;
+        final legacy = GakujoToolbarLink.fromInput(
+          name: 'レポートへ移動',
+          address: reports.portalUrl,
+          standardDestination: reports,
+        )!;
+        await store.save([custom, renamed, legacy]);
         final restored = await GakujoToolbarLinksStore(directory: directory)
             .load();
-        expect(restored.map((link) => link.label), ['フォーム', '成績表']);
+        expect(restored.map((link) => link.label), ['フォーム', '成績表', 'レポート']);
         expect(
           restored[0].address,
           'https://example.test/form?a=1&a=2#section',
         );
         expect(restored[1].destination, grades);
+        expect(restored[2].destination, reports);
+        expect(restored[2].toJson()['label'], 'レポートへ移動');
         await store.save([]);
         expect(await store.load(), isEmpty);
         await store.clear();
@@ -130,6 +138,6 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(find.text('ツールバーとメニューを編集'), findsNothing);
-    expect(saved?.map((link) => link.label), ['成績へ移動', 'フォーム', 'レポートへ移動']);
+    expect(saved?.map((link) => link.label), ['成績', 'フォーム', 'レポート']);
   });
 }

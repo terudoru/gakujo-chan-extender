@@ -920,7 +920,6 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         }
       }
 
-      _setStatus('ダウンロード中: ${effectiveRequest.fileName}');
       final result = await _downloadService.download(
         effectiveRequest,
         userAgent: await _userAgent(),
@@ -950,16 +949,9 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
           );
         },
       );
-      final savedPath = result.courseName.isEmpty
-          ? result.fileName
-          : '${result.courseName}/${result.fileName}';
-      _setStatus(
-        result.alreadySaved
-            ? '保存済みのファイルと同じ内容のため、新しく保存しませんでした: $savedPath'
-            : historyRecorded
-                ? '保存しました: $savedPath'
-                : '保存しました（履歴は更新できませんでした）: $savedPath',
-      );
+      if (!historyRecorded) {
+        _setStatus('ファイルは保存しましたが、履歴は更新できませんでした');
+      }
       if (_queueDriveDownload(
         result, downloadAccount, downloadEmail, downloadGeneration,
         courseName: effectiveRequest.courseName,
@@ -973,7 +965,6 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     } on PlatformException catch (error) {
       final message = error.message ?? error.code;
       if (isCancelledDownloadError(error)) {
-        _setStatus('保存をキャンセルしました');
         _showSnackBar(message);
         return;
       }

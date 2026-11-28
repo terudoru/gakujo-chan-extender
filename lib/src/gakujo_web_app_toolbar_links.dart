@@ -1,18 +1,27 @@
 part of 'gakujo_web_app.dart';
 
 class GakujoToolbarLink {
-  const GakujoToolbarLink._(this.label, this.destination, this.url);
+  const GakujoToolbarLink._(this._label, this.destination, this.url);
 
   factory GakujoToolbarLink.standard(GakujoQuickJumpDestination destination) =>
-      GakujoToolbarLink._('${destination.label}へ移動', destination, null);
+      GakujoToolbarLink._(destination.label, destination, null);
 
   static final defaults = List<GakujoToolbarLink>.unmodifiable(
     GakujoQuickJumpDestination.values.map(GakujoToolbarLink.standard),
   );
 
-  final String label;
+  final String _label;
   final GakujoQuickJumpDestination? destination;
   final Uri? url;
+
+  // Shorten the old stock label in existing layouts without rewriting storage.
+  String get label {
+    final standard = destination;
+    if (standard != null && _label == '${standard.label}へ移動') {
+      return standard.label;
+    }
+    return _label;
+  }
 
   String get address => destination?.portalUrl ?? url.toString();
 
@@ -51,7 +60,7 @@ class GakujoToolbarLink {
   Map<String, String> toJson() {
     final standard = destination;
     return {
-      'label': label,
+      'label': _label,
       if (standard != null)
         'destination': standard.name
       else

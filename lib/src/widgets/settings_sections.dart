@@ -368,7 +368,7 @@ class SettingsExpansionSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExpansionTile(
       controller: controller,
-      leading: Icon(icon),
+      leading: Icon(icon, size: 20),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       initiallyExpanded: initiallyExpanded,

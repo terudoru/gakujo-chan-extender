@@ -336,6 +336,7 @@ class _ReportDialogState extends State<ReportDialog> {
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(
+          padding: EdgeInsets.only(top: _receipt == null ? 8 : 0),
           child: _receipt != null
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

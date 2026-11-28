@@ -137,6 +137,13 @@ void main() {
       await Scrollable.ensureVisible(tester.element(find.text(label)));
       await tester.pumpAndSettle();
       await capture(name);
+      if (name == '08-settings-appearance') {
+        await revealAndTap('ツールバーとメニューを編集');
+        expect(find.byType(GakujoToolbarLayoutEditor), findsOneWidget);
+        expect(find.text('成績'), findsOneWidget);
+        await capture('13-toolbar-layout-editor');
+        await closeRoute();
+      }
       await revealAndTap(label);
     }
 
@@ -193,6 +200,10 @@ Future<void> _loadPreviewFonts() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(Future.value(ByteData.sublistView(icons)))).load();
+  await (FontLoader('packages/lucide_icons_flutter/Lucide')..addFont(
+        rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
+      ))
+      .load();
 }
 
 File _materialIconsFile() {

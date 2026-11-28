@@ -353,15 +353,21 @@ void main() {
     expect(commands, isEmpty);
   });
 
-  recoveryTest('navigation before expiry keeps the new page status', (
+  recoveryTest('navigation before expiry clears the offline notice', (
     tester,
   ) async {
     await failPageA(tester);
     await tester.pump(const Duration(minutes: 9, seconds: 50));
     await navigate(tester, pageB);
+    final progress = find.byType(LinearProgressIndicator);
+    expect(progress, findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(progress).value, isNull);
+    expect(tester.getSize(progress).height, 2);
     await finish(tester);
     await tester.pump(const Duration(seconds: 15));
-    expect(find.textContaining('表示中:'), findsOneWidget);
+    expect(progress, findsNothing);
+    expect(find.text(automatic), findsNothing);
+    expect(find.textContaining('表示中:'), findsNothing);
     expect(find.text(manual), findsNothing);
     expect(commands, isEmpty);
   });

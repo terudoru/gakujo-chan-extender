@@ -1,10 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../gakujo_quick_jump_destination.dart';
 import 'gakujo_gpa_taunt.dart';
 
 const _toolbarButtonExtent = 40.0;
 const _toolbarIconSize = 20.0;
 const _zoomResetButtonWidth = 56.0;
+
+IconData gakujoLayoutItemIcon(
+  String id, {
+  GakujoQuickJumpDestination? destination,
+}) => switch (destination) {
+  GakujoQuickJumpDestination.grades => LucideIcons.graduationCap,
+  GakujoQuickJumpDestination.reports => LucideIcons.clipboardList,
+  GakujoQuickJumpDestination.messages => LucideIcons.messagesSquare,
+  GakujoQuickJumpDestination.downloads => LucideIcons.download,
+  GakujoQuickJumpDestination.syllabus => LucideIcons.bookOpen,
+  GakujoQuickJumpDestination.schedule => LucideIcons.calendarDays,
+  null => switch (id) {
+    'reload' => LucideIcons.refreshCw,
+    'home' => LucideIcons.house,
+    'messageStars' => LucideIcons.star,
+    'akiko' => LucideIcons.doorOpen,
+    'settings' => LucideIcons.settings,
+    'menu' => LucideIcons.ellipsisVertical,
+    'hostedPlanner' || 'coursePlanner' => LucideIcons.calendarRange,
+    'notificationHistory' => LucideIcons.history,
+    'copyCoursePlanner' || 'copyUrl' => LucideIcons.copy,
+    'registrationAssist' => LucideIcons.calendarPlus,
+    'addFavorite' => LucideIcons.bookmarkPlus,
+    'openExternal' => LucideIcons.externalLink,
+    _ => LucideIcons.link,
+  },
+};
 
 class GakujoNavigationActions extends StatelessWidget {
   const GakujoNavigationActions({
@@ -28,7 +57,7 @@ class GakujoNavigationActions extends StatelessWidget {
         IconButton(
           tooltip: '前のページ',
           onPressed: canGoBack ? onBack : null,
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(LucideIcons.arrowLeftDir),
           iconSize: _toolbarIconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
@@ -39,7 +68,7 @@ class GakujoNavigationActions extends StatelessWidget {
         IconButton(
           tooltip: '次のページ',
           onPressed: canGoForward ? onForward : null,
-          icon: const Icon(Icons.arrow_forward),
+          icon: const Icon(LucideIcons.arrowRightDir),
           iconSize: _toolbarIconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
@@ -67,7 +96,7 @@ class GakujoReloadAction extends StatelessWidget {
     return IconButton(
       tooltip: '再読み込み',
       onPressed: enabled ? onReload : null,
-      icon: const Icon(Icons.refresh),
+      icon: Icon(gakujoLayoutItemIcon('reload')),
       iconSize: _toolbarIconSize,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints.tightFor(
@@ -104,7 +133,7 @@ class GakujoZoomActions extends StatelessWidget {
         IconButton(
           tooltip: '縮小',
           onPressed: canZoomOut ? onZoomOut : null,
-          icon: const Icon(Icons.remove),
+          icon: const Icon(LucideIcons.minus),
           iconSize: _toolbarIconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
@@ -129,7 +158,7 @@ class GakujoZoomActions extends StatelessWidget {
         IconButton(
           tooltip: '拡大',
           onPressed: canZoomIn ? onZoomIn : null,
-          icon: const Icon(Icons.add),
+          icon: const Icon(LucideIcons.plus),
           iconSize: _toolbarIconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:morebettergakujo_flutter/src/download_destination_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_activity_store.dart';
@@ -1605,8 +1606,14 @@ void main() {
       ),
     );
 
-    final backButton = find.widgetWithIcon(IconButton, Icons.arrow_back);
-    final forwardButton = find.widgetWithIcon(IconButton, Icons.arrow_forward);
+    final backButton = find.widgetWithIcon(
+      IconButton,
+      LucideIcons.arrowLeftDir,
+    );
+    final forwardButton = find.widgetWithIcon(
+      IconButton,
+      LucideIcons.arrowRightDir,
+    );
 
     expect(
       tester.widget<IconButton>(backButton).onPressed,
@@ -1646,11 +1653,13 @@ void main() {
     );
 
     expect(
-      tester.getSize(find.widgetWithIcon(IconButton, Icons.arrow_back)),
+      tester.getSize(find.widgetWithIcon(IconButton, LucideIcons.arrowLeftDir)),
       const Size(40, 40),
     );
     expect(
-      tester.getSize(find.widgetWithIcon(IconButton, Icons.arrow_forward)),
+      tester.getSize(
+        find.widgetWithIcon(IconButton, LucideIcons.arrowRightDir),
+      ),
       const Size(40, 40),
     );
   });
@@ -1676,7 +1685,7 @@ void main() {
       ),
     );
 
-    final reloadButton = find.widgetWithIcon(IconButton, Icons.refresh);
+    final reloadButton = find.widgetWithIcon(IconButton, LucideIcons.refreshCw);
     expect(tester.getSize(reloadButton), const Size(40, 40));
     expect(find.byTooltip('再読み込み'), findsOneWidget);
     await tester.tap(reloadButton);
@@ -1706,11 +1715,11 @@ void main() {
     );
 
     expect(
-      tester.getSize(find.widgetWithIcon(IconButton, Icons.remove)),
+      tester.getSize(find.widgetWithIcon(IconButton, LucideIcons.minus)),
       const Size(40, 40),
     );
     expect(
-      tester.getSize(find.widgetWithIcon(IconButton, Icons.add)),
+      tester.getSize(find.widgetWithIcon(IconButton, LucideIcons.plus)),
       const Size(40, 40),
     );
     expect(

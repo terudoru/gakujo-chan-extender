@@ -122,11 +122,21 @@ void main() {
     expect(codec.decodeEnvelope(reply!), isTrue);
   }
 
+  Future<void> settleUi(WidgetTester tester) async {
+    await tester.pump();
+    if (find.byType(LinearProgressIndicator).evaluate().isNotEmpty) {
+      // A held navigation keeps the progress bar animating while settings open.
+      await tester.pump(const Duration(milliseconds: 300));
+    } else {
+      await tester.pumpAndSettle();
+    }
+  }
+
   Future<void> tapText(WidgetTester tester, String label) async {
     final target = find.text(label);
     await tester.ensureVisible(target);
     await tester.tap(target);
-    await tester.pumpAndSettle();
+    await settleUi(tester);
   }
 
   Future<void> openCalendar(WidgetTester tester) async {
@@ -167,13 +177,13 @@ void main() {
       windows.LoadingState.navigationCompleted.index,
     );
     await tester.idle();
-    await tester.pumpAndSettle();
+    await settleUi(tester);
   }
 
   bool gateReleased(WidgetTester tester) {
     final home = find.widgetWithIcon(
       IconButton,
-      Icons.home_outlined,
+      gakujoLayoutItemIcon('home'),
       skipOffstage: false,
     );
     return tester.widget<IconButton>(home).onPressed != null;

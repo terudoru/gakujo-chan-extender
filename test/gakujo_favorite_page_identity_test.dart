@@ -270,11 +270,21 @@ Future<void> _selectFavorite(
     await tester.pumpAndSettle();
   }
 
+  Future<void> settleUi() async {
+    await tester.pump();
+    if (find.byType(LinearProgressIndicator).evaluate().isNotEmpty) {
+      // Some scenarios intentionally leave the new document loading.
+      await tester.pump(const Duration(milliseconds: 300));
+    } else {
+      await tester.pumpAndSettle();
+    }
+  }
+
   Future<void> tap(Finder target) async {
     await tester.ensureVisible(target);
     expect(target.hitTestable(), findsOneWidget);
     await tester.tap(target);
-    await tester.pumpAndSettle();
+    await settleUi();
   }
 
   Future<void> unmount() async {
@@ -350,7 +360,7 @@ Future<void> _selectFavorite(
         await commit(1);
       }
       releaseScript.complete();
-      await tester.pumpAndSettle();
+      await settleUi();
     }
     if (scenario == _Case.writeRetry) {
       expect(data[_favorites], before);

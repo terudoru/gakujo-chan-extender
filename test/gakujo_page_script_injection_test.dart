@@ -162,7 +162,8 @@ void main() {
         // The old finish no longer owns the document even at the same URL.
         await start(gakujoHomePortalUrl);
         holdRecovery.complete();
-        await tester.pumpAndSettle();
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
         expect(scripts, ['recovery']);
 
         failRecovery = true;
