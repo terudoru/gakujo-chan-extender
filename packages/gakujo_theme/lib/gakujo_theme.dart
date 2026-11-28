@@ -60,13 +60,20 @@ ThemeData _gakujoTheme({
     colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
     keyColors: FlexKeyColors(keepPrimary: !dark),
     tones: dark
-        ? const FlexTones.dark(neutralChroma: 0, neutralVariantChroma: 0)
+        ? const FlexTones.dark(
+            primaryTone: 74,
+            onPrimaryTone: 8,
+            primaryContainerTone: 35,
+            outlineVariantTone: 45,
+            neutralChroma: 0,
+            neutralVariantChroma: 0,
+          )
         : const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
     blendLevel: 0,
     useMaterial3: true,
     visualDensity: isDesktop ? VisualDensity.compact : null,
     appBarElevation: 0,
-    subThemesData: const FlexSubThemesData(
+    subThemesData: FlexSubThemesData(
       defaultRadius: gakujoControlRadius,
       filledButtonRadius: gakujoControlRadius,
       outlinedButtonRadius: gakujoControlRadius,
@@ -83,7 +90,9 @@ ThemeData _gakujoTheme({
       inputDecoratorIsFilled: false,
       tooltipRadius: 8,
       tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
-      chipSelectedSchemeColor: SchemeColor.surfaceContainerHigh,
+      chipSelectedSchemeColor: dark
+          ? SchemeColor.primaryContainer
+          : SchemeColor.surfaceContainerHigh,
       appBarBackgroundSchemeColor: SchemeColor.surface,
       appBarScrolledUnderElevation: 0,
     ),
@@ -116,10 +125,11 @@ ThemeData _gakujoTheme({
         }),
       );
   final outline = BorderSide(color: colors.outlineVariant);
-  RoundedRectangleBorder surfaceShape(double radius) => RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(radius),
-    side: outline,
-  );
+  RoundedRectangleBorder surfaceShape(double radius, {BorderSide? side}) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: side ?? outline,
+      );
   final overlayColor = colors.surfaceContainerLow.withValues(alpha: .88);
   return theme.copyWith(
     extensions: [...theme.extensions.values, surfaces],
@@ -144,6 +154,21 @@ ThemeData _gakujoTheme({
     ),
     pageTransitionsTheme: _gakujoPageTransitions,
     scaffoldBackgroundColor: colors.surface,
+    dividerTheme: dark
+        ? theme.dividerTheme.copyWith(color: colors.outlineVariant)
+        : null,
+    chipTheme: dark
+        ? theme.chipTheme.copyWith(
+            showCheckmark: true,
+            checkmarkColor: colors.onPrimaryContainer,
+            side: WidgetStateBorderSide.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) return outline;
+              return states.contains(WidgetState.selected)
+                  ? BorderSide(color: colors.primary)
+                  : outline;
+            }),
+          )
+        : null,
     popupMenuTheme: surfaces.frostedOverlays
         ? theme.popupMenuTheme.copyWith(
             color: overlayColor,
@@ -166,10 +191,15 @@ ThemeData _gakujoTheme({
     snackBarTheme: theme.snackBarTheme.copyWith(
       behavior: SnackBarBehavior.floating,
       insetPadding: const EdgeInsets.all(gakujoSnackBarMargin),
-      backgroundColor: surfaces.frostedOverlays
+      backgroundColor: dark
+          ? colors.surfaceContainerHigh
+          : surfaces.frostedOverlays
           ? overlayColor
           : colors.surfaceContainerLow,
-      shape: surfaceShape(gakujoControlRadius),
+      shape: surfaceShape(
+        gakujoControlRadius,
+        side: dark ? BorderSide(color: colors.outline) : null,
+      ),
       contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: colors.onSurface,
       ),
@@ -178,7 +208,13 @@ ThemeData _gakujoTheme({
     ),
     dialogTheme: theme.dialogTheme.copyWith(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-      backgroundColor: surfaces.frostedOverlays ? overlayColor : null,
+      backgroundColor: dark
+          ? colors.surfaceContainerHigh.withValues(
+              alpha: surfaces.frostedOverlays ? .96 : 1,
+            )
+          : surfaces.frostedOverlays
+          ? overlayColor
+          : null,
       barrierColor: surfaces.frostedOverlays
           ? colors.scrim.withValues(alpha: .22)
           : null,
@@ -195,6 +231,11 @@ ThemeData _gakujoTheme({
     ),
   );
 }
+
+Color gakujoSearchMatchColor(ColorScheme colors) =>
+    colors.brightness == Brightness.dark
+    ? colors.primaryContainer
+    : colors.primary.withValues(alpha: .13);
 
 final _gakujoPageTransitions = _pageTransitions(
   const Duration(milliseconds: 220),

@@ -56,6 +56,65 @@ void main() {
     });
   }
 
+  testWidgets('dark primary controls preserve foreground contrast', (
+    tester,
+  ) async {
+    final theme = gakujoDarkTheme(platform: TargetPlatform.windows);
+    final colors = theme.colorScheme;
+    const button = FilledButton(onPressed: _noop, child: Text('Save'));
+    await tester.pumpWidget(MaterialApp(theme: theme, home: button));
+    final defaults = button.defaultStyleOf(
+      tester.element(find.byWidget(button)),
+    );
+    final style = theme.filledButtonTheme.style!;
+    const enabled = <WidgetState>{};
+    const selected = {WidgetState.selected};
+    _expectAA(
+      style.foregroundColor?.resolve(enabled) ??
+          defaults.foregroundColor!.resolve(enabled)!,
+      style.backgroundColor?.resolve(enabled) ??
+          defaults.backgroundColor!.resolve(enabled)!,
+    );
+    _expectAA(
+      theme.checkboxTheme.checkColor?.resolve(selected) ?? colors.onPrimary,
+      theme.checkboxTheme.fillColor?.resolve(selected) ?? colors.primary,
+    );
+    _expectContrast(
+      theme.switchTheme.thumbColor?.resolve(selected) ?? colors.onPrimary,
+      theme.switchTheme.trackColor?.resolve(selected) ?? colors.primary,
+      3,
+    );
+  });
+
+  test('dark match, chip and snackbar colors are distinguishable', () {
+    final theme = gakujoDarkTheme(platform: TargetPlatform.windows);
+    final colors = theme.colorScheme;
+    final match = gakujoSearchMatchColor(colors);
+    expect(match, colors.primaryContainer);
+    _expectContrast(match, colors.surface, 2);
+    _expectAA(colors.onPrimaryContainer, match);
+
+    final chip = theme.chipTheme;
+    final chipFill = chip.selectedColor!;
+    expect(chipFill, colors.primaryContainer);
+    expect(chip.showCheckmark, isTrue);
+    _expectAA(chip.checkmarkColor!, chipFill);
+    _expectAA(chip.labelStyle?.color ?? colors.onSurfaceVariant, chipFill);
+    final chipBorder = WidgetStateProperty.resolveAs<BorderSide?>(chip.side, {
+      WidgetState.selected,
+    });
+    _expectContrast(chipBorder!.color, chipFill, 3);
+
+    final snack = theme.snackBarTheme;
+    final snackFill = snack.backgroundColor!;
+    expect(snackFill, colors.surfaceContainerHigh);
+    final snackBorder = (snack.shape! as OutlinedBorder).side.color;
+    _expectContrast(snackBorder, snackFill, 3);
+    _expectContrast(snackBorder, colors.surface, 3);
+    _expectAA(snack.contentTextStyle!.color!, snackFill);
+    _expectAA(snack.actionTextColor!, snackFill);
+  });
+
   test('shares the neutral scheme, toolbar border and caller typography', () {
     final theme = gakujoTheme(
       platform: TargetPlatform.windows,
@@ -212,26 +271,30 @@ void main() {
         ),
       );
 
-    await tester.tap(find.byKey(field));
-    await tester.pumpAndSettle();
-    final backdrop = find.byType(BackdropFilter);
-    expect(backdrop, findsOneWidget);
-    final viewport = find.ancestor(
-      of: backdrop,
-      matching: find.byType(SingleChildScrollView),
-    );
-    final bounds = tester.getRect(viewport);
-    expect(bounds.top, greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(field)).dy));
-    expect(bounds.width, 250);
-    expect(bounds.height, inInclusiveRange(40, 320));
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(selection, 3);
-    expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.text('Third'), findsOneWidget);
-  });
+      await tester.tap(find.byKey(field));
+      await tester.pumpAndSettle();
+      final backdrop = find.byType(BackdropFilter);
+      expect(backdrop, findsOneWidget);
+      final viewport = find.ancestor(
+        of: backdrop,
+        matching: find.byType(SingleChildScrollView),
+      );
+      final bounds = tester.getRect(viewport);
+      expect(
+        bounds.top,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(field)).dy),
+      );
+      expect(bounds.width, 250);
+      expect(bounds.height, inInclusiveRange(40, 320));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(selection, 3);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(find.text('Third'), findsOneWidget);
+    },
+  );
 
   for (final reduceMotion in [false, true]) {
     testWidgets('page and dialog motion with disableAnimations=$reduceMotion', (
@@ -334,13 +397,21 @@ void main() {
 void _expectAA(Color foreground, Color surface) {
   for (final backdrop in [Colors.black, Colors.white]) {
     final background = Color.alphaBlend(surface, backdrop);
-    final light = [foreground.computeLuminance(), background.computeLuminance()]
-      ..sort();
-    expect(
-      (light.last + .05) / (light.first + .05),
-      greaterThanOrEqualTo(4.5),
-      reason:
-          'Text ${foreground.toARGB32().toRadixString(16)} on ${background.toARGB32().toRadixString(16)}',
-    );
+    _expectContrast(foreground, background, 4.5);
   }
 }
+
+void _expectContrast(Color foreground, Color background, double minimum) {
+  final light = [
+    Color.alphaBlend(foreground, background).computeLuminance(),
+    background.computeLuminance(),
+  ]..sort();
+  expect(
+    (light.last + .05) / (light.first + .05),
+    greaterThanOrEqualTo(minimum),
+    reason:
+        '${foreground.toARGB32().toRadixString(16)} on ${background.toARGB32().toRadixString(16)}',
+  );
+}
+
+void _noop() {}

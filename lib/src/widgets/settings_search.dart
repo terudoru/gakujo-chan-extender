@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 
 import '../gakujo_app_settings.dart';
 
@@ -158,9 +159,12 @@ class SettingsSearchLabel extends StatelessWidget {
     }
     if (!highlighted.contains(true)) return Text(text, style: style);
 
+    final colors = Theme.of(context).colorScheme;
     final emphasis = TextStyle(
-      backgroundColor: Theme.of(context).colorScheme.primary
-          .withValues(alpha: .13),
+      backgroundColor: gakujoSearchMatchColor(colors),
+      color: colors.brightness == Brightness.dark
+          ? colors.onPrimaryContainer
+          : null,
     );
     final spans = <TextSpan>[];
     var start = 0;

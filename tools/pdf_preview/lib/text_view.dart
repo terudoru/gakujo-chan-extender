@@ -37,7 +37,10 @@ class _TextPreviewState extends State<TextPreview> {
   static const _matchLimit = 10000;
   static const _documentPadding = EdgeInsets.all(16);
   late final List<String> _lines = widget.text.split('\n');
-  late final int _longestLine = _lines.fold<int>(0, (n, line) => math.max(n, line.length));
+  late final int _longestLine = _lines.fold<int>(
+    0,
+    (n, line) => math.max(n, line.length),
+  );
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
@@ -81,7 +84,12 @@ class _TextPreviewState extends State<TextPreview> {
 
   Future<void> _find(String query) async {
     final generation = ++_generation;
-    setState(() { _matches.clear(); _byLine.clear(); _current = 0; _limited = false; });
+    setState(() {
+      _matches.clear();
+      _byLine.clear();
+      _current = 0;
+      _limited = false;
+    });
     final matches = <({int line, int start, int end})>[];
     final byLine = <int, List<int>>{};
     var work = 0;
@@ -92,7 +100,10 @@ class _TextPreviewState extends State<TextPreview> {
         while (from <= _lines[line].length - query.length) {
           final found = _lines[line].indexOf(query, from);
           if (found < 0) break;
-          if (matches.length == _matchLimit) { limited = true; break; }
+          if (matches.length == _matchLimit) {
+            limited = true;
+            break;
+          }
           (byLine[line] ??= []).add(matches.length);
           matches.add((line: line, start: found, end: found + query.length));
           from = found + query.length;
@@ -112,8 +123,12 @@ class _TextPreviewState extends State<TextPreview> {
     }
     if (!mounted || generation != _generation) return;
     setState(() {
-      _matches..clear()..addAll(matches);
-      _byLine..clear()..addAll(byLine);
+      _matches
+        ..clear()
+        ..addAll(matches);
+      _byLine
+        ..clear()
+        ..addAll(byLine);
       _current = 0;
       _limited = limited;
     });
@@ -122,12 +137,19 @@ class _TextPreviewState extends State<TextPreview> {
 
   // CanvasKit has no system fonts: keep the bundled Japanese UI font and
   // Unifont as the fallback for every glyph, including the monospace mode.
-  TextStyle get _style => TextStyle(fontSize: _fontSize, height: 1.4,
-      fontFamily: _mono ? 'Unifont' : 'MBGPreviewUI', fontFamilyFallback: const ['Unifont']);
+  TextStyle get _style => TextStyle(
+    fontSize: _fontSize,
+    height: 1.4,
+    fontFamily: _mono ? 'Unifont' : 'MBGPreviewUI',
+    fontFamilyFallback: const ['Unifont'],
+  );
 
   double _height(int index) => _heights.putIfAbsent(index, () {
     final painter = TextPainter(
-      text: TextSpan(text: _lines[index].isEmpty ? ' ' : _lines[index], style: DefaultTextStyle.of(context).style.merge(_style)),
+      text: TextSpan(
+        text: _lines[index].isEmpty ? ' ' : _lines[index],
+        style: DefaultTextStyle.of(context).style.merge(_style),
+      ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: _width);
@@ -147,18 +169,24 @@ class _TextPreviewState extends State<TextPreview> {
       offset += _height(i);
       if (i % 500 == 499) {
         await Future<void>.delayed(Duration.zero);
-        if (!mounted || generation != _generation || !_scroll.hasClients ||
-            _matches.isEmpty || _matches[_current].line != target) {
+        if (!mounted ||
+            generation != _generation ||
+            !_scroll.hasClients ||
+            _matches.isEmpty ||
+            _matches[_current].line != target) {
           return;
         }
       }
     }
-    if (_scroll.hasClients) _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
+    if (_scroll.hasClients)
+      _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
   }
 
   void _move(int delta) {
     if (_matches.isEmpty) return;
-    setState(() => _current = (_current + delta + _matches.length) % _matches.length);
+    setState(
+      () => _current = (_current + delta + _matches.length) % _matches.length,
+    );
     unawaited(_scrollToCurrent());
   }
 
@@ -195,9 +223,6 @@ class _TextPreviewState extends State<TextPreview> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final documentTextColor = theme.brightness == Brightness.dark
-        ? colors.onInverseSurface
-        : colors.onSurface;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     void resize(double change) => setState(() {
       _fontSize = (_fontSize + change).clamp(10, 32);
@@ -360,7 +385,9 @@ class _TextPreviewState extends State<TextPreview> {
               if (_limited) const Text('検索結果は1万件まで', style: previewTitleStyle),
               Expanded(
                 child: ColoredBox(
-                  color: Colors.white,
+                  color: theme.brightness == Brightness.dark
+                      ? colors.surface
+                      : Colors.white,
                   child: ClipRect(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -391,7 +418,7 @@ class _TextPreviewState extends State<TextPreview> {
                               itemBuilder: (context, index) => _PreviewTextLine(
                                 text: _lines[index],
                                 spans: _lineSpans(index, colors),
-                                style: _style.copyWith(color: documentTextColor),
+                                style: _style.copyWith(color: colors.onSurface),
                                 onOpen: widget.onOpenLink,
                               ),
                             ),
