@@ -469,7 +469,12 @@ void main() {
       );
       expect(find.text('受付番号：$receipt'), findsOneWidget);
       expect(find.byType(TextFormField), findsNothing);
-      expect(find.byType(DropdownButtonFormField<ReportType>), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is DropdownButtonFormField<ReportType>,
+        ),
+        findsNothing,
+      );
       expect(find.byType(CheckboxListTile), findsNothing);
       await tester.tap(find.text('もう1件送る'));
       await tester.pumpAndSettle();

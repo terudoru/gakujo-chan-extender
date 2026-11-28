@@ -20,12 +20,14 @@ import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_request.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_notification_history.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/google_drive_file_saver.dart';
 import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.dart';
+import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
 import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -146,10 +148,46 @@ void main() {
     await tap(menu);
     expect(find.text('通知履歴'), findsOneWidget);
     await capture('02-toolbar-menu');
+    final menuMouse = await tester.createGesture(
+      kind: ui.PointerDeviceKind.mouse,
+    );
+    await menuMouse.addPointer(location: tester.getCenter(find.text('通知履歴')));
+    await tester.pumpAndSettle();
+    await capture('33-toolbar-menu-hover');
+    await menuMouse.removePointer();
 
     await tap(find.text('通知履歴'));
     expect(find.text('学務にログインしてください。'), findsOneWidget);
     await capture('03-notification-history');
+    await closeRoute();
+
+    final account = ValueNotifier<String?>('preview');
+    addTearDown(account.dispose);
+    unawaited(
+      showGakujoDialog<void>(
+        context: tester.element(find.byType(GakujoWebApp)),
+        builder: (_) => NotificationHistoryDialog(
+          account: account.value,
+          activeAccount: account,
+          entries: Future.value([
+            GakujoNotificationHistoryEntry(
+              title: '講義資料を公開しました',
+              body: '次回の授業までに資料を確認してください。',
+              postedAt: DateTime(2026, 6, 11, 10),
+            ),
+            GakujoNotificationHistoryEntry(
+              title: '課題の締切について',
+              body: '締切は金曜日です。',
+              postedAt: DateTime(2026, 6, 10, 15),
+            ),
+          ]),
+          targetUrl: (_) => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(find.text('講義資料を公開しました'));
+    await capture('34-notification-history-list');
     await closeRoute();
 
     await tap(menu);
@@ -162,6 +200,11 @@ void main() {
     await tap(find.byTooltip('スター付き連絡通知'));
     expect(find.text('スター付き連絡通知'), findsOneWidget);
     await capture('04-starred-notices');
+    await tap(find.text('スターを付けた順'));
+    expect(find.text('掲載日の新しい順'), findsOneWidget);
+    await capture('36-starred-notices-sort-menu');
+    await tap(find.text('掲載日の新しい順'));
+    expect(find.text('掲載日の新しい順'), findsOneWidget);
     await closeRoute();
 
     await tap(find.byTooltip('AKIKO（空き講義室検索・CIRCLE 運営の外部サービス）'));
@@ -194,6 +237,21 @@ void main() {
         expect(find.byType(GakujoToolbarLayoutEditor), findsOneWidget);
         expect(find.text('成績'), findsOneWidget);
         await capture('13-toolbar-layout-editor');
+        await tap(find.byTooltip('ツールバー: GPAの操作'));
+        expect(find.text('下へ移動'), findsOneWidget);
+        await capture('31-toolbar-layout-item-menu');
+        await closeRoute();
+        await tap(find.byTooltip('ツールバーに追加'));
+        expect(find.text('通知履歴'), findsOneWidget);
+        await capture('35-toolbar-layout-add-menu');
+        await closeRoute();
+        await closeRoute();
+        final zoom = find.byType(GakujoDropdownButton<int>);
+        await tester.ensureVisible(zoom);
+        await tester.pumpAndSettle();
+        await tap(zoom);
+        expect(find.text('100%').hitTestable(), findsOneWidget);
+        await capture('37-fixed-zoom-dropdown');
         await closeRoute();
         await revealAndTap('除外キーワード');
         await Scrollable.ensureVisible(tester.element(find.text('除外キーワード')));
@@ -205,6 +263,7 @@ void main() {
         await revealAndTap('スケジュール連携');
         expect(find.text('Googleスケジュール連携'), findsOneWidget);
         await tap(find.text(GakujoCalendarImportMethod.automatic.label));
+        await capture('38-calendar-method-dropdown');
         await tap(find.text(GakujoCalendarImportMethod.icsFile.label));
         await capture('27-calendar-export');
         await closeRoute();
@@ -247,6 +306,10 @@ void main() {
     await tap(find.text('アプリから報告する'));
     expect(find.byType(ReportDialog), findsOneWidget);
     await capture('11-report');
+    await tap(find.byKey(const ValueKey('report-type')));
+    expect(find.text('機能追加の要望'), findsOneWidget);
+    await capture('32-report-type-dropdown');
+    await closeRoute();
     await closeRoute();
 
     await revealAndTap('このアプリについて');
@@ -260,11 +323,16 @@ void main() {
     await tap(find.byTooltip('閉じる'));
 
     const folder = GoogleDriveFolder(id: 'preview', name: '授業資料', path: '授業資料');
+    const otherFolder = GoogleDriveFolder(
+      id: 'preview-archive',
+      name: '課題の控え',
+      path: '課題の控え',
+    );
     unawaited(
       showGakujoDialog<void>(
         context: tester.element(find.byType(GakujoWebApp)),
         builder: (_) => DriveSaveFolderDialog(
-          load: () async => [folder],
+          load: () async => [folder, otherFolder],
           pick: () async => folder,
           create: (_) async => folder,
           save: (_, _) async {},

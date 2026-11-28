@@ -142,7 +142,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('${visible.length} / ${entries.length} 件'),
-                      DropdownButton<GakujoStarredMessageSort>(
+                      GakujoDropdownButton<GakujoStarredMessageSort>(
                         value: sort,
                         items: const [
                           DropdownMenuItem(

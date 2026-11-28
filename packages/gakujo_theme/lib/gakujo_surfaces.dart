@@ -40,25 +40,27 @@ class GakujoFrostedSurface extends StatelessWidget {
     super.key,
     required this.child,
     this.chrome = false,
-    this.backdropKey,
+    this.color,
   });
 
   static final _blur = ImageFilter.blur(sigmaX: 18, sigmaY: 18);
 
   final Widget child;
   final bool chrome;
-  final BackdropKey? backdropKey;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final surfaces = GakujoSurfaceTheme.of(context);
     final enabled = chrome ? surfaces.frostedChrome : surfaces.frostedOverlays;
-    if (!enabled) return child;
+    final content = color == null
+        ? child
+        : Material(color: color, child: child);
+    if (!enabled) return content;
     return ClipRect(
       child: BackdropFilter(
         filter: _blur,
-        backdropGroupKey: backdropKey,
-        child: child,
+        child: content,
       ),
     );
   }
@@ -162,7 +164,8 @@ Widget _frostDialog(BuildContext context, Widget content) {
     constraints: content.constraints,
     semanticsRole: content.semanticsRole,
     child: GakujoFrostedSurface(
-      child: Material(color: backgroundColor, child: content.child!),
+      color: backgroundColor,
+      child: _overlayInteractionTheme(context, content.child!),
     ),
   );
 }
@@ -266,6 +269,8 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
     this.enabled = true,
     this.padding = const EdgeInsets.all(8),
     this.constraints,
+    this.requestFocus,
+    this.matchAnchorWidth = false,
   });
 
   final PopupMenuItemBuilder<T> itemBuilder;
@@ -277,6 +282,8 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
   final bool enabled;
   final EdgeInsetsGeometry padding;
   final BoxConstraints? constraints;
+  final bool? requestFocus;
+  final bool matchAnchorWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -284,11 +291,12 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
     final button = PopupMenuButton<T>(
       itemBuilder: (context) {
         final entries = itemBuilder(context);
-        if (!frost) return entries;
-        // Menu entries occupy non-overlapping bounds, so share one blur pass.
-        final backdrop = BackdropKey();
+        if (!frost || entries.isEmpty) return entries;
         return [
-          for (final entry in entries) _FrostedPopupEntry(entry, backdrop),
+          _FrostedPopupPanel(
+            entries,
+            matchAnchorWidth ? context.size?.width : null,
+          ),
         ];
       },
       onSelected: onSelected,
@@ -297,11 +305,19 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
       iconSize: iconSize,
       enabled: enabled,
       padding: padding,
-      constraints: constraints,
+      constraints:
+          constraints ??
+          (frost && matchAnchorWidth
+              ? const BoxConstraints(minWidth: 112)
+              : null),
       clipBehavior: frost ? Clip.antiAlias : Clip.none,
+      color: frost ? Colors.transparent : null,
+      surfaceTintColor: frost ? Colors.transparent : null,
+      menuPadding: frost ? EdgeInsets.zero : null,
+      requestFocus: requestFocus,
       child: child,
     );
-    return frost
+    return frost && tooltip != ''
         ? GakujoTooltip(
             message:
                 tooltip ?? MaterialLocalizations.of(context).showMenuTooltip,
@@ -311,24 +327,144 @@ class GakujoPopupMenuButton<T> extends StatelessWidget {
   }
 }
 
-class _FrostedPopupEntry<T> extends PopupMenuEntry<T> {
-  const _FrostedPopupEntry(this.entry, this.backdrop);
+// Keep the framework's route, positioning and scrolling. Its sole entry
+// paints the panel before the individual items paint sibling content and ink.
+class _FrostedPopupPanel<T> extends PopupMenuEntry<T> {
+  const _FrostedPopupPanel(this.entries, this.anchorWidth);
 
-  final PopupMenuEntry<T> entry;
-  final BackdropKey backdrop;
-
-  @override
-  double get height => entry.height;
-
-  @override
-  bool represents(T? value) => entry.represents(value);
+  final List<PopupMenuEntry<T>> entries;
+  final double? anchorWidth;
 
   @override
-  State<_FrostedPopupEntry<T>> createState() => _FrostedPopupEntryState<T>();
+  double get height => entries.fold(0, (sum, entry) => sum + entry.height);
+
+  @override
+  bool represents(T? value) => entries.any((entry) => entry.represents(value));
+
+  @override
+  State<_FrostedPopupPanel<T>> createState() => _FrostedPopupPanelState<T>();
 }
 
-class _FrostedPopupEntryState<T> extends State<_FrostedPopupEntry<T>> {
+class _FrostedPopupPanelState<T> extends State<_FrostedPopupPanel<T>> {
   @override
-  Widget build(BuildContext context) =>
-      GakujoFrostedSurface(backdropKey: widget.backdrop, child: widget.entry);
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final menu = PopupMenuTheme.of(context);
+    return GakujoFrostedSurface(
+      color:
+          menu.color ??
+          theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
+      child: _overlayInteractionTheme(
+        context,
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: widget.anchorWidth ?? 0),
+          child: Padding(
+            padding:
+                menu.menuPadding ?? const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final entry in widget.entries)
+                  if (entry.runtimeType == PopupMenuItem<T>)
+                    _FrostedMenuItem(entry as PopupMenuItem<T>)
+                  else
+                    entry,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _overlayInteractionTheme(BuildContext context, Widget child) {
+  final theme = Theme.of(context);
+  final ink = theme.colorScheme.onSurface.withValues(alpha: .07);
+  return Theme(
+    data: theme.copyWith(
+      hoverColor: ink,
+      focusColor: ink,
+      highlightColor: ink,
+      splashFactory: NoSplash.splashFactory,
+      listTileTheme: theme.listTileTheme.copyWith(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
+    child: child,
+  );
+}
+
+class _FrostedMenuItem<T> extends PopupMenuItem<T> {
+  _FrostedMenuItem(PopupMenuItem<T> entry)
+    : super(
+        key: entry.key,
+        value: entry.value,
+        enabled: entry.enabled,
+        child: entry.child,
+        height: entry.height,
+        padding: entry.padding,
+        onTap: entry.onTap,
+        textStyle: entry.textStyle,
+        labelTextStyle: entry.labelTextStyle,
+        mouseCursor: entry.mouseCursor,
+      );
+
+  @override
+  PopupMenuItemState<T, PopupMenuItem<T>> createState() =>
+      _FrostedMenuItemState<T>();
+}
+
+class _FrostedMenuItemState<T> extends PopupMenuItemState<T, PopupMenuItem<T>> {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final states = {if (!widget.enabled) WidgetState.disabled};
+    final color = theme.colorScheme.onSurface;
+    final style =
+        widget.labelTextStyle?.resolve(states) ??
+        PopupMenuTheme.of(context).labelTextStyle?.resolve(states) ??
+        theme.textTheme.labelLarge!.copyWith(
+          color: widget.enabled ? color : color.withValues(alpha: .38),
+        );
+    final child = widget.child ?? const SizedBox.shrink();
+    return MergeSemantics(
+      child: buildSemantics(
+        child: InkWell(
+          onTap: widget.enabled ? handleTap : null,
+          canRequestFocus: widget.enabled,
+          mouseCursor:
+              widget.mouseCursor ??
+              PopupMenuTheme.of(context).mouseCursor?.resolve(states),
+          borderRadius: BorderRadius.circular(10),
+          child: ListTileTheme.merge(
+            contentPadding: EdgeInsets.zero,
+            titleTextStyle: style,
+            child: AnimatedDefaultTextStyle(
+              style: style,
+              duration: kThemeChangeDuration,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: widget.height),
+                child: Padding(
+                  padding:
+                      widget.padding ??
+                      const EdgeInsets.symmetric(horizontal: 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: widget.enabled
+                        ? child
+                        : IconTheme.merge(
+                            data: const IconThemeData(opacity: .38),
+                            child: child,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

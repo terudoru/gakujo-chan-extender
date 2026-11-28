@@ -1005,7 +1005,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                             : '学務のGoogle連携から取得した授業予定を使います。ターム期間と授業なしの日はアプリで判定します。',
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<GakujoCalendarImportMethod>(
+                      GakujoDropdownButtonFormField<GakujoCalendarImportMethod>(
                         isExpanded: true,
                         initialValue: selectedSettings.method,
                         decoration: const InputDecoration(
@@ -1032,7 +1032,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         },
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<GakujoCalendarTermSource>(
+                      GakujoDropdownButtonFormField<GakujoCalendarTermSource>(
                         isExpanded: true,
                         initialValue: selectedSettings.termSource,
                         decoration: const InputDecoration(
@@ -1064,7 +1064,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           GakujoCalendarTermSource
                               .officialAcademicCalendar) ...[
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<GakujoCalendarTermTarget>(
+                        GakujoDropdownButtonFormField<GakujoCalendarTermTarget>(
                           isExpanded: true,
                           initialValue: selectedSettings.termTarget,
                           decoration: const InputDecoration(

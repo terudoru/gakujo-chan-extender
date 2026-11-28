@@ -18,6 +18,7 @@ Future<void> loadFont(String family, String path) async {
 }
 
 void main() {
+  _DesignPreviewBinding();
   const capture = String.fromEnvironment(
     'PREVIEW_CAPTURE',
     defaultValue: 'after',
@@ -25,7 +26,6 @@ void main() {
   final output = Directory('build/design_preview/$capture');
 
   setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
     final pubCache = Platform.environment['PUB_CACHE'] ?? 'E:/dev/pub-cache';
     await loadFont('MBGPreviewUI', 'assets/MBGPreviewUI.otf');
     await loadFont('Unifont', 'assets/unifont.otf');
@@ -92,6 +92,14 @@ void main() {
     }
     expect(messages, contains('mbg-preview-loaded'));
     await save('image');
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byTooltip('縮小')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('縮小'), findsOneWidget);
+    await save('image-tooltip');
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
 
     await show(
       TextPreview(
@@ -106,5 +114,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
     await save('text-search');
+
+    tester.view.physicalSize = const Size(560, 800);
+    await show(ImagePreview(title: '資料.png', bytes: png, onMessage: (_) {}));
+    await tester.tap(find.byTooltip('その他'));
+    await tester.pumpAndSettle();
+    expect(find.text('全体を表示'), findsOneWidget);
+    await save('image-menu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await show(TextPreview(title: '配布資料.txt', text: '配布資料', onMessage: (_) {}));
+    await tester.tap(find.byTooltip('その他'));
+    await tester.pumpAndSettle();
+    expect(find.text('折り返し'), findsOneWidget);
+    await save('text-menu');
   });
+}
+
+class _DesignPreviewBinding extends AutomatedTestWidgetsFlutterBinding {
+  @override
+  bool get disableShadows => false;
 }

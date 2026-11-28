@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'gakujo_surfaces.dart';
 
+export 'gakujo_dropdown.dart';
 export 'gakujo_surfaces.dart';
 
 ThemeData gakujoTheme({
@@ -70,6 +71,7 @@ ThemeData gakujoTheme({
         ? theme.popupMenuTheme.copyWith(
             color: overlayColor,
             shape: surfaceShape(10),
+            surfaceTintColor: Colors.transparent,
           )
         : null,
     tooltipTheme: surfaces.frostedOverlays

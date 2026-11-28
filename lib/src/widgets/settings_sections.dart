@@ -521,7 +521,7 @@ class GakujoDesktopZoomSection extends StatelessWidget {
               border: OutlineInputBorder(),
             ),
             child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
+              child: GakujoDropdownButton<int>(
                 isExpanded: true,
                 value: settings.fixedPercent,
                 items: [

@@ -369,7 +369,7 @@ class _ReportDialogState extends State<ReportDialog> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        DropdownButtonFormField<ReportType>(
+                        GakujoDropdownButtonFormField<ReportType>(
                           key: const ValueKey('report-type'),
                           initialValue: _type,
                           decoration: InputDecoration(

@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
@@ -64,6 +65,96 @@ void main() {
       gakujoTheme(platform: TargetPlatform.android).visualDensity,
       ThemeData().visualDensity,
     );
+  });
+
+  testWidgets('popup rows share one backdrop and keep their actions', (
+    tester,
+  ) async {
+    int? selection;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gakujoTheme(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: GakujoPopupMenuButton<int>(
+            child: const Text('Open options'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 1, child: Text('First option')),
+              PopupMenuItem(
+                value: 2,
+                enabled: false,
+                child: Text('Unavailable'),
+              ),
+              PopupMenuItem(value: 3, child: Text('Last option')),
+            ],
+            onSelected: (value) => selection = value,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open options'));
+    await tester.pumpAndSettle();
+    final backdrop = find.byType(BackdropFilter);
+    expect(backdrop, findsOneWidget);
+    for (final option in ['First option', 'Unavailable', 'Last option']) {
+      final label = find.text(option);
+      expect(find.descendant(of: backdrop, matching: label), findsOneWidget);
+      final row = find.ancestor(of: label, matching: find.byType(InkWell));
+      expect(
+        tester.widget<InkWell>(row).borderRadius,
+        BorderRadius.circular(10),
+      );
+      expect(Theme.of(tester.element(label)).hoverColor.a, closeTo(.07, .001));
+    }
+    await tester.tap(find.text('Unavailable'));
+    await tester.pumpAndSettle();
+    expect(backdrop, findsOneWidget);
+    expect(selection, isNull);
+    await tester.tap(find.text('Last option'));
+    await tester.pumpAndSettle();
+    expect(backdrop, findsNothing);
+    expect(selection, 3);
+  });
+
+  testWidgets(
+    'frosted dropdown keeps the selected item and keyboard selection',
+    (tester) async {
+      int? selection;
+      const field = ValueKey('dropdown');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gakujoTheme(platform: TargetPlatform.windows),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 250,
+                child: GakujoDropdownButtonFormField<int>(
+                  key: field,
+                  initialValue: 2,
+                  decoration: const InputDecoration(labelText: 'Choices'),
+                  onChanged: (value) => selection = value,
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('First')),
+                    DropdownMenuItem(value: 2, child: Text('Second')),
+                    DropdownMenuItem(value: 3, child: Text('Third')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+    await tester.tap(find.byKey(field));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(selection, 3);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Third'), findsOneWidget);
   });
 
   for (final reduceMotion in [false, true]) {

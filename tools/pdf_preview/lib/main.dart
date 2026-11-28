@@ -503,8 +503,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                               right: BorderSide(color: colors.outlineVariant),
                             ),
                           ),
-                          child: Material(
-                            clipBehavior: Clip.hardEdge,
+                          child: GakujoFrostedSurface(
+                            chrome: true,
                             color: colors.surfaceContainerLow.withValues(
                               alpha: .88,
                             ),
@@ -514,8 +514,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                 children: [
                                   SizedBox(
                                     height: compactSearch ? 0 : null,
-                                    child: GakujoFrostedSurface(
-                                      chrome: true,
+                                    child: ClipRect(
                                       child: TabBar(
                                         dividerColor: colors.outlineVariant,
                                         tabs: [
