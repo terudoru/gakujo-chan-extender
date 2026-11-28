@@ -2854,7 +2854,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           return GakujoPopupMenuButton<String>(
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 112, maxWidth: 336),
+            constraints: const BoxConstraints(
+              minWidth: 112,
+              maxWidth: 336,
+              maxHeight: double.infinity,
+            ),
             iconSize: _toolbarIconSize,
             icon: Icon(gakujoLayoutItemIcon(id)),
             onSelected: (id) => unawaited(_selectLayoutItem(id, layout)),
@@ -4250,7 +4254,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           await _loadAllowedPageUrl(mode.startUrl);
                         },
                       ),
-                      const Divider(height: 32),
+                      const SizedBox(height: 12),
                       GakujoStartupPageSection(
                         page: _appSettings.startupPage,
                         onChanged: (page) async {
@@ -4266,7 +4270,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         },
                       ),
                       if (_supportsDesktopZoom) ...[
-                        const Divider(height: 32),
+                        const SizedBox(height: 12),
                         GakujoDesktopZoomSection(
                           settings: _appSettings.desktopZoomSettings,
                           onStartupChanged: (value) async {
@@ -4295,7 +4299,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
-                      const Divider(height: 32),
+                      const SizedBox(height: 12),
                       GakujoReportInitialSortSection(
                         sort: _appSettings.reportInitialSort,
                         onChanged: (value) async {

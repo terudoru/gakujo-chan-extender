@@ -528,7 +528,6 @@ void main() {
       showGakujoCalendarTermRangeDialog(
         context: tester.element(find.byType(GakujoWebApp)),
         title: 'ターム期間を指定',
-        description: '授業予定を追加する期間を入力してください。',
         actionLabel: '適用',
         initialDate: DateTime(2026, 6, 11),
       ),

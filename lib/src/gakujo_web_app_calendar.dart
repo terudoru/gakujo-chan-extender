@@ -280,7 +280,7 @@ GakujoCalendarExtraction mergeGakujoScheduleExtractionEvidence(
 Future<GakujoCalendarTermRange?> showGakujoCalendarTermRangeDialog({
   required BuildContext context,
   required String title,
-  required String description,
+  String? description,
   required String actionLabel,
   DateTime? initialDate,
 }) async {
@@ -304,7 +304,7 @@ class _GakujoCalendarTermRangeDialog extends StatefulWidget {
   });
 
   final String title;
-  final String description;
+  final String? description;
   final String actionLabel;
   final DateTime initialDate;
 
@@ -359,8 +359,10 @@ class _GakujoCalendarTermRangeDialogState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.description),
-          const SizedBox(height: 12),
+          if (widget.description case final description?) ...[
+            Text(description),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _startController,
             decoration: const InputDecoration(

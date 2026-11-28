@@ -24,7 +24,7 @@ class NotificationHistoryDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return GakujoAlertDialog(
       title: const Text('通知履歴'),
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       content: ValueListenableBuilder(
         valueListenable: activeAccount,
         builder: (context, currentAccount, child) {
@@ -60,7 +60,7 @@ class NotificationHistoryDialog extends StatelessWidget {
             }
             final locale = MaterialLocalizations.of(context);
             return SizedBox(
-              width: 640,
+              width: 512,
               child: ListView.builder(
                 shrinkWrap: true,
                 itemCount: items.length,

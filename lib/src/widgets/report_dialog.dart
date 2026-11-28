@@ -35,6 +35,7 @@ class ReportDialog extends StatefulWidget {
 }
 
 class _ReportDialogState extends State<ReportDialog> {
+  final _formScroll = ScrollController();
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _content = TextEditingController();
@@ -274,6 +275,7 @@ class _ReportDialogState extends State<ReportDialog> {
 
   @override
   void dispose() {
+    _formScroll.dispose();
     _title.dispose();
     _content.dispose();
     _steps.dispose();
@@ -336,227 +338,231 @@ class _ReportDialogState extends State<ReportDialog> {
       title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
       content: SizedBox(
         width: 512,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(top: _receipt == null ? 8 : 0),
-          child: _receipt != null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SelectableText('受付番号：$_receipt'),
-                    const SizedBox(height: 8),
-                    const Text('GitHub の Issue 番号とは別です'),
-                    const Text('個別返信なし。報告は公開されることがあります'),
-                    TextButton(
-                      onPressed: () => unawaited(
-                        widget.onOpenUrl(
-                          Uri.parse(
-                            'https://github.com/terudoru/gakujo-chan-extender/issues',
+        child: Scrollbar(
+          controller: _formScroll,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _formScroll,
+            padding: EdgeInsets.only(top: _receipt == null ? 8 : 0),
+            child: _receipt != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SelectableText('受付番号：$_receipt'),
+                      const SizedBox(height: 8),
+                      const Text('GitHub の Issue 番号とは別です'),
+                      const Text('個別返信なし。報告は公開されることがあります'),
+                      TextButton(
+                        onPressed: () => unawaited(
+                          widget.onOpenUrl(
+                            Uri.parse(
+                              'https://github.com/terudoru/gakujo-chan-extender/issues',
+                            ),
                           ),
                         ),
+                        child: const Text('GitHub の Issue 一覧を見る'),
                       ),
-                      child: const Text('GitHub の Issue 一覧を見る'),
-                    ),
-                  ],
-                )
-              : AbsorbPointer(
-                  absorbing: _sending,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        GakujoDropdownButtonFormField<ReportType>(
-                          key: const ValueKey('report-type'),
-                          initialValue: _type,
-                          decoration: InputDecoration(
-                            labelText: '報告の種類（必須）',
-                            errorText: _fieldErrors['type'],
+                    ],
+                  )
+                : AbsorbPointer(
+                    absorbing: _sending,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GakujoDropdownButtonFormField<ReportType>(
+                            key: const ValueKey('report-type'),
+                            initialValue: _type,
+                            decoration: InputDecoration(
+                              labelText: '報告の種類（必須）',
+                              errorText: _fieldErrors['type'],
+                            ),
+                            items: [
+                              for (final type in ReportType.values)
+                                DropdownMenuItem(
+                                  value: type,
+                                  child: Text(type.label),
+                                ),
+                            ],
+                            onChanged: _sending
+                                ? null
+                                : (type) => _changeType(type!),
                           ),
-                          items: [
-                            for (final type in ReportType.values)
-                              DropdownMenuItem(
-                                value: type,
-                                child: Text(type.label),
-                              ),
+                          const SizedBox(height: 8),
+                          const Text('個別返信なし。手順・診断情報はバグ報告のみ'),
+                          const SizedBox(height: 8),
+                          _field('title', '件名', _title, 80, required: true),
+                          _field(
+                            'content',
+                            _type.contentLabel,
+                            _content,
+                            4000,
+                            required: true,
+                            lines: 4,
+                            hint: _type.contentHint,
+                          ),
+                          if (_type == ReportType.bug) ...[
+                            _field(
+                              'steps',
+                              '問題が起きるまでの手順',
+                              _steps,
+                              2000,
+                              lines: 2,
+                            ),
+                            _field(
+                              'expected',
+                              '本来どうなってほしかったか',
+                              _expected,
+                              1000,
+                              lines: 2,
+                            ),
                           ],
-                          onChanged: _sending
-                              ? null
-                              : (type) => _changeType(type!),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('個別返信なし。手順・診断情報はバグ報告のみ'),
-                        const SizedBox(height: 8),
-                        _field('title', '件名', _title, 80, required: true),
-                        _field(
-                          'content',
-                          _type.contentLabel,
-                          _content,
-                          4000,
-                          required: true,
-                          lines: 4,
-                          hint: _type.contentHint,
-                        ),
-                        if (_type == ReportType.bug) ...[
-                          _field(
-                            'steps',
-                            '問題が起きるまでの手順',
-                            _steps,
-                            2000,
-                            lines: 2,
-                          ),
-                          _field(
-                            'expected',
-                            '本来どうなってほしかったか',
-                            _expected,
-                            1000,
-                            lines: 2,
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        if (_type == ReportType.bug)
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .outlineVariant,
+                          const SizedBox(height: 16),
+                          if (_type == ReportType.bug)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Text(
-                                    '設定状況と件数のみ。名前・内容は送信しません',
-                                  ),
-                                  const Text('診断情報は開発者のみ閲覧'),
-                                  if (_collecting) const Text('診断情報を集めています…'),
-                                  if (!_collecting &&
-                                      _diagnostic == null &&
-                                      _diagnosticError == null)
-                                    const Text('診断情報は未収集です。'),
-                                  if (_diagnosticError case final error?)
-                                    Text(
-                                      error,
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error,
-                                      ),
-                                    ),
-                                  if (_diagnosticError != null ||
-                                      _diagnostic != null)
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: TextButton(
-                                        onPressed: _collecting || _sending
-                                            ? null
-                                            : () => unawaited(
-                                                _collectDiagnostics(),
-                                              ),
-                                        child: const Text('もう一度集める'),
-                                      ),
-                                    ),
-                                  ExpansionTile(
-                                    title: const Text('送る内容を見る'),
-                                    tilePadding: EdgeInsets.zero,
-                                    onExpansionChanged: (expanded) {
-                                      if (expanded &&
-                                          !_omitDiagnostics &&
-                                          !_collecting &&
-                                          _diagnostic == null &&
-                                          _diagnosticError == null) {
-                                        unawaited(_collectDiagnostics());
-                                      }
-                                    },
-                                    children: [
-                                      if (_omitDiagnostics)
-                                        const Text('診断情報は付けずに送ります。')
-                                      else if (_diagnostic
-                                          case final diagnostic?)
-                                        Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: SelectableText(diagnostic),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    const Text('設定状況と件数のみ。名前・内容は送信しません'),
+                                    const Text('診断情報は開発者のみ閲覧'),
+                                    if (_collecting) const Text('診断情報を集めています…'),
+                                    if (!_collecting &&
+                                        _diagnostic == null &&
+                                        _diagnosticError == null)
+                                      const Text('診断情報は未収集です。'),
+                                    if (_diagnosticError case final error?)
+                                      Text(
+                                        error,
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
                                         ),
-                                    ],
-                                  ),
-                                  CheckboxListTile(
-                                    key: const ValueKey('report-omit'),
-                                    contentPadding: EdgeInsets.zero,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    title: const Text('診断情報を付けずに送る'),
-                                    value: _omitDiagnostics,
-                                    onChanged: _sending
-                                        ? null
-                                        : (value) => setState(() {
-                                            _markEdited();
-                                            _omitDiagnostics = value!;
-                                          }),
-                                  ),
-                                  if (_fieldErrors['diagnostic']
-                                      case final error?)
-                                    Text(
-                                      error,
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error,
                                       ),
-                                    ),
-                                  if (_fieldErrors['diagnosticOmitted']
-                                      case final error?)
-                                    Text(
-                                      error,
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error,
+                                    if (_diagnosticError != null ||
+                                        _diagnostic != null)
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: TextButton(
+                                          onPressed: _collecting || _sending
+                                              ? null
+                                              : () => unawaited(
+                                                  _collectDiagnostics(),
+                                                ),
+                                          child: const Text('もう一度集める'),
+                                        ),
                                       ),
+                                    ExpansionTile(
+                                      title: const Text('送る内容を見る'),
+                                      tilePadding: EdgeInsets.zero,
+                                      onExpansionChanged: (expanded) {
+                                        if (expanded &&
+                                            !_omitDiagnostics &&
+                                            !_collecting &&
+                                            _diagnostic == null &&
+                                            _diagnosticError == null) {
+                                          unawaited(_collectDiagnostics());
+                                        }
+                                      },
+                                      children: [
+                                        if (_omitDiagnostics)
+                                          const Text('診断情報は付けずに送ります。')
+                                        else if (_diagnostic
+                                            case final diagnostic?)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: SelectableText(diagnostic),
+                                          ),
+                                      ],
                                     ),
-                                ],
+                                    CheckboxListTile(
+                                      key: const ValueKey('report-omit'),
+                                      contentPadding: EdgeInsets.zero,
+                                      controlAffinity:
+                                          ListTileControlAffinity.leading,
+                                      title: const Text('診断情報を付けずに送る'),
+                                      value: _omitDiagnostics,
+                                      onChanged: _sending
+                                          ? null
+                                          : (value) => setState(() {
+                                              _markEdited();
+                                              _omitDiagnostics = value!;
+                                            }),
+                                    ),
+                                    if (_fieldErrors['diagnostic']
+                                        case final error?)
+                                      Text(
+                                        error,
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
+                                    if (_fieldErrors['diagnosticOmitted']
+                                        case final error?)
+                                      Text(
+                                        error,
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        const SizedBox(height: 12),
-                        CheckboxListTile(
-                          key: const ValueKey('report-consent'),
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: const Text(
-                            '個人情報（氏名・学籍番号・パスワード・成績・学情の画面など）は含めていません。入力内容・アプリのバージョン・OSがGitHubで公開される場合があることに同意します（必須）',
-                          ),
-                          value: _consent,
-                          onChanged: _sending
-                              ? null
-                              : (value) => setState(() {
-                                  _markEdited();
-                                  _consent = value!;
-                                  _consentError = null;
-                                }),
-                        ),
-                        if (_consentError case final error?)
-                          Text(
-                            error,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                          const SizedBox(height: 12),
+                          CheckboxListTile(
+                            key: const ValueKey('report-consent'),
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: const Text(
+                              '個人情報（氏名・学籍番号・パスワード・成績・学情の画面など）は含めていません。入力内容・アプリのバージョン・OSがGitHubで公開される場合があることに同意します（必須）',
                             ),
+                            value: _consent,
+                            onChanged: _sending
+                                ? null
+                                : (value) => setState(() {
+                                    _markEdited();
+                                    _consent = value!;
+                                    _consentError = null;
+                                  }),
                           ),
-                        if (_fieldErrors['consent'] case final error?)
-                          Text(
-                            error,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                          if (_consentError case final error?)
+                            Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
-                          ),
-                      ],
+                          if (_fieldErrors['consent'] case final error?)
+                            Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
       actions: [

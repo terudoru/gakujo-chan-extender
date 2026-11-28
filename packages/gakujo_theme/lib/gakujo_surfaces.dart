@@ -59,10 +59,7 @@ class GakujoFrostedSurface extends StatelessWidget {
         : Material(color: color, child: child);
     if (!enabled) return content;
     return ClipRect(
-      child: BackdropFilter(
-        filter: _blur,
-        child: content,
-      ),
+      child: BackdropFilter(filter: _blur, child: content),
     );
   }
 }
@@ -352,7 +349,7 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
         availableBelow < _rowHeight && availableAbove > availableBelow;
     final maxHeight = math.min(
       widget.constraints?.maxHeight ?? _maxHeight,
-      math.min(_maxHeight, openAbove ? availableAbove : availableBelow),
+      openAbove ? availableAbove : availableBelow,
     );
     if (maxHeight <= 0 || availableWidth <= 0) return;
     final maxWidth = math.min(
@@ -366,14 +363,21 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
         math.max(_minWidth, widget.constraints?.minWidth ?? 0),
       ),
     );
-    final height = math.min(
-      maxHeight,
-      items.fold<double>(
-        8,
-        (total, item) =>
-            total + (item is PopupMenuItem<T> ? _rowHeight : item.height),
-      ),
-    );
+    var contentHeight = 8.0;
+    var wholeRowHeight = 0.0;
+    for (final item in items) {
+      contentHeight += item.runtimeType == (PopupMenuItem<T>)
+          ? _rowHeight
+          : item.height;
+      if (contentHeight <= maxHeight && item is! PopupMenuDivider) {
+        wholeRowHeight = contentHeight;
+      }
+    }
+    final height = contentHeight <= maxHeight
+        ? contentHeight
+        : wholeRowHeight > 0
+        ? wholeRowHeight
+        : maxHeight;
     final origin = openAbove ? rect.top - _gap - height : rect.bottom + _gap;
     final frost = GakujoSurfaceTheme.of(context).frostedOverlays;
     setState(() => _expanded = true);
@@ -387,14 +391,14 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
       constraints: BoxConstraints(
         minWidth: width,
         maxWidth: width,
-        maxHeight: maxHeight,
+        maxHeight: height,
       ),
       requestFocus: widget.requestFocus,
       clipBehavior: Clip.antiAlias,
       color: frost ? Colors.transparent : null,
       surfaceTintColor: Colors.transparent,
       menuPadding: EdgeInsets.zero,
-      items: [_PopupPanel<T>(items, frosted: frost)],
+      items: [_PopupPanel<T>(items, frosted: frost, viewportHeight: height)],
     );
     if (!mounted) return;
     setState(() => _expanded = false);
@@ -433,13 +437,18 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
 
 /// One backdrop across the menu, with SDK popup entries handling selection.
 class _PopupPanel<T> extends PopupMenuEntry<T> {
-  const _PopupPanel(this.entries, {required this.frosted});
+  const _PopupPanel(
+    this.entries, {
+    required this.frosted,
+    required this.viewportHeight,
+  });
 
   final List<PopupMenuEntry<T>> entries;
   final bool frosted;
+  final double viewportHeight;
 
   @override
-  double get height => entries.fold(8, (sum, entry) => sum + entry.height);
+  double get height => viewportHeight;
 
   @override
   bool represents(T? value) => entries.any((entry) => entry.represents(value));
@@ -449,6 +458,14 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
 }
 
 class _PopupPanelState<T> extends State<_PopupPanel<T>> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -470,14 +487,28 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
         ),
       ),
     );
+    final viewport = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.viewportHeight),
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: Scrollbar(
+          controller: _scrollController,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            child: rows,
+          ),
+        ),
+      ),
+    );
     return widget.frosted
         ? GakujoFrostedSurface(
             color:
                 menu.color ??
                 theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
-            child: rows,
+            child: viewport,
           )
-        : rows;
+        : viewport;
   }
 }
 

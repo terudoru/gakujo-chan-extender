@@ -79,6 +79,10 @@ class PreviewApp extends StatelessWidget {
         pdfrx_material.GlobalMaterialLocalizations.delegate,
       ],
       theme: theme.copyWith(
+        scaffoldBackgroundColor: theme.colorScheme.surfaceContainerLow,
+        appBarTheme: theme.appBarTheme.copyWith(
+          backgroundColor: theme.colorScheme.surfaceContainerLow,
+        ),
         textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Unifont']),
       ),
       home: home,

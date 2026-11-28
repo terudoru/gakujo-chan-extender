@@ -506,9 +506,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           ),
                           child: GakujoFrostedSurface(
                             chrome: true,
-                            color: colors.surfaceContainerLow.withValues(
-                              alpha: .88,
-                            ),
+                            color: colors.surfaceContainerLow,
                             child: DefaultTabController(
                               length: 3,
                               child: Column(

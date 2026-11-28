@@ -241,9 +241,9 @@ class _TextPreviewState extends State<TextPreview> {
             ],
             bottom: _searchOpen
                 ? PreferredSize(
-                    preferredSize: const Size.fromHeight(52),
+                    preferredSize: const Size.fromHeight(58),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 4, 8),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 4, 14),
                       child: Row(
                         children: [
                           Expanded(
@@ -293,44 +293,46 @@ class _TextPreviewState extends State<TextPreview> {
                     ),
                   ],
                 ),
-              if (_limited)
-                const Text('検索結果は1万件まで', style: previewTitleStyle),
+              if (_limited) const Text('検索結果は1万件まで', style: previewTitleStyle),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final longest = _wrap ? 0 : _longestLine;
-                    final width = _wrap
-                        ? constraints.maxWidth
-                        : math.max(
-                            constraints.maxWidth,
-                            math.min(20000.0, longest * _fontSize * 1.2),
-                          );
-                    final contentWidth = math.max(1.0, width - 16);
-                    if (_width != contentWidth) {
-                      _width = contentWidth;
-                      _heights.clear();
-                    }
-                    final list = SizedBox(
-                      width: width,
-                      child: SelectionArea(
-                        child: ListView.builder(
-                          controller: _scroll,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          itemCount: _lines.length,
-                          itemExtentBuilder: (index, dimensions) =>
-                              _height(index),
-                          itemBuilder: (context, index) =>
-                              Text.rich(_lineSpan(index), style: _style),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final longest = _wrap ? 0 : _longestLine;
+                      final width = _wrap
+                          ? constraints.maxWidth
+                          : math.max(
+                              constraints.maxWidth,
+                              math.min(20000.0, longest * _fontSize * 1.2),
+                            );
+                      final contentWidth = math.max(1.0, width - 16);
+                      if (_width != contentWidth) {
+                        _width = contentWidth;
+                        _heights.clear();
+                      }
+                      final list = SizedBox(
+                        width: width,
+                        child: SelectionArea(
+                          child: ListView.builder(
+                            controller: _scroll,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            itemCount: _lines.length,
+                            itemExtentBuilder: (index, dimensions) =>
+                                _height(index),
+                            itemBuilder: (context, index) =>
+                                Text.rich(_lineSpan(index), style: _style),
+                          ),
                         ),
-                      ),
-                    );
-                    return _wrap
-                        ? list
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: list,
-                          );
-                  },
+                      );
+                      return _wrap
+                          ? list
+                          : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: list,
+                            );
+                    },
+                  ),
                 ),
               ),
             ],

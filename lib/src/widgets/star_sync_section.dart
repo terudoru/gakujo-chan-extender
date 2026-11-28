@@ -524,7 +524,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             children: [
               _buildSync(context, status),
               if (widget.onCreateFileBackup != null || drive) ...[
-                const Divider(height: 32),
+                const SizedBox(height: 12),
                 AppBackupSection(
                   onCreateBackup: widget.onCreateFileBackup,
                   onImportSettingsFromFile: widget.onImportBackupFile,

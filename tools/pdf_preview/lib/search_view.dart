@@ -119,7 +119,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                         _conditionScrollPosition();
                       }
                     : null,
-                icon: const Icon(LucideIcons.chevronDown, size: 20),
+                icon: const Icon(LucideIcons.chevronDown, size: 18),
               ),
               GakujoIconButton(
                 tooltip: '前の検索結果',
@@ -129,7 +129,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                         _conditionScrollPosition();
                       }
                     : null,
-                icon: const Icon(LucideIcons.chevronUp, size: 20),
+                icon: const Icon(LucideIcons.chevronUp, size: 18),
               ),
               GakujoIconButton(
                 tooltip: '検索語を消去',
@@ -140,7 +140,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                         focusNode.requestFocus();
                       }
                     : null,
-                icon: const Icon(LucideIcons.x, size: 20),
+                icon: const Icon(LucideIcons.x, size: 18),
               ),
             ],
           ),

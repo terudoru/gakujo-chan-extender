@@ -63,6 +63,10 @@ class _AppAboutSectionState extends State<AppAboutSection> {
               shadowColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
             ),
+            appBarTheme: theme.appBarTheme.copyWith(
+              backgroundColor: colors.surfaceContainerLow,
+              shape: const Border(),
+            ),
             dividerTheme: theme.dividerTheme.copyWith(
               color: colors.outlineVariant,
               thickness: 1,

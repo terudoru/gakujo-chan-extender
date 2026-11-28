@@ -30,6 +30,11 @@ ThemeData gakujoTheme({
     appBarElevation: 0,
     subThemesData: const FlexSubThemesData(
       defaultRadius: gakujoControlRadius,
+      filledButtonRadius: gakujoControlRadius,
+      outlinedButtonRadius: gakujoControlRadius,
+      textButtonRadius: gakujoControlRadius,
+      elevatedButtonRadius: gakujoControlRadius,
+      segmentedButtonRadius: gakujoControlRadius,
       dialogRadius: 16,
       dialogBackgroundSchemeColor: SchemeColor.surfaceContainerLow,
       popupMenuRadius: 10,
