@@ -100,7 +100,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
           return;
         }
         if (!mounted) return;
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showGakujoDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('共有したファイルを添付'),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 
 /// AKIKO, a free-classroom search run by CIRCLE, a group unrelated to this
 /// app or to Niigata University's Gakujo system.
@@ -15,7 +16,7 @@ class ExternalServiceNoticeResult {
 Future<ExternalServiceNoticeResult?> showExternalServiceNoticeDialog(
   BuildContext context,
 ) {
-  return showDialog<ExternalServiceNoticeResult>(
+  return showGakujoDialog<ExternalServiceNoticeResult>(
     context: context,
     builder: (_) => const _ExternalServiceNoticeDialog(),
   );

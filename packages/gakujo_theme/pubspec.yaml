@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  animations: 2.2.0
   flex_color_scheme: 8.4.0
   lucide_icons_flutter: 4.0.5
 

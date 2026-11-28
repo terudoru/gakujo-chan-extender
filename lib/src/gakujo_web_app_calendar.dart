@@ -284,7 +284,7 @@ Future<GakujoCalendarTermRange?> showGakujoCalendarTermRangeDialog({
   required String actionLabel,
   DateTime? initialDate,
 }) async {
-  return await showDialog<GakujoCalendarTermRange>(
+  return await showGakujoDialog<GakujoCalendarTermRange>(
     context: context,
     builder: (dialogContext) => _GakujoCalendarTermRangeDialog(
       title: title,
@@ -867,7 +867,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         GakujoCalendarExport.courseIdentityKey(course):
             initialGakujoAmbiguousCourseTermSelections(course),
     };
-    return showDialog<Map<String, Set<int>>>(
+    return showGakujoDialog<Map<String, Set<int>>>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -955,7 +955,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       );
       controllerToDispose = calendarTitleController;
       var selectedSettings = initialSettings;
-      final result = await showDialog<_ScheduleIntegrationDialogResult>(
+      final result = await showGakujoDialog<_ScheduleIntegrationDialogResult>(
         context: context,
         builder: (dialogContext) {
           dialogRoute = ModalRoute.of<_ScheduleIntegrationDialogResult>(
@@ -1442,7 +1442,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       return Future<bool?>.value(false);
     }
     final termText = termName == null ? '' : ' ($termName)';
-    return showDialog<bool>(
+    return showGakujoDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -1483,7 +1483,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     }
     final termRange = _calendarValidationTermRange();
     final events = _calendarValidationEvents(termRange);
-    final action = await showDialog<_CalendarValidationAction>(
+    final action = await showGakujoDialog<_CalendarValidationAction>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(

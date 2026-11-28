@@ -578,7 +578,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     }
     var entries = loaded;
 
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -649,7 +649,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     }
     final courses = grouped.keys.toList()..sort();
 
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(

@@ -107,7 +107,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
     if (!mounted) {
       return Future.value(null);
     }
-    return showDialog<bool>(
+    return showGakujoDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(

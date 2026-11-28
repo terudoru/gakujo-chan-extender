@@ -139,7 +139,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
         _showSnackBar('学務で「履修登録・登録状況照会」の時間割を表示してください。');
         return;
       }
-      final plan = await showDialog<RegistrationHandoff>(
+      final plan = await showGakujoDialog<RegistrationHandoff>(
         context: context,
         builder: (_) => const _RegistrationPasteDialog(),
       );
@@ -175,7 +175,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       }
       final run = RegistrationRun(account, identityRevision, plan, outcomes);
       if (!mounted) return;
-      final accepted = await showDialog<bool>(
+      final accepted = await showGakujoDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
           title: Text('${plan.year}年度の履修登録'),

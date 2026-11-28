@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 
@@ -40,6 +41,7 @@ ThemeData gakujoTheme({
     fontFamilyFallback: fontFamilyFallback,
   );
   return theme.copyWith(
+    pageTransitionsTheme: _gakujoPageTransitions,
     snackBarTheme: theme.snackBarTheme.copyWith(
       backgroundColor: theme.colorScheme.inverseSurface,
       contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
@@ -55,5 +57,88 @@ ThemeData gakujoTheme({
         bottom: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
     ),
+  );
+}
+
+final _gakujoPageTransitions = _pageTransitions(
+  const Duration(milliseconds: 220),
+);
+final _noPageTransitions = _pageTransitions(Duration.zero);
+
+PageTransitionsTheme _pageTransitions(Duration duration) =>
+    PageTransitionsTheme(
+      builders: {
+        for (final target in TargetPlatform.values)
+          target: _GakujoPageTransitionsBuilder(duration),
+      },
+    );
+
+/// Lets the navigator use zero-duration routes when reduced motion is enabled.
+Widget gakujoMotionBuilder(BuildContext context, Widget? child) {
+  if (child == null) return const SizedBox.shrink();
+  if (!MediaQuery.disableAnimationsOf(context)) return child;
+  return Theme(
+    data: Theme.of(context).copyWith(pageTransitionsTheme: _noPageTransitions),
+    child: child,
+  );
+}
+
+class _GakujoPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _GakujoPageTransitionsBuilder(this.transitionDuration);
+
+  @override
+  final Duration transitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (transitionDuration == Duration.zero ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    return SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      transitionType: SharedAxisTransitionType.horizontal,
+      fillColor: Theme.of(context).colorScheme.surface,
+      child: child,
+    );
+  }
+}
+
+/// Applies the fade-scale effect while keeping Material's dialog route.
+Future<T?> showGakujoDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  bool? requestFocus,
+}) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    requestFocus: requestFocus,
+    animationStyle: reduceMotion
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: Duration(milliseconds: 180),
+            // The package transition drives the dialog opacity and scale.
+            // Flutter still drives the barrier and owns focus and dismissal.
+            curve: Threshold(0),
+            reverseCurve: Threshold(0),
+          ),
+    builder: (dialogContext) {
+      final child = builder(dialogContext);
+      final animation = ModalRoute.of(dialogContext)?.animation;
+      if (animation == null || MediaQuery.disableAnimationsOf(dialogContext)) {
+        return child;
+      }
+      return FadeScaleTransition(animation: animation, child: child);
+    },
   );
 }

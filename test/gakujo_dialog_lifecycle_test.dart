@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 
 void main() {
@@ -24,7 +25,7 @@ void main() {
             r'if \(isClearing\) return;\s*'
             r'final owner = ModalRoute\.of\(dialogContext\);\s*'
             r'setDialogState\(\(\) => isClearing = true\);\s*try \{\s*'
-            r'final confirmed = await showDialog<bool>\([\s\S]*?'
+            r'final confirmed = await showGakujoDialog<bool>\([\s\S]*?'
             r'if \(confirmed != true \|\|\s*!dialogContext\.mounted \|\|\s*'
             r'owner\?\.isCurrent != true\) \{\s*return;\s*\}\s*'
             r'await clearAll\(\);\s*'
@@ -136,7 +137,7 @@ void main() {
             return TextButton(
               onPressed: () async {
                 ModalRoute<void>? route;
-                await showDialog<void>(
+                await showGakujoDialog<void>(
                   context: context,
                   builder: (dialogContext) {
                     route = ModalRoute.of<void>(dialogContext);
@@ -189,7 +190,7 @@ void main() {
                   onPressed: () async {
                     ModalRoute<String>? dialogRoute;
                     try {
-                      result = await showDialog<String>(
+                      result = await showGakujoDialog<String>(
                         context: context,
                         builder: (dialogContext) {
                           dialogRoute = ModalRoute.of<String>(dialogContext);

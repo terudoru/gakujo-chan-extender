@@ -91,6 +91,11 @@ function doc() {
   root.location = {href: root.baseURI}; root.URL = root.baseURI;
   root.head = add(root, 'head'); root.body = add(root, 'body', '連絡通知 ');
   root.createElement = (tag: any) => { const node: any = new Element(tag); node.ownerDocument = root; return node; };
+  root.createElementNS = (namespace: string, tag: string) => {
+    const node = root.createElement(tag);
+    node.namespaceURI = namespace;
+    return node;
+  };
   root.getElementById = (id: any) => id === 'main-frame-if' ? root.frame || null
     : root.querySelectorAll('style').find((node: any) => node.id === id) || null;
   return root;

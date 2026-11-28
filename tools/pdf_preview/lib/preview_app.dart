@@ -53,6 +53,7 @@ class PreviewApp extends StatelessWidget {
       fontFamilyFallback: const ['Unifont'],
     );
     return MaterialApp(
+      builder: gakujoMotionBuilder,
       scaffoldMessengerKey: scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'PDFプレビュー',

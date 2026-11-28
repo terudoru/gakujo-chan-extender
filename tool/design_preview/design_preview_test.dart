@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/main.dart';
 import 'package:morebettergakujo_flutter/src/app_licenses.dart';
 import 'package:morebettergakujo_flutter/src/app_update_service.dart';
@@ -59,6 +60,7 @@ void main() {
         RepaintBoundary(
           key: frame,
           child: MaterialApp(
+            builder: gakujoMotionBuilder,
             debugShowCheckedModeBanner: false,
             navigatorKey: navigator,
             theme: buildGakujoTheme(TargetPlatform.windows),
@@ -187,6 +189,8 @@ void main() {
       if (name == '15-settings-integrations') {
         await revealAndTap('スケジュール連携');
         expect(find.text('Googleスケジュール連携'), findsOneWidget);
+        await tap(find.text(GakujoCalendarImportMethod.automatic.label));
+        await tap(find.text(GakujoCalendarImportMethod.icsFile.label));
         await capture('27-calendar-export');
         await closeRoute();
       }
@@ -242,7 +246,7 @@ void main() {
 
     const folder = GoogleDriveFolder(id: 'preview', name: '授業資料', path: '授業資料');
     unawaited(
-      showDialog<void>(
+      showGakujoDialog<void>(
         context: tester.element(find.byType(GakujoWebApp)),
         builder: (_) => DriveSaveFolderDialog(
           load: () async => [folder],

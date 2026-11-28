@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -399,7 +400,7 @@ List<int> encodePortableSyncBackup(Map<String, Object?> payload, {
 
 @visibleForTesting
 Future<bool?> showGakujoBackupRestoreConfirmation(BuildContext context) {
-  return showDialog<bool>(
+  return showGakujoDialog<bool>(
     context: context,
     builder: (context) {
       return AlertDialog(
@@ -424,7 +425,7 @@ Future<bool?> showGakujoBackupRestoreConfirmation(BuildContext context) {
 
 @visibleForTesting
 Future<bool?> showPendingDriveCheckConfirmation(BuildContext context) =>
-    showDialog<bool>(
+    showGakujoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         content: const Text('確認が終わっていないファイルがあります。先に確認しますか？'),
@@ -780,6 +781,36 @@ class GakujoWebApp extends StatefulWidget {
 }
 
 const _settingsSaveFailureMessage = '設定を保存できませんでした。しばらくしてからもう一度お試しください';
+
+/// Settings fills the window but leaves the portal layout active underneath.
+class _SettingsPageRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _SettingsPageRoute({required BuildContext context, required this.builder})
+    : barrierColor =
+          DialogTheme.of(context).barrierColor ??
+          Theme.of(context).colorScheme.scrim.withValues(alpha: .54),
+      barrierLabel = MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      super(
+        barrierDismissible: true,
+        fullscreenDialog: true,
+        requestFocus: true,
+        traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      );
+
+  final WidgetBuilder builder;
+
+  @override
+  final Color barrierColor;
+  @override
+  final String barrierLabel;
+  @override
+  bool get maintainState => true;
+  @override
+  bool get opaque => false;
+
+  @override
+  Widget buildContent(BuildContext context) => builder(context);
+}
 
 @visibleForTesting
 class GakujoStartupFlow {
@@ -3771,13 +3802,17 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       if (!mounted) {
         return;
       }
-      await showDialog<void>(
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final themes = InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      );
+      final settingsPage = _SettingsPageRoute(
         context: context,
-        requestFocus: true,
         builder: (dialogContext) {
           final settingsRoute = ModalRoute.of<void>(dialogContext)!;
           dialogRoute = settingsRoute;
-          return StatefulBuilder(
+          final content = StatefulBuilder(
             builder: (context, setDialogState) {
               final canSaveSecret = secretInput.trim().isNotEmpty;
               final canSaveLoginCredentials = loginIdInput.trim().isNotEmpty &&
@@ -4043,7 +4078,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   await _appSettingsStore.runExclusive(controller.disable);
                                 } on ProtectedSecretsUnreadable {
                                   if (!dialogContext.mounted) return;
-                                  final discard = await showDialog<bool>(
+                                  final discard = await showGakujoDialog<bool>(
                                     context: dialogContext,
                                     builder: (context) => AlertDialog(
                                   content: const Text('保存済みの認証情報を読み出せません。削除して本人確認をオフにすると、ログイン情報と2FA秘密鍵の再入力が必要です。'),
@@ -4929,8 +4964,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               );
             },
           );
+          return themes.wrap(SafeArea(child: content));
         },
       );
+      await navigator.push(settingsPage);
     } finally {
       // A sign-in left waiting would hold the Drive queue for its full timeout.
       _cancelGoogleSignIn();
@@ -4984,7 +5021,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       if (!mounted) {
         return;
       }
-      await showDialog<void>(
+      await showGakujoDialog<void>(
         context: context,
         barrierDismissible: true,
         requestFocus: true,
@@ -5341,7 +5378,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final sorted = [...reportLists]
       ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
     var isDeleting = false;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         if (returned) _returnedDialogContext = dialogContext;
@@ -5501,7 +5538,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
 
     var isClearing = false;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -5542,7 +5579,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         final owner = ModalRoute.of(dialogContext);
                         setDialogState(() => isClearing = true);
                         try {
-                          final confirmed = await showDialog<bool>(
+                          final confirmed = await showGakujoDialog<bool>(
                             context: dialogContext,
                             builder: (context) => AlertDialog(
                               title: const Text('この端末の保存データを削除しますか？'),
@@ -5776,7 +5813,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _showUpdateCheckResult(AppUpdateInfo info) {
-    return showDialog<void>(
+    return showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -5803,7 +5840,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _showUpdateCheckError(Object error) {
-    return showDialog<void>(
+    return showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -5957,7 +5994,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
     final returned = returnRevision != null;
     Future<void> Function()? refreshFavorites;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         if (returned) _returnedDialogContext = dialogContext;
@@ -6096,7 +6133,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     if (!mounted || !settingsContext.mounted) return;
     final generation = _toolbarLinksGeneration;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: settingsContext,
       barrierDismissible: false,
       builder: (_) => GakujoToolbarLayoutEditor(
@@ -6138,7 +6175,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final entries = account == null
         ? Future.value(const <GakujoNotificationHistoryEntry>[])
         : _notificationService.loadHistory(account);
-    final target = await showDialog<String>(
+    final target = await showGakujoDialog<String>(
       context: context,
       builder: (_) => NotificationHistoryDialog(
         account: account,
@@ -7761,7 +7798,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       },
     );
     try {
-      await showDialog<void>(
+      await showGakujoDialog<void>(
         context: dialogContext,
         builder: (_) => DriveSaveFolderDialog(
           currentId: currentId,
@@ -9698,7 +9735,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       }
     }
     ModalRoute<_SecureStorageRecoveryAction>? dialogRoute;
-    final action = await showDialog<_SecureStorageRecoveryAction>(
+    final action = await showGakujoDialog<_SecureStorageRecoveryAction>(
       context: context,
       builder: (context) {
         dialogRoute = ModalRoute.of<_SecureStorageRecoveryAction>(context);
@@ -9791,7 +9828,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _resetSecureStorageAfterConfirmation() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(

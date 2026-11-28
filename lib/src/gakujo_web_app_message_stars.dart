@@ -102,7 +102,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     var query = '';
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         if (returned) _returnedDialogContext = dialogContext;
@@ -290,7 +290,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
 
   Future<void> _showSavedMessage(GakujoStarredMessage entry) async {
     if (!mounted) return;
-    await showDialog<void>(
+    await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('保存した連絡通知'),

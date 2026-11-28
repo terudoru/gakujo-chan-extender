@@ -21,7 +21,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   GakujoToolbarLayout get _layout =>
       GakujoToolbarLayout(toolbar: _toolbar, menu: _menu, links: _links);
   Future<void> _editLink([String? id]) async {
-    final link = await showDialog<GakujoToolbarLink>(
+    final link = await showGakujoDialog<GakujoToolbarLink>(
       context: context,
       builder: (_) => _ToolbarLinkFields(original: _links[id]),
     );

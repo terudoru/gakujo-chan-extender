@@ -61,6 +61,7 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: gakujoMotionBuilder,
       navigatorObservers: [_linuxOverlayObserver],
       title: 'More Better Gakujo',
       theme: buildGakujoTheme(defaultTargetPlatform),

@@ -186,7 +186,8 @@ void main() {
       expect(result['rowTextUnchanged'], isTrue);
       expect(result['intervalCounts'], [1, 1, 1, 1]);
       expect(result['listenerCounts'], [1, 1, 1, 1]);
-      expect(result['styleCounts'], [1, 1, 1, 1]);
+      // The feature and the shared design each install a stylesheet.
+      expect(result['styleCounts'], [2, 2, 2, 2]);
       expect(result['listenerAddCounts'], [1, 1, 1, 1]);
       if (scenario == 'topWithIframe' || scenario == 'iframe') {
         expect(result['otherListenerCounts'], [1, 1, 1, 1]);
@@ -250,8 +251,8 @@ void main() {
     expect(result['otherButtonCounts'], [160, 160, 160]);
     expect(result['listenerCounts'], [1, 1, 1]);
     expect(result['otherListenerCounts'], [1, 1, 1]);
-    expect(result['styleCounts'], [1, 1, 1]);
-    expect(result['otherStyleCounts'], [1, 1, 1]);
+    expect(result['styleCounts'], [2, 2, 2]);
+    expect(result['otherStyleCounts'], [2, 2, 2]);
     expect(result['timerReadsUnchanged'], isTrue);
     expect(result['messages'][0]['title'], _title);
     expect(result['messages'][1]['title'], 'フレームの連絡通知');

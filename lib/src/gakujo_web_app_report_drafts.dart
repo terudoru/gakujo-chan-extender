@@ -31,7 +31,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
       if (!await _hasReportDraftPage()) return;
       var drafts = await _loadReportDrafts();
       if (!mounted || !settingsRoute.isActive) return;
-      await showDialog<void>(
+      await showGakujoDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
@@ -96,7 +96,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                     TextButton.icon(
                                       onPressed: () async {
                                         final confirmed =
-                                            await showDialog<bool>(
+                                            await showGakujoDialog<bool>(
                                           context: dialogContext,
                                           builder: (confirmContext) =>
                                               AlertDialog(

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
@@ -1181,7 +1182,7 @@ class _JavaScriptDialogHostState extends State<_JavaScriptDialogHost> {
     if (!mounted) {
       return null;
     }
-    return showDialog<T>(
+    return showGakujoDialog<T>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
@@ -1209,7 +1210,7 @@ class _JavaScriptDialogHostState extends State<_JavaScriptDialogHost> {
     if (!mounted) {
       return null;
     }
-    return showDialog<String>(
+    return showGakujoDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _JavaScriptTextInputDialog(

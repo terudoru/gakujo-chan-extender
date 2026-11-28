@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../star_sync/star_sync_config.dart';
@@ -223,7 +224,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     if (!mounted) return null;
     String collectionCount(String name) => counts?[name]?.toString() ?? '未確認';
     Future<Map<String, String>>? snapshot;
-    final clear = await showDialog<bool>(
+    final clear = await showGakujoDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
@@ -289,7 +290,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       if (!mounted) return;
       if (result == StarSyncDriveSetup.needsLegacyReset) {
         setState(() => _choosingGoogleSetup = true);
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showGakujoDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
@@ -338,7 +339,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   }
 
   Future<void> _resetDrive() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('同期データをリセット'),
@@ -369,7 +370,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   }
 
   Future<void> _restoreBackup(StarSyncBackupInfo backup) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('バックアップから復元しますか？'),
@@ -406,13 +407,13 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     }
   }
 
-  Future<void> _showDisable() => showDialog<void>(
+  Future<void> _showDisable() => showGakujoDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => _DisableDialog(onDisable: widget.onDisable),
   );
 
-  Future<void> _showDevices() => showDialog<void>(
+  Future<void> _showDevices() => showGakujoDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => _DevicesDialog(
@@ -422,7 +423,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   );
 
   Future<void> _resumeDiscardingChanges() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         content: const Text('この端末で、その間に付け外ししたスターは元に戻ります。'),
@@ -817,7 +818,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
   }
 
   Future<void> _delete(StarSyncDeviceInfo device) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('端末の同期ファイルを削除'),

@@ -386,7 +386,14 @@ Future<void> _selectFavorite(
     final row = favorites.first;
     if (scenario != _Case.disposeDuringWrite) {
       await tap(find.byTooltip('設定'));
-      await tap(find.text('保存データ'));
+      final savedData = find.text('保存データ');
+      await waitFor(
+        'Settings route settled',
+        () => savedData.evaluate().any(
+          (element) => ModalRoute.of(element)?.animation?.isCompleted ?? false,
+        ),
+      );
+      await tap(savedData);
       await tap(find.widgetWithText(OutlinedButton, 'お気に入り'));
       final tile = find.widgetWithText(ListTile, row.title);
       expect(tile.hitTestable(), findsOneWidget);

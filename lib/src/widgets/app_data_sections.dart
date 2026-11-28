@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
@@ -40,7 +41,7 @@ Future<SettingsAction?> chooseSettingsAction(
   required List<SettingsAction> actions,
 }) async {
   final owner = ModalRoute.of(context);
-  final choice = await showDialog<SettingsAction>(
+  final choice = await showGakujoDialog<SettingsAction>(
     context: context,
     builder: (context) => SimpleDialog(
       title: Text(title),
@@ -376,7 +377,7 @@ class AppSupportButton extends StatelessWidget {
           description: 'GitHub アカウント不要',
           run: () async {
             unawaited(
-              showDialog<void>(
+              showGakujoDialog<void>(
                 context: context,
                 barrierDismissible: false,
                 builder: (_) => ReportDialog(
