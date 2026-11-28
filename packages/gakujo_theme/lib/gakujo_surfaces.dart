@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class GakujoSurfaceTheme extends ThemeExtension<GakujoSurfaceTheme> {
   const GakujoSurfaceTheme({
@@ -324,6 +326,7 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
   static const _screenMargin = 8.0;
   static const _gap = 4.0;
   bool _expanded = false;
+  bool _pointerActivation = false;
 
   Future<void> _open() async {
     if (_expanded) return;
@@ -406,7 +409,20 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
       elevation: frost ? 0 : null,
       surfaceTintColor: Colors.transparent,
       menuPadding: EdgeInsets.zero,
-      items: [_PopupPanel<T>(items, frosted: frost, viewportHeight: height)],
+      items: [
+        _PopupPanel<T>(
+          items,
+          frosted: frost,
+          viewportHeight: height,
+          pointerOpened: _pointerActivation,
+          autofocus:
+              !_pointerActivation &&
+              (widget.requestFocus ??
+                  Navigator.of(context).widget.requestFocus) &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional,
+        ),
+      ],
     );
     if (!mounted) return;
     setState(() => _expanded = false);
@@ -436,9 +452,17 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
     return Semantics(
       expanded: _expanded,
       button: true,
-      child: tooltip.isEmpty
-          ? button
-          : GakujoTooltip(message: tooltip, child: button),
+      child: Listener(
+        onPointerUp: (_) {
+          // Flutter's traditional highlight mode can persist after a mouse click.
+          // Mark the activation only while this pointer-up event is dispatched.
+          _pointerActivation = true;
+          scheduleMicrotask(() => _pointerActivation = false);
+        },
+        child: tooltip.isEmpty
+            ? button
+            : GakujoTooltip(message: tooltip, child: button),
+      ),
     );
   }
 }
@@ -449,11 +473,15 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
     this.entries, {
     required this.frosted,
     required this.viewportHeight,
+    required this.pointerOpened,
+    required this.autofocus,
   });
 
   final List<PopupMenuEntry<T>> entries;
   final bool frosted;
   final double viewportHeight;
+  final bool pointerOpened;
+  final bool autofocus;
 
   @override
   double get height => viewportHeight;
@@ -467,9 +495,40 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
 
 class _PopupPanelState<T> extends State<_PopupPanel<T>> {
   final _scrollController = ScrollController();
+  final _rowsFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+  late bool _showFocusHighlight = !widget.pointerOpened;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pointerOpened) {
+      FocusManager.instance.addEarlyKeyEventHandler(_handleKeyEvent);
+    }
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _rowsFocus.traversalDescendants.firstOrNull?.requestFocus();
+        }
+      });
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (!_showFocusHighlight &&
+        event is KeyDownEvent &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      setState(() => _showFocusHighlight = true);
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   void dispose() {
+    if (widget.pointerOpened) {
+      FocusManager.instance.removeEarlyKeyEventHandler(_handleKeyEvent);
+    }
+    _rowsFocus.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -478,21 +537,25 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final menu = PopupMenuTheme.of(context);
-    final rows = _overlayInteractionTheme(
-      context,
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final entry in widget.entries)
-              if (entry.runtimeType == PopupMenuItem<T>)
-                _FrostedMenuItem(entry as PopupMenuItem<T>)
-              else
-                entry,
-          ],
+    final rows = Focus(
+      focusNode: _rowsFocus,
+      child: _overlayInteractionTheme(
+        context,
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final entry in widget.entries)
+                if (entry.runtimeType == PopupMenuItem<T>)
+                  _FrostedMenuItem(entry as PopupMenuItem<T>)
+                else
+                  entry,
+            ],
+          ),
         ),
+        showFocusHighlight: _showFocusHighlight,
       ),
     );
     final viewport = ConstrainedBox(
@@ -520,13 +583,17 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
   }
 }
 
-Widget _overlayInteractionTheme(BuildContext context, Widget child) {
+Widget _overlayInteractionTheme(
+  BuildContext context,
+  Widget child, {
+  bool showFocusHighlight = true,
+}) {
   final theme = Theme.of(context);
   final ink = theme.colorScheme.onSurface.withValues(alpha: .07);
   return Theme(
     data: theme.copyWith(
       hoverColor: ink,
-      focusColor: ink,
+      focusColor: showFocusHighlight ? ink : Colors.transparent,
       highlightColor: ink,
       splashFactory: NoSplash.splashFactory,
       listTileTheme: theme.listTileTheme.copyWith(

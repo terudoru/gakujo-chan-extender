@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -117,6 +119,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(backdrop, findsNothing);
     expect(selection, 3);
+  });
+
+  testWidgets('popup focus highlight follows the opening input', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gakujoTheme(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: GakujoPopupMenuButton<int>(
+            tooltip: 'Options',
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 1, child: Text('First option')),
+              PopupMenuItem(value: 2, child: Text('Second option')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final trigger = find.byTooltip('Options');
+    final first = find.text('First option');
+    final surface = find.byType(BackdropFilter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final ink = Theme.of(tester.element(trigger)).colorScheme.onSurface
+        .withAlpha(18);
+    final focusPaint = paints
+      ..rrect()
+      ..rrect(color: ink);
+    await tester.tap(trigger, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(first, findsOneWidget);
+    Focus.of(tester.element(first)).requestFocus();
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(first)).hasPrimaryFocus, isTrue);
+    expect(surface, isNot(focusPaint));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(first)).hasPrimaryFocus, isTrue);
+    expect(surface, focusPaint);
   });
 
   testWidgets(

@@ -193,7 +193,12 @@ void main() {
     await capture('30-toolbar-tooltip');
     await mouse.removePointer();
     await tester.pumpAndSettle();
-    await tap(menu);
+    final menuCenter = tester.getCenter(menu.hitTestable());
+    await mouse.addPointer(location: menuCenter);
+    await mouse.down(menuCenter);
+    await mouse.up();
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
     expect(find.text('通知履歴'), findsOneWidget);
     await capture('02-toolbar-menu');
     await tester.ensureVisible(find.text('通知履歴'));
