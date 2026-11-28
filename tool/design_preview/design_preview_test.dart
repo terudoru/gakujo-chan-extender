@@ -1,0 +1,295 @@
+// This widget test lives outside test/ to keep screenshots opt-in.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morebettergakujo_flutter/main.dart';
+import 'package:morebettergakujo_flutter/src/app_licenses.dart';
+import 'package:morebettergakujo_flutter/src/app_update_service.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
+import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await _loadPreviewFonts();
+    registerBundledLicenses();
+    // Decode the real license assets outside the widget test's fake clock.
+    final licenses = await LicenseRegistry.licenses.toList();
+    LicenseRegistry.reset();
+    LicenseRegistry.addLicense(() => Stream.fromIterable(licenses));
+  });
+
+  testWidgets('capture the Windows light theme at 1280 × 800', (tester) async {
+    final data = Directory.systemTemp.createTempSync('gakujo-design-preview-');
+    addTearDown(() => data.delete(recursive: true));
+    _mockPlatform(tester, data);
+
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final frame = GlobalKey();
+    final navigator = GlobalKey<NavigatorState>();
+    final output = Directory(p.join('build', 'design_preview'));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          navigatorKey: navigator,
+          theme: buildGakujoTheme(TargetPlatform.windows),
+          themeMode: ThemeMode.light,
+          home: GakujoWebApp(
+            localPrefsStore: _PreviewPrefs(),
+            updateService: _PreviewUpdates(),
+            googleAuth: _SignedOutGoogle(),
+            gakujoReachable: () async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> tap(Finder finder) async {
+      expect(finder.hitTestable(), findsOneWidget);
+      await tester.tap(finder.hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> capture(String name) async {
+      final boundary =
+          frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final file = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await output.create(recursive: true);
+          return await File(p.join(output.path, '$name.png')).writeAsBytes(
+            png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+          );
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(file, isNotNull, reason: 'Failed to write $name.png');
+      debugPrint(file!.absolute.path);
+    }
+
+    Future<void> closeRoute() async {
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> revealAndTap(String label) async {
+      final text = find.text(label);
+      await tester.ensureVisible(text);
+      await tester.pumpAndSettle();
+      await tap(text);
+    }
+
+    final menu = find.byTooltip('メニュー');
+    expect(find.byType(Texture), findsOneWidget);
+    await capture('01-main');
+    await tap(menu);
+    expect(find.text('通知履歴'), findsOneWidget);
+    await capture('02-toolbar-menu');
+
+    await tap(find.text('通知履歴'));
+    expect(find.text('学務にログインすると、通知履歴を確認できます。'), findsOneWidget);
+    await capture('03-notification-history');
+    await closeRoute();
+
+    await tap(find.byTooltip('スター付き連絡通知'));
+    expect(find.text('スター付き連絡通知'), findsOneWidget);
+    await capture('04-starred-notices');
+    await closeRoute();
+
+    await tap(find.byTooltip('AKIKO（空き講義室検索・CIRCLE 運営の外部サービス）'));
+    expect(find.text('外部サービスを開きます'), findsOneWidget);
+    await capture('05-external-service-notice');
+    await tap(find.text('キャンセル'));
+
+    await tap(find.byTooltip('設定'));
+    expect(find.text('設定'), findsOneWidget);
+    await capture('06-settings');
+
+    for (final (label, name) in [
+      ('ログイン', '07-settings-login'),
+      ('学務情報システムの画面', '08-settings-appearance'),
+      ('通知', '09-settings-notifications'),
+    ]) {
+      await revealAndTap(label);
+      // Align the open section with the top of the settings scroll area.
+      await Scrollable.ensureVisible(tester.element(find.text(label)));
+      await tester.pumpAndSettle();
+      await capture(name);
+      await revealAndTap(label);
+    }
+
+    await tap(find.byTooltip('不具合・要望を報告'));
+    expect(find.text('アプリから報告する'), findsOneWidget);
+    await capture('10-support-choices');
+    await tap(find.text('アプリから報告する'));
+    expect(find.byType(ReportDialog), findsOneWidget);
+    await capture('11-report');
+    await closeRoute();
+
+    await revealAndTap('このアプリについて');
+    await revealAndTap('オープンソースライセンス');
+    expect(find.byType(LicensePage), findsOneWidget);
+    await capture('12-licenses');
+    await closeRoute();
+    await closeRoute();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+}
+
+Future<void> _loadPreviewFonts() async {
+  final fonts = Directory(
+    p.join(Platform.environment['WINDIR'] ?? 'C:/Windows', 'Fonts'),
+  );
+  final candidates = [
+    for (final name in [
+      'YuGothM.ttc',
+      'YuGothR.ttc',
+      'meiryo.ttc',
+      'msgothic.ttc',
+    ])
+      File(p.join(fonts.path, name)),
+  ];
+  final japanese = candidates.firstWhere(
+    (file) => file.existsSync(),
+    orElse: () => throw StateError('Japanese font not found in ${fonts.path}'),
+  );
+  final bytes = ByteData.sublistView(await japanese.readAsBytes());
+  // Windows Material typography uses Segoe UI. Roboto covers widgets that use
+  // Material's default family directly.
+  for (final family in ['Segoe UI', 'Roboto']) {
+    await (FontLoader(family)..addFont(Future.value(bytes))).load();
+  }
+
+  final icons = await _materialIconsFile().readAsBytes();
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(Future.value(ByteData.sublistView(icons)))).load();
+}
+
+File _materialIconsFile() {
+  File iconsIn(Directory root) => File(
+    p.join(
+      root.path,
+      'bin',
+      'cache',
+      'artifacts',
+      'material_fonts',
+      'MaterialIcons-Regular.otf',
+    ),
+  );
+
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  if (flutterRoot != null) {
+    final icons = iconsIn(Directory(flutterRoot));
+    if (icons.existsSync()) return icons;
+  }
+  var directory = File(Platform.resolvedExecutable).parent;
+  while (true) {
+    final icons = iconsIn(directory);
+    if (icons.existsSync()) return icons;
+    final parent = directory.parent;
+    if (parent.path == directory.path) {
+      throw StateError(
+        'MaterialIcons-Regular.otf not found. Set FLUTTER_ROOT.',
+      );
+    }
+    directory = parent;
+  }
+}
+
+void _mockPlatform(WidgetTester tester, Directory data) {
+  FlutterSecureStorage.setMockInitialValues({
+    'more_better_gakujo_setup_completed': 'true',
+  });
+  addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+  PackageInfo.setMockInitialValues(
+    appName: 'More Better Gakujo',
+    packageName: 'net.yoshida.morebettergakujo',
+    version: '0.75.0',
+    buildNumber: '86',
+    buildSignature: '',
+  );
+
+  // Keep the real Windows WebView widget and return a blank test texture.
+  const events = EventChannel('io.jns.webview.win/73/events');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockStreamHandler(
+    events,
+    MockStreamHandler.inline(onListen: (_, _) {}),
+  );
+  addTearDown(() => messenger.setMockStreamHandler(events, null));
+
+  final handlers = <String, Future<Object?> Function(MethodCall)>{
+    'io.jns.webview.win': (call) async =>
+        call.method == 'initialize' ? {'textureId': 73} : null,
+    'io.jns.webview.win/73': (call) async => switch (call.method) {
+      'addScriptToExecuteOnDocumentCreated' => 'preview-script',
+      'executeScript' => '{}',
+      _ => null,
+    },
+    'net.yoshida.morebettergakujo/notifications': (_) async => null,
+    'net.yoshida.morebettergakujo/downloads': (_) async => {
+      'isConfigured': false,
+    },
+    'net.yoshida.morebettergakujo/window': (_) async => null,
+    'plugins.flutter.io/path_provider': (_) async => data.path,
+  };
+  for (final MapEntry(key: name, value: handler) in handlers.entries) {
+    final channel = MethodChannel(name);
+    messenger.setMockMethodCallHandler(channel, handler);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+}
+
+class _PreviewPrefs extends Fake implements GakujoLocalPrefsStore {
+  @override
+  Future<GakujoLocalPrefs?> load() async => null;
+}
+
+class _PreviewUpdates extends AppUpdateService {
+  @override
+  Future<AppUpdateInfo> checkLatestRelease({
+    required String currentVersion,
+  }) async {
+    return AppUpdateInfo(
+      currentVersion: currentVersion,
+      latestVersion: currentVersion,
+      releaseUrl: '',
+      hasUpdate: false,
+    );
+  }
+}
+
+class _SignedOutGoogle extends Fake implements StarSyncGoogleAuth {
+  @override
+  String? get currentEmail => null;
+
+  @override
+  Future<String?> restore({String? expectedEmail}) async => null;
+
+  @override
+  void cancelPendingSignIn() {}
+}
