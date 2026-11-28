@@ -5,7 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const entries: ({ source: string; output: string; name: string; kind?: 'statement' | 'expression'; config?: true; asset?: false } | { source: string; output: string; asset: true; name?: never; kind?: never; config?: never })[] = [
+const entries: ({ source: string; output: string; name: string; kind?: 'statement' | 'expression'; config?: true; asset?: false; minify?: true } | { source: string; output: string; asset: true; name?: never; kind?: never; config?: never; minify?: never })[] = [
+  { source: 'web_scripts/src/auto_link/main.ts', output: 'lib/src/generated/auto_link.g.dart', name: 'gakujoAutoLinkJs', minify: true },
   { source: 'web_scripts/src/course_planner/capture.ts', output: 'lib/src/generated/course_planner_capture.g.dart', name: 'coursePlannerCaptureJs', kind: 'expression', config: true },
   { source: 'web_scripts/src/course_planner/fetch.ts', output: 'lib/src/generated/course_planner_fetch.g.dart', name: 'coursePlannerFetchJs', kind: 'expression' },
   { source: 'web_scripts/src/registration_assist/main.ts', output: 'lib/src/generated/registration_assist.g.dart', name: 'registrationAssistJs', kind: 'expression', config: true },
@@ -85,7 +86,7 @@ for (const entry of entries) {
     bundle: true,
     format: entry.asset ? 'esm' : 'iife',
     target: entry.asset ? 'es2020' : 'es2017',
-    minify: false,
+    minify: entry.minify ?? false,
     charset: 'utf8',
     legalComments: 'none',
     write: false,

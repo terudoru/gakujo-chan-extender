@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from '../web_scripts/node_modules/esbuild/lib/main.js';
+
+const require = createRequire(new URL('../web_scripts/package.json', import.meta.url));
+const { parseHTML } = require('linkedom') as {
+  parseHTML(html: string): { document: Document };
+};
+const { PNG } = require('pngjs') as {
+  PNG: { sync: { read(bytes: Buffer): { width: number; height: number; data: Buffer } } };
+};
+const { outputFiles } = await build({
+  stdin: {
+    contents: `export { linkifyDocument, installAutoLinks } from './web_scripts/src/auto_link/main.ts';
+      export { imageQrLink } from './web_scripts/src/auto_link/qr.ts';`,
+    resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+  },
+  bundle: true,
+  format: 'esm',
+  write: false,
+});
+const { linkifyDocument, installAutoLinks, imageQrLink } = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+) as {
+  linkifyDocument(doc: Document): void;
+  installAutoLinks(window: Window): void;
+  imageQrLink(image: HTMLImageElement): URL | null;
+};
+
+const { document } = parseHTML(`<html><body>
+  <p>参照（https://example.org/wiki/Item_(A)）。「http://example.net/path」</p>
+  <a href="/internal">https://example.test</a>
+  <textarea>https://example.test</textarea>
+  <div contenteditable>https://example.test</div>
+  <p>ftp://example.org javascript:alert(1) example.org</p>
+</body></html>`);
+const original = document.body.textContent;
+linkifyDocument(document);
+linkifyDocument(document);
+assert.equal(document.body.textContent, original);
+assert.deepEqual(Array.from(document.querySelectorAll('a'), anchor => anchor.getAttribute('href')), [
+  'https://example.org/wiki/Item_(A)', 'http://example.net/path', '/internal',
+]);
+document.querySelector('p')!.append('追記 https://example.com/new。');
+linkifyDocument(document);
+assert.equal(document.querySelectorAll('a').length, 4);
+
+// The app's macOS PDF preview and same-origin dialogs use window.open too.
+const opened: string[] = [];
+const nativePopups: string[] = [];
+const previewUrl = 'http://127.0.0.1:8080/fixture/index.html';
+const view = {
+  document,
+  frames: [],
+  location: { origin: 'https://gakujo.example' },
+  __MBG_PDF_PREVIEW_URL: previewUrl,
+  MbgExternalPageLink: { postMessage: (url: string) => opened.push(url) },
+  navigator: { userActivation: { isActive: true } },
+  open: (url: string) => nativePopups.push(url),
+  setInterval: () => 1,
+} as unknown as Window;
+Object.defineProperty(document, 'defaultView', { value: view });
+Object.defineProperty(globalThis, 'document', { value: document });
+installAutoLinks(view);
+view.open('https://example.org/lesson', '_blank');
+view.open(previewUrl, '_blank');
+view.open('https://gakujo.example/dialog', '_blank');
+assert.deepEqual(opened, ['https://example.org/lesson']);
+assert.deepEqual(nativePopups, [previewUrl, 'https://gakujo.example/dialog']);
+
+const fixture = PNG.sync.read(readFileSync(new URL('./fixtures/auto_links/url.png', import.meta.url)));
+const image = (tainted: boolean) => ({
+  naturalWidth: fixture.width,
+  naturalHeight: fixture.height,
+  ownerDocument: {
+    createElement: () => ({
+      getContext: () => ({
+        drawImage() {},
+        fillRect() {},
+        getImageData() {
+          if (tainted) throw new Error('Tainted canvas');
+          return { data: new Uint8ClampedArray(fixture.data) };
+        },
+      }),
+    }),
+  },
+}) as unknown as HTMLImageElement;
+assert.equal(imageQrLink(image(false))?.href, 'https://example.com/qr');
+assert.equal(imageQrLink(image(true)), null);
+console.log('Auto-link DOM and QR fixture passed');

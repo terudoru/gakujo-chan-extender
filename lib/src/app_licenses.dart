@@ -15,6 +15,8 @@ const _bundledLicenses = <(String, String)>[
   ('pdf-lib', 'assets/js/upload_compression/LICENSE.pdf-lib.md'),
   ('JSZip', 'assets/js/upload_compression/LICENSE.jszip.md'),
   ('qpdf', 'assets/js/upload_compression/LICENSE.qpdf'),
+  ('jsQR', 'assets/js/upload_compression/LICENSE.jsqr'),
+  ('Linkify', 'assets/js/upload_compression/LICENSE.linkifyjs'),
   ('zlib', 'assets/js/upload_compression/LICENSE.zlib'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-9f'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-ijg'),

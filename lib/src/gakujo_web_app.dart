@@ -29,6 +29,7 @@ import 'generated/favorite_page_identity.g.dart';
 import 'generated/navigator_user_agent.g.dart';
 import 'generated/page_text_activity.g.dart';
 import 'generated/pdf_preview_ready.g.dart';
+import 'generated/auto_link.g.dart';
 import 'generated/preview_navigate.g.dart';
 import 'generated/portal_auth_state_probe.g.dart';
 import 'generated/authenticated_session_reset.g.dart';
@@ -8748,6 +8749,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     unawaited(_injectMessageStars());
     final builders = gakujoPageScriptBuilders(_appSettings);
     for (final builder in [
+      () => gakujoAutoLinkJs,
       builders['report']!,
       builders['reader']!,
     ]) {
@@ -9276,6 +9278,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _addGakujoJavaScriptChannel(
       GakujoDownloadCaptureScript.channelName,
       onMessageReceived: _handleDownloadMessage,
+    );
+    await _addGakujoJavaScriptChannel(
+      'MbgExternalPageLink',
+      onMessageReceived: (message) async {
+        final url = parseExternalHttpUrl(message);
+        if (url != null) await _launchExternalUrl(url);
+      },
     );
     await _addGakujoJavaScriptChannel(
       LoginAutofillAssistScript.channelName,

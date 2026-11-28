@@ -1,5 +1,20 @@
 import 'allowed_web_origins.dart';
 
+Uri? parseExternalHttpUrl(String value) {
+  final prefix = RegExp(
+    r'^https?://([^/?#]+)',
+    caseSensitive: false,
+  ).firstMatch(value);
+  if (value.length > 8192 ||
+      prefix == null ||
+      prefix.group(1)!.contains('@') ||
+      value.contains(RegExp(r'[\x00-\x20\x7f\\]'))) {
+    return null;
+  }
+  final uri = Uri.tryParse(value);
+  return uri != null && uri.host.isNotEmpty ? uri : null;
+}
+
 const _authenticationQueryParameters = {
   'state',
   'code',
