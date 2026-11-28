@@ -22,7 +22,9 @@ class _TestPrefs extends Fake implements GakujoLocalPrefsStore {
   Future<void> saveAppSettings(GakujoAppSettings settings) async {}
 }
 
-void main() {
+void main() => checkNotificationNavigation(1200);
+
+void checkNotificationNavigation(double width) {
   TestWidgetsFlutterBinding.ensureInitialized();
   const portal =
       'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do';
@@ -140,6 +142,9 @@ void main() {
   }
 
   Future<void> openCalendar(WidgetTester tester) async {
+    if (find.text('スケジュール連携').evaluate().isEmpty) {
+      await tapText(tester, '外部連携');
+    }
     await tapText(tester, 'スケジュール連携');
     expect(find.text('Googleスケジュール連携'), findsOneWidget);
   }
@@ -286,10 +291,12 @@ void main() {
   }
 
   testWidgets(
-    'calendar drains the latest navigation until release or disposal',
+    'calendar drains the latest navigation until release or disposal at $width',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 1800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 1800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       // The reachability timer started by a WebView event uses the test clock.
       messenger.setMockStreamHandler(
         events,
@@ -386,6 +393,9 @@ void main() {
       await tapNotification(report);
       await closeCalendar(tester);
       await tapNotification(schedule);
+      if (find.text('デスクトップ版').evaluate().isEmpty) {
+        await tapText(tester, '学務情報システムの画面');
+      }
       await tapText(tester, 'デスクトップ版');
       expect(loads, [report]);
       reportLoad!.completeError(PlatformException(code: 'load_failed'));
@@ -399,6 +409,9 @@ void main() {
 
       // Hold the actual settings control's operation Future so we can observe
       // its completion even after the widget and its toolbar are gone.
+      if (find.byType(AppIntegrationSection).evaluate().isEmpty) {
+        await tapText(tester, '外部連携');
+      }
       final section = tester.widget<AppIntegrationSection>(
         find.byType(AppIntegrationSection),
       );

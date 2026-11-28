@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_sections.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
+
+const _titles = [
+  'ログイン',
+  '学務情報システムの画面',
+  'ダウンロード',
+  '通知',
+  '外部連携',
+  '同期とバックアップ',
+  '保存データ',
+  'このアプリについて',
+];
+
+Future<void> _show(
+  WidgetTester tester,
+  double width, {
+  SettingsSectionId? initial,
+  ValueChanged<SettingsSectionId>? onSelected,
+  GlobalKey<SettingsWorkspaceState>? workspace,
+  GlobalKey? downloads,
+  bool reducedMotion = false,
+}) async {
+  await tester.binding.setSurfaceSize(Size(width, 700));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: SettingsWorkspace(
+          key: workspace,
+          initialSection: initial,
+          onSelected: onSelected ?? (_) {},
+          sections: [
+            for (final id in SettingsSectionId.values)
+              SettingsPageSection(
+                id: id,
+                title: _titles[id.index],
+                subtitle: id == SettingsSectionId.notifications
+                    ? '締切のお知らせ'
+                    : 'セクションの説明',
+                icon: LucideIcons.settings,
+                child: switch (id) {
+                  SettingsSectionId.login => const SettingsSubheading(
+                    'ログイン自動入力',
+                  ),
+                  SettingsSectionId.downloads => Column(
+                    children: [
+                      const SizedBox(height: 1000),
+                      SwitchListTile(
+                        key: downloads,
+                        title: const Text('Google ドライブにも保存'),
+                        value: false,
+                        onChanged: (_) {},
+                      ),
+                    ],
+                  ),
+                  SettingsSectionId.notifications => Column(
+                    children: [
+                      const SizedBox(height: 900),
+                      SettingsExpansionSection(
+                        title: '通知の詳細',
+                        icon: LucideIcons.bell,
+                        child: SwitchListTile(
+                          title: const Text('締切リマインド'),
+                          subtitle: const Text('提出期限の前に通知'),
+                          value: false,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                      FilterChip(label: const Text('3日前'), onSelected: (_) {}),
+                    ],
+                  ),
+                  _ => SettingsSubheading('${_titles[id.index]}の設定'),
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('wide settings show eight sidebar items and one pane', (
+    tester,
+  ) async {
+    SettingsSectionId? selected;
+    await _show(tester, 1280, onSelected: (section) => selected = section);
+    final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
+    expect(
+      find.descendant(of: sidebar, matching: find.byType(ListTile)),
+      findsNWidgets(8),
+    );
+    expect(find.text('セクションの説明'), findsNothing);
+    expect(find.text('ログイン自動入力'), findsOneWidget);
+
+    await tester.tap(find.text('保存データ'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存データの設定'), findsOneWidget);
+    expect(find.text('ログイン自動入力'), findsNothing);
+    expect(selected, SettingsSectionId.savedData);
+
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, 1280, initial: selected);
+    expect(find.text('保存データの設定'), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    await tester.pumpAndSettle();
+    expect(sidebar, findsNothing);
+    expect(find.text('保存データの設定'), findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(1280, 700));
+    await tester.pumpAndSettle();
+    expect(sidebar, findsOneWidget);
+    expect(find.text('保存データの設定'), findsOneWidget);
+  });
+
+  testWidgets('narrow settings keep expandable sections', (tester) async {
+    await _show(tester, 900);
+    expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
+    expect(find.byKey(SettingsWorkspace.searchKey), findsNothing);
+    expect(find.byType(ExpansionTile), findsNWidgets(8));
+    expect(find.text('ログイン自動入力'), findsNothing);
+
+    await tester.tap(find.text('ログイン'));
+    await tester.pumpAndSettle();
+    expect(find.text('ログイン自動入力'), findsOneWidget);
+    await tester.tap(find.text('ログイン'));
+    await tester.pumpAndSettle();
+    expect(find.text('ログイン自動入力'), findsNothing);
+  });
+
+  testWidgets(
+    'search folds width and kana, clears on Esc and reveals a label',
+    (tester) async {
+      await _show(tester, 1280, reducedMotion: true);
+      final input = find.byKey(SettingsWorkspace.searchKey);
+      final result = find.text('通知 › 締切リマインド');
+      await tester.enterText(input, '３日前');
+      await tester.pump();
+      expect(find.text('通知 › 3日前'), findsOneWidget);
+      for (final query in ['ﾘﾏｲﾝﾄﾞ', 'りまいんど', '提出期限']) {
+        await tester.enterText(input, query);
+        await tester.pump();
+        expect(result, findsOneWidget);
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      expect(result, findsNothing);
+
+      await tester.enterText(input, 'リマインド');
+      await tester.pump();
+      await tester.tap(result);
+      await tester.pumpAndSettle();
+      expect(find.text('締切リマインド').hitTestable(), findsOneWidget);
+      expect(find.byKey(SettingsWorkspace.highlightKey), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(find.byKey(SettingsWorkspace.highlightKey), findsNothing);
+    },
+  );
+
+  for (final width in [900.0, 1280.0]) {
+    testWidgets('Drive shortcut reveals its setting at width $width', (
+      tester,
+    ) async {
+      final workspace = GlobalKey<SettingsWorkspaceState>();
+      final downloads = GlobalKey();
+      await _show(tester, width, workspace: workspace, downloads: downloads);
+      final operation = workspace.currentState!.reveal(
+        SettingsSectionId.downloads,
+        downloads,
+      );
+      await tester.pumpAndSettle();
+      await operation;
+      expect(find.byKey(downloads).hitTestable(), findsOneWidget);
+    });
+  }
+}

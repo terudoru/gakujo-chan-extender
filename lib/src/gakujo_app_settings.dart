@@ -501,9 +501,9 @@ class GakujoMessageNotificationSettings {
   }
 
   bool _matchesKeyword(String text) {
-    final normalized = _normalizeMessageMatchText(text);
+    final normalized = normalizeGakujoSearchText(text);
     return keywords.any((keyword) {
-      final term = _normalizeMessageMatchText(keyword);
+      final term = normalizeGakujoSearchText(keyword);
       return term.isNotEmpty && normalized.contains(term);
     });
   }
@@ -571,7 +571,7 @@ class GakujoMessageNotificationSettings {
 
 // Fold the ASCII and katakana width variants handled by the list's NFKC
 // search. Dart has no built-in Unicode normalization.
-String _normalizeMessageMatchText(String value) {
+String normalizeGakujoSearchText(String value) {
   const halfwidthKana =
       '。「」、・ヲァィゥェォャュョッーアイウエオ'
       'カキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモ'

@@ -379,6 +379,8 @@ class SettingsRadioGroup<T> extends StatelessWidget {
   }
 }
 
+const settingsExpansionDuration = Duration(milliseconds: 200);
+
 class SettingsExpansionSection extends StatelessWidget {
   const SettingsExpansionSection({
     super.key,
@@ -409,6 +411,9 @@ class SettingsExpansionSection extends StatelessWidget {
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       initiallyExpanded: initiallyExpanded,
+      expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(duration: settingsExpansionDuration),
       maintainState: true,
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 16),

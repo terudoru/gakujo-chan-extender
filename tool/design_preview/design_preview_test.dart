@@ -30,6 +30,7 @@ import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.da
 import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
 import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
@@ -216,6 +217,7 @@ void main() {
     expect(find.text('設定'), findsOneWidget);
     expect(find.byTooltip('閉じる'), findsOneWidget);
     expect(find.text('閉じる'), findsNothing);
+    expect(find.byKey(SettingsWorkspace.sidebarKey), findsOneWidget);
     await capture('06-settings');
 
     for (final (label, name) in [
@@ -228,9 +230,6 @@ void main() {
       ('保存データ', '17-settings-saved-data'),
     ]) {
       await revealAndTap(label);
-      // Align the open section with the top of the settings scroll area.
-      await Scrollable.ensureVisible(tester.element(find.text(label)));
-      await tester.pumpAndSettle();
       await capture(name);
       if (name == '08-settings-appearance') {
         await revealAndTap('ツールバーとメニューを編集');
@@ -297,7 +296,6 @@ void main() {
           }
         }
       }
-      await revealAndTap(label);
     }
 
     await tap(find.byTooltip('不具合・要望を報告'));
@@ -320,7 +318,30 @@ void main() {
     expect(find.byType(LicensePage), findsOneWidget);
     await capture('12-licenses');
     await closeRoute();
+
+    final search = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(search, '提出期限');
+    await tester.pumpAndSettle();
+    final result = find.text('通知 › 通知する提出期限');
+    expect(result, findsOneWidget);
+    await capture('39-settings-search-results');
+    await tap(result);
+    expect(find.text('通知する提出期限').hitTestable(), findsOneWidget);
+    expect(find.byKey(SettingsWorkspace.highlightKey), findsOneWidget);
+    await capture('40-settings-search-highlight');
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.pumpAndSettle();
     await tap(find.byTooltip('閉じる'));
+
+    tester.view.physicalSize = const Size(900, 800);
+    await tester.pumpAndSettle();
+    await tap(find.byTooltip('設定'));
+    expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
+    expect(find.byType(ExpansionTile), findsWidgets);
+    await capture('41-settings-accordion-900');
+    await tap(find.byTooltip('閉じる'));
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
 
     const folder = GoogleDriveFolder(id: 'preview', name: '授業資料', path: '授業資料');
     const otherFolder = GoogleDriveFolder(

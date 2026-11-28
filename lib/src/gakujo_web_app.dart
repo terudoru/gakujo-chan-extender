@@ -129,6 +129,7 @@ import 'widgets/linux_download_strip.dart';
 import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
 import 'widgets/settings_sections.dart';
+import 'widgets/settings_workspace.dart';
 import 'widgets/notification_history_dialog.dart';
 import 'widgets/star_sync_section.dart';
 
@@ -2055,6 +2056,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   String? _lastSessionRecoveryNoticeUrl;
   bool _loginRestoreAttempted = false;
   bool _isSettingsDialogOpen = false;
+  SettingsSectionId? _lastSettingsSection;
   final _linuxOverlayGuardKey = GlobalKey<LinuxOverlayGuardState>();
   final _linuxOverlayNavigation = ValueNotifier<int>(0);
   // The setup wizard can open before macOS reads the saved download folder.
@@ -3779,8 +3781,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     var messageNotificationKeywordInput = '';
     final messageNotificationKeywordController = TextEditingController();
     final googleAvailable = const StarSyncGoogleAuthConfig().isAvailable;
-    final syncSectionController = ExpansibleController();
-    final downloadsSectionController = ExpansibleController();
+    final workspace = GlobalKey<SettingsWorkspaceState>();
     final syncSettingsKey = GlobalKey();
     final driveDownloadsKey = GlobalKey();
     var googleChoiceOpen = false;
@@ -3984,25 +3985,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 }
               }
 
-              Future<void> revealGoogleSetting(
-                ExpansibleController controller,
-                GlobalKey target,
-              ) async {
-                controller.expand();
-                await WidgetsBinding.instance.endOfFrame;
-                final targetContext = target.currentContext;
-                if (targetContext == null ||
-                    !targetContext.mounted ||
-                    !settingsRoute.isCurrent) {
-                  return;
-                }
-                await Scrollable.ensureVisible(
-                  targetContext,
-                  duration: const Duration(milliseconds: 300),
-                  alignment: 0.05,
-                );
-              }
-
               Future<void> showGoogleChoices() async {
                 if (googleChoiceOpen ||
                     starSyncBusy ||
@@ -4020,16 +4002,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         label: '端末間の同期',
                         icon: LucideIcons.refreshCw,
                         description: 'スターやお気に入りなどを同期し、Google ドライブにバックアップできます。',
-                        run: () => revealGoogleSetting(
-                          syncSectionController,
+                        run: () async => workspace.currentState?.reveal(
+                          SettingsSectionId.sync,
                           syncSettingsKey,
                         ),
                       ),
                       SettingsAction(
                         label: 'ダウンロードの Google ドライブ保存',
                         icon: LucideIcons.cloudUpload,
-                        run: () => revealGoogleSetting(
-                          downloadsSectionController,
+                        run: () async => workspace.currentState?.reveal(
+                          SettingsSectionId.downloads,
                           driveDownloadsKey,
                         ),
                       ),
@@ -4042,7 +4024,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               }
 
               final sections = [
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.login,
                   title: 'ログイン',
                   icon: LucideIcons.circleUser,
                   subtitle: 'ログイン情報・2FA・ログイン状態の維持',
@@ -4166,7 +4149,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.portal,
                   title: '学務情報システムの画面',
                   icon: LucideIcons.panelTop,
                   subtitle: '開く画面・︙メニュー・自動圧縮',
@@ -4341,14 +4325,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
-                  controller: downloadsSectionController,
+                SettingsPageSection(
+                  id: SettingsSectionId.downloads,
                   title: 'ダウンロード',
                   icon: LucideIcons.folderDown,
                   subtitle: '保存方法・保存先・Google ドライブ',
-                  onExpansionChanged: (expanded) {
-                    if (expanded &&
-                        _appSettings.downloadSaveMode.needsConfiguredRoot) {
+                  onShown: () {
+                    if (_appSettings.downloadSaveMode.needsConfiguredRoot) {
                       unawaited(
                         refreshDownloadRoot(
                           _downloadService.getDownloadRoot,
@@ -4490,7 +4473,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.notifications,
                   title: '通知',
                   icon: LucideIcons.bell,
                   subtitle: '提出期限・リマインド・連絡通知',
@@ -4566,7 +4550,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.integrations,
                   title: '外部連携',
                   icon: LucideIcons.calendarCheck,
                   subtitle: 'カレンダー・外部サービス',
@@ -4626,8 +4611,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
-                  controller: syncSectionController,
+                SettingsPageSection(
+                  id: SettingsSectionId.sync,
                   title: '同期とバックアップ',
                   icon: LucideIcons.refreshCw,
                   subtitle: '端末間の同期・バックアップ',
@@ -4850,7 +4835,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.savedData,
                   title: '保存データ',
                   icon: LucideIcons.database,
                   subtitle: '履歴・資料・下書き・お気に入り',
@@ -4875,7 +4861,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                 ),
-                SettingsExpansionSection(
+                SettingsPageSection(
+                  id: SettingsSectionId.about,
                   title: 'このアプリについて',
                   icon: LucideIcons.info,
                   subtitle: 'バージョン・アップデート',
@@ -4901,8 +4888,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               return Dialog.fullscreen(
                 backgroundColor: windowBackdrop ? Colors.transparent : null,
                 child: Scaffold(
+                  backgroundColor: windowBackdrop ? Colors.transparent : null,
                   appBar: AppBar(
-                    backgroundColor: windowBackdrop ? Colors.transparent : null,
                     flexibleSpace: gakujoAppBarBackdrop,
                     leading: GakujoIconButton(
                       icon: const Icon(LucideIcons.arrowLeftDir),
@@ -4955,23 +4942,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ],
                   ),
                   body: SafeArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 760),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final (index, section)
-                                  in sections.indexed) ...[
-                                if (index > 0) const Divider(height: 1),
-                                section,
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: SettingsWorkspace(
+                      key: workspace,
+                      sections: sections,
+                      initialSection: _lastSettingsSection,
+                      onSelected: (section) => _lastSettingsSection = section,
                     ),
                   ),
                 ),
@@ -4991,8 +4966,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _isSettingsDialogOpen = false;
         });
       }
-      syncSectionController.dispose();
-      downloadsSectionController.dispose();
       messageExcludeKeywordController.dispose();
       messageExcludeKeywordFocusNode.dispose();
       messageNotificationKeywordController.dispose();

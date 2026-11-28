@@ -80,9 +80,11 @@ class _PendingRead {
   }
 }
 
-void main() {
+void main() => checkSettingsShortcuts(1400);
+
+void checkSettingsShortcuts(double width) {
   testWidgets(
-    'each saved-data shortcut opens a list only for its active Settings route',
+    'each saved-data shortcut reserves its active Settings route at $width',
     (tester) async {
       final messenger = tester.binding.defaultBinaryMessenger;
       const storage = MethodChannel(
@@ -218,7 +220,7 @@ void main() {
 
       Future<ModalRoute<dynamic>> settings(Finder shortcut) async {
         await tap(find.byTooltip('設定'));
-        await tap(find.text('保存データ'));
+        if (shortcut.evaluate().isEmpty) await tap(find.text('保存データ'));
         return ModalRoute.of(tester.element(shortcut))!;
       }
 
@@ -274,7 +276,8 @@ void main() {
           for (final k in [_history, _failures, _favorites, _reports])
             k: data[k]!,
         };
-        await tester.binding.setSurfaceSize(const Size(1400, 2300));
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1400, 2300);
         await tester.pumpWidget(
           MaterialApp(
             navigatorObservers: [observer],
@@ -291,7 +294,7 @@ void main() {
         sink.success({'type': 'urlChanged', 'value': _portal});
         await tester.pumpAndSettle();
 
-        await tester.binding.setSurfaceSize(const Size(390, 844));
+        tester.view.physicalSize = Size(width < 1000 ? 390 : width, 844);
         await tester.pumpAndSettle();
         await tap(find.byTooltip('設定'));
         final report = find.descendant(
@@ -353,7 +356,7 @@ void main() {
           expect(google, findsNothing);
         }
         await tap(close);
-        await tester.binding.setSurfaceSize(const Size(1400, 2300));
+        tester.view.physicalSize = Size(width, 2300);
         await tester.pumpAndSettle();
 
         for (final (title, key, marker) in [
@@ -539,7 +542,8 @@ void main() {
           messenger.setMockMethodCallHandler(channel, null);
         }
         messenger.setMockStreamHandler(events, null);
-        await tester.binding.setSurfaceSize(null);
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
