@@ -524,7 +524,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             children: [
               _buildSync(context, status),
               if (widget.onCreateFileBackup != null || drive) ...[
-                const SizedBox(height: 12),
+                settingsGroupDivider,
                 AppBackupSection(
                   onCreateBackup: widget.onCreateFileBackup,
                   onImportSettingsFromFile: widget.onImportBackupFile,
@@ -680,9 +680,14 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             '混雑のため、${cooldown.hour.toString().padLeft(2, '0')}:${cooldown.minute.toString().padLeft(2, '0')} まで同期を控えています',
           ),
         if (widget.googleEmail() != null)
-          SettingsSubheading(
-            widget.googleEmail()!,
-            help: 'アカウント変更は同期を無効にして再設定',
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: SettingsSearchLabel(widget.googleEmail()!),
+            trailing: const GakujoTooltip(
+              message: 'アカウント変更は同期を無効にして再設定',
+              triggerMode: TooltipTriggerMode.tap,
+              child: Icon(LucideIcons.info, size: 16),
+            ),
           ),
         if (status.status == StarSyncStatus.needsLegacyReset) ...[
           const Text(
@@ -695,6 +700,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         ],
         if (widget.collectionEnabled != null &&
             widget.onCollectionChanged != null) ...[
+          const SizedBox(height: 8),
           const SettingsSubheading('同期する項目'),
           for (final item in const {
             'favorites': 'お気に入り',

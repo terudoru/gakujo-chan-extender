@@ -4161,7 +4161,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       TwoFactorSecretSection(
                         controller: secretController,
                         canSave: canSaveSecret,
@@ -4199,7 +4199,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           ),
                         ],
                       ),
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
@@ -4224,7 +4224,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         trailing: const Icon(LucideIcons.chevronRight, size: 18),
                         onTap: () => unawaited(_editToolbarLinks(dialogContext)),
                       ),
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       GakujoPageModeSection(
                         pageMode: selectedPageMode,
                         onChanged: (mode) async {
@@ -4263,7 +4263,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           await _loadAllowedPageUrl(mode.startUrl);
                         },
                       ),
-                      const SizedBox(height: 12),
+                      settingsGroupGap,
                       GakujoStartupPageSection(
                         page: _appSettings.startupPage,
                         onChanged: (page) async {
@@ -4279,7 +4279,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         },
                       ),
                       if (_supportsDesktopZoom) ...[
-                        const SizedBox(height: 12),
+                        settingsGroupGap,
                         GakujoDesktopZoomSection(
                           settings: _appSettings.desktopZoomSettings,
                           onStartupChanged: (value) async {
@@ -4308,7 +4308,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
-                      const SizedBox(height: 12),
+                      settingsGroupGap,
                       GakujoReportInitialSortSection(
                         sort: _appSettings.reportInitialSort,
                         onChanged: (value) async {
@@ -4328,14 +4328,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           await _injectReportSorterIfAllowed();
                         },
                       ),
-                      const SizedBox(height: 16),
+                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
                         title: 'レポート',
                         flags: settingsReportFeatureFlags,
                       ),
-                      const SizedBox(height: 16),
+                      settingsGroupDivider,
                       SettingsExpansionSection(
                         title: '除外キーワード',
                         icon: LucideIcons.listFilter,
@@ -4409,6 +4409,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         title: null,
                         flags: settingsDownloadFeatureFlags,
                       ),
+                      settingsGroupDivider,
                       DownloadDestinationSection(
                         rootLabel: selectedDownloadSaveMode.needsConfiguredRoot
                             ? downloadRootCheckError ?? rootLabel
@@ -4472,6 +4473,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         },
                       ),
                       if (googleAvailable) ...[
+                        settingsGroupDivider,
                         DriveDownloadSwitch(
                           key: driveDownloadsKey,
                           value: _driveDownloadsEnabled,
@@ -4547,7 +4549,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         title: null,
                         flags: settingsNotificationFeatureFlags,
                       ),
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       NotificationTopicsSection(
                         topics: _appSettings.notificationTopics,
                         messages: _appSettings.messageNotification,
@@ -4621,7 +4623,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       AppIntegrationSection(
                         onScheduleIntegration: _showScheduleIntegrationDialog,
                       ),
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       const SettingsSubheading('外部サービス'),
                       const SizedBox(height: 8),
                       SwitchListTile(
@@ -4638,7 +4640,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         },
                       ),
                       if (googleAvailable) ...[
-                        const Divider(height: 32),
+                        settingsGroupDivider,
                         SwitchListTile(
                           title: const SettingsSearchLabel('学務の照会結果を履修手帖に自動共有'),
                           value: _plannerShareEnabled,
@@ -4685,7 +4687,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SettingsSubheading('端末間の同期'),
-                      const SizedBox(height: 8),
                       const SizedBox(height: 8),
                         StarSyncSection(
                           key: syncSettingsKey,
@@ -4859,7 +4860,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                       if (_appSettings.isFeatureEnabled(
                         GakujoFeatureFlag.autoBackup,
-                      ))
+                      )) ...[
+                        settingsGroupGap,
                         GakujoAutoBackupSection(
                           settings: _appSettings.autoBackupSettings,
                           onIntervalChanged: (value) async {
@@ -4897,6 +4899,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             if (dialogContext.mounted) setDialogState(() {});
                           },
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -4937,7 +4940,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       AppAboutSection(
                         onOpenUrl: (url) => unawaited(_launchExternalUrl(url)),
                       ),
-                      const Divider(height: 32),
+                      settingsGroupDivider,
                       AppUpdateSection(
                         settings: _appSettings,
                         onFlagChanged: onFlagChanged,

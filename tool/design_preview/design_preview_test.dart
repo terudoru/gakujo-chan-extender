@@ -360,10 +360,10 @@ void main() {
             tester.getRect(find.widgetWithText(ListTile, label)),
         ];
         for (final (index, row) in rows.indexed) {
-          expect(row.height, 48);
+          expect(row.height, 40);
           expect(row.left, rows.first.left);
           expect(row.right, rows.first.right);
-          if (index > 0) expect(row.top - rows[index - 1].bottom, 1);
+          if (index > 0) expect(row.top, rows[index - 1].bottom);
         }
         for (final (label, filename, row) in [
           ('ダウンロード履歴', '25-download-history', '講義資料.pdf'),

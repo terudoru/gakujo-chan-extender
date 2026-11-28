@@ -54,6 +54,10 @@ Future<void> _show(
                   SettingsSectionId.login => const SettingsSubheading(
                     'ログイン自動入力',
                   ),
+                  SettingsSectionId.portal => GakujoPageModeSection(
+                    pageMode: GakujoPageMode.desktop,
+                    onChanged: (_) {},
+                  ),
                   SettingsSectionId.downloads => SettingsSearchColumn(
                     children: [
                       const SizedBox(height: 1000),
@@ -197,6 +201,17 @@ void main() {
       expect(find.byKey(SettingsWorkspace.highlightKey), findsNothing);
     },
   );
+
+  testWidgets('the former page mode heading finds the current setting', (
+    tester,
+  ) async {
+    await _show(tester, 1280);
+    await tester.enterText(find.byKey(SettingsWorkspace.searchKey), '表示版');
+    await tester.pumpAndSettle();
+
+    expect(find.text('開く画面'), findsWidgets);
+    expect(find.text('デスクトップ版'), findsOneWidget);
+  });
 
   testWidgets('search pane shows only grouped matches and an empty state', (
     tester,

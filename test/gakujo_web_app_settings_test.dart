@@ -2274,7 +2274,8 @@ void main() {
       ),
     );
 
-    expect(find.text('保存方法と保存先'), findsOneWidget);
+    expect(find.text('ファイル保存モード'), findsOneWidget);
+    expect(find.text('保存方法と保存先'), findsNothing);
     expect(find.text('ファイル保存モード'), findsOneWidget);
     expect(find.text('授業ごとに仕分けて指定フォルダに保存'), findsOneWidget);
     expect(find.text('仕分けずに指定フォルダに保存'), findsOneWidget);
@@ -2363,7 +2364,8 @@ void main() {
       ),
     );
 
-    expect(find.text('表示版'), findsOneWidget);
+    expect(find.text('開く画面'), findsOneWidget);
+    expect(find.text('表示版'), findsNothing);
     expect(find.text('モバイル版'), findsOneWidget);
     expect(find.text('デスクトップ版'), findsOneWidget);
 

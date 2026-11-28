@@ -478,7 +478,6 @@ class AppDataShortcutsSection extends StatelessWidget {
       SettingsNavigationRow(
         label: 'ダウンロード記録',
         icon: LucideIcons.history,
-        showDivider: true,
         onTap: () async {
           final choice = await chooseSettingsAction(
             context,
@@ -508,19 +507,16 @@ class AppDataShortcutsSection extends StatelessWidget {
         label: '保存済み課題一覧',
         icon: LucideIcons.clipboardList,
         onTap: () => unawaited(onShowCachedReports()),
-        showDivider: true,
       ),
       SettingsNavigationRow(
         label: '下書き',
         icon: LucideIcons.filePenLine,
         onTap: () => unawaited(onShowDrafts()),
-        showDivider: true,
       ),
       SettingsNavigationRow(
         label: 'お気に入り',
         icon: LucideIcons.bookmark,
         onTap: () => unawaited(onShowFavorites()),
-        showDivider: true,
       ),
       SettingsNavigationRow(
         label: 'データ管理',

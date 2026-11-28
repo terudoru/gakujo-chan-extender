@@ -120,6 +120,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SettingsSubheading('More Better Gakujo'),
+        const SizedBox(height: 8),
         Text('バージョン ${_version ?? '—'}'),
         const SizedBox(height: 8),
         SettingsSearchColumn(
@@ -127,7 +128,6 @@ class _AppAboutSectionState extends State<AppAboutSection> {
             SettingsNavigationRow(
               label: 'アプリの説明',
               icon: LucideIcons.externalLink,
-              showDivider: true,
               onTap: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
             ),
             SettingsNavigationRow(

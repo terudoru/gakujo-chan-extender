@@ -46,6 +46,9 @@ const List<List<GakujoFeatureFlag>> settingsFeatureFlagGroups = [
   settingsAppFeatureFlags,
 ];
 
+const settingsGroupGap = SizedBox(height: 24);
+const settingsGroupDivider = Divider(height: 24, thickness: 1);
+
 class SettingsSubheading extends StatelessWidget {
   const SettingsSubheading(
     this.title, {
@@ -53,12 +56,14 @@ class SettingsSubheading extends StatelessWidget {
     this.status,
     this.positiveStatus = false,
     this.help,
+    this.searchAlias = '',
   });
 
   final String title;
   final String? status;
   final bool positiveStatus;
   final String? help;
+  final String searchAlias;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +101,7 @@ class SettingsSubheading extends StatelessWidget {
       ],
     );
     return SettingsSearchScope.maybeOf(context)?.showAll == false
-        ? Padding(padding: const EdgeInsets.only(top: 16), child: heading)
+        ? Padding(padding: const EdgeInsets.only(top: 24), child: heading)
         : heading;
   }
 }
@@ -308,7 +313,6 @@ class DownloadDestinationSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsSearchColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      heading: const SettingsSubheading('保存方法と保存先'),
       children: [
         SettingsRadioGroup<DownloadSaveMode>(
           groupValue: saveMode,
@@ -316,6 +320,7 @@ class DownloadDestinationSection extends StatelessWidget {
           labelFor: (mode) => mode.label,
           onChanged: onSaveModeChanged,
           heading: 'ファイル保存モード',
+          searchAlias: '保存方法と保存先',
         ),
         if (saveMode.needsConfiguredRoot) ...[
           const SizedBox(height: 8),
@@ -361,6 +366,7 @@ class SettingsRadioGroup<T> extends StatelessWidget {
     required this.labelFor,
     required this.onChanged,
     required this.heading,
+    this.searchAlias = '',
   });
 
   final T groupValue;
@@ -368,6 +374,7 @@ class SettingsRadioGroup<T> extends StatelessWidget {
   final String Function(T value) labelFor;
   final ValueChanged<T?> onChanged;
   final String heading;
+  final String searchAlias;
 
   @override
   Widget build(BuildContext context) {
@@ -376,7 +383,7 @@ class SettingsRadioGroup<T> extends StatelessWidget {
       onChanged: onChanged,
       child: SettingsSearchColumn(
         mainAxisSize: MainAxisSize.min,
-        heading: SettingsSubheading(heading),
+        heading: SettingsSubheading(heading, searchAlias: searchAlias),
         children: [
           Column(
             mainAxisSize: MainAxisSize.min,
@@ -416,7 +423,7 @@ class SettingsNavigationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tile = ListTile(
-      minTileHeight: 48,
+      minTileHeight: 40,
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, size: 18),
       title: SettingsSearchLabel(label),
@@ -528,6 +535,8 @@ class _SettingsExpansionSectionState extends State<SettingsExpansionSection> {
           : const AnimationStyle(duration: settingsExpansionDuration),
       maintainState: true,
       tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
       childrenPadding: const EdgeInsets.only(bottom: 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       onExpansionChanged: (expanded) {
@@ -561,18 +570,13 @@ class GakujoPageModeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSearchColumn(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      heading: const SettingsSubheading('表示版'),
-      children: [
-        SettingsRadioGroup<GakujoPageMode>(
-          groupValue: pageMode,
-          values: GakujoPageMode.values,
-          labelFor: (mode) => mode.label,
-          onChanged: onChanged,
-          heading: '開く画面',
-        ),
-      ],
+    return SettingsRadioGroup<GakujoPageMode>(
+      groupValue: pageMode,
+      values: GakujoPageMode.values,
+      labelFor: (mode) => mode.label,
+      onChanged: onChanged,
+      heading: '開く画面',
+      searchAlias: '表示版',
     );
   }
 }
@@ -623,7 +627,7 @@ class GakujoDesktopZoomSection extends StatelessWidget {
       ),
       if (settings.startup == GakujoStartupZoom.fixed)
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: 24),
           child: SettingsSearchColumn(
             heading: const SettingsSubheading('固定の表示倍率'),
             children: [
@@ -637,7 +641,7 @@ class GakujoDesktopZoomSection extends StatelessWidget {
             ],
           ),
         ),
-      const SizedBox(height: 16),
+      settingsGroupGap,
       SettingsRadioGroup<int>(
         groupValue: settings.stepPercent,
         values: GakujoDesktopZoomSettings.steps,
@@ -710,7 +714,7 @@ class GakujoAutoBackupSection extends StatelessWidget {
         onChanged: onIntervalChanged,
         heading: '自動バックアップの間隔',
       ),
-      const SizedBox(height: 16),
+      settingsGroupGap,
       SettingsRadioGroup<int>(
         groupValue: settings.generations,
         values: GakujoAutoBackupSettings.generationCounts,
@@ -891,7 +895,7 @@ class NotificationTopicsSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        settingsGroupGap,
         SettingsSearchColumn(
           heading: SettingsSubheading(
             '締切前のリマインド',
@@ -924,7 +928,7 @@ class NotificationTopicsSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        settingsGroupGap,
         SettingsSearchColumn(
           heading: const SettingsSubheading(
             '連絡通知',

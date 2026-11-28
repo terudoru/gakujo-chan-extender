@@ -405,7 +405,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         group = (element, heading);
       }
       final (title, subtitle) = switch (widget) {
-        SettingsSubheading(:final title) => (title, ''),
+        SettingsSubheading(:final title, :final searchAlias) => (
+          title,
+          searchAlias,
+        ),
         InputDecorator(:final decoration) => (
           decoration.labelText ?? _widgetText(decoration.label),
           '',
@@ -437,8 +440,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     return labels;
   }
 
-  Widget _body(SettingsPageSection section) =>
-      KeyedSubtree(key: _sectionBodies[section.id], child: section.child);
+  Widget _body(SettingsPageSection section) => ListTileTheme(
+    data: ListTileTheme.of(context).copyWith(minTileHeight: 40),
+    child: KeyedSubtree(key: _sectionBodies[section.id], child: section.child),
+  );
 
   Widget _narrow() => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
