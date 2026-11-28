@@ -168,7 +168,7 @@ void main() {
       expect(find.text('報告の種類（必須）'), findsOneWidget);
       expect(
         find.text('個別返信なし。手順・診断情報はバグ報告のみ'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.text(

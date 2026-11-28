@@ -268,12 +268,15 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                       child: TextField(
                         controller: _name,
                         enabled: idle,
+                        onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(labelText: 'フォルダ名'),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: idle ? () => _run(_Action.create) : null,
+                    FilledButton(
+                      onPressed: idle && _name.text.trim().isNotEmpty
+                          ? () => _run(_Action.create)
+                          : null,
                       child: const Text('作成'),
                     ),
                   ],

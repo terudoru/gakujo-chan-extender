@@ -72,7 +72,10 @@ void main() {
         case 'pick':
           await tester.tap(find.text(pickLabel));
         case 'create':
+          final createButton = find.widgetWithText(FilledButton, '作成');
+          expect(tester.widget<FilledButton>(createButton).onPressed, isNull);
           await tester.enterText(find.byType(TextField), 'Math');
+          await tester.pump();
           await tester.tap(find.text('作成'));
         case 'selection':
           await tester.tap(find.text(school.path));
@@ -208,6 +211,7 @@ void main() {
       save: (id, commit) => commit(() async => saved.add(id)),
     );
     await tester.enterText(find.byType(TextField), 'Math');
+    await tester.pump();
     await tester.tap(find.text('作成'));
     await tester.tap(find.text('作成'));
     await tester.tap(find.text('保存'));

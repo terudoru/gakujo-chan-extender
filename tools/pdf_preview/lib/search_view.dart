@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'bounded_text_searcher.dart';
+import 'preview_app.dart' show previewToolbarIconSize;
 
 //
 // Simple Text Search View
@@ -119,7 +120,10 @@ class _TextSearchViewState extends State<TextSearchView> {
                         _conditionScrollPosition();
                       }
                     : null,
-                icon: const Icon(LucideIcons.chevronDown, size: 18),
+                icon: const Icon(
+                  LucideIcons.chevronDown,
+                  size: previewToolbarIconSize,
+                ),
               ),
               GakujoIconButton(
                 tooltip: '前の検索結果',
@@ -129,7 +133,10 @@ class _TextSearchViewState extends State<TextSearchView> {
                         _conditionScrollPosition();
                       }
                     : null,
-                icon: const Icon(LucideIcons.chevronUp, size: 18),
+                icon: const Icon(
+                  LucideIcons.chevronUp,
+                  size: previewToolbarIconSize,
+                ),
               ),
               GakujoIconButton(
                 tooltip: '検索語を消去',
@@ -140,7 +147,7 @@ class _TextSearchViewState extends State<TextSearchView> {
                         focusNode.requestFocus();
                       }
                     : null,
-                icon: const Icon(LucideIcons.x, size: 18),
+                icon: const Icon(LucideIcons.x, size: previewToolbarIconSize),
               ),
             ],
           ),

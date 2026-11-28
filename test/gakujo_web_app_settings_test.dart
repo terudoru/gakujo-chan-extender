@@ -1785,7 +1785,7 @@ void main() {
       ),
     );
 
-    expect(find.text('通知キーワードに一致すれば表示'), findsOneWidget);
+    expect(find.text('通知キーワードに一致すれば表示'), findsNothing);
     expect(find.text('アンケート'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '集中講義');

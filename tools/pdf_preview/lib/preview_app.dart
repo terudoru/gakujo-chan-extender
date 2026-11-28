@@ -6,6 +6,9 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' as pdfrx_material;
 
+const previewToolbarIconSize = 20.0;
+const previewMenuIconSize = 18.0;
+
 class PdfLoadFailure extends StatelessWidget {
   const PdfLoadFailure({super.key});
 
@@ -41,10 +44,11 @@ class PreviewMenuLabel extends StatelessWidget {
     checked: checked,
     child: Row(
       children: [
-        Icon(icon, size: 18),
+        Icon(icon, size: previewMenuIconSize),
         const SizedBox(width: 12),
         Expanded(child: Text(label)),
-        if (checked == true) const Icon(LucideIcons.check, size: 18),
+        if (checked == true)
+          const Icon(LucideIcons.check, size: previewMenuIconSize),
       ],
     ),
   );

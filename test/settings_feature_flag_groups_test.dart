@@ -67,7 +67,7 @@ void main() {
       expect(find.text('開く画面'), findsOneWidget);
       expect(find.widgetWithText(SwitchListTile,
           GakujoFeatureFlag.uploadCompression.label), findsOneWidget);
-      expect(find.text('通知キーワードに一致すれば表示'), findsOneWidget);
+      expect(find.text('通知キーワードに一致すれば表示'), findsNothing);
       for (final label in [
         'GPA表示', 'レポート並び替え',
         '連絡通知の一括既読', '連絡通知のスター',

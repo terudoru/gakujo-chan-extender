@@ -65,17 +65,49 @@ class _AppAboutSectionState extends State<AppAboutSection> {
             ),
             appBarTheme: theme.appBarTheme.copyWith(
               backgroundColor: colors.surfaceContainerLow,
-              shape: const Border(),
+              shape: MediaQuery.sizeOf(context).width >= 840
+                  ? const Border()
+                  : Border(bottom: BorderSide(color: colors.outlineVariant)),
             ),
             dividerTheme: theme.dividerTheme.copyWith(
               color: colors.outlineVariant,
               thickness: 1,
             ),
           ),
-          child: LicensePage(
-            applicationName: 'More Better Gakujo',
-            applicationVersion: _version,
-            applicationLegalese: 'MIT License\n非公式アプリ',
+          child: LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              fit: StackFit.expand,
+              children: [
+                LicensePage(
+                  applicationName: 'More Better Gakujo',
+                  applicationVersion: _version,
+                  applicationLegalese: 'MIT License\n非公式アプリ',
+                ),
+                // Match Flutter LicensePage's wide layout breakpoint and
+                // master panel width. The wide app bar has an extra bottom
+                // slot for actions, so draw its toolbar divider here.
+                if (constraints.maxWidth >= 840) ...[
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + kToolbarHeight - 1,
+                    left: 0,
+                    right: 0,
+                    height: 1,
+                    child: IgnorePointer(
+                      child: ColoredBox(color: colors.outlineVariant),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+                    bottom: 0,
+                    start: 320,
+                    width: 1,
+                    child: IgnorePointer(
+                      child: ColoredBox(color: colors.outlineVariant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         );
       },

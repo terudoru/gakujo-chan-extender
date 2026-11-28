@@ -78,7 +78,7 @@ class SettingsSearchColumn extends StatelessWidget {
         crossAxisAlignment: crossAxisAlignment,
         children: [
           if (heading case final header?) ...[
-            header,
+            Align(alignment: AlignmentDirectional.centerStart, child: header),
             const SizedBox(height: 8),
           ],
           ...settingsSearchRows(children),

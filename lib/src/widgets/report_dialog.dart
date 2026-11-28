@@ -343,7 +343,9 @@ class _ReportDialogState extends State<ReportDialog> {
           thumbVisibility: true,
           child: SingleChildScrollView(
             controller: _formScroll,
-            padding: EdgeInsets.only(top: _receipt == null ? 8 : 0),
+            padding: _receipt == null
+                ? const EdgeInsets.only(top: 8, bottom: 16)
+                : EdgeInsets.zero,
             child: _receipt != null
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,8 +393,6 @@ class _ReportDialogState extends State<ReportDialog> {
                                 ? null
                                 : (type) => _changeType(type!),
                           ),
-                          const SizedBox(height: 8),
-                          const Text('個別返信なし。手順・診断情報はバグ報告のみ'),
                           const SizedBox(height: 8),
                           _field('title', '件名', _title, 80, required: true),
                           _field(

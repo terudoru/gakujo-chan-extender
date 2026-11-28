@@ -315,9 +315,7 @@ class DownloadDestinationSection extends StatelessWidget {
           values: DownloadSaveMode.values,
           labelFor: (mode) => mode.label,
           onChanged: onSaveModeChanged,
-          decoration: const InputDecoration(
-            label: SettingsSearchLabel('ファイル保存モード'),
-          ),
+          heading: 'ファイル保存モード',
         ),
         if (saveMode.needsConfiguredRoot) ...[
           const SizedBox(height: 8),
@@ -362,34 +360,37 @@ class SettingsRadioGroup<T> extends StatelessWidget {
     required this.values,
     required this.labelFor,
     required this.onChanged,
-    required this.decoration,
+    required this.heading,
   });
 
   final T groupValue;
   final Iterable<T> values;
   final String Function(T value) labelFor;
   final ValueChanged<T?> onChanged;
-  final InputDecoration decoration;
+  final String heading;
 
   @override
   Widget build(BuildContext context) {
-    return InputDecorator(
-      decoration: decoration,
-      child: RadioGroup<T>(
-        groupValue: groupValue,
-        onChanged: onChanged,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final value in values)
-              RadioListTile<T>(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: value,
-                title: SettingsSearchLabel(labelFor(value)),
-              ),
-          ],
-        ),
+    return RadioGroup<T>(
+      groupValue: groupValue,
+      onChanged: onChanged,
+      child: SettingsSearchColumn(
+        mainAxisSize: MainAxisSize.min,
+        heading: SettingsSubheading(heading),
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final value in values)
+                RadioListTile<T>(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: value,
+                  title: SettingsSearchLabel(labelFor(value)),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -569,9 +570,7 @@ class GakujoPageModeSection extends StatelessWidget {
           values: GakujoPageMode.values,
           labelFor: (mode) => mode.label,
           onChanged: onChanged,
-          decoration: const InputDecoration(
-            label: SettingsSearchLabel('開く画面'),
-          ),
+          heading: '開く画面',
         ),
       ],
     );
@@ -592,9 +591,7 @@ class GakujoStartupPageSection extends StatelessWidget {
     values: GakujoStartupPage.values,
     labelFor: (value) => value.label,
     onChanged: onChanged,
-    decoration: const InputDecoration(
-      label: SettingsSearchLabel('起動時に開くページ'),
-    ),
+    heading: '起動時に開くページ',
   );
 }
 
@@ -622,24 +619,22 @@ class GakujoDesktopZoomSection extends StatelessWidget {
         onChanged: (value) {
           if (value != null) onStartupChanged(value);
         },
-        decoration: const InputDecoration(
-          label: SettingsSearchLabel('起動時の表示倍率'),
-        ),
+        heading: '起動時の表示倍率',
       ),
       if (settings.startup == GakujoStartupZoom.fixed)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: InputDecorator(
-            decoration: const InputDecoration(
-              label: SettingsSearchLabel('固定の表示倍率'),
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: GakujoFixedZoomStepper(
-                value: settings.fixedPercent,
-                onChanged: onFixedPercentChanged,
+          child: SettingsSearchColumn(
+            heading: const SettingsSubheading('固定の表示倍率'),
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GakujoFixedZoomStepper(
+                  value: settings.fixedPercent,
+                  onChanged: onFixedPercentChanged,
+                ),
               ),
-            ),
+            ],
           ),
         ),
       const SizedBox(height: 16),
@@ -650,9 +645,7 @@ class GakujoDesktopZoomSection extends StatelessWidget {
         onChanged: (value) {
           if (value != null) onStepChanged(value);
         },
-        decoration: const InputDecoration(
-          label: SettingsSearchLabel('拡大・縮小の刻み'),
-        ),
+        heading: '拡大・縮小の刻み',
       ),
     ],
   );
@@ -715,9 +708,7 @@ class GakujoAutoBackupSection extends StatelessWidget {
         values: GakujoAutoBackupSettings.intervals,
         labelFor: (value) => '$value時間',
         onChanged: onIntervalChanged,
-        decoration: const InputDecoration(
-          label: SettingsSearchLabel('自動バックアップの間隔'),
-        ),
+        heading: '自動バックアップの間隔',
       ),
       const SizedBox(height: 16),
       SettingsRadioGroup<int>(
@@ -725,9 +716,7 @@ class GakujoAutoBackupSection extends StatelessWidget {
         values: GakujoAutoBackupSettings.generationCounts,
         labelFor: (value) => '$value世代',
         onChanged: onGenerationsChanged,
-        decoration: const InputDecoration(
-          label: SettingsSearchLabel('残す世代数'),
-        ),
+        heading: '残す世代数',
       ),
     ],
   );
@@ -748,9 +737,7 @@ class GakujoReportInitialSortSection extends StatelessWidget {
         values: GakujoReportInitialSort.values,
         labelFor: (value) => value.label,
         onChanged: onChanged,
-        decoration: const InputDecoration(
-          label: SettingsSearchLabel('課題一覧の初期並び順'),
-        ),
+        heading: '課題一覧の初期並び順',
       );
 }
 
@@ -780,10 +767,9 @@ class FeatureFlagsSection extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: SettingsSearchLabel(flag.label),
             subtitle: switch (flag) {
-              GakujoFeatureFlag.uploadCompression =>
-                const SettingsSearchLabel('オフでもプレビュー可'),
-              GakujoFeatureFlag.updateNotice =>
-                const SettingsSearchLabel('GitHub で1日1回確認'),
+              GakujoFeatureFlag.updateNotice => const SettingsSearchLabel(
+                'GitHub で1日1回確認',
+              ),
               _ => null,
             },
             value: settings.isFeatureEnabled(flag),
@@ -1062,10 +1048,6 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          '通知キーワードに一致すれば表示',
-        ),
-        const SizedBox(height: 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

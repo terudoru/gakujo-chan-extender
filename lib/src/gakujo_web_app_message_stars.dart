@@ -174,7 +174,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                           ? gakujoLayoutItemIcon('messageStars')
                           : LucideIcons.search,
                       message: entries.isEmpty
-                          ? '連絡通知の☆で保存できます。'
+                          ? 'スター付き通知なし'
                           : '一致する通知はありません。',
                     )
                   else

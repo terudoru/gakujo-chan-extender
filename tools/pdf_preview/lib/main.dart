@@ -373,10 +373,13 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                   leading: GakujoIconButton(
                     tooltip: 'サイドパネル',
                     isSelected: showLeftPane.value,
-                    icon: const Icon(LucideIcons.panelLeft, size: 20),
+                    icon: const Icon(
+                      LucideIcons.panelLeft,
+                      size: previewToolbarIconSize,
+                    ),
                     selectedIcon: const Icon(
                       LucideIcons.panelLeftClose,
-                      size: 20,
+                      size: previewToolbarIconSize,
                     ),
                     onPressed: () => showLeftPane.value = !showLeftPane.value,
                   ),
@@ -390,7 +393,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       GakujoIconButton(
                         tooltip: 'ページの並びを変更',
                         onPressed: _changeLayoutType,
-                        icon: const Icon(LucideIcons.columns2, size: 20),
+                        icon: const Icon(
+                          LucideIcons.columns2,
+                          size: previewToolbarIconSize,
+                        ),
                       ),
                     GakujoIconButton(
                       tooltip: '縮小',
@@ -398,14 +404,20 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                         if (controller.isReady)
                           unawaited(controller.zoomDown());
                       },
-                      icon: const Icon(LucideIcons.zoomOut, size: 20),
+                      icon: const Icon(
+                        LucideIcons.zoomOut,
+                        size: previewToolbarIconSize,
+                      ),
                     ),
                     GakujoIconButton(
                       tooltip: '拡大',
                       onPressed: () {
                         if (controller.isReady) unawaited(controller.zoomUp());
                       },
-                      icon: const Icon(LucideIcons.zoomIn, size: 20),
+                      icon: const Icon(
+                        LucideIcons.zoomIn,
+                        size: previewToolbarIconSize,
+                      ),
                     ),
                     if (!narrow)
                       GakujoIconButton(
@@ -415,7 +427,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                             unawaited(controller.goToPage(pageNumber: 1));
                           }
                         },
-                        icon: const Icon(LucideIcons.skipBack, size: 20),
+                        icon: const Icon(
+                          LucideIcons.skipBack,
+                          size: previewToolbarIconSize,
+                        ),
                       ),
                     if (!narrow)
                       GakujoIconButton(
@@ -429,13 +444,16 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                             );
                           }
                         },
-                        icon: const Icon(LucideIcons.skipForward, size: 20),
+                        icon: const Icon(
+                          LucideIcons.skipForward,
+                          size: previewToolbarIconSize,
+                        ),
                       ),
                     if (narrow)
                       GakujoPopupMenuButton<String>(
                         icon: const Icon(
                           LucideIcons.ellipsisVertical,
-                          size: 20,
+                          size: previewToolbarIconSize,
                         ),
                         tooltip: 'その他',
                         onSelected: (value) {
@@ -478,7 +496,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     GakujoIconButton(
                       tooltip: '閉じる',
                       onPressed: _closePreview,
-                      icon: const Icon(LucideIcons.x, size: 20),
+                      icon: const Icon(
+                        LucideIcons.x,
+                        size: previewToolbarIconSize,
+                      ),
                     ),
                   ],
                 ),
@@ -522,7 +543,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                             child: Tab(
                                               icon: Icon(
                                                 LucideIcons.search,
-                                                size: 20,
+                                                size: previewToolbarIconSize,
                                               ),
                                             ),
                                           ),
@@ -531,7 +552,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                             child: Tab(
                                               icon: Icon(
                                                 LucideIcons.listTree,
-                                                size: 20,
+                                                size: previewToolbarIconSize,
                                               ),
                                             ),
                                           ),
@@ -540,7 +561,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                             child: Tab(
                                               icon: Icon(
                                                 LucideIcons.images,
-                                                size: 20,
+                                                size: previewToolbarIconSize,
                                               ),
                                             ),
                                           ),

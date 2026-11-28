@@ -269,9 +269,16 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       return;
     }
     final origin = item.localToGlobal(Offset.zero, ancestor: viewport);
-    final bounds = (origin & item.size)
-        .inflate(4)
-        .intersect(Offset.zero & viewport.size);
+    final rect = origin & item.size;
+    final padded = target.widget is SettingsSubheading
+        ? Rect.fromLTRB(
+            rect.left - 8,
+            rect.top - 6,
+            rect.right + 8,
+            rect.bottom + 6,
+          )
+        : rect.inflate(4);
+    final bounds = padded.intersect(Offset.zero & viewport.size);
     if (bounds.isEmpty) return;
     setState(() => _highlight = bounds);
     _highlightTimer = Timer(const Duration(milliseconds: 700), _clearHighlight);

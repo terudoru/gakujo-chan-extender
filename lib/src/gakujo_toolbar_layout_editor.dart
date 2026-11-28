@@ -87,6 +87,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 tooltip: '追加',
                 icon: const Icon(LucideIcons.plus),
                 iconSize: 18,
+                constraints: const BoxConstraints(minWidth: 300, maxWidth: 336),
                 onSelected: (id) => setState(() => items.add(id)),
                 itemBuilder: (_) => [
                   for (final id in [
@@ -98,6 +99,10 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                         (id == 'divider' || !items.contains(id)))
                       PopupMenuItem(
                         value: id,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Icon(

@@ -678,8 +678,7 @@ String secureStorageRecoveryGuidance(
         '復旧できない場合は「保存データをリセット」。'
         'ログイン情報と2FA設定の再入力が必要です。';
   }
-  return '「再試行」を押してください。復旧できない場合は「保存データをリセット」。\n\n'
-      'ログイン情報と2FA設定の再入力が必要です。';
+  return '保存データをリセットすると、ログイン情報と2FA設定の再入力が必要です。';
 }
 
 const _offlineRetryStatus = 'オフライン · 接続後に自動で再読み込み';
@@ -2858,7 +2857,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
-              minWidth: 112,
+              minWidth: 300,
               maxWidth: 336,
               maxHeight: double.infinity,
             ),
@@ -2873,6 +2872,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   PopupMenuItem(
                     value: entry,
                     height: 40,
+                    padding: switch (entry) {
+                      'gpa' || 'navigation' || 'zoom' => null,
+                      _ => const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    },
                     labelTextStyle: menuLabelStyle,
                     enabled: _layoutItemEnabled(entry),
                     child: entry == 'gpa'
