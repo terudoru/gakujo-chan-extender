@@ -38,7 +38,7 @@ bool isPlannerWritableName(String name) =>
     (_plannerName.hasMatch(name) && !name.endsWith('\n'));
 
 bool isPlannerReadableName(String name) =>
-    name.startsWith('mbg-planner-') || name == drivePlannerHandoffName;
+    name.startsWith('mbg-planner-') || isPlannerInquiryName(name);
 
 class PlannerBridgeException implements Exception {
   const PlannerBridgeException(this.code);
@@ -53,7 +53,7 @@ abstract interface class PlannerDrive {
     bool exact = false,
   });
   Future<String> name(String id);
-  Future<String> read(String id);
+  Future<String> read(String id, {int maxBytes = plannerMaxBytes});
   Future<String> create(
     String name,
     String text,
@@ -71,6 +71,7 @@ class PlannerBroker {
     required this.student,
     required this.signIn,
     required this.signOut,
+    this.onAuthorized,
     this.onSession,
     this.timeout = const Duration(seconds: 30),
   });
@@ -79,6 +80,7 @@ class PlannerBroker {
   final String? Function() student;
   final Future<void> Function() signIn;
   final Future<void> Function() signOut;
+  final void Function()? onAuthorized;
   final void Function(Map<String, dynamic>)? onSession;
   final Duration timeout;
   int generation = 0;
@@ -243,7 +245,8 @@ class PlannerBroker {
       case 'hello':
         return {
           'version': 2,
-          'capabilities': ['drive-appdata', 'native-sign-in'],
+          'capabilities': ['drive-appdata', 'native-sign-in', plannerTimetableCapability,
+            plannerScopedHandoffCapability],
           'sessionGeneration': generation,
           'session': session,
         };
@@ -271,6 +274,8 @@ class PlannerBroker {
             }
           }
         }
+        // Sharing can retry independently of the planner's Drive owner lookup.
+        if (!_disposed && auth.currentEmail != null) onAuthorized?.call();
         await refreshSession();
         return {'session': session};
       case 'signOut':
@@ -293,7 +298,7 @@ class PlannerBroker {
           }
           final selector = string(exact ? 'nameExact' : 'namePrefix');
           if ((exact
-                  ? selector != drivePlannerHandoffName
+                  ? !isPlannerInquiryName(selector)
                   : !selector.startsWith('mbg-planner-')) ||
               selector.length > 1024 ||
               (args['pageToken'] != null && args['pageToken'] is! String)) {
@@ -340,8 +345,10 @@ class PlannerBroker {
           if (!isPlannerReadableName(name)) {
             throw const PlannerBridgeException('forbidden');
           }
-          final text = await drive.read(id);
-          if (utf8.encode(text).length > plannerMaxBytes) {
+          final maxBytes = name == drivePlannerHandoffName || name == driveScopedPlannerHandoffName
+              ? drivePlannerMaxBytes : plannerMaxBytes;
+          final text = await drive.read(id, maxBytes: maxBytes);
+          if (utf8.encode(text).length > maxBytes) {
             throw const PlannerBridgeException('forbidden');
           }
           return {'text': text};

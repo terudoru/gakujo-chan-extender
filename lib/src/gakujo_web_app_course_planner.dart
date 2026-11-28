@@ -3,16 +3,47 @@ part of 'gakujo_web_app.dart';
 enum _PlannerDestination { clipboard, registrationClipboard }
 
 extension _CoursePlannerActions on _GakujoWebAppState {
+  String? _confirmedPlannerStudentScope() {
+    final account = _activeLoginAccount;
+    if (!_loginIdentity.pageConfirmed || account == null) return null;
+    return _plannerStudentScopeFor(account);
+  }
+
+  String? _plannerStudentScopeFor(String account) {
+    final id = _appSettings.savedLoginId;
+    return _plannerStudentScopes[account] ??
+        (starSyncAccountHash(id) == account
+            ? plannerStudentScope(id?.trim())
+            : null);
+  }
+
+  void _retryPlannerSharing({bool restoreGoogle = false}) {
+    if (restoreGoogle) _plannerGoogleRetryEpoch = _plannerShareEpoch;
+    _plannerShareRetry ??= Timer(const Duration(minutes: 5), () {
+      final retryGoogle = _plannerGoogleRetryEpoch == _plannerShareEpoch;
+      _plannerGoogleRetryEpoch = null;
+      _plannerShareRetry = null;
+      if (!_plannerShareLoaded) unawaited(_loadPlannerSharing());
+      if (_starSyncGoogleAuth.currentEmail == null) {
+        if (retryGoogle) unawaited(_restorePlannerGoogleSession());
+      } else {
+        unawaited(_autoSharePlannerResults());
+      }
+    });
+  }
+
   Future<void> _loadPlannerSharing() async {
+    if (_plannerShareLoaded) return;
     try {
       final value = await SecureStorageFactory.create().read(
         key: 'planner_drive_sharing_enabled',
       );
-      if (!mounted) return;
+      if (!mounted || _plannerShareLoaded) return;
       _setPlannerSharingLoaded(value != 'false');
       unawaited(_autoSharePlannerResults());
     } on Object {
       developer.log('Planner sharing settings unavailable');
+      if (mounted && !_plannerShareLoaded) _retryPlannerSharing();
     }
   }
 
@@ -32,6 +63,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     }
     _plannerShareBusy = true;
     final account = _activeLoginAccount!;
+    final student = _confirmedPlannerStudentScope();
     final revision = _loginIdentity.revision;
     final epoch = _plannerShareEpoch;
     final navigation = _navigationRevision;
@@ -60,62 +92,165 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     }
 
     StarSyncGoogleDriveTransport? transport;
+    var retryCapture = false;
+    String? captureKey;
     try {
       final storage = SecureStorageFactory.create();
-      final key = 'planner_drive_last_success_$account';
+      final googleAccount = starSyncAccountHash(session.email);
+      // Refresh the academic report once after upgrading to the scoped format.
+      final version = student == null ? 'v3' : 'v5';
+      final key = 'planner_drive_capture_${version}_${account}_$googleAccount';
+      captureKey = key;
       final last = await storage.read(key: key);
       final now = DateTime.now().toUtc();
-      final attempt = _plannerShareAttempts[account];
+      final attempt = _plannerShareAttempts[key];
+      retryCapture = plannerCaptureDue(last, now);
       final background =
-          plannerCaptureDue(last, now) &&
+          retryCapture &&
           (attempt == null ||
               now.difference(attempt) >= const Duration(minutes: 5));
       if (!captureAllowed()) return;
-      if (background) _plannerShareAttempts[account] = now;
+      if (background) _plannerShareAttempts[key] = now;
+      final activeTransport = StarSyncGoogleDriveTransport(
+        accessToken: session.accessToken,
+        automatic: true,
+        checkCurrent: checkCurrent,
+      );
+      transport = activeTransport;
+      // Publish the account marker before a portal request can stall.
+      var timetableShare = PlannerTimetableShare.complete;
+      if (student != null && background) {
+        timetableShare = await retryPlannerDriveConflict(() => shareDrivePlannerTimetable(
+          transport: activeTransport,
+          student: student,
+          captured: const [],
+          allowed: allowed,
+          capturedAt: now,
+        ));
+        if (timetableShare == PlannerTimetableShare.cancelled) return;
+      }
       final displayed = await captureCoursePlannerHandoffs(
         _controller,
         captureAllowed,
         background: false,
       );
-      final fetched = background
-          ? await captureCoursePlannerHandoffs(_controller, captureAllowed)
-          : const <(CoursePlannerImportKind, String)>[];
-      // The displayed inquiry is the source for its kinds, even when a login
-      // capture is also due. Keep fetched kinds that are absent from this page.
+      if (!captureAllowed()) return;
+      final displayedAt = DateTime.now().toUtc();
+      Object? displayedTimetable;
+      if (student != null && displayed.any((entry) => entry.$1 == CoursePlannerImportKind.registration)) {
+        try {
+          displayedTimetable = await CoursePlannerSource(_controller, captureAllowed).captureTimetable();
+        } on Object {
+          // A timetable capture failure must not discard the registration report.
+        }
+      }
+      var fetched = const <(CoursePlannerImportKind, String)>[];
+      var fetchedTimetable = const <Object?>[];
+      var complete = false;
+      if (background) {
+        try {
+          (fetched, fetchedTimetable, complete) =
+              await fetchCoursePlannerCapture(_controller, captureAllowed);
+        } on Object {
+          // The displayed inquiry is still available while the portal retries.
+        }
+      }
+      final pageChanged = !captureAllowed();
+      if (pageChanged) {
+        // A verified snapshot can outlive its document, but never its login.
+        if (!allowed() || student == null || (displayed.isEmpty && displayedTimetable == null)) return;
+        fetched = const [];
+        fetchedTimetable = const [];
+        complete = false;
+      }
+      final timetable = {
+        for (final term in [...fetchedTimetable, displayedTimetable])
+          if (term is Map<String, dynamic>) (term['year'], term['semester']): term,
+      }.values.toList();
+      // Background registration combines multiple terms. The displayed page can
+      // supply a missing kind without replacing the wider registration capture.
       final byKind = <CoursePlannerImportKind, String>{
         for (final (kind, token) in fetched) kind: token,
-        for (final (kind, token) in displayed) kind: token,
       };
+      for (final (kind, token) in displayed) {
+        final backgroundToken = byKind[kind];
+        if (kind == CoursePlannerImportKind.grades && student != null && backgroundToken != null) {
+          final combined = mergeCoursePlannerGrades(backgroundToken, token);
+          if (combined != null) byKind[kind] = combined.token;
+          complete &= combined?.pending == false;
+          continue;
+        }
+        byKind[kind] = switch (kind) {
+          CoursePlannerImportKind.profile =>
+            reuseCoursePlannerEnrollmentFacts(token, backgroundToken),
+          CoursePlannerImportKind.registration when backgroundToken != null =>
+            mergeCoursePlannerRegistration(backgroundToken, token) ??
+                backgroundToken,
+          CoursePlannerImportKind.balances
+              when backgroundToken != null && hasCoursePlannerSplitBalances(backgroundToken) =>
+            backgroundToken,
+          _ => token,
+        };
+      }
       final captured = [
         for (final kind in coursePlannerHandoffOrder)
           if (byKind[kind] case final token?) (kind, token),
       ];
-      final capturedAt = DateTime.now().toUtc();
-      if (!captureAllowed() || captured.isEmpty) return;
-      transport = StarSyncGoogleDriveTransport(
-        accessToken: session.accessToken,
-        automatic: true,
-        checkCurrent: checkCurrent,
-      );
-      final success = await shareDrivePlannerHandoffs(
-        transport: transport,
-        captured: captured,
-        allowed: allowed,
-        capturedAt: capturedAt,
-      );
-      if (success && allowed()) {
-        await transport.removePlannerDuplicates();
-        if (background && allowed()) {
-          await storage.write(key: key, value: plannerTimestamp(capturedAt));
+      final capturedAt = pageChanged ? displayedAt : DateTime.now().toUtc();
+      if (!allowed() || (captured.isEmpty && !background && timetable.isEmpty)) return;
+      if (student != null && (timetable.isNotEmpty || !background)) {
+        timetableShare = await retryPlannerDriveConflict(() => shareDrivePlannerTimetable(
+          transport: activeTransport,
+          student: student,
+          captured: timetable,
+          allowed: allowed,
+          capturedAt: capturedAt,
+        ));
+        if (timetableShare == PlannerTimetableShare.cancelled) return;
+      }
+      final timetablePending = timetableShare != PlannerTimetableShare.complete;
+      complete &= !timetablePending;
+      Future<bool> shareReport({String? scope}) =>
+          retryPlannerDriveConflict(() => shareDrivePlannerHandoffs(
+            transport: activeTransport,
+            captured: captured,
+            allowed: allowed,
+            capturedAt: capturedAt,
+            preserveAcademicHistory: student != null,
+            student: scope,
+          ));
+      final scoped = captured.isEmpty || student == null || await shareReport(scope: student);
+      final legacy = captured.isEmpty ||
+          pageChanged ||
+          timetableShare == PlannerTimetableShare.unverified ||
+          await shareReport();
+      final success = scoped && legacy;
+      if ((timetablePending || !success) && !retryCapture && allowed()) {
+        await storage.delete(key: key);
+        retryCapture = true;
+      }
+      if (success && background && allowed() && complete) {
+        await storage.write(key: key, value: plannerTimestamp(capturedAt));
+        retryCapture = false;
+        _plannerShareRetry?.cancel();
+        _plannerShareRetry = null;
+      }
+    } on Object catch (error) {
+      retryCapture = error is! PlannerTimetableStudentMismatch;
+      if (error is PlannerDriveConflict && captureKey != null && allowed()) {
+        try {
+          await SecureStorageFactory.create().delete(key: captureKey);
+        } on Object {
+          // A later inquiry can still retry the Drive update.
         }
       }
-    } on Object {
       developer.log(
         'Planner inquiry sharing skipped',
         name: 'MoreBetterGakujo',
       );
     } finally {
       transport?.close();
+      if (retryCapture && allowed()) _retryPlannerSharing();
       _plannerShareBusy = false;
       if (_plannerSharePending) {
         _plannerSharePending = false;
@@ -133,6 +268,8 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     _plannerShareEpoch++;
     _plannerShareDeleting = true;
     _plannerSharePending = false;
+    _plannerShareRetry?.cancel();
+    _plannerShareRetry = null;
     StarSyncGoogleDriveTransport? transport;
     try {
       final session = StarSyncGoogleAuthSession(
@@ -144,6 +281,8 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         checkCurrent: session.checkCurrent,
       );
       await transport.delete(drivePlannerHandoffName);
+      await transport.delete(driveScopedPlannerHandoffName);
+      await transport.delete(drivePlannerTimetableName);
       if (mounted) {
         _showSnackBar('共有データを削除しました。自動共有がオンなら次回の照会で共有します');
       }

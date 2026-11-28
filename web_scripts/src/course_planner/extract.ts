@@ -7,6 +7,8 @@ export type AcademicKind = "grades" | "registration" | "balances";
 export type Kind = AcademicKind | "profile";
 export type Table = { heading: string; rows: string[][] };
 export type Packet = { v: 1; kind: Kind; tables: Table[]; year?: string };
+type Meeting = {code: string; title: string; status: string; day: number; period: number};
+export type TimetableSnapshot = {year: string; semester: "first" | "second"; meetings: Meeting[]};
 
 export type View = {
   /** The page address; a parsed document does not carry its own. */
@@ -25,6 +27,7 @@ export const names = {
   balances: "履修科目確認表",
   profile: "学生所属",
 };
+export const studentInquiryName = "学籍情報照会";
 const rejected = "不許可となった科目";
 const codePattern = /^(\d{3}[A-Z][A-Z0-9]{4,5})(?:\s*\(T[\d,\s～~-]+\))?$/;
 const offeringColumns = ["開講所属", "クラス", "学期"];
@@ -303,7 +306,7 @@ export function extractor(view: View) {
       )
     )
       kinds.push("balances");
-    if ((grade || registration) && profile(doc)) kinds.push("profile");
+    if ((grade || registration || hasHeading(doc, studentInquiryName)) && profile(doc)) kinds.push("profile");
     return kinds;
   }
   function header(table: HTMLTableElement, kind: AcademicKind) {
@@ -404,15 +407,14 @@ export function extractor(view: View) {
   // The university's 履修科目の登録 manual, p.9, identifies undecided
   // entries by the red question mark and permitted entries by a blue number.
   // Timetable CELL backgrounds describe term length, never permission.
-  function timetable(doc: Document): Table | null {
-    const rows = [["年度", "開講番号", "科目名", "登録状況"]];
-    const seen = new Set<string>();
+  function registrationMeetings(doc: Document) {
+    const meetings: (Meeting & {year: string})[] = [];
     for (const link of Array.from(
       doc.querySelectorAll<HTMLAnchorElement>('table a[onclick*="CallDetail("]'),
     )) {
       if (!visible(link)) continue;
       const args = (link.getAttribute("onclick") || "").match(
-        /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'[1-7]'\s*,\s*'[1-7]'\s*\)/,
+        /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/,
       );
       if (!args) continue;
       let shown = leaf(link);
@@ -439,7 +441,16 @@ export function extractor(view: View) {
         parts.length >= 3
           ? safeText(normalized(parts[0]).replace(/[◆◇]+$/, ""))
           : "";
-      const row = [args[1], args[2], title, status];
+      meetings.push({year:args[1], code:args[2], title, status, day:Number(args[3]), period:Number(args[4])});
+    }
+    return meetings;
+  }
+
+  function timetable(doc: Document): Table | null {
+    const rows = [["年度", "開講番号", "科目名", "登録状況"]];
+    const seen = new Set<string>();
+    for (const {year, code, title, status} of registrationMeetings(doc)) {
+      const row = [year, code, title, status];
       const key = JSON.stringify(row);
       if (!seen.has(key)) {
         seen.add(key);
@@ -448,6 +459,101 @@ export function extractor(view: View) {
     }
     return rows.length > 1 ? { heading: names.registration, rows } : null;
   }
+
+  function registrationTerm(doc: Document) {
+    const scopes = new Map<string, Pick<TimetableSnapshot, "year" | "semester">>();
+    for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
+      if (label(cell) !== "年度・学期" || !visible(cell)) continue;
+      const value = cell.nextElementSibling;
+      if (!value || !visible(value)) continue;
+      const found = /^((?:19|20)\d{2})年度\s*第?([12一二])学期$/.exec(leaf(value));
+      if (!found) continue;
+      const year = found[1];
+      const semester = ["1", "一"].includes(found[2]) ? "first" : "second";
+      scopes.set(year + semester, {year, semester});
+    }
+    return scopes.size === 1 ? scopes.values().next().value : undefined;
+  }
+
+  function timetableSnapshot(doc: Document): TimetableSnapshot | null {
+    const term = registrationTerm(doc);
+    if (!term) return null;
+    const slots = new Map<string, Meeting>();
+    for (const {year, ...meeting} of registrationMeetings(doc)) {
+      if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) return null;
+      const key = `${meeting.code}/${meeting.day}/${meeting.period}`;
+      const previous = slots.get(key);
+      if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) return null;
+      slots.set(key, meeting);
+    }
+    return slots.size ? {...term, meetings:[...slots.values()]} : null;
+  }
+  function admissionYear(root: ParentNode) {
+    const years = new Set<string>();
+    for (const cell of Array.from(root.querySelectorAll("th,td,dt"))) {
+      const name = label(cell);
+      if (name !== "入学年度" && name !== "入学年月" && name !== "入学年月日") continue;
+      const value = cell.nextElementSibling;
+      if (!value || !visible(cell) || !visible(value)) continue;
+      const printed = leaf(value).replace(/\s+/g, "");
+      if (!printed) continue;
+      if (name === "入学年度") {
+        years.add(/^((?:19|20)\d{2})(?:年度)?$/.exec(printed)?.[1] || "");
+        continue;
+      }
+      const japanese = /^((?:19|20)\d{2})年(\d{1,2})月(?:(\d{1,2})日)?$/.exec(printed);
+      const numeric = /^((?:19|20)\d{2})([-/.])(\d{1,2})(?:\2(\d{1,2}))?$/.exec(printed);
+      const year = Number(japanese?.[1] ?? numeric?.[1]);
+      const month = Number(japanese?.[2] ?? numeric?.[3]);
+      const day = Number(japanese?.[3] ?? numeric?.[4] ?? "1");
+      const utc = new Date(Date.UTC(year, month - 1, day));
+      const academicYear = month < 4 ? year - 1 : year;
+      years.add(academicYear >= 1900 && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day ? String(academicYear) : "");
+    }
+    return years.size === 1 ? [...years][0] || undefined : undefined;
+  }
+
+  function withStudentInquiryEnrollment(doc: Document, base: Packet): Packet {
+    const entryNames = new Map([
+      ["1年次入学", "1年次入学"], ["新入学", "1年次入学"],
+      ["編入", "編入"], ["編入学", "編入"],
+      ["転部", "転部"], ["転学部", "転部"], ["再入学", "再入学"],
+    ]);
+    const fields = new Map<string, Set<string>>();
+    for (const cell of Array.from(doc.querySelectorAll("th,td,dt"))) {
+      const heading = label(cell);
+      const name = heading === "入学種別" ? "入学区分" : heading;
+      if (!["入学区分", "入学年次", "適用便覧年度"].includes(name)) continue;
+      const value = cell.nextElementSibling;
+      if (!value || !visible(cell) || !visible(value)) continue;
+      const printed = leaf(value).replace(/\s+/g, "");
+      if (!printed) continue;
+      const parsed = name === "入学区分" ? entryNames.get(printed)
+        : name === "入学年次" ? /^(?:第)?([1-4])(?:年次)?$/.exec(printed)?.[1]
+        : /^((?:19|20)\d{2})(?:年度)?$/.exec(printed)?.[1];
+      const values = fields.get(name) ?? new Set<string>();
+      values.add(parsed || "");
+      fields.set(name, values);
+    }
+    function read(name: string) {
+      const values = fields.get(name);
+      return values?.size === 1 ? values.values().next().value : undefined;
+    }
+    const entry = read("入学区分"), grade = read("入学年次");
+    const contradicts = entry === "1年次入学" && grade && grade !== "1";
+    const facts = [
+      ["入学区分", contradicts ? undefined : entry],
+      ["入学年次", contradicts ? undefined : grade],
+      ["適用便覧年度", read("適用便覧年度")],
+    ].filter((fact): fact is [string, string] => Boolean(fact[1]));
+    const {heading, rows} = base.tables[0];
+    const year = admissionYear(doc);
+    return {v:1, kind:"profile", tables:[{heading, rows:[
+      [...rows[0].slice(0, 2), ...facts.map(fact => fact[0])],
+      [...rows[1].slice(0, 2), ...facts.map(fact => fact[1])],
+    ]}], ...(year && {year})};
+  }
+
   function profile(doc: Document) {
     const matches: { table: HTMLTableElement; data: Table }[] = [];
     for (const table of Array.from(doc.querySelectorAll("table")).filter(visible)) {
@@ -494,7 +600,10 @@ export function extractor(view: View) {
   ): Packet | null {
     if (kind === "profile") {
       const projected = profile(doc);
-      return projected ? { v: 1, kind, tables: [projected.data] } : null;
+      if (!projected) return null;
+      const year = admissionYear(projected.table);
+      const base = { v: 1 as const, kind, tables: [projected.data], ...(year ? { year } : {}) };
+      return hasHeading(doc, studentInquiryName) ? withStudentInquiryEnrollment(doc, base) : base;
     }
     const tables = current
       .map((t) => tableData(t, kind))
@@ -503,23 +612,20 @@ export function extractor(view: View) {
     if (grid) tables.unshift(grid);
     if (!withinBounds(tables)) return null;
     // Scope denied rows to the official selected year too, when explicitly shown.
-    const years = new Set<string>();
-    if (kind === "registration")
-      for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
-        if (label(cell) !== "年度・学期" || !visible(cell)) continue;
-        const year = leaf(cell.nextElementSibling).match(
-          /^(\d{4})年度\s*第?[12一二]学期$/,
-        )?.[1];
-        if (year) years.add(year);
-      }
+    const year = kind === "registration" ? registrationTerm(doc)?.year : undefined;
     return {
       v: 1,
       kind,
-      tables,
-      ...(years.size === 1 ? { year: Array.from(years)[0] } : {}),
+      tables: kind === "registration" && year ? tables.map(({ heading, rows }) => {
+        if (rows[0].includes("年度")) return { heading, rows };
+        // A combined capture can drop its packet-level year. Keep the printed
+        // scope on tables such as denials that carry no year in the original row.
+        return { heading, rows: [["年度", ...rows[0]], ...rows.slice(1).map(row => [year, ...row])] };
+      }) : tables,
+      ...(year ? { year } : {}),
     };
   }
-  return { visible, pageKinds, academicTables, profile, packet };
+  return { visible, pageKinds, academicTables, profile, withStudentInquiryEnrollment, packet, registrationTerm, timetableSnapshot };
 }
 
 export function withinBounds(tables: Table[]) {

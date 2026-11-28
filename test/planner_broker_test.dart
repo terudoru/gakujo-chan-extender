@@ -35,6 +35,7 @@ class Drive extends Fake implements PlannerDrive {
   String fileName = 'mbg-planner-account-key-v1';
   String text = 'fixture';
   int writes = 0;
+  int? readLimit;
   String owner = 'synthetic-owner';
   Completer<String>? pendingOwner;
   final created = <(String, String, Map<String, String>?)>[];
@@ -50,7 +51,10 @@ class Drive extends Fake implements PlannerDrive {
   Future<String> name(String id) async =>
       pending == null ? fileName : pending!.future;
   @override
-  Future<String> read(String id) async => text;
+  Future<String> read(String id, {int maxBytes = plannerMaxBytes}) async {
+    readLimit = maxBytes;
+    return text;
+  }
   @override
   Future<Map<String, dynamic>> list(
     String prefix,
@@ -91,6 +95,7 @@ void main() {
   late Drive drive;
   late PlannerBroker broker;
   late int signIns;
+  final authorized = <String?>[];
   final events = <Map<String, dynamic>>[];
   const id = '00000000-0000-4000-8000-000000000001';
   Future<Map<String, dynamic>> call(
@@ -104,6 +109,7 @@ void main() {
   setUp(() {
     auth = Auth();
     signIns = 0;
+    authorized.clear();
     drive = Drive();
     drive.files =
         fixture['operations'][3]['response']['result']['files'] as List;
@@ -123,6 +129,7 @@ void main() {
         auth.email = null;
         auth.revision++;
       },
+      onAuthorized: () => authorized.add(auth.currentEmail),
       onSession: events.add,
       timeout: const Duration(milliseconds: 100),
     );
@@ -145,6 +152,7 @@ void main() {
       expect(auth.revision, 0);
       expect(broker.generation, generation);
       expect(events, isEmpty);
+      expect(authorized, [auth.email]);
     },
   );
   test(
@@ -168,6 +176,7 @@ void main() {
         },
       });
       expect(events.single['session'], result['result']['session']);
+      expect(authorized, [auth.email]);
     },
   );
   test('missing scope requests consent for the existing account', () async {
@@ -184,6 +193,7 @@ void main() {
     expect(signIns, 0);
     expect(auth.scopeRequests.single, starSyncGoogleScopes);
     expect(broker.generation, greaterThan(generation));
+    expect(authorized, [auth.email]);
   });
   test(
     'account change during scope check cannot start interactive auth',
@@ -198,8 +208,22 @@ void main() {
       expect(signIns, 0);
       expect(auth.scopeRequests, isEmpty);
       expect(events, isEmpty);
+      expect(authorized, isEmpty);
     },
   );
+  test('authorization starts sharing even if the planner owner lookup stalls', () async {
+    auth.email = null;
+    drive.pendingOwner = Completer<String>();
+    final signIn = call('signIn');
+    await Future<void>.delayed(Duration.zero);
+    try {
+      expect(authorized, [auth.email]);
+      expect(events, isEmpty);
+    } finally {
+      drive.pendingOwner!.complete(drive.owner);
+      expect((await signIn)['ok'], true);
+    }
+  });
   final hash = fixture['studentHash'] as Map;
   test('studentHash vector includes the exact salt and newline separator', () {
     expect(plannerStudentSalt, hash['salt']);
@@ -239,6 +263,9 @@ void main() {
           drive.text = example['response']['result']['text'] as String;
           if (request['args']['fileId'] == 'synthetic-handoff') {
             drive.fileName = fixture['names']['acceptForRead'][0] as String;
+          }
+          if (request['args']['fileId'] == 'synthetic-timetable') {
+            drive.fileName = fixture['names']['acceptForRead'][1] as String;
           }
         }
         final result = await broker.handle(
@@ -378,6 +405,18 @@ void main() {
       expect(drive.deleted, ['synthetic-file']);
     },
   );
+  test('timetable capability gives the web view exact read-only access', () async {
+    const name = 'mbg-gakujo-timetable.v1.json';
+    drive.fileName = name;
+    final hello = (await call('hello'))['result'] as Map;
+    expect(hello['capabilities'], contains('gakujo-timetable'));
+    expect((await call('drive.list', {'nameExact': name}))['ok'], true);
+    expect((await call('drive.read', {'fileId': 'timetable'}))['ok'], true);
+    expect((await call('drive.list', {'namePrefix': name}))['error']['code'], 'forbidden');
+    expect((await call('drive.create', {'name': name, 'text': '{}'}))['error']['code'], 'forbidden');
+    expect((await call('drive.delete', {'fileId': 'timetable'}))['error']['code'], 'forbidden');
+  });
+
   test('handoff is reachable only by exact name and is read-only', () async {
     const name = 'mbg-gakujo-handoff.v1.json';
     drive.fileName = name;
@@ -426,6 +465,18 @@ void main() {
       );
     }
     expect(drive.writes, 0);
+  });
+  test('the scoped academic report is advertised, exact and read-only', () async {
+    const name = 'mbg-gakujo-handoff.v2.json';
+    drive.fileName = name;
+    final hello = (await call('hello'))['result'] as Map;
+    expect(hello['capabilities'], contains('gakujo-handoff-scoped'));
+    expect((await call('drive.list', {'nameExact': name}))['ok'], true);
+    expect((await call('drive.read', {'fileId': 'report'}))['ok'], true);
+    expect(drive.readLimit, 8 * 1024 * 1024);
+    expect((await call('drive.list', {'namePrefix': name}))['error']['code'], 'forbidden');
+    expect((await call('drive.create', {'name': name, 'text': '{}'}))['error']['code'], 'forbidden');
+    expect((await call('drive.delete', {'fileId': 'report'}))['error']['code'], 'forbidden');
   });
   test('owner lookup cannot deliver a previous account identity', () async {
     drive.pendingOwner = Completer<String>();

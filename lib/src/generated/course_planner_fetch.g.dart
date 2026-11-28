@@ -2,8 +2,14 @@
 // Source: web_scripts/src/course_planner/fetch.ts
 // Regenerate with: npm --prefix web_scripts run build
 
-const String coursePlannerFetchJs = r'''
-(function() {
+import 'dart:convert';
+
+String coursePlannerFetchJs(Map<String, Object?> config) =>
+    _coursePlannerFetchJsPrefix +
+    jsonEncode(config) +
+    _coursePlannerFetchJsSuffix;
+
+const String _coursePlannerFetchJsPrefix = r'''(function(__mbgConfig) {
 "use strict";
 (() => {
   var __defProp = Object.defineProperty;
@@ -25,6 +31,18 @@ const String coursePlannerFetchJs = r'''
     return a;
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+  var __objRest = (source, exclude) => {
+    var target = {};
+    for (var prop in source)
+      if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+        target[prop] = source[prop];
+    if (source != null && __getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(source)) {
+        if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+          target[prop] = source[prop];
+      }
+    return target;
+  };
 
   // web_scripts/src/course_planner/extract.ts
   var origin = "https://gakujo.iess.niigata-u.ac.jp";
@@ -34,6 +52,7 @@ const String coursePlannerFetchJs = r'''
     balances: "履修科目確認表",
     profile: "学生所属"
   };
+  var studentInquiryName = "学籍情報照会";
   var rejected = "不許可となった科目";
   var codePattern = /^(\d{3}[A-Z][A-Z0-9]{4,5})(?:\s*\(T[\d,\s～~-]+\))?$/;
   var offeringColumns = ["開講所属", "クラス", "学期"];
@@ -247,7 +266,7 @@ const String coursePlannerFetchJs = r'''
         (t) => !!header(t, "balances")
       ))
         kinds.push("balances");
-      if ((grade || registration) && profile(doc)) kinds.push("profile");
+      if ((grade || registration || hasHeading(doc, studentInquiryName)) && profile(doc)) kinds.push("profile");
       return kinds;
     }
     function header(table, kind) {
@@ -305,15 +324,14 @@ const String coursePlannerFetchJs = r'''
       }
       return rows.length > 1 ? { heading: denied ? rejected : names[kind], rows } : null;
     }
-    function timetable(doc) {
-      const rows = [["年度", "開講番号", "科目名", "登録状況"]];
-      const seen = /* @__PURE__ */ new Set();
+    function registrationMeetings(doc) {
+      const meetings = [];
       for (const link of Array.from(
         doc.querySelectorAll('table a[onclick*="CallDetail("]')
       )) {
         if (!visible(link)) continue;
         const args = (link.getAttribute("onclick") || "").match(
-          /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'[1-7]'\s*,\s*'[1-7]'\s*\)/
+          /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/
         );
         if (!args) continue;
         let shown = leaf(link);
@@ -327,7 +345,15 @@ const String coursePlannerFetchJs = r'''
         const next = br == null ? void 0 : br.nextSibling;
         const parts = (br == null ? void 0 : br.tagName) === "BR" && (next == null ? void 0 : next.nodeType) === 3 ? (next.textContent || "").split(" ") : [];
         const title = parts.length >= 3 ? safeText(normalized(parts[0]).replace(/[◆◇]+$/, "")) : "";
-        const row = [args[1], args[2], title, status];
+        meetings.push({ year: args[1], code: args[2], title, status, day: Number(args[3]), period: Number(args[4]) });
+      }
+      return meetings;
+    }
+    function timetable(doc) {
+      const rows = [["年度", "開講番号", "科目名", "登録状況"]];
+      const seen = /* @__PURE__ */ new Set();
+      for (const { year, code, title, status } of registrationMeetings(doc)) {
+        const row = [year, code, title, status];
         const key = JSON.stringify(row);
         if (!seen.has(key)) {
           seen.add(key);
@@ -335,6 +361,102 @@ const String coursePlannerFetchJs = r'''
         }
       }
       return rows.length > 1 ? { heading: names.registration, rows } : null;
+    }
+    function registrationTerm(doc) {
+      const scopes = /* @__PURE__ */ new Map();
+      for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
+        if (label(cell) !== "年度・学期" || !visible(cell)) continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible(value)) continue;
+        const found = /^((?:19|20)\d{2})年度\s*第?([12一二])学期$/.exec(leaf(value));
+        if (!found) continue;
+        const year = found[1];
+        const semester = ["1", "一"].includes(found[2]) ? "first" : "second";
+        scopes.set(year + semester, { year, semester });
+      }
+      return scopes.size === 1 ? scopes.values().next().value : void 0;
+    }
+    function timetableSnapshot(doc) {
+      const term = registrationTerm(doc);
+      if (!term) return null;
+      const slots = /* @__PURE__ */ new Map();
+      for (const _a of registrationMeetings(doc)) {
+        const _b = _a, { year } = _b, meeting = __objRest(_b, ["year"]);
+        if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) return null;
+        const key = `${meeting.code}/${meeting.day}/${meeting.period}`;
+        const previous = slots.get(key);
+        if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) return null;
+        slots.set(key, meeting);
+      }
+      return slots.size ? __spreadProps(__spreadValues({}, term), { meetings: [...slots.values()] }) : null;
+    }
+    function admissionYear(root) {
+      var _a, _b, _c, _d, _e;
+      const years = /* @__PURE__ */ new Set();
+      for (const cell of Array.from(root.querySelectorAll("th,td,dt"))) {
+        const name = label(cell);
+        if (name !== "入学年度" && name !== "入学年月" && name !== "入学年月日") continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible(cell) || !visible(value)) continue;
+        const printed = leaf(value).replace(/\s+/g, "");
+        if (!printed) continue;
+        if (name === "入学年度") {
+          years.add(((_a = /^((?:19|20)\d{2})(?:年度)?$/.exec(printed)) == null ? void 0 : _a[1]) || "");
+          continue;
+        }
+        const japanese = /^((?:19|20)\d{2})年(\d{1,2})月(?:(\d{1,2})日)?$/.exec(printed);
+        const numeric = /^((?:19|20)\d{2})([-/.])(\d{1,2})(?:\2(\d{1,2}))?$/.exec(printed);
+        const year = Number((_b = japanese == null ? void 0 : japanese[1]) != null ? _b : numeric == null ? void 0 : numeric[1]);
+        const month = Number((_c = japanese == null ? void 0 : japanese[2]) != null ? _c : numeric == null ? void 0 : numeric[3]);
+        const day = Number((_e = (_d = japanese == null ? void 0 : japanese[3]) != null ? _d : numeric == null ? void 0 : numeric[4]) != null ? _e : "1");
+        const utc = new Date(Date.UTC(year, month - 1, day));
+        const academicYear = month < 4 ? year - 1 : year;
+        years.add(academicYear >= 1900 && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day ? String(academicYear) : "");
+      }
+      return years.size === 1 ? [...years][0] || void 0 : void 0;
+    }
+    function withStudentInquiryEnrollment(doc, base) {
+      var _a, _b, _c;
+      const entryNames = /* @__PURE__ */ new Map([
+        ["1年次入学", "1年次入学"],
+        ["新入学", "1年次入学"],
+        ["編入", "編入"],
+        ["編入学", "編入"],
+        ["転部", "転部"],
+        ["転学部", "転部"],
+        ["再入学", "再入学"]
+      ]);
+      const fields = /* @__PURE__ */ new Map();
+      for (const cell of Array.from(doc.querySelectorAll("th,td,dt"))) {
+        const heading2 = label(cell);
+        const name = heading2 === "入学種別" ? "入学区分" : heading2;
+        if (!["入学区分", "入学年次", "適用便覧年度"].includes(name)) continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible(cell) || !visible(value)) continue;
+        const printed = leaf(value).replace(/\s+/g, "");
+        if (!printed) continue;
+        const parsed = name === "入学区分" ? entryNames.get(printed) : name === "入学年次" ? (_a = /^(?:第)?([1-4])(?:年次)?$/.exec(printed)) == null ? void 0 : _a[1] : (_b = /^((?:19|20)\d{2})(?:年度)?$/.exec(printed)) == null ? void 0 : _b[1];
+        const values = (_c = fields.get(name)) != null ? _c : /* @__PURE__ */ new Set();
+        values.add(parsed || "");
+        fields.set(name, values);
+      }
+      function read(name) {
+        const values = fields.get(name);
+        return (values == null ? void 0 : values.size) === 1 ? values.values().next().value : void 0;
+      }
+      const entry = read("入学区分"), grade = read("入学年次");
+      const contradicts = entry === "1年次入学" && grade && grade !== "1";
+      const facts = [
+        ["入学区分", contradicts ? void 0 : entry],
+        ["入学年次", contradicts ? void 0 : grade],
+        ["適用便覧年度", read("適用便覧年度")]
+      ].filter((fact) => Boolean(fact[1]));
+      const { heading, rows } = base.tables[0];
+      const year = admissionYear(doc);
+      return __spreadValues({ v: 1, kind: "profile", tables: [{ heading, rows: [
+        [...rows[0].slice(0, 2), ...facts.map((fact) => fact[0])],
+        [...rows[1].slice(0, 2), ...facts.map((fact) => fact[1])]
+      ] }] }, year && { year });
     }
     function profile(doc) {
       const matches = [];
@@ -370,28 +492,26 @@ const String coursePlannerFetchJs = r'''
       var _a;
       if (kind === "profile") {
         const projected = profile(doc);
-        return projected ? { v: 1, kind, tables: [projected.data] } : null;
+        if (!projected) return null;
+        const year2 = admissionYear(projected.table);
+        const base = __spreadValues({ v: 1, kind, tables: [projected.data] }, year2 ? { year: year2 } : {});
+        return hasHeading(doc, studentInquiryName) ? withStudentInquiryEnrollment(doc, base) : base;
       }
       const tables = current.map((t) => tableData(t, kind)).filter((t) => !!t);
       const grid = kind === "registration" ? timetable(doc) : null;
       if (grid) tables.unshift(grid);
       if (!withinBounds(tables)) return null;
-      const years = /* @__PURE__ */ new Set();
-      if (kind === "registration")
-        for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
-          if (label(cell) !== "年度・学期" || !visible(cell)) continue;
-          const year = (_a = leaf(cell.nextElementSibling).match(
-            /^(\d{4})年度\s*第?[12一二]学期$/
-          )) == null ? void 0 : _a[1];
-          if (year) years.add(year);
-        }
+      const year = kind === "registration" ? (_a = registrationTerm(doc)) == null ? void 0 : _a.year : void 0;
       return __spreadValues({
         v: 1,
         kind,
-        tables
-      }, years.size === 1 ? { year: Array.from(years)[0] } : {});
+        tables: kind === "registration" && year ? tables.map(({ heading, rows }) => {
+          if (rows[0].includes("年度")) return { heading, rows };
+          return { heading, rows: [["年度", ...rows[0]], ...rows.slice(1).map((row) => [year, ...row])] };
+        }) : tables
+      }, year ? { year } : {});
     }
-    return { visible, pageKinds, academicTables, profile, packet };
+    return { visible, pageKinds, academicTables, profile, withStudentInquiryEnrollment, packet, registrationTerm, timetableSnapshot };
   }
   function withinBounds(tables) {
     return tables.length > 0 && tables.length <= 50 && tables.reduce((n, t) => n + t.rows.length, 0) <= 6e3;
@@ -402,7 +522,11 @@ const String coursePlannerFetchJs = r'''
   var registrationFallback = "/campusweb/campussquare.do?_flowId=RSW0001000-flow";
   var gradesFallback = "/campusweb/campussquare.do?_flowId=SIW0001300-flow";
   var maxPageLength = 4 * 1024 * 1024;
-  var maxSemesters = 4;
+  var requestTimeout = 8e3;
+  var captureTimeout = 6e4;
+  var archiveProbeTimeout = 4e3;
+  var balancePdfLimit = 2 * 1024 * 1024;
+  var host = window;
   function servlet(url) {
     return /^\/campusweb\/campussquare\.do(?:;jsessionid=[^/;]*)?$/i.test(
       url.pathname
@@ -425,15 +549,20 @@ const String coursePlannerFetchJs = r'''
       return null;
     return { path: url.pathname + url.search, flow: flows[0] };
   }
-  function semesterUrl(raw, base) {
+  function semesterTarget(raw, base, year) {
     const clean = raw.trim().replace(/&amp;/g, "&");
-    if (!/[?&]_eventId=search&gakkiKbnCode=[0-9]+$/.test(clean)) return null;
     const url = parse(clean, base);
-    if (!url || !Array.from(url.searchParams.keys()).every(
-      (k) => /^(_flowExecutionKey|_flowId|_eventId|gakkiKbnCode|nendo|locale)$/.test(k)
-    ) || url.searchParams.getAll("_eventId").join() !== "search" || !/^[0-9]+$/.test(url.searchParams.getAll("gakkiKbnCode").join()))
+    const params = url == null ? void 0 : url.searchParams;
+    const semester = params == null ? void 0 : params.get("gakkiKbnCode");
+    if (!url || !params || !Array.from(params.keys()).every(
+      (k) => /^(_flowExecutionKey|_flowId|_eventId|gakkiKbnCode|nendo|locale)$/.test(k) && params.getAll(k).length === 1
+    ) || params.get("_eventId") !== "search" || semester !== "1" && semester !== "2" || params.has("nendo") && !/^(19|20)\d{2}$/.test(params.get("nendo") || "") || params.has("_flowId") && params.get("_flowId") !== "RSW0001000-flow" || params.has("_flowExecutionKey") && !/^e\d+s\d+$/.test(params.get("_flowExecutionKey") || "") || !params.has("_flowId") && !params.has("_flowExecutionKey"))
       return null;
-    return url.pathname + url.search;
+    return {
+      path: url.pathname + url.search,
+      year: params.get("nendo") || year,
+      semester: semester === "1" ? "first" : "second"
+    };
   }
   function frameDocuments(doc, found, depth = 0) {
     let url;
@@ -488,21 +617,99 @@ const String coursePlannerFetchJs = r'''
     return flows.size === 1 ? found : null;
   }
   var sessionExpired = new Error("session-expired");
-  function get(path) {
+  function advertisedBalancePdf(page) {
+    const candidates = /* @__PURE__ */ new Set();
+    const { visible } = staticView(page.href);
+    for (const link of Array.from(page.doc.querySelectorAll("a[href]"))) {
+      if (!visible(link)) continue;
+      const namesOnLink = [
+        link.textContent,
+        link.title,
+        link.getAttribute("aria-label"),
+        ...Array.from(link.querySelectorAll("img[alt]"), (icon) => icon.getAttribute("alt"))
+      ];
+      if (!namesOnLink.some((value) => normalized(value).replace(/\s/g, "") === names.balances)) continue;
+      const href = link.getAttribute("href") || "";
+      try {
+        const url = new URL(href, page.href);
+        if (url.origin === origin && !url.username && !url.password && (/^\/campusweb\/.*\.pdf$/i.test(url.pathname) || servlet(url) && link.type.toLowerCase() === "application/pdf"))
+          candidates.add(url.origin + url.pathname + url.search);
+      } catch (e) {
+      }
+    }
+    return candidates.size === 1 ? candidates.values().next().value : void 0;
+  }
+  async function readBalancePdf(url, signal, deadline) {
+    var _a, _b;
+    const remaining = deadline - Date.now();
+    if (signal.aborted || remaining <= 0) return null;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, Math.min(remaining, requestTimeout));
+    try {
+      const response = await fetch(url, { credentials: "same-origin", redirect: "error", signal: controller.signal });
+      if (!response.ok || ((_b = (_a = response.headers.get("Content-Type")) == null ? void 0 : _a.split(";")[0]) == null ? void 0 : _b.trim().toLowerCase()) !== "application/pdf" || Number(response.headers.get("Content-Length")) > balancePdfLimit || !response.body) return null;
+      const reader = response.body.getReader();
+      let length = 0;
+      const chunks = [];
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if ((length += value.length) > balancePdfLimit) return null;
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(length);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      if (String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") return null;
+      let binary = "";
+      for (let start2 = 0; start2 < length; start2 += 16384)
+        binary += String.fromCharCode(...bytes.subarray(start2, start2 + 16384));
+      return btoa(binary);
+    } catch (e) {
+      return null;
+    } finally {
+      abort();
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+    }
+  }
+  var timedOut = Symbol("inquiry timed out");
+  async function get(path, signal, deadline, limit = requestTimeout) {
+    const remaining = deadline - Date.now();
+    if (signal.aborted || remaining <= 0) return null;
     const xhr = new XMLHttpRequest();
-    xhr.open("GET", path, false);
-    xhr.send(null);
-    if (xhr.status < 200 || xhr.status >= 300) return null;
-    if (xhr.responseText.length > maxPageLength) return null;
+    const abort = () => xhr.abort();
+    const loaded = await new Promise((resolve) => {
+      xhr.open("GET", path);
+      xhr.timeout = Math.min(remaining, limit);
+      xhr.onload = () => resolve(true);
+      xhr.onerror = xhr.onabort = () => resolve(false);
+      xhr.ontimeout = () => resolve(timedOut);
+      signal.addEventListener("abort", abort, { once: true });
+      try {
+        xhr.send();
+      } catch (e) {
+        resolve(false);
+      }
+    }).finally(() => signal.removeEventListener("abort", abort));
+    if (loaded === timedOut) return timedOut;
+    if (!loaded || xhr.status < 200 || xhr.status >= 300 || xhr.responseText.length > maxPageLength)
+      return null;
+    const href = xhr.responseURL || new URL(path, location.href).href;
+    if (new URL(href).origin !== origin) throw sessionExpired;
     const doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
     if (doc.querySelector('input[type="password"],input[name="ninshoCode"]'))
       throw sessionExpired;
-    const href = xhr.responseURL || new URL(path, location.href).href;
-    if (!parse(href, location.href)) return null;
-    return { doc, href };
+    return parse(href, location.href) ? { doc, href } : null;
   }
-  function fetchInquiries() {
-    if (window !== window.top || location.origin !== origin) return null;
+  var termKey = ({ year, semester }) => (year != null ? year : "") + "/" + semester;
+  async function fetchInquiries(signal) {
+    var _a;
     const docs = [];
     frameDocuments(document, docs);
     if (!docs.length || docs.some(
@@ -511,31 +718,84 @@ const String coursePlannerFetchJs = r'''
       ).some((el) => liveView.visible(el))
     ))
       return null;
+    const deadline = Date.now() + captureTimeout;
+    const read = async (path) => {
+      const result = await get(path, signal, deadline);
+      return result === timedOut ? null : result;
+    };
     const pages = [];
-    const grades = discover(docs, names.grades) || gradesFallback;
-    if (grades) {
-      const page = get(grades);
-      if (page) pages.push(__spreadValues({ source: "grades" }, page));
+    const grades = await read(discover(docs, names.grades) || gradesFallback);
+    if (grades) pages.push(__spreadValues({ source: "grades" }, grades));
+    const studentPath = discover(docs, studentInquiryName);
+    const studentPage = studentPath ? await read(studentPath) : null;
+    const first = await read(discover(docs, names.registration) || registrationFallback);
+    const pending = /* @__PURE__ */ new Map();
+    const deferred = /* @__PURE__ */ new Map();
+    const confirmed = /* @__PURE__ */ new Set();
+    const attempted = /* @__PURE__ */ new Map();
+    const unresolved = /* @__PURE__ */ new Set();
+    function includeRegistration(page, target) {
+      const { registrationTerm, pageKinds } = extractor(staticView(page.href));
+      const term = registrationTerm(page.doc);
+      if (target && (!term || term.semester !== target.semester || target.year && term.year !== target.year)) return false;
+      if (!term && !pageKinds(page.doc).includes("registration")) return false;
+      pages.push(__spreadValues({ source: "registration" }, page));
+      if (term) {
+        const key = termKey(term);
+        confirmed.add(key);
+        unresolved.delete(key);
+        pending.delete(key);
+        deferred.delete(key);
+      }
+      for (const link of Array.from(page.doc.querySelectorAll("a[href]"))) {
+        const next = semesterTarget(link.getAttribute("href") || "", page.href, term == null ? void 0 : term.year);
+        if (!next) continue;
+        const key = termKey(next);
+        const seen = attempted.get(key);
+        if (confirmed.has(key) || (seen == null ? void 0 : seen.has(next.path)) || seen && seen.size >= 2) continue;
+        pending.set(key, next);
+      }
+      return true;
     }
-    const first = get(discover(docs, names.registration) || registrationFallback);
-    if (first) {
-      pages.push(__spreadValues({ source: "registration" }, first));
-      const seen = /* @__PURE__ */ new Set();
-      for (const link of Array.from(first.doc.querySelectorAll("a[href]"))) {
-        const path = semesterUrl(link.getAttribute("href") || "", first.href);
-        if (!path || seen.has(path) || seen.size >= maxSemesters) continue;
-        seen.add(path);
-        const page = get(path);
-        if (page) pages.push(__spreadValues({ source: "registration" }, page));
+    const rootRead = first && includeRegistration(first);
+    const balanceUrl = first && rootRead ? advertisedBalancePdf(first) : void 0;
+    const balancePdf = balanceUrl ? await readBalancePdf(balanceUrl, signal, deadline) : null;
+    while (!signal.aborted && (pending.size || deferred.size)) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const retry = pending.size === 0;
+      const queue = retry ? deferred : pending;
+      const [key, next] = queue.entries().next().value;
+      const limit = !retry && pending.size * requestTimeout > remaining ? Math.max(1, Math.min(archiveProbeTimeout, Math.floor(remaining / pending.size) - 100)) : requestTimeout;
+      queue.delete(key);
+      const seen = (_a = attempted.get(key)) != null ? _a : /* @__PURE__ */ new Set();
+      seen.add(next.path);
+      attempted.set(key, seen);
+      const page = await get(next.path, signal, deadline, limit);
+      if (page && page !== timedOut && includeRegistration(page, next)) {
+        unresolved.delete(key);
+      } else {
+        unresolved.add(key);
+        if (!retry && page === timedOut && limit < requestTimeout) deferred.set(key, next);
       }
     }
     const packets = {};
     const registration = [];
+    const timetable = /* @__PURE__ */ new Map();
     const tableKeys = /* @__PURE__ */ new Set();
     const years = /* @__PURE__ */ new Set();
     let yearless = false;
     for (const page of pages) {
-      const { pageKinds, packet } = extractor(staticView(page.href));
+      const { pageKinds, packet, timetableSnapshot } = extractor(staticView(page.href));
+      if (page.source === "registration") {
+        const snapshot = timetableSnapshot(page.doc);
+        if (snapshot) {
+          const key = snapshot.year + snapshot.semester;
+          const previous = timetable.get(key);
+          if (previous === void 0) timetable.set(key, snapshot);
+          else if (JSON.stringify(previous) !== JSON.stringify(snapshot)) timetable.set(key, null);
+        }
+      }
       for (const kind of pageKinds(page.doc)) {
         if ((kind === "grades" || kind === "registration") && kind !== page.source)
           continue;
@@ -557,26 +817,72 @@ const String coursePlannerFetchJs = r'''
         else yearless = true;
       }
     }
-    if (registration.length && withinBounds(registration))
+    const registrationFits = !registration.length || withinBounds(registration);
+    if (registration.length && registrationFits)
       packets.registration = __spreadValues({
         v: 1,
         kind: "registration",
         tables: registration
       }, years.size === 1 && !yearless ? { year: Array.from(years)[0] } : {});
+    if (studentPage) {
+      const read2 = extractor(staticView(studentPage.href));
+      const student = read2.packet(studentPage.doc, "profile");
+      const previous = packets.profile;
+      const profile = student || previous;
+      if (profile) packets.profile = read2.withStudentInquiryEnrollment(studentPage.doc, profile);
+    }
     const ordered = {};
     for (const kind of order) if (packets[kind]) ordered[kind] = packets[kind];
-    return { v: 1, packets: ordered };
+    const gradePageRead = grades && extractor(staticView(grades.href)).pageKinds(grades.doc).includes("grades");
+    const complete = !!gradePageRead && !!rootRead && (!studentPath || !!studentPage) && (!balanceUrl || !!balancePdf) && registrationFits && pending.size === 0 && deferred.size === 0 && unresolved.size === 0 && ![...timetable.values()].includes(null);
+    return __spreadValues({
+      v: 1,
+      packets: ordered,
+      timetable: [...timetable.values()].filter((value) => value !== null),
+      complete
+    }, balancePdf && { balancePdf });
   }
-  function run() {
-    try {
-      return fetchInquiries();
-    } catch (e) {
-      return null;
-    }
+  function start() {
+    var _a;
+    if (window !== window.top || location.origin !== origin) return null;
+    const { attempt } = __mbgConfig;
+    (_a = host.__mbgPlannerFetch) == null ? void 0 : _a.cancel();
+    const controller = new AbortController();
+    let result = "pending";
+    const cancel = (owner) => {
+      if (owner !== void 0 && owner !== attempt) return;
+      delete host.__mbgPlannerFetch;
+      controller.abort();
+      window.removeEventListener("pagehide", leave);
+    };
+    const leave = () => cancel();
+    window.addEventListener("pagehide", leave, { once: true });
+    host.__mbgPlannerFetch = {
+      take(owner) {
+        if (owner !== attempt) return null;
+        if (result !== "pending") cancel(attempt);
+        return result;
+      },
+      cancel
+    };
+    void fetchInquiries(controller.signal).then(
+      (capture) => {
+        result = JSON.stringify(capture);
+        if ((capture == null ? void 0 : capture.balancePdf) && result.length > 7 * 1024 * 1024) {
+          const _a2 = capture, { balancePdf } = _a2, inquiries = __objRest(_a2, ["balancePdf"]);
+          result = JSON.stringify(__spreadProps(__spreadValues({}, inquiries), { complete: false }));
+        }
+      },
+      () => {
+        result = "null";
+      }
+    );
+    return result;
   }
-  __mbgEntryResult = JSON.stringify(run());
+  __mbgEntryResult = start();
 })();
 var __mbgEntryResult;
 return __mbgEntryResult;
-})()
+})(''';
+const String _coursePlannerFetchJsSuffix = r''')
 ''';

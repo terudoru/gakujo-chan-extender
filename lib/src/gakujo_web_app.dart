@@ -2352,6 +2352,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   void dispose() {
     _desktopZoomSaveTimer?.cancel();
     _notificationConsumer.dispose();
+    _plannerShareRetry?.cancel();
     _notificationHistoryAccount.dispose();
     _registrationSession?.timer?.cancel();
     _cancelDriveUploads();
@@ -2444,13 +2445,30 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _secureStorageAccessAllowed;
 
   static const _activeLoginAccountKey = 'more_better_gakujo_active_login_account';
+  static const _plannerLoginScopeKey = 'more_better_gakujo_planner_login_scope';
 
   Future<void> _loadActiveLoginAccount() async {
     final revision = _loginIdentity.revision;
-    final restored = await SecureStorageFactory.create().read(key: _activeLoginAccountKey);
+    final storage = SecureStorageFactory.create();
+    final restored = await storage.read(key: _activeLoginAccountKey);
+    String? studentScope;
+    if (restored != null) {
+      try {
+        final identity = jsonDecode(await storage.read(key: _plannerLoginScopeKey) ?? 'null');
+        if (identity case {'account': final String account, 'student': final String student}
+            when account == restored && RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(student)) {
+          studentScope = student;
+        }
+      } on Object {
+        developer.log('Stored planner login scope unavailable');
+      }
+    }
     if (revision != _loginIdentity.revision ||
         (_loginIdentity.pageSeen && !_loginIdentity.pageConfirmed)) {
       return;
+    }
+    if (restored != null && studentScope != null) {
+      _plannerStudentScopes[restored] = studentScope;
     }
     _loginIdentity.restored = restored;
     if (_loginIdentity.pageSeen && _loginIdentity.pageConfirmed && restored != null) {
@@ -2495,6 +2513,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _plannerShareDeleting = false;
   int _plannerShareEpoch = 0;
   final Map<String, DateTime> _plannerShareAttempts = {};
+  Timer? _plannerShareRetry;
+  int? _plannerGoogleRetryEpoch;
   final _plannerStudentScopes = <String, String>{};
 
   void _submitLoginAccount(String account) {
@@ -2536,18 +2556,38 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   /// Stored identity writes run in order, so an invalidating delete issued
   /// while an activation write is in flight lands after it.
   Future<void> _writeStoredLoginAccount(String? account) {
-    final write = _storedLoginAccountWrites.then((_) {
+    final student = account == null ? null : _plannerStudentScopeFor(account);
+    final write = _storedLoginAccountWrites.then((_) async {
       final storage = SecureStorageFactory.create();
-      return account == null
-          ? storage.delete(key: _activeLoginAccountKey)
-          : storage.write(key: _activeLoginAccountKey, value: account);
+      if (account == null) {
+        await storage.delete(key: _activeLoginAccountKey);
+      } else {
+        await storage.write(key: _activeLoginAccountKey, value: account);
+      }
+      try {
+        if (student == null) {
+          await storage.delete(key: _plannerLoginScopeKey);
+        } else {
+          await storage.write(key: _plannerLoginScopeKey, value: jsonEncode({
+            'account': account,
+            'student': student,
+          }));
+        }
+      } on Object {
+        developer.log('Planner login scope could not be saved');
+      }
     });
     _storedLoginAccountWrites = write.then<void>((_) {}, onError: (Object _) {});
     return write;
   }
 
   Future<void> _setActiveLoginAccount(String? account, {bool resync = true, bool Function()? stillValid}) async {
-    if (account != null && _activeLoginAccount == account) return;
+    if (account != null && _activeLoginAccount == account) {
+      if ((stillValid?.call() ?? true) && _plannerStudentScopeFor(account) != null) {
+        await _writeStoredLoginAccount(account);
+      }
+      return;
+    }
     _finishRegistration('ログイン状態が変わったため終了しました。');
     _setRegistrationAvailable(false);
     if (account == null) _authenticatedPageUrl = null;
@@ -2591,6 +2631,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       await (_starSyncLoad ??= () async {
         await _starSyncEngine.load();
         if (_starSyncEngine.config != null) {
+          final epoch = _plannerShareEpoch;
           try {
             _starSyncGoogleEmail = await _driveDownloadQueue.run(
               () => _starSyncGoogleAuth.restore(
@@ -2600,7 +2641,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           } on Object catch (error) {
             developer.log('Failed to restore Google sign-in: ${error.runtimeType}',
                 name: 'MoreBetterGakujo');
+            if (mounted && epoch == _plannerShareEpoch &&
+                _starSyncGoogleAuth.currentEmail == null) {
+              _retryPlannerSharing(restoreGoogle: true);
+            }
           }
+        } else {
+          unawaited(_restorePlannerGoogleSession());
         }
       }());
       unawaited(_autoSharePlannerResults());
@@ -2621,6 +2668,33 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     } on Object catch (error) {
       developer.log('Failed to sync message stars: ${error.runtimeType}',
           name: 'MoreBetterGakujo');
+    }
+  }
+
+  Future<void> _restorePlannerGoogleSession() async {
+    final epoch = _plannerShareEpoch;
+    try {
+      // Let Drive downloads finish restoring their account before trying another source.
+      await _driveDownloadsLoad;
+      await _driveDownloadQueue.run(() async {
+        final config = _starSyncEngine.config;
+        if (!mounted || epoch != _plannerShareEpoch || _starSyncGoogleAuth.currentEmail != null ||
+            (config == null && _driveDownloadPreference.enabled)) {
+          return;
+        }
+        final email = await _starSyncGoogleAuth.restore(expectedEmail: config?.googleEmail);
+        if (!mounted || epoch != _plannerShareEpoch ||
+            !sameGoogleAccount(email, _starSyncGoogleAuth.currentEmail)) {
+          return;
+        }
+        setState(() => _starSyncGoogleEmail = email);
+        unawaited(_autoSharePlannerResults());
+      });
+    } on Object {
+      developer.log('Could not restore Google login for the planner');
+      if (mounted && epoch == _plannerShareEpoch) {
+        _retryPlannerSharing(restoreGoogle: true);
+      }
     }
   }
 
@@ -6283,13 +6357,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HostedPlannerPage(
           service: _webViewService,
           auth: _starSyncGoogleAuth,
-          student: () {
-            final id = _appSettings.savedLoginId;
-            final account = _activeLoginAccount;
-            if (!_loginIdentity.pageConfirmed || account == null) return null;
-            return _plannerStudentScopes[account] ??
-                (starSyncAccountHash(id) == account ? plannerStudentScope(id?.trim()) : null);
-          },
+          student: _confirmedPlannerStudentScope,
           signIn: () async {
             await _driveDownloadQueue.runExclusive(() async {
               final config = _starSyncEngine.config;
@@ -6305,6 +6373,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             if (!await _signOutGoogle(warn: false)) throw const PlannerBridgeException('network');
             _starSyncGoogleEmail = null;
           },
+          onAuthorized: () => unawaited(_autoSharePlannerResults()),
           onExternalLink: (uri) => unawaited(_launchExternalUrl(uri)),
         )));
         return;

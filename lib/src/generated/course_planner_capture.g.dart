@@ -31,6 +31,18 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
     return a;
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+  var __objRest = (source, exclude) => {
+    var target = {};
+    for (var prop in source)
+      if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+        target[prop] = source[prop];
+    if (source != null && __getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(source)) {
+        if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+          target[prop] = source[prop];
+      }
+    return target;
+  };
 
   // web_scripts/src/course_planner/extract.ts
   var origin = "https://gakujo.iess.niigata-u.ac.jp";
@@ -40,6 +52,7 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
     balances: "履修科目確認表",
     profile: "学生所属"
   };
+  var studentInquiryName = "学籍情報照会";
   var rejected = "不許可となった科目";
   var codePattern = /^(\d{3}[A-Z][A-Z0-9]{4,5})(?:\s*\(T[\d,\s～~-]+\))?$/;
   var offeringColumns = ["開講所属", "クラス", "学期"];
@@ -203,7 +216,7 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
         (t) => !!header(t, "balances")
       ))
         kinds.push("balances");
-      if ((grade || registration) && profile(doc)) kinds.push("profile");
+      if ((grade || registration || hasHeading(doc, studentInquiryName)) && profile(doc)) kinds.push("profile");
       return kinds;
     }
     function header(table, kind) {
@@ -261,15 +274,14 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       }
       return rows.length > 1 ? { heading: denied ? rejected : names[kind], rows } : null;
     }
-    function timetable(doc) {
-      const rows = [["年度", "開講番号", "科目名", "登録状況"]];
-      const seen = /* @__PURE__ */ new Set();
+    function registrationMeetings(doc) {
+      const meetings = [];
       for (const link of Array.from(
         doc.querySelectorAll('table a[onclick*="CallDetail("]')
       )) {
         if (!visible2(link)) continue;
         const args = (link.getAttribute("onclick") || "").match(
-          /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'[1-7]'\s*,\s*'[1-7]'\s*\)/
+          /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/
         );
         if (!args) continue;
         let shown = leaf(link);
@@ -283,7 +295,15 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
         const next = br == null ? void 0 : br.nextSibling;
         const parts = (br == null ? void 0 : br.tagName) === "BR" && (next == null ? void 0 : next.nodeType) === 3 ? (next.textContent || "").split(" ") : [];
         const title = parts.length >= 3 ? safeText(normalized(parts[0]).replace(/[◆◇]+$/, "")) : "";
-        const row = [args[1], args[2], title, status];
+        meetings.push({ year: args[1], code: args[2], title, status, day: Number(args[3]), period: Number(args[4]) });
+      }
+      return meetings;
+    }
+    function timetable(doc) {
+      const rows = [["年度", "開講番号", "科目名", "登録状況"]];
+      const seen = /* @__PURE__ */ new Set();
+      for (const { year, code, title, status } of registrationMeetings(doc)) {
+        const row = [year, code, title, status];
         const key = JSON.stringify(row);
         if (!seen.has(key)) {
           seen.add(key);
@@ -291,6 +311,102 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
         }
       }
       return rows.length > 1 ? { heading: names.registration, rows } : null;
+    }
+    function registrationTerm(doc) {
+      const scopes = /* @__PURE__ */ new Map();
+      for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
+        if (label(cell) !== "年度・学期" || !visible2(cell)) continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible2(value)) continue;
+        const found = /^((?:19|20)\d{2})年度\s*第?([12一二])学期$/.exec(leaf(value));
+        if (!found) continue;
+        const year = found[1];
+        const semester = ["1", "一"].includes(found[2]) ? "first" : "second";
+        scopes.set(year + semester, { year, semester });
+      }
+      return scopes.size === 1 ? scopes.values().next().value : void 0;
+    }
+    function timetableSnapshot2(doc) {
+      const term = registrationTerm(doc);
+      if (!term) return null;
+      const slots = /* @__PURE__ */ new Map();
+      for (const _a of registrationMeetings(doc)) {
+        const _b = _a, { year } = _b, meeting = __objRest(_b, ["year"]);
+        if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) return null;
+        const key = `${meeting.code}/${meeting.day}/${meeting.period}`;
+        const previous = slots.get(key);
+        if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) return null;
+        slots.set(key, meeting);
+      }
+      return slots.size ? __spreadProps(__spreadValues({}, term), { meetings: [...slots.values()] }) : null;
+    }
+    function admissionYear(root) {
+      var _a, _b, _c, _d, _e;
+      const years = /* @__PURE__ */ new Set();
+      for (const cell of Array.from(root.querySelectorAll("th,td,dt"))) {
+        const name = label(cell);
+        if (name !== "入学年度" && name !== "入学年月" && name !== "入学年月日") continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible2(cell) || !visible2(value)) continue;
+        const printed = leaf(value).replace(/\s+/g, "");
+        if (!printed) continue;
+        if (name === "入学年度") {
+          years.add(((_a = /^((?:19|20)\d{2})(?:年度)?$/.exec(printed)) == null ? void 0 : _a[1]) || "");
+          continue;
+        }
+        const japanese = /^((?:19|20)\d{2})年(\d{1,2})月(?:(\d{1,2})日)?$/.exec(printed);
+        const numeric = /^((?:19|20)\d{2})([-/.])(\d{1,2})(?:\2(\d{1,2}))?$/.exec(printed);
+        const year = Number((_b = japanese == null ? void 0 : japanese[1]) != null ? _b : numeric == null ? void 0 : numeric[1]);
+        const month = Number((_c = japanese == null ? void 0 : japanese[2]) != null ? _c : numeric == null ? void 0 : numeric[3]);
+        const day = Number((_e = (_d = japanese == null ? void 0 : japanese[3]) != null ? _d : numeric == null ? void 0 : numeric[4]) != null ? _e : "1");
+        const utc = new Date(Date.UTC(year, month - 1, day));
+        const academicYear = month < 4 ? year - 1 : year;
+        years.add(academicYear >= 1900 && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day ? String(academicYear) : "");
+      }
+      return years.size === 1 ? [...years][0] || void 0 : void 0;
+    }
+    function withStudentInquiryEnrollment(doc, base) {
+      var _a, _b, _c;
+      const entryNames = /* @__PURE__ */ new Map([
+        ["1年次入学", "1年次入学"],
+        ["新入学", "1年次入学"],
+        ["編入", "編入"],
+        ["編入学", "編入"],
+        ["転部", "転部"],
+        ["転学部", "転部"],
+        ["再入学", "再入学"]
+      ]);
+      const fields = /* @__PURE__ */ new Map();
+      for (const cell of Array.from(doc.querySelectorAll("th,td,dt"))) {
+        const heading2 = label(cell);
+        const name = heading2 === "入学種別" ? "入学区分" : heading2;
+        if (!["入学区分", "入学年次", "適用便覧年度"].includes(name)) continue;
+        const value = cell.nextElementSibling;
+        if (!value || !visible2(cell) || !visible2(value)) continue;
+        const printed = leaf(value).replace(/\s+/g, "");
+        if (!printed) continue;
+        const parsed = name === "入学区分" ? entryNames.get(printed) : name === "入学年次" ? (_a = /^(?:第)?([1-4])(?:年次)?$/.exec(printed)) == null ? void 0 : _a[1] : (_b = /^((?:19|20)\d{2})(?:年度)?$/.exec(printed)) == null ? void 0 : _b[1];
+        const values = (_c = fields.get(name)) != null ? _c : /* @__PURE__ */ new Set();
+        values.add(parsed || "");
+        fields.set(name, values);
+      }
+      function read(name) {
+        const values = fields.get(name);
+        return (values == null ? void 0 : values.size) === 1 ? values.values().next().value : void 0;
+      }
+      const entry = read("入学区分"), grade = read("入学年次");
+      const contradicts = entry === "1年次入学" && grade && grade !== "1";
+      const facts = [
+        ["入学区分", contradicts ? void 0 : entry],
+        ["入学年次", contradicts ? void 0 : grade],
+        ["適用便覧年度", read("適用便覧年度")]
+      ].filter((fact) => Boolean(fact[1]));
+      const { heading, rows } = base.tables[0];
+      const year = admissionYear(doc);
+      return __spreadValues({ v: 1, kind: "profile", tables: [{ heading, rows: [
+        [...rows[0].slice(0, 2), ...facts.map((fact) => fact[0])],
+        [...rows[1].slice(0, 2), ...facts.map((fact) => fact[1])]
+      ] }] }, year && { year });
     }
     function profile(doc) {
       const matches = [];
@@ -326,35 +442,33 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       var _a;
       if (kind === "profile") {
         const projected = profile(doc);
-        return projected ? { v: 1, kind, tables: [projected.data] } : null;
+        if (!projected) return null;
+        const year2 = admissionYear(projected.table);
+        const base = __spreadValues({ v: 1, kind, tables: [projected.data] }, year2 ? { year: year2 } : {});
+        return hasHeading(doc, studentInquiryName) ? withStudentInquiryEnrollment(doc, base) : base;
       }
       const tables = current.map((t) => tableData(t, kind)).filter((t) => !!t);
       const grid = kind === "registration" ? timetable(doc) : null;
       if (grid) tables.unshift(grid);
       if (!withinBounds(tables)) return null;
-      const years = /* @__PURE__ */ new Set();
-      if (kind === "registration")
-        for (const cell of Array.from(doc.querySelectorAll("th,td"))) {
-          if (label(cell) !== "年度・学期" || !visible2(cell)) continue;
-          const year = (_a = leaf(cell.nextElementSibling).match(
-            /^(\d{4})年度\s*第?[12一二]学期$/
-          )) == null ? void 0 : _a[1];
-          if (year) years.add(year);
-        }
+      const year = kind === "registration" ? (_a = registrationTerm(doc)) == null ? void 0 : _a.year : void 0;
       return __spreadValues({
         v: 1,
         kind,
-        tables
-      }, years.size === 1 ? { year: Array.from(years)[0] } : {});
+        tables: kind === "registration" && year ? tables.map(({ heading, rows }) => {
+          if (rows[0].includes("年度")) return { heading, rows };
+          return { heading, rows: [["年度", ...rows[0]], ...rows.slice(1).map((row) => [year, ...row])] };
+        }) : tables
+      }, year ? { year } : {});
     }
-    return { visible: visible2, pageKinds: pageKinds2, academicTables: academicTables2, profile, packet: packet2 };
+    return { visible: visible2, pageKinds: pageKinds2, academicTables: academicTables2, profile, withStudentInquiryEnrollment, packet: packet2, registrationTerm, timetableSnapshot: timetableSnapshot2 };
   }
   function withinBounds(tables) {
     return tables.length > 0 && tables.length <= 50 && tables.reduce((n, t) => n + t.rows.length, 0) <= 6e3;
   }
 
   // web_scripts/src/course_planner/capture.ts
-  var { visible, pageKinds, academicTables, packet } = extractor(liveView);
+  var { visible, pageKinds, academicTables, packet, timetableSnapshot } = extractor(liveView);
   function sourceDocuments(doc, found) {
     if (new URL(doc.URL).origin !== origin || !new URL(doc.URL).pathname.startsWith("/campusweb/"))
       return;
@@ -402,7 +516,7 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
     const current = academicTables(doc, kind);
     if (!owner || owner.attempt !== attempt || owner.href !== doc.URL || current.some((t) => !owner.tables.includes(t)) || owner.tables.some((t) => !t.isConnected))
       return null;
-    return packet(doc, kind, current);
+    return __mbgConfig.timetable ? kind === "registration" ? timetableSnapshot(doc) : null : packet(doc, kind, current);
   }
   __mbgEntryResult = JSON.stringify(capture());
 })();

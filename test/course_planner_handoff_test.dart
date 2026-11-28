@@ -41,6 +41,61 @@ class _View extends Fake implements GakujoWebViewController {
 }
 
 void main() {
+  test('displayed affiliation keeps the admission year from the same inquiry', () {
+    String profile(String affiliation, String grade, [String? year]) =>
+        encodeCoursePlannerHandoff({
+          'v': 1,
+          'kind': 'profile',
+          'tables': [
+            {
+              'heading': '学生所属',
+              'rows': [
+                ['所属', '学年'],
+                [affiliation, grade],
+              ],
+            },
+          ],
+          'year': ?year,
+        }, CoursePlannerImportKind.profile)!;
+    final displayed = profile('理学部', '3');
+    final inquiry = profile('理学部', '2', '2024');
+    expect(
+      reuseCoursePlannerEnrollmentFacts(displayed, inquiry),
+      profile('理学部', '3', '2024'),
+    );
+    expect(
+      reuseCoursePlannerEnrollmentFacts(displayed, profile('工学部', '2', '2024')),
+      displayed,
+    );
+    final explicit = profile('理学部', '3', '2023');
+    expect(reuseCoursePlannerEnrollmentFacts(explicit, inquiry), explicit);
+  });
+
+  test('verified enrollment facts survive a partial profile refresh', () {
+    const kind = CoursePlannerImportKind.profile;
+    String? token(String grade, Map<String, String> facts, {String year = '2024'}) =>
+        encodeCoursePlannerHandoff({
+          'v': 1, 'kind': kind.name,
+          'tables': [
+            {'heading': '学生所属', 'rows': [
+              ['所属', '学年', ...facts.keys],
+              ['理学部', grade, ...facts.values],
+            ]},
+          ],
+          'year': year,
+        }, kind);
+    const entry = {'入学区分': '編入', '入学年次': '3', '適用便覧年度': '2022'};
+    final prior = token('3', entry)!;
+    expect(reuseCoursePlannerEnrollmentFacts(token('4', {})!, prior), token('4', entry));
+    final differentYear = token('2', {}, year: '2026')!;
+    expect(reuseCoursePlannerEnrollmentFacts(differentYear, prior), differentYear);
+    final differentType = token('2', {'入学区分': '1年次入学'})!;
+    expect(reuseCoursePlannerEnrollmentFacts(differentType, prior), differentType);
+    expect(token('2', {'入学区分': '不明'}), isNull);
+    expect(token('2', {'適用便覧年度': '令和4年度'}), isNull);
+    expect(token('2', {'入学年次': '5'}), isNull);
+  });
+
   test('the registration encoder matches the shared MBGPLAN1 vector', () {
     const packet = {
       'v': 1,
@@ -176,6 +231,28 @@ void main() {
     };
     expect(await fetchCoursePlannerHandoffs(portal, () => current), isEmpty);
     expect(evaluated, isTrue);
+  });
+
+  test('background capture polls the WebView and clears its own attempt', () async {
+    final scripts = <String>[];
+    final portal = _View()
+      ..evaluate = (script) async {
+        scripts.add(script);
+        if (!script.contains('__mbgPlannerFetch?.take(')) return jsonEncode('pending');
+        return jsonEncode(jsonEncode({
+          'v': 1,
+          'packets': <String, dynamic>{},
+          'timetable': [{'year': '2025', 'semester': 'second', 'meetings': []}],
+          'complete': false,
+        }));
+      };
+    final (packets, timetable, complete) = await fetchCoursePlannerCapture(portal, () => true);
+    expect(packets, isEmpty);
+    expect(timetable.single, containsPair('year', '2025'));
+    expect(complete, isFalse);
+    final owner = RegExp(r'"attempt":"([A-Za-z0-9_-]+)"').firstMatch(scripts.first)!.group(1)!;
+    expect(scripts[1], contains('take("$owner")'));
+    expect(scripts[2], contains('cancel("$owner")'));
   });
 
   test('supplementCoursePlannerHandoffs merges displayed kinds in order and preserves fetched on error', () async {

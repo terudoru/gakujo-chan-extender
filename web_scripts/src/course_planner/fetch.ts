@@ -5,11 +5,15 @@ import {
   normalized,
   origin,
   staticView,
+  studentInquiryName,
   withinBounds,
   type Kind,
   type Packet,
   type Table,
+  type TimetableSnapshot,
 } from "./extract.js";
+
+declare const __mbgConfig: { attempt: string };
 
 // Reads the inquiry pages in the background so the student need not open
 // them. It only issues same-origin GET requests that start an inquiry flow,
@@ -27,7 +31,18 @@ const registrationFallback =
 const gradesFallback =
   "/campusweb/campussquare.do?_flowId=SIW0001300-flow";
 const maxPageLength = 4 * 1024 * 1024;
-const maxSemesters = 4;
+const requestTimeout = 8000;
+const captureTimeout = 60000;
+const archiveProbeTimeout = 4000;
+const balancePdfLimit = 2 * 1024 * 1024;
+type Term = Pick<TimetableSnapshot, "year" | "semester">;
+type Target = { path: string; year?: string; semester: Term["semester"] };
+
+type CaptureBridge = {
+  take(attempt: string): string | null;
+  cancel(attempt?: string): void;
+};
+const host = window as Window & { __mbgPlannerFetch?: CaptureBridge };
 
 function servlet(url: URL) {
   return /^\/campusweb\/campussquare\.do(?:;jsessionid=[^/;]*)?$/i.test(
@@ -59,20 +74,26 @@ function inquiryUrl(raw: string, base: string) {
   return { path: url.pathname + url.search, flow: flows[0] };
 }
 /** The registration page's semester tab, as calendar_registration_page_fetch reads it. */
-function semesterUrl(raw: string, base: string) {
+function semesterTarget(raw: string, base: string, year?: string): Target | null {
   const clean = raw.trim().replace(/&amp;/g, "&");
-  if (!/[?&]_eventId=search&gakkiKbnCode=[0-9]+$/.test(clean)) return null;
   const url = parse(clean, base);
+  const params = url?.searchParams;
+  const semester = params?.get("gakkiKbnCode");
   if (
-    !url ||
-    !Array.from(url.searchParams.keys()).every((k) =>
-      /^(_flowExecutionKey|_flowId|_eventId|gakkiKbnCode|nendo|locale)$/.test(k),
+    !url || !params ||
+    !Array.from(params.keys()).every((k) =>
+      /^(_flowExecutionKey|_flowId|_eventId|gakkiKbnCode|nendo|locale)$/.test(k) && params.getAll(k).length === 1,
     ) ||
-    url.searchParams.getAll("_eventId").join() !== "search" ||
-    !/^[0-9]+$/.test(url.searchParams.getAll("gakkiKbnCode").join())
+    params.get("_eventId") !== "search" ||
+    (semester !== "1" && semester !== "2") ||
+    (params.has("nendo") && !/^(19|20)\d{2}$/.test(params.get("nendo") || "")) ||
+    (params.has("_flowId") && params.get("_flowId") !== "RSW0001000-flow") ||
+    (params.has("_flowExecutionKey") && !/^e\d+s\d+$/.test(params.get("_flowExecutionKey") || "")) ||
+    (!params.has("_flowId") && !params.has("_flowExecutionKey"))
   )
     return null;
-  return url.pathname + url.search;
+  return {path: url.pathname + url.search, year: params.get("nendo") || year,
+    semester: semester === "1" ? "first" : "second"};
 }
 
 function frameDocuments(doc: Document, found: Document[], depth = 0) {
@@ -135,23 +156,101 @@ function discover(docs: Document[], title: string) {
 
 const sessionExpired = new Error("session-expired");
 
-function get(path: string): { doc: Document; href: string } | null {
+/** The university's named report may be exposed as a direct same-origin PDF. */
+function advertisedBalancePdf(page: Omit<Page, "source">) {
+  const candidates = new Set<string>();
+  const {visible} = staticView(page.href);
+  for (const link of Array.from(page.doc.querySelectorAll<HTMLAnchorElement>("a[href]"))) {
+    if (!visible(link)) continue;
+    const namesOnLink = [link.textContent, link.title, link.getAttribute("aria-label"),
+      ...Array.from(link.querySelectorAll<HTMLImageElement>("img[alt]"), icon => icon.getAttribute("alt"))];
+    if (!namesOnLink.some(value => normalized(value).replace(/\s/g, "") === names.balances)) continue;
+    const href = link.getAttribute("href") || "";
+    try {
+      const url = new URL(href, page.href);
+      if (url.origin === origin && !url.username && !url.password &&
+          (/^\/campusweb\/.*\.pdf$/i.test(url.pathname) ||
+            (servlet(url) && link.type.toLowerCase() === "application/pdf")))
+        candidates.add(url.origin + url.pathname + url.search);
+    } catch {
+      /* Unreadable links cannot authorize a download. */
+    }
+  }
+  return candidates.size === 1 ? candidates.values().next().value : undefined;
+}
+
+async function readBalancePdf(url: string, signal: AbortSignal, deadline: number) {
+  const remaining = deadline - Date.now();
+  if (signal.aborted || remaining <= 0) return null;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener("abort", abort, {once:true});
+  const timeout = setTimeout(abort, Math.min(remaining, requestTimeout));
+  try {
+    const response = await fetch(url, {credentials:"same-origin", redirect:"error", signal:controller.signal});
+    if (!response.ok || response.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/pdf" ||
+        Number(response.headers.get("Content-Length")) > balancePdfLimit || !response.body) return null;
+    const reader = response.body.getReader();
+    let length = 0;
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if ((length += value.length) > balancePdfLimit) return null;
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    if (String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") return null;
+    let binary = "";
+    for (let start = 0; start < length; start += 16384)
+      binary += String.fromCharCode(...bytes.subarray(start, start + 16384));
+    return btoa(binary);
+  } catch {
+    return null;
+  } finally {
+    abort();
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+const timedOut = Symbol("inquiry timed out");
+
+async function get(path: string, signal: AbortSignal, deadline: number, limit = requestTimeout) {
+  const remaining = deadline - Date.now();
+  if (signal.aborted || remaining <= 0) return null;
   const xhr = new XMLHttpRequest();
-  xhr.open("GET", path, false);
-  xhr.send(null);
-  if (xhr.status < 200 || xhr.status >= 300) return null;
-  if (xhr.responseText.length > maxPageLength) return null;
+  const abort = () => xhr.abort();
+  const loaded = await new Promise<boolean | typeof timedOut>((resolve) => {
+    xhr.open("GET", path);
+    xhr.timeout = Math.min(remaining, limit);
+    xhr.onload = () => resolve(true);
+    xhr.onerror = xhr.onabort = () => resolve(false);
+    xhr.ontimeout = () => resolve(timedOut);
+    signal.addEventListener("abort", abort, {once:true});
+    try { xhr.send(); } catch { resolve(false); }
+  }).finally(() => signal.removeEventListener("abort", abort));
+  if (loaded === timedOut) return timedOut;
+  if (!loaded || xhr.status < 200 || xhr.status >= 300 || xhr.responseText.length > maxPageLength)
+    return null;
+  const href = xhr.responseURL || new URL(path, location.href).href;
+  if (new URL(href).origin !== origin) throw sessionExpired;
   const doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
   // A sign-in form in any fetched page means the session has ended: abort all.
   if (doc.querySelector('input[type="password"],input[name="ninshoCode"]'))
     throw sessionExpired;
-  const href = xhr.responseURL || new URL(path, location.href).href;
-  if (!parse(href, location.href)) return null;
-  return { doc, href };
+  return parse(href, location.href) ? {doc, href} : null;
 }
 
-function fetchInquiries() {
-  if (window !== window.top || location.origin !== origin) return null;
+const termKey = ({year, semester}: Pick<Target, "year" | "semester">) =>
+  (year ?? "") + "/" + semester;
+
+async function fetchInquiries(signal: AbortSignal) {
   const docs: Document[] = [];
   frameDocuments(document, docs);
   if (
@@ -163,32 +262,91 @@ function fetchInquiries() {
     )
   )
     return null;
+  const deadline = Date.now() + captureTimeout;
+  const read = async (path: string) => {
+    const result = await get(path, signal, deadline);
+    return result === timedOut ? null : result;
+  };
   const pages: Page[] = [];
-  const grades = discover(docs, names.grades) || gradesFallback;
-  if (grades) {
-    const page = get(grades);
-    if (page) pages.push({ source: "grades", ...page });
+  const grades = await read(discover(docs, names.grades) || gradesFallback);
+  if (grades) pages.push({ source: "grades", ...grades });
+  // Read affiliation before entering the registration flow, whose links can share a flow key.
+  const studentPath = discover(docs, studentInquiryName);
+  const studentPage = studentPath ? await read(studentPath) : null;
+  const first = await read(discover(docs, names.registration) || registrationFallback);
+  const pending = new Map<string, Target>();
+  const deferred = new Map<string, Target>();
+  const confirmed = new Set<string>();
+  const attempted = new Map<string, Set<string>>();
+  const unresolved = new Set<string>();
+  function includeRegistration(page: Omit<Page, "source">, target?: Target) {
+    const {registrationTerm, pageKinds} = extractor(staticView(page.href));
+    const term = registrationTerm(page.doc);
+    if (target && (!term || term.semester !== target.semester || (target.year && term.year !== target.year))) return false;
+    if (!term && !pageKinds(page.doc).includes("registration")) return false;
+    pages.push({ source: "registration", ...page });
+    if (term) {
+      const key = termKey(term);
+      confirmed.add(key);
+      unresolved.delete(key);
+      pending.delete(key);
+      deferred.delete(key);
+    }
+    for (const link of Array.from(page.doc.querySelectorAll("a[href]"))) {
+      const next = semesterTarget(link.getAttribute("href") || "", page.href, term?.year);
+      if (!next) continue;
+      const key = termKey(next);
+      const seen = attempted.get(key);
+      if (confirmed.has(key) || seen?.has(next.path) || (seen && seen.size >= 2)) continue;
+      pending.set(key, next);
+    }
+    return true;
   }
-  const first = get(discover(docs, names.registration) || registrationFallback);
-  if (first) {
-    pages.push({ source: "registration", ...first });
-    const seen = new Set<string>();
-    for (const link of Array.from(first.doc.querySelectorAll("a[href]"))) {
-      const path = semesterUrl(link.getAttribute("href") || "", first.href);
-      if (!path || seen.has(path) || seen.size >= maxSemesters) continue;
-      seen.add(path);
-      const page = get(path);
-      if (page) pages.push({ source: "registration", ...page });
+  const rootRead = first && includeRegistration(first);
+  const balanceUrl = first && rootRead ? advertisedBalancePdf(first) : undefined;
+  // The registration flow's current report takes precedence over the archive.
+  const balancePdf = balanceUrl ? await readBalancePdf(balanceUrl, signal, deadline) : null;
+  // Follow Spring flow links sequentially. A full timeout on every slow link
+  // can exhaust the capture before it visits the other advertised semesters.
+  while (!signal.aborted && (pending.size || deferred.size)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const retry = pending.size === 0;
+    const queue = retry ? deferred : pending;
+    const [key, next] = queue.entries().next().value!;
+    const limit = !retry && pending.size * requestTimeout > remaining
+      ? Math.max(1, Math.min(archiveProbeTimeout, Math.floor(remaining / pending.size) - 100))
+      : requestTimeout;
+    queue.delete(key);
+    const seen = attempted.get(key) ?? new Set<string>();
+    seen.add(next.path);
+    attempted.set(key, seen);
+    const page = await get(next.path, signal, deadline, limit);
+    if (page && page !== timedOut && includeRegistration(page, next)) {
+      unresolved.delete(key);
+    } else {
+      unresolved.add(key);
+      if (!retry && page === timedOut && limit < requestTimeout) deferred.set(key, next);
     }
   }
 
   const packets: Partial<Record<Kind, Packet>> = {};
   const registration: Table[] = [];
+  const timetable = new Map<string, TimetableSnapshot | null>();
   const tableKeys = new Set<string>();
   const years = new Set<string>();
   let yearless = false;
   for (const page of pages) {
-    const { pageKinds, packet } = extractor(staticView(page.href));
+    const { pageKinds, packet, timetableSnapshot } = extractor(staticView(page.href));
+    if (page.source === "registration") {
+      const snapshot = timetableSnapshot(page.doc);
+      if (snapshot) {
+        const key = snapshot.year + snapshot.semester;
+        const previous = timetable.get(key);
+        if (previous === undefined) timetable.set(key, snapshot);
+        else if (JSON.stringify(previous) !== JSON.stringify(snapshot)) timetable.set(key, null);
+      }
+    }
     for (const kind of pageKinds(page.doc)) {
       if (
         (kind === "grades" || kind === "registration") &&
@@ -214,23 +372,65 @@ function fetchInquiries() {
       else yearless = true;
     }
   }
-  if (registration.length && withinBounds(registration))
+  const registrationFits = !registration.length || withinBounds(registration);
+  if (registration.length && registrationFits)
     packets.registration = {
       v: 1,
       kind: "registration",
       tables: registration,
       ...(years.size === 1 && !yearless ? { year: Array.from(years)[0] } : {}),
     };
+  // Read the student inquiry only when the portal advertises the read-only flow.
+  // The official admission-year fact can be separate from the affiliation table.
+  if (studentPage) {
+    const read = extractor(staticView(studentPage.href));
+    const student = read.packet(studentPage.doc, "profile");
+    const previous = packets.profile;
+    const profile = student || previous;
+    if (profile) packets.profile = read.withStudentInquiryEnrollment(studentPage.doc, profile);
+  }
   const ordered: Partial<Record<Kind, Packet>> = {};
   for (const kind of order) if (packets[kind]) ordered[kind] = packets[kind];
-  return { v: 1, packets: ordered };
+  const gradePageRead = grades && extractor(staticView(grades.href)).pageKinds(grades.doc).includes("grades");
+  const complete = !!gradePageRead && !!rootRead && (!studentPath || !!studentPage) && (!balanceUrl || !!balancePdf) &&
+    registrationFits && pending.size === 0 && deferred.size === 0 && unresolved.size === 0 && ![...timetable.values()].includes(null);
+  return {v:1, packets:ordered, timetable:[...timetable.values()].filter(value => value !== null), complete,
+    ...(balancePdf && {balancePdf})};
 }
 
-function run() {
-  try {
-    return fetchInquiries();
-  } catch {
-    return null;
-  }
+function start() {
+  if (window !== window.top || location.origin !== origin) return null;
+  const {attempt} = __mbgConfig;
+  host.__mbgPlannerFetch?.cancel();
+  const controller = new AbortController();
+  let result = "pending";
+  const cancel = (owner?: string) => {
+    if (owner !== undefined && owner !== attempt) return;
+    delete host.__mbgPlannerFetch;
+    controller.abort();
+    window.removeEventListener("pagehide", leave);
+  };
+  const leave = () => cancel();
+  window.addEventListener("pagehide", leave, {once:true});
+  host.__mbgPlannerFetch = {
+    take(owner) {
+      if (owner !== attempt) return null;
+      if (result !== "pending") cancel(attempt);
+      return result;
+    },
+    cancel,
+  };
+  void fetchInquiries(controller.signal).then(
+    (capture) => {
+      result = JSON.stringify(capture);
+      if (capture?.balancePdf && result.length > 7 * 1024 * 1024) {
+        const {balancePdf, ...inquiries} = capture;
+        result = JSON.stringify({...inquiries, complete:false});
+      }
+    },
+    () => { result = "null"; },
+  );
+  return result;
 }
-__mbgEntryResult = JSON.stringify(run());
+
+__mbgEntryResult = start();
