@@ -119,9 +119,10 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           final visible = queryStarredMessages(entries, query, sort);
           final size = MediaQuery.sizeOf(context);
           return AlertDialog(
+            constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
             title: _historyDialogTitle('スター付き連絡通知', returned),
             content: SizedBox(
-              width: size.width < 650 ? size.width : 900,
+              width: 640,
               height: size.height * .70,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,7 +131,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     decoration: const InputDecoration(
                       labelText: '保存した通知を検索',
                       hintText: '表題・本文・差出人など',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: Icon(LucideIcons.search, size: 18),
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (value) => setDialogState(() => query = value),
@@ -170,11 +171,15 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                   const Divider(),
                   Expanded(
                     child: entries.isEmpty
-                        ? const Center(
-                            child: Text('連絡通知の☆で保存できます。'),
+                        ? DialogEmptyState(
+                            icon: gakujoLayoutItemIcon('messageStars'),
+                            message: '連絡通知の☆で保存できます。',
                           )
                         : visible.isEmpty
-                        ? const Center(child: Text('一致する通知はありません。'))
+                        ? const DialogEmptyState(
+                            icon: LucideIcons.search,
+                            message: '一致する通知はありません。',
+                          )
                         : ListView.separated(
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
@@ -216,6 +221,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                 },
                                 trailing: PopupMenuButton<String>(
                                   tooltip: '連絡通知の操作',
+                                  icon: Icon(gakujoLayoutItemIcon('menu')),
+                                  iconSize: 18,
                                   itemBuilder: (_) => const [
                                     PopupMenuItem(
                                       value: 'open',

@@ -65,14 +65,14 @@ void main() {
         ),
       ));
       expect(find.text('開く画面'), findsOneWidget);
-      expect(find.widgetWithText(CheckboxListTile,
+      expect(find.widgetWithText(SwitchListTile,
           GakujoFeatureFlag.uploadCompression.label), findsOneWidget);
       expect(find.text('除外キーワードを含む通知を隠します。通知キーワードにも一致する通知は表示します。'), findsOneWidget);
       for (final label in [
         'GPA表示', 'レポート並び替え',
         '連絡通知の一括既読', '連絡通知のスター',
       ]) {
-        expect(find.widgetWithText(CheckboxListTile, label), findsNothing);
+        expect(find.widgetWithText(SwitchListTile, label), findsNothing);
       }
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

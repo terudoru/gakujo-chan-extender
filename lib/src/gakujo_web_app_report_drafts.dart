@@ -45,7 +45,10 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                   const Text('下書きはこの端末の学務ページ内に14日間保存されます。'),
                   const SizedBox(height: 12),
                   if (drafts.isEmpty)
-                    const Text('保存済みの下書きはありません。')
+                    const DialogEmptyState(
+                      icon: LucideIcons.filePenLine,
+                      message: '保存済みの下書きはありません。',
+                    )
                   else
                     Flexible(
                       child: ListView.builder(
@@ -84,7 +87,10 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                         if (!dialogContext.mounted) return;
                                         _showSnackBar('下書きをコピーしました');
                                       },
-                                      icon: const Icon(Icons.copy_outlined),
+                                      icon: const Icon(
+                                        LucideIcons.copy,
+                                        size: 18,
+                                      ),
                                       label: const Text('コピー'),
                                     ),
                                     TextButton.icon(
@@ -157,7 +163,10 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           _showSnackBar('下書きを削除できませんでした');
                                         }
                                       },
-                                      icon: const Icon(Icons.delete_outline),
+                                      icon: const Icon(
+                                        LucideIcons.trash2,
+                                        size: 18,
+                                      ),
                                       label: const Text('削除'),
                                     ),
                                   ],

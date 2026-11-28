@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
+import 'dialog_empty_state.dart';
+import 'gakujo_toolbar_actions.dart';
 
 class NotificationHistoryDialog extends StatelessWidget {
   const NotificationHistoryDialog({
@@ -20,27 +23,44 @@ class NotificationHistoryDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('通知履歴'),
-      content: SizedBox(
-        width: 520,
-        child: ValueListenableBuilder(
-          valueListenable: activeAccount,
-          builder: (context, currentAccount, child) {
-            if (account == null || currentAccount != account) {
-              return const Text('通知履歴を見るには学務にログインしてください。');
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
+      content: ValueListenableBuilder(
+        valueListenable: activeAccount,
+        builder: (context, currentAccount, child) {
+          if (account == null || currentAccount != account) {
+            return const DialogEmptyState(
+              icon: LucideIcons.logIn,
+              message: '学務にログインしてください。',
+            );
+          }
+          return child!;
+        },
+        child: FutureBuilder(
+          future: entries,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const DialogEmptyState(
+                icon: LucideIcons.circleAlert,
+                message: '通知履歴を読み込めませんでした。',
+              );
             }
-            return child!;
-          },
-          child: FutureBuilder(
-            future: entries,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Text('通知履歴を読み込めませんでした。');
-              }
-              final items = snapshot.data;
-              if (items == null) return const LinearProgressIndicator();
-              if (items.isEmpty) return const Text('通知履歴はありません。');
-              final locale = MaterialLocalizations.of(context);
-              return ListView.builder(
+            final items = snapshot.data;
+            if (items == null) {
+              return const SizedBox(
+                width: 280,
+                child: LinearProgressIndicator(),
+              );
+            }
+            if (items.isEmpty) {
+              return DialogEmptyState(
+                icon: gakujoLayoutItemIcon('notificationHistory'),
+                message: '通知履歴はありません。',
+              );
+            }
+            final locale = MaterialLocalizations.of(context);
+            return SizedBox(
+              width: 640,
+              child: ListView.builder(
                 shrinkWrap: true,
                 itemCount: items.length,
                 itemBuilder: (context, index) {
@@ -68,9 +88,9 @@ class NotificationHistoryDialog extends StatelessWidget {
                     ],
                   );
                 },
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
       actions: [

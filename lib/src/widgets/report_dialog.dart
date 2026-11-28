@@ -332,6 +332,7 @@ class _ReportDialogState extends State<ReportDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_sending,
     child: AlertDialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 720),
       title: Text(_receipt == null ? 'アプリから報告する' : '報告を受け付けました'),
       content: SizedBox(
         width: 640,

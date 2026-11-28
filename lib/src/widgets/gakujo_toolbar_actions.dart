@@ -6,6 +6,7 @@ import 'gakujo_gpa_taunt.dart';
 
 const _toolbarButtonExtent = 40.0;
 const _toolbarIconSize = 20.0;
+const _toolbarGroupInset = 4.0;
 const _zoomResetButtonWidth = 56.0;
 
 IconData gakujoLayoutItemIcon(
@@ -43,23 +44,29 @@ class GakujoNavigationActions extends StatelessWidget {
     required this.canGoForward,
     required this.onBack,
     required this.onForward,
+    this.iconSize = _toolbarIconSize,
   });
+
+  static const width = 2 * (_toolbarButtonExtent + _toolbarGroupInset);
 
   final bool canGoBack;
   final bool canGoForward;
   final VoidCallback onBack;
   final VoidCallback onForward;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return _ToolbarButtonGroup(
+      shape: StadiumBorder(
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
       children: [
         IconButton(
           tooltip: '前のページ',
           onPressed: canGoBack ? onBack : null,
           icon: const Icon(LucideIcons.arrowLeftDir),
-          iconSize: _toolbarIconSize,
+          iconSize: iconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
             width: _toolbarButtonExtent,
@@ -70,7 +77,7 @@ class GakujoNavigationActions extends StatelessWidget {
           tooltip: '次のページ',
           onPressed: canGoForward ? onForward : null,
           icon: const Icon(LucideIcons.arrowRightDir),
-          iconSize: _toolbarIconSize,
+          iconSize: iconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
             width: _toolbarButtonExtent,
@@ -117,7 +124,10 @@ class GakujoZoomActions extends StatelessWidget {
     required this.onZoomOut,
     required this.onReset,
     required this.onZoomIn,
+    this.iconSize = _toolbarIconSize,
   });
+
+  static const width = GakujoNavigationActions.width + _zoomResetButtonWidth;
 
   final int zoomPercent;
   final bool canZoomOut;
@@ -125,42 +135,51 @@ class GakujoZoomActions extends StatelessWidget {
   final VoidCallback onZoomOut;
   final VoidCallback onReset;
   final VoidCallback onZoomIn;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final colors = Theme.of(context).colorScheme;
+    return _ToolbarButtonGroup(
+      color: colors.surfaceContainerHigh,
       children: [
         IconButton(
           tooltip: '縮小',
           onPressed: canZoomOut ? onZoomOut : null,
           icon: const Icon(LucideIcons.minus),
-          iconSize: _toolbarIconSize,
+          iconSize: iconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
             width: _toolbarButtonExtent,
             height: _toolbarButtonExtent,
           ),
         ),
-        TextButton(
-          onPressed: onReset,
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            fixedSize: const Size(_zoomResetButtonWidth, _toolbarButtonExtent),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            '$zoomPercent%',
-            maxLines: 1,
-            overflow: TextOverflow.clip,
+        Tooltip(
+          message: '100%に戻す',
+          child: TextButton(
+            onPressed: onReset,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              fixedSize: const Size(
+                _zoomResetButtonWidth,
+                _toolbarButtonExtent,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              '$zoomPercent%',
+              style: TextStyle(color: colors.onSurfaceVariant),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+            ),
           ),
         ),
         IconButton(
           tooltip: '拡大',
           onPressed: canZoomIn ? onZoomIn : null,
           icon: const Icon(LucideIcons.plus),
-          iconSize: _toolbarIconSize,
+          iconSize: iconSize,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(
             width: _toolbarButtonExtent,
@@ -170,6 +189,28 @@ class GakujoZoomActions extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ToolbarButtonGroup extends StatelessWidget {
+  const _ToolbarButtonGroup({
+    required this.children,
+    this.color = Colors.transparent,
+    this.shape = const StadiumBorder(),
+  });
+
+  final List<Widget> children;
+  final Color color;
+  final ShapeBorder shape;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _toolbarGroupInset),
+    child: Material(
+      color: color,
+      shape: shape,
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    ),
+  );
 }
 
 /// Keeps the menu reachable while the remaining items scroll at narrow widths.

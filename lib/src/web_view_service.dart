@@ -10,6 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -625,27 +626,27 @@ class _AndroidUploadHostState extends State<_AndroidUploadHost> {
           children: [
             if (acceptsPhotos && _recoveredPhotoPath != null)
               ListTile(
-                leading: const Icon(Icons.restore),
+                leading: const Icon(LucideIcons.archiveRestore, size: 18),
                 title: const Text('直前に撮った写真を使う'),
                 onTap: () => Navigator.of(sheetContext)
                     .pop(AndroidUploadSource.recoveredPhoto),
               ),
             if (acceptsPdf)
               ListTile(
-                leading: const Icon(Icons.document_scanner_outlined),
+                leading: const Icon(LucideIcons.scanText, size: 18),
                 title: const Text('撮ってPDFにする'),
                 onTap: () =>
                     Navigator.of(sheetContext).pop(AndroidUploadSource.scanPdf),
               ),
             if (acceptsPhotos)
               ListTile(
-                leading: const Icon(Icons.photo_camera),
+                leading: const Icon(LucideIcons.camera, size: 18),
                 title: const Text('写真を撮る'),
                 onTap: () =>
                     Navigator.of(sheetContext).pop(AndroidUploadSource.camera),
               ),
             ListTile(
-              leading: const Icon(Icons.folder_open),
+              leading: const Icon(LucideIcons.folderOpen, size: 18),
               title: const Text('写真やファイルを選ぶ'),
               onTap: () =>
                   Navigator.of(sheetContext).pop(AndroidUploadSource.files),

@@ -460,8 +460,8 @@ void main() {
       expect(find.text('端末の通知設定を開く'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
       expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
-      expect(tester.widget<CheckboxListTile>(
-        find.widgetWithText(CheckboxListTile, '提出期限の通知'),
+      expect(tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
 
       expect(find.text('科目ごとの通知'), findsNothing);
@@ -471,8 +471,8 @@ void main() {
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
       expect(find.text('通知はアプリを開いている間に届きます。'), findsOneWidget);
-      expect(tester.widget<CheckboxListTile>(
-        find.widgetWithText(CheckboxListTile, '提出期限の通知'),
+      expect(tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, '提出期限の通知'),
       ).onChanged, isNotNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;

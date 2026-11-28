@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
 import '../report_form.dart';
+import 'gakujo_toolbar_actions.dart';
 import 'report_dialog.dart';
 import 'settings_sections.dart';
 
@@ -45,7 +47,7 @@ Future<SettingsAction?> chooseSettingsAction(
       children: [
         for (final action in actions)
           ListTile(
-            leading: Icon(action.icon),
+            leading: Icon(action.icon, size: 18),
             title: Text(action.label),
             subtitle: action.description == null
                 ? null
@@ -149,6 +151,7 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
     if (widget.chooserIconOnly && chooser != null) {
       return IconButton(
         tooltip: chooser.label,
+        iconSize: 20,
         onPressed: onChoose,
         icon: _activeDataAction == null
             ? Icon(chooser.icon)
@@ -231,14 +234,14 @@ class AppBackupSection extends StatelessWidget {
       if (onCreateBackup case final run?)
         SettingsAction(
           label: 'ファイルに保存',
-          icon: Icons.save_alt,
+          icon: LucideIcons.download,
           run: run,
           description: 'この端末の設定やダウンロード履歴などを含むJSONです。',
         ),
       if (onCreateDriveBackup case final run?)
         SettingsAction(
           label: 'Google ドライブに保存',
-          icon: Icons.cloud_upload_outlined,
+          icon: LucideIcons.cloudUpload,
           run: run,
           description: 'この端末の同期データを暗号化して保存します。',
         ),
@@ -247,14 +250,14 @@ class AppBackupSection extends StatelessWidget {
       if (onImportSettingsFromFile case final run?)
         SettingsAction(
           label: 'ファイルから読み込み',
-          icon: Icons.file_open_outlined,
+          icon: LucideIcons.fileInput,
           run: run,
           description: '端末の設定やダウンロード履歴などが対象です。',
         ),
       if (onListDriveBackups case final run?)
         SettingsAction(
           label: 'Google ドライブから復元',
-          icon: Icons.cloud_download_outlined,
+          icon: LucideIcons.cloudDownload,
           run: run,
           description: '同期データが対象です。端末固有の設定とダウンロード履歴は残ります。',
         ),
@@ -270,9 +273,9 @@ class AppBackupSection extends StatelessWidget {
           enabled: enabled,
           actions: [
             if (create.isNotEmpty)
-              _backupAction('バックアップを作成', Icons.backup_outlined, create),
+              _backupAction('バックアップを作成', LucideIcons.archive, create),
             if (restore.isNotEmpty)
-              _backupAction('バックアップから復元', Icons.file_open_outlined, restore),
+              _backupAction('バックアップから復元', LucideIcons.fileInput, restore),
           ],
         ),
       ],
@@ -331,7 +334,7 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
                   dimension: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.system_update_alt),
+              : const Icon(LucideIcons.download),
           label: Text(_isCheckingForUpdates ? '確認中...' : 'アップデートを確認'),
         ),
       ),
@@ -363,13 +366,13 @@ class AppSupportButton extends StatelessWidget {
   final Future<String> Function()? loadVersion;
   @override
   Widget build(BuildContext context) => SettingsActionGroup(
-    chooser: (label: '不具合・要望を報告', icon: Icons.bug_report_outlined),
+    chooser: (label: '不具合・要望を報告', icon: LucideIcons.bug),
     chooserIconOnly: true,
     actions: [
       if (reportEndpoint case final endpoint?)
         SettingsAction(
           label: 'アプリから報告する',
-          icon: Icons.feedback_outlined,
+          icon: LucideIcons.messageSquareWarning,
           description: 'GitHub アカウント不要',
           run: () async {
             unawaited(
@@ -390,12 +393,12 @@ class AppSupportButton extends StatelessWidget {
         ),
       SettingsAction(
         label: 'エラー報告パッケージ作成',
-        icon: Icons.inventory_2_outlined,
+        icon: LucideIcons.packageOpen,
         run: onCreateErrorReport,
       ),
       SettingsAction(
         label: 'GitHub で報告（アカウントが必要）',
-        icon: Icons.open_in_new,
+        icon: gakujoLayoutItemIcon('openExternal'),
         description: '投稿は即時公開されます。氏名・学籍番号・ログイン情報・学情の画面内容は書かないでください。',
         run: () => onOpenUrl(
           Uri.parse(
@@ -444,44 +447,44 @@ class AppDataShortcutsSection extends StatelessWidget {
                   actions: [
                     SettingsAction(
                       label: 'ダウンロード履歴',
-                      icon: Icons.history,
+                      icon: LucideIcons.history,
                       run: onShowDownloadHistory,
                     ),
                     SettingsAction(
                       label: '失敗したダウンロード',
-                      icon: Icons.error_outline,
+                      icon: LucideIcons.circleAlert,
                       run: onShowFailedDownloads,
                     ),
                     SettingsAction(
                       label: '授業ごとの資料',
-                      icon: Icons.folder_copy_outlined,
+                      icon: LucideIcons.folders,
                       run: onShowCourseMaterials,
                     ),
                   ],
                 );
                 await choice?.run();
               },
-              icon: const Icon(Icons.history),
+              icon: const Icon(LucideIcons.history),
               label: const Text('ダウンロード記録'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowCachedReports()),
-              icon: const Icon(Icons.assignment_outlined),
+              icon: const Icon(LucideIcons.clipboardList),
               label: const Text('保存済み課題一覧'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowDrafts()),
-              icon: const Icon(Icons.edit_note_outlined),
+              icon: const Icon(LucideIcons.filePenLine),
               label: const Text('下書き'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowFavorites()),
-              icon: const Icon(Icons.star_border),
+              icon: const Icon(LucideIcons.bookmark),
               label: const Text('お気に入り'),
             ),
             OutlinedButton.icon(
               onPressed: () => unawaited(onShowDataManagement()),
-              icon: const Icon(Icons.storage_outlined),
+              icon: const Icon(LucideIcons.database),
               label: const Text('データ管理'),
             ),
           ],
@@ -513,7 +516,7 @@ class AppIntegrationSection extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             onPressed: () => unawaited(onScheduleIntegration()),
-            icon: const Icon(Icons.event_available_outlined),
+            icon: const Icon(LucideIcons.calendarCheck),
             label: const Text('スケジュール連携'),
           ),
         ),

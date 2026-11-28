@@ -1099,37 +1099,39 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                         ),
                       ],
                       const SizedBox(height: 8),
-                      CheckboxListTile(
+                      SwitchListTile(
                         dense: true,
-                        enabled: !usesOfficialGoogleAutomaticImport,
                         contentPadding: EdgeInsets.zero,
                         title: const Text('授業なしの日・授業振替日を反映する'),
                         subtitle: const Text(
                           '公式授業暦から取得できた休講日を予定から外し、授業振替日には振替先の曜日の授業を入れます。',
                         ),
                         value: selectedSettings.includeNoClassDates,
-                        onChanged: (value) {
-                          selectedSettings = selectedSettings.copyWith(
-                            includeNoClassDates: value ?? true,
-                          );
-                          setDialogState(() {});
-                        },
+                        onChanged: usesOfficialGoogleAutomaticImport
+                            ? null
+                            : (value) {
+                                selectedSettings = selectedSettings.copyWith(
+                                  includeNoClassDates: value,
+                                );
+                                setDialogState(() {});
+                              },
                       ),
-                      CheckboxListTile(
+                      SwitchListTile(
                         dense: true,
-                        enabled: !usesOfficialGoogleAutomaticImport,
                         contentPadding: EdgeInsets.zero,
                         title: const Text('休講・補講・教室変更を反映する'),
                         subtitle: const Text(
                           '学務の休講補講ページを読み取り、休講の回を外し、補講を追加し、教室変更を反映します。',
                         ),
                         value: selectedSettings.applyClassChanges,
-                        onChanged: (value) {
-                          selectedSettings = selectedSettings.copyWith(
-                            applyClassChanges: value ?? true,
-                          );
-                          setDialogState(() {});
-                        },
+                        onChanged: usesOfficialGoogleAutomaticImport
+                            ? null
+                            : (value) {
+                                selectedSettings = selectedSettings.copyWith(
+                                  applyClassChanges: value,
+                                );
+                                setDialogState(() {});
+                              },
                       ),
                       const SizedBox(height: 8),
                       TextField(
@@ -1166,7 +1168,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                           TextButton.icon(
                             onPressed: () =>
                                 popWith(_ScheduleIntegrationAction.validation),
-                            icon: const Icon(Icons.science_outlined),
+                            icon: const Icon(LucideIcons.flaskConical),
                             label: const Text('検証'),
                           ),
                           if (_calendarService.supportsDirectSync)
@@ -1174,7 +1176,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                               onPressed: () => popWith(
                                 _ScheduleIntegrationAction.deleteDeviceCalendar,
                               ),
-                              icon: const Icon(Icons.event_busy_outlined),
+                              icon: const Icon(LucideIcons.calendarX),
                               label: const Text('追加済みを削除'),
                             ),
                         ],
@@ -1190,7 +1192,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
                   FilledButton.icon(
                     onPressed: () =>
                         popWith(_ScheduleIntegrationAction.syncCalendar),
-                    icon: const Icon(Icons.event_available_outlined),
+                    icon: const Icon(LucideIcons.calendarCheck),
                     label: const Text('適用'),
                   ),
                 ],

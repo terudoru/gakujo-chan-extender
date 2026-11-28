@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -289,7 +290,8 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
             leading: IconButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
               tooltip: 'キャンセル',
-              icon: const Icon(Icons.close),
+              iconSize: 20,
+              icon: const Icon(LucideIcons.x),
             ),
             title: const Text('撮ってPDFにする'),
           ),
@@ -340,7 +342,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
                         ),
                       OutlinedButton.icon(
                         onPressed: canAdd ? _takePhoto : null,
-                        icon: const Icon(Icons.photo_camera),
+                        icon: const Icon(LucideIcons.camera),
                         label: Text(_pages.isEmpty ? '写真を撮る' : '続けて撮る'),
                       ),
                       FilledButton(
@@ -371,7 +373,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
             fit: BoxFit.contain,
             cacheWidth: 144,
             errorBuilder: (context, error, stackTrace) =>
-                const Icon(Icons.broken_image_outlined),
+                const Icon(LucideIcons.imageOff),
           ),
         ),
       ),
@@ -389,19 +391,19 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
                       turns: (photo.turns + 1) % 4,
                     );
                   }),
-            icon: const Icon(Icons.rotate_right),
+            icon: const Icon(LucideIcons.rotateCw),
           ),
           IconButton(
             tooltip: '${index + 1}ページを削除',
             onPressed: _busy ? null : () => _removePhoto(index),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(LucideIcons.trash2),
           ),
           if (!_busy)
             ReorderableDragStartListener(
               index: index,
               child: const Padding(
                 padding: EdgeInsets.all(12),
-                child: Icon(Icons.drag_handle),
+                child: Icon(LucideIcons.gripHorizontal),
               ),
             ),
         ],

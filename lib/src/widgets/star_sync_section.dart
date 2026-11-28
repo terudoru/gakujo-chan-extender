@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../star_sync/star_sync_config.dart';
 import '../star_sync/star_sync_crypto.dart';
@@ -10,6 +11,7 @@ import '../star_sync/star_sync_google_auth.dart';
 import '../star_sync/star_sync_quota_meter.dart';
 import '../star_sync/star_sync_transport.dart';
 import 'app_data_sections.dart';
+import 'dialog_empty_state.dart';
 import 'settings_sections.dart';
 
 String _units(int value) => value.toString().replaceAllMapped(
@@ -446,7 +448,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _chooseResume() => _choose('同期を再開', [
     SettingsAction(
       label: '含めて再開',
-      icon: Icons.sync,
+      icon: LucideIcons.refreshCw,
       description: '同期を停止していた間のこの端末の変更も同期します。',
       run: () async {
         if (widget.status.value.status != StarSyncStatus.accountReturned) {
@@ -457,7 +459,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     ),
     SettingsAction(
       label: '同期データの状態に戻して再開',
-      icon: Icons.restore,
+      icon: LucideIcons.archiveRestore,
       description: '同期を停止していた間のこの端末の変更を取り消します。',
       run: _resumeDiscardingChanges,
     ),
@@ -466,19 +468,19 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _chooseManagement() => _choose('同期の管理', [
     SettingsAction(
       label: '端末の一覧',
-      icon: Icons.devices_outlined,
+      icon: LucideIcons.monitorSmartphone,
       run: _showDevices,
     ),
     SettingsAction(
       label: '同期を無効にする',
-      icon: Icons.sync_disabled,
+      icon: LucideIcons.refreshCwOff,
       description: 'この端末での同期を停止します。',
       run: _showDisable,
     ),
     if (widget.status.value.status != StarSyncStatus.needsLegacyReset)
       SettingsAction(
         label: '同期データをリセット',
-        icon: Icons.restart_alt,
+        icon: LucideIcons.rotateCcw,
         description: 'Google ドライブの同期データを削除して作り直します。',
         run: _resetDrive,
       ),
@@ -862,7 +864,10 @@ class _DevicesDialogState extends State<_DevicesDialog> {
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             if (!_busy && _error == null && _devices.isEmpty)
-              const Text('端末はありません'),
+              const DialogEmptyState(
+                icon: LucideIcons.monitorSmartphone,
+                message: '端末はありません',
+              ),
             for (final device in _devices)
               ListTile(
                 title: Text(
@@ -880,7 +885,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
                     : IconButton(
                         tooltip: '削除',
                         onPressed: _busy ? null : () => _delete(device),
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const Icon(LucideIcons.trash2, size: 18),
                       ),
               ),
           ],

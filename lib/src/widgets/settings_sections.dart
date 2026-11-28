@@ -136,13 +136,13 @@ class TwoFactorSecretSection extends StatelessWidget {
                 onPressed: canSave && onSave != null
                     ? () => unawaited(onSave!())
                     : null,
-                icon: const Icon(Icons.key),
+                icon: const Icon(LucideIcons.keyRound),
                 label: const Text('秘密鍵を保存'),
               ),
               if (onClear case final clear?)
                 TextButton.icon(
                   onPressed: () => unawaited(clear()),
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(LucideIcons.trash2),
                   label: const Text('秘密鍵を削除'),
                 ),
             ],
@@ -246,13 +246,13 @@ class LoginCredentialsSection extends StatelessWidget {
                   onPressed: canSave && onSave != null
                       ? () => unawaited(onSave!())
                       : null,
-                  icon: const Icon(Icons.login),
+                  icon: const Icon(LucideIcons.logIn),
                   label: const Text('ログイン情報を保存'),
                 ),
                 if (onClear case final clear?)
                   TextButton.icon(
                     onPressed: () => unawaited(clear()),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(LucideIcons.trash2),
                     label: const Text('ログイン情報を削除'),
                   ),
               ],
@@ -317,13 +317,13 @@ class DownloadDestinationSection extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 onPressed: onPick,
-                icon: const Icon(Icons.folder_open),
+                icon: const Icon(LucideIcons.folderOpen),
                 label: const Text('フォルダを選択'),
               ),
               if (isConfigured)
                 TextButton.icon(
                   onPressed: onClear,
-                  icon: const Icon(Icons.link_off),
+                  icon: const Icon(LucideIcons.unlink),
                   label: const Text('解除'),
                 ),
             ],
@@ -404,7 +404,7 @@ class SettingsExpansionSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExpansionTile(
       controller: controller,
-      leading: Icon(icon, size: 20),
+      leading: Icon(icon, size: 18),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       initiallyExpanded: initiallyExpanded,
@@ -636,7 +636,7 @@ class FeatureFlagsSection extends StatelessWidget {
           const SizedBox(height: 8),
         ],
         for (final flag in flags)
-          CheckboxListTile(
+          SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: Text(flag.label),
@@ -648,7 +648,7 @@ class FeatureFlagsSection extends StatelessWidget {
               _ => null,
             },
             value: settings.isFeatureEnabled(flag),
-            onChanged: (value) => onChanged(flag, value ?? true),
+            onChanged: (value) => onChanged(flag, value),
           ),
       ],
     );
@@ -852,7 +852,7 @@ class NotificationTopicsSection extends StatelessWidget {
                 onPressed: notificationsEnabled && canAddKeyword
                     ? () => unawaited(_addKeyword())
                     : null,
-                icon: const Icon(Icons.add),
+                icon: const Icon(LucideIcons.plus),
                 label: const Text('追加'),
               ),
             ],
@@ -944,7 +944,7 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
             const SizedBox(width: 8),
             FilledButton.icon(
               onPressed: canAdd ? () => unawaited(onAdd()) : null,
-              icon: const Icon(Icons.add),
+              icon: const Icon(LucideIcons.plus),
               label: const Text('追加'),
             ),
           ],
@@ -1025,6 +1025,6 @@ class DriveSaveFolderTile extends StatelessWidget {
     title: const Text('Google ドライブの保存先'),
     subtitle: Text(name ?? '既定（マイドライブ / More Better Gakujo）'),
     onTap: onChange,
-    trailing: const Icon(Icons.chevron_right),
+    trailing: const Icon(LucideIcons.chevronRight, size: 18),
   );
 }

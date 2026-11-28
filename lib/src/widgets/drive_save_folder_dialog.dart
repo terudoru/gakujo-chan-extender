@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../google_drive_file_saver.dart';
 import '../star_sync/star_sync_google_auth.dart';
@@ -229,9 +230,10 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: OutlinedButton(
+                  child: OutlinedButton.icon(
                     onPressed: idle ? () => _run(_Action.pick) : null,
-                    child: const Text('Google ドライブから選ぶ'),
+                    icon: const Icon(LucideIcons.folderOpen, size: 18),
+                    label: const Text('Google ドライブから選ぶ'),
                   ),
                 ),
                 const Text(

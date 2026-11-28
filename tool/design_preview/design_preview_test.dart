@@ -109,7 +109,7 @@ void main() {
     await capture('02-toolbar-menu');
 
     await tap(find.text('通知履歴'));
-    expect(find.text('通知履歴を見るには学務にログインしてください。'), findsOneWidget);
+    expect(find.text('学務にログインしてください。'), findsOneWidget);
     await capture('03-notification-history');
     await closeRoute();
 

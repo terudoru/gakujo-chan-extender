@@ -119,6 +119,7 @@ import 'windows_webview_authenticated_download.dart';
 import 'widgets/app_about_section.dart';
 import 'widgets/app_data_sections.dart';
 import 'widgets/app_update_banner.dart';
+import 'widgets/dialog_empty_state.dart';
 import 'widgets/drive_save_folder_dialog.dart';
 import 'widgets/gakujo_gpa_taunt.dart';
 import 'widgets/gakujo_toolbar_actions.dart';
@@ -2741,8 +2742,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       widthOf: (id) => switch (id) {
         'spacer' => 0,
         'gpa' => 120,
-        'navigation' => 80,
-        'zoom' => 136,
+        'navigation' => GakujoNavigationActions.width,
+        'zoom' => GakujoZoomActions.width,
         _ => _toolbarButtonExtent,
       },
       itemBuilder: (id) {
@@ -2797,6 +2798,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         ? GakujoGpaTaunt(gpa: _reportedGpa)
                         : entry == 'navigation'
                         ? GakujoNavigationActions(
+                            iconSize: 18,
                             canGoBack:
                                 (_canGoBack ||
                                     _returnDialogMarker != null ||
@@ -2813,6 +2815,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           )
                         : entry == 'zoom'
                         ? GakujoZoomActions(
+                            iconSize: 18,
                             zoomPercent: (_desktopZoom * 100).round(),
                             canZoomOut: _desktopZoom > _minimumDesktopZoom,
                             canZoomIn: _desktopZoom < _maximumDesktopZoom,
@@ -3971,7 +3974,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     actions: [
                       SettingsAction(
                         label: '端末間の同期',
-                        icon: Icons.sync,
+                        icon: LucideIcons.refreshCw,
                         description: 'スターやお気に入りなどを同期し、Google ドライブにバックアップできます。',
                         run: () => revealGoogleSetting(
                           syncSectionController,
@@ -3980,7 +3983,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                       SettingsAction(
                         label: 'ダウンロードの Google ドライブ保存',
-                        icon: Icons.cloud_upload_outlined,
+                        icon: LucideIcons.cloudUpload,
                         run: () => revealGoogleSetting(
                           downloadsSectionController,
                           driveDownloadsKey,
@@ -4092,18 +4095,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       SettingsActionGroup(
                         chooser: (
                           label: '保存済みの認証情報を削除',
-                          icon: Icons.delete_outline,
+                          icon: LucideIcons.trash2,
                         ),
                         actions: [
                           SettingsAction(
                             label: 'ログイン情報を削除',
-                            icon: Icons.login,
+                            icon: LucideIcons.logIn,
                             description: 'ログインの自動入力が止まります。',
                             run: clearLoginCredentials,
                           ),
                           SettingsAction(
                             label: '2FA秘密鍵を削除',
-                            icon: Icons.key_off_outlined,
+                            icon: LucideIcons.shieldOff,
                             description: '2段階認証の自動入力が止まります。',
                             run: clearTwoFactorSecret,
                           ),
@@ -4128,9 +4131,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     children: [
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.more_vert),
+                        leading: Icon(gakujoLayoutItemIcon('menu'), size: 18),
                         title: const Text('ツールバーとメニューを編集'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const Icon(LucideIcons.chevronRight, size: 18),
                         onTap: () => unawaited(_editToolbarLinks(dialogContext)),
                       ),
                       const Divider(height: 32),
@@ -4853,7 +4856,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 child: Scaffold(
                   appBar: AppBar(
                     leading: IconButton(
-                      icon: const BackButtonIcon(),
+                      icon: const Icon(LucideIcons.arrowLeftDir),
+                      iconSize: _toolbarIconSize,
                       tooltip: '閉じる',
                       onPressed: () => Navigator.of(dialogContext).pop(),
                     ),
@@ -5348,7 +5352,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           content: SizedBox(
             width: 620,
             child: sorted.isEmpty
-                ? const Text('レポート・小テスト画面を開くと、課題一覧を保存します。')
+                ? const DialogEmptyState(
+                    icon: LucideIcons.clipboardList,
+                    message: 'レポート・小テスト画面を開くと、課題一覧を保存します。',
+                  )
                 : ListView.builder(
                     shrinkWrap: true,
                     itemCount: sorted.length,
@@ -5374,7 +5381,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                     _loadAllowedPageUrl(reportList.url),
                                   );
                                 },
-                                icon: const Icon(Icons.open_in_browser),
+                                icon: const Icon(LucideIcons.externalLink),
                                 label: const Text('開く'),
                               ),
                             ],
@@ -5969,7 +5976,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               content: SizedBox(
                 width: 520,
                 child: favorites.isEmpty
-                    ? const Text('メニューの「お気に入りに追加」で、開いているページを追加できます。')
+                    ? const DialogEmptyState(
+                        icon: LucideIcons.bookmark,
+                        message: 'メニューの「お気に入りに追加」で保存できます。',
+                      )
                     : ListView.separated(
                         shrinkWrap: true,
                         itemCount: favorites.length,
@@ -5978,12 +5988,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           final favorite = favorites[index];
                           return ListTile(
                             dense: true,
-                            leading: const Icon(Icons.star),
+                            leading: const Icon(LucideIcons.bookmark, size: 18),
                             title: Text(favorite.title),
                             subtitle: Text(favorite.url),
                             trailing: IconButton(
                               tooltip: '削除',
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(LucideIcons.trash2, size: 18),
                               onPressed: () async {
                                 try {
                                   await _activityStore.removeFavorite(
@@ -10169,12 +10179,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return Row(children: [
       Expanded(child: Text(title)),
       IconButton(
-        icon: const Icon(Icons.arrow_back),
+        icon: const Icon(LucideIcons.arrowLeftDir, size: 20),
         tooltip: '前のページへ戻る',
         onPressed: () => unawaited(_closeReturnedDialog(back: true)),
       ),
       IconButton(
-        icon: const Icon(Icons.arrow_forward),
+        icon: const Icon(LucideIcons.arrowRightDir, size: 20),
         tooltip: 'ページに戻る',
         onPressed: () => unawaited(_closeReturnedDialog(back: false)),
       ),

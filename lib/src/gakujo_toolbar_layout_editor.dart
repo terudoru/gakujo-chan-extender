@@ -110,12 +110,14 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
               leading: ReorderableDragStartListener(
                 index: index,
                 enabled: !_saving,
-                child: const Icon(Icons.drag_handle),
+                child: const Icon(LucideIcons.gripHorizontal, size: 18),
               ),
               title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: PopupMenuButton<String>(
                 enabled: !_saving,
                 tooltip: '$title: $labelの操作',
+                icon: Icon(gakujoLayoutItemIcon('menu')),
+                iconSize: 18,
                 onSelected: (choice) {
                   if (choice == 'edit') {
                     unawaited(_editLink(id));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AppUpdateBanner extends StatelessWidget {
   const AppUpdateBanner({
@@ -17,7 +18,7 @@ class AppUpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialBanner(
-      leading: const Icon(Icons.system_update_alt),
+      leading: const Icon(LucideIcons.download),
       content: Text('新しいバージョン $latestVersion があります（現在 $currentVersion）'),
       actions: [
         TextButton(onPressed: onOpen, child: const Text('リリースページを開く')),

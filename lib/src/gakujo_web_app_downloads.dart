@@ -493,6 +493,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         clear: _downloadHistoryStore.clear,
         title: 'ダウンロード履歴',
         width: 520,
+        emptyIcon: LucideIcons.history,
         emptyMessage: 'まだ保存したファイルはありません。',
         clearLabel: '履歴を削除',
         clearFailureMessage: '履歴を削除できませんでした',
@@ -520,6 +521,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         clear: _downloadHistoryStore.clearFailedDownloads,
         title: '失敗したダウンロード',
         width: 560,
+        emptyIcon: LucideIcons.circleAlert,
         emptyMessage: '再試行待ちのダウンロードはありません。',
         clearLabel: '一覧を削除',
         clearFailureMessage: '一覧を削除できませんでした',
@@ -544,7 +546,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             isThreeLine: true,
             trailing: IconButton(
               tooltip: entry.canRetry ? '再試行' : '元のページから再度ダウンロードしてください',
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(LucideIcons.refreshCw, size: 18),
               onPressed: !entry.canRetry ? null : () async {
                 Navigator.of(dialogContext).pop();
                 await _handleDownloadRequest(
@@ -563,6 +565,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     required Future<void> Function() clear,
     required String title,
     required double width,
+    required IconData emptyIcon,
     required String emptyMessage,
     required String clearLabel,
     required String clearFailureMessage,
@@ -585,7 +588,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               content: SizedBox(
                 width: width,
                 child: entries.isEmpty
-                    ? Text(emptyMessage)
+                    ? DialogEmptyState(icon: emptyIcon, message: emptyMessage)
                     : ListView.separated(
                         shrinkWrap: true,
                         itemCount: entries.length,
@@ -654,7 +657,10 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
           content: SizedBox(
             width: 560,
             child: courses.isEmpty
-                ? const Text('ダウンロード履歴から授業ごとの資料一覧を作ります。')
+                ? const DialogEmptyState(
+                    icon: LucideIcons.folders,
+                    message: 'ダウンロード履歴から授業ごとの資料一覧を作ります。',
+                  )
                 : ListView.builder(
                     shrinkWrap: true,
                     itemCount: courses.length,
@@ -1361,7 +1367,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       children: [
         IconButton(
           tooltip: '保存場所をコピー',
-          icon: const Icon(Icons.copy),
+          icon: const Icon(LucideIcons.copy),
           onPressed: () async {
             final write = Clipboard.setData(
               ClipboardData(text: gakujoDownloadLocationLabel(location)),
@@ -1378,7 +1384,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         ),
         IconButton(
           tooltip: '開く',
-          icon: const Icon(Icons.open_in_new),
+          icon: const Icon(LucideIcons.externalLink),
           onPressed: () {
             Navigator.of(dialogContext).pop();
             unawaited(_openSavedDownload(location));

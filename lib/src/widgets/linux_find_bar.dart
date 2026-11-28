@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../linux_overlay_guard.dart';
 
@@ -133,19 +134,22 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
                 ),
               IconButton(
                 tooltip: '前を検索',
-                icon: const Icon(Icons.keyboard_arrow_up),
+                iconSize: 20,
+                icon: const Icon(LucideIcons.chevronUp),
                 visualDensity: VisualDensity.compact,
                 onPressed: hasText ? () => _find(false) : null,
               ),
               IconButton(
                 tooltip: '次を検索',
-                icon: const Icon(Icons.keyboard_arrow_down),
+                iconSize: 20,
+                icon: const Icon(LucideIcons.chevronDown),
                 visualDensity: VisualDensity.compact,
                 onPressed: hasText ? () => _find(true) : null,
               ),
               IconButton(
                 tooltip: '閉じる',
-                icon: const Icon(Icons.close),
+                iconSize: 20,
+                icon: const Icon(LucideIcons.x),
                 visualDensity: VisualDensity.compact,
                 onPressed: _close,
               ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class LinuxSnackBarStrip extends StatefulWidget {
   const LinuxSnackBarStrip({
@@ -85,7 +86,7 @@ class _LinuxSnackBarStripState extends State<LinuxSnackBarStrip> {
             IconButton(
               onPressed: _dismiss,
               color: colors.onInverseSurface,
-              icon: const Icon(Icons.close, semanticLabel: '閉じる'),
+              icon: const Icon(LucideIcons.x, semanticLabel: '閉じる'),
             ),
           ],
         ),

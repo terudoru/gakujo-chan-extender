@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_activity_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
@@ -301,7 +302,7 @@ void main() {
         expect(
           find.descendant(
             of: report,
-            matching: find.byIcon(Icons.bug_report_outlined),
+            matching: find.byIcon(LucideIcons.bug),
           ),
           findsOneWidget,
         );

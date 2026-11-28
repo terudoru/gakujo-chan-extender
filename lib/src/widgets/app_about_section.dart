@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'settings_sections.dart';
@@ -51,7 +52,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
           children: [
             OutlinedButton.icon(
               onPressed: () => widget.onOpenUrl(Uri.parse(appPageUrl)),
-              icon: const Icon(Icons.open_in_new),
+              icon: const Icon(LucideIcons.externalLink),
               label: const Text('アプリの説明'),
             ),
             OutlinedButton.icon(
@@ -61,7 +62,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
                 applicationVersion: _version,
                 applicationLegalese: 'MIT License\n非公式アプリ',
               ),
-              icon: const Icon(Icons.description_outlined),
+              icon: const Icon(LucideIcons.fileText),
               label: const Text('オープンソースライセンス'),
             ),
           ],
