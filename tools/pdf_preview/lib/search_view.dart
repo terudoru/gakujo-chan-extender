@@ -100,6 +100,12 @@ class _TextSearchViewState extends State<TextSearchView> {
                   controller: searchTextController,
                   decoration: InputDecoration(
                     hintText: '検索',
+                    hintStyle: TextStyle(
+                      color: colors.onSurface.withValues(alpha: .55),
+                      backgroundColor: Colors.transparent,
+                    ),
+                    hintFadeDuration: Duration.zero,
+                    filled: false,
                     isDense: true,
                     suffixText: widget.textSearcher.hasMatches
                         ? '${widget.textSearcher.currentIndex! + 1} / ${widget.textSearcher.matches.length}'

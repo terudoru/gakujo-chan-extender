@@ -402,6 +402,8 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
       requestFocus: widget.requestFocus,
       clipBehavior: Clip.antiAlias,
       color: frost ? Colors.transparent : null,
+      // The backdrop would sample the transparent route's own shadow.
+      elevation: frost ? 0 : null,
       surfaceTintColor: Colors.transparent,
       menuPadding: EdgeInsets.zero,
       items: [_PopupPanel<T>(items, frosted: frost, viewportHeight: height)],

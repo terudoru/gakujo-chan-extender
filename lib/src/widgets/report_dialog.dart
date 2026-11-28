@@ -344,7 +344,7 @@ class _ReportDialogState extends State<ReportDialog> {
           child: SingleChildScrollView(
             controller: _formScroll,
             padding: _receipt == null
-                ? const EdgeInsets.only(top: 8, bottom: 16)
+                ? const EdgeInsets.only(top: 8, bottom: 24)
                 : EdgeInsets.zero,
             child: _receipt != null
                 ? Column(
@@ -573,6 +573,8 @@ class _ReportDialogState extends State<ReportDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_receipt == null) ...[
+                const Divider(height: 1, thickness: 1),
+                const SizedBox(height: 12),
                 Text(
                   _type == ReportType.bug && !_omitDiagnostics
                       ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'

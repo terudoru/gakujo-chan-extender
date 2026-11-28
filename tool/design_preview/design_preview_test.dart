@@ -576,50 +576,59 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildGakujoTheme(TargetPlatform.windows),
-          home: Scaffold(
-            body: Center(
-              child: GakujoAlertDialog(
-                title: const Text('同期とバックアップ'),
-                scrollable: true,
-                content: SizedBox(
-                  width: 520,
-                  child: StarSyncSection(
-                    status: syncStatus,
-                    googleAvailable: true,
-                    googleEmail: () => null,
-                    onGoogleSignIn: ({
-                      required clearLocalStars,
-                      required expectedAccount,
-                      required expectedGeneration,
-                      required onSignedIn,
-                    }) async => StarSyncDriveSetup.created,
-                    onGoogleSignOut: () async {},
-                    onGoogleReSignIn: () async {},
-                    onLocalStarCount: () async => 0,
-                    onSnapshotLocalStars: () async => {},
-                    onRequireAccount: () => 'preview',
-                    onAccountGeneration: () => 0,
-                    onSetUpWithDrive: ({
-                      required resetExisting,
-                      required clearLocalStars,
-                      required expectedAccount,
-                      required expectedGeneration,
-                    }) async => StarSyncDriveSetup.created,
-                    onResetWithDrive: () async {},
-                    onSyncNow: () async {},
-                    onResumeKeepingLocal: () async {},
-                    onResumeDiscardingLocal: () async {},
-                    onListDevices: () async => [],
-                    onDeleteDevice: (_) async {},
-                    onDisable: ({required deleteOwnRemoteFile}) async {},
-                    onBackup: () async {},
-                    onListBackups: () async => [],
-                    onRestoreBackup: (_) async {},
-                  ),
-                ),
-              ),
+          home: const Scaffold(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      showGakujoDialog<void>(
+        context: tester.element(find.byType(Scaffold)),
+        builder: (context) => GakujoAlertDialog(
+          title: const Text('同期とバックアップ'),
+          scrollable: true,
+          content: SizedBox(
+            width: 520,
+            child: StarSyncSection(
+              status: syncStatus,
+              googleAvailable: true,
+              googleEmail: () => null,
+              onGoogleSignIn: ({
+                required clearLocalStars,
+                required expectedAccount,
+                required expectedGeneration,
+                required onSignedIn,
+              }) async => StarSyncDriveSetup.created,
+              onGoogleSignOut: () async {},
+              onGoogleReSignIn: () async {},
+              onLocalStarCount: () async => 0,
+              onSnapshotLocalStars: () async => {},
+              onRequireAccount: () => 'preview',
+              onAccountGeneration: () => 0,
+              onSetUpWithDrive: ({
+                required resetExisting,
+                required clearLocalStars,
+                required expectedAccount,
+                required expectedGeneration,
+              }) async => StarSyncDriveSetup.created,
+              onResetWithDrive: () async {},
+              onSyncNow: () async {},
+              onResumeKeepingLocal: () async {},
+              onResumeDiscardingLocal: () async {},
+              onListDevices: () async => [],
+              onDeleteDevice: (_) async {},
+              onDisable: ({required deleteOwnRemoteFile}) async {},
+              onBackup: () async {},
+              onListBackups: () async => [],
+              onRestoreBackup: (_) async {},
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('閉じる'),
+            ),
+          ],
         ),
       ),
     );
@@ -627,6 +636,7 @@ void main() {
     await tap(find.text('バックアップから復元'));
     expect(find.text('バックアップはありません'), findsOneWidget);
     await capture('49-drive-backups-empty');
+    await tap(find.text('閉じる'));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

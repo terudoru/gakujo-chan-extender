@@ -24,9 +24,11 @@ class TextPreview extends StatefulWidget {
 
 class _TextPreviewState extends State<TextPreview> {
   static const _matchLimit = 10000;
+  static const _documentPadding = EdgeInsets.all(16);
   late final List<String> _lines = widget.text.split('\n');
   late final int _longestLine = _lines.fold<int>(0, (n, line) => math.max(n, line.length));
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   final _scroll = ScrollController();
   final _heights = <int, double>{};
   final _matches = <({int line, int start, int end})>[];
@@ -61,6 +63,7 @@ class _TextPreviewState extends State<TextPreview> {
     widget.zoomController?.removeListener(_nativeZoom);
     _generation++;
     _search.dispose();
+    _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -186,7 +189,6 @@ class _TextPreviewState extends State<TextPreview> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            flexibleSpace: gakujoAppBarBackdrop,
             toolbarHeight: narrow ? 48 : null,
             title: Text(
               widget.title,
@@ -264,6 +266,7 @@ class _TextPreviewState extends State<TextPreview> {
                               padding: const EdgeInsets.only(right: 12),
                               child: TextField(
                                 controller: _search,
+                                focusNode: _searchFocus,
                                 autofocus: true,
                                 onChanged: _find,
                                 decoration: const InputDecoration(
@@ -277,6 +280,14 @@ class _TextPreviewState extends State<TextPreview> {
                             '${_matches.isEmpty ? 0 : _current + 1} / ${_matches.length}${_limited ? '+' : ''}',
                           ),
                           GakujoIconButton(
+                            tooltip: '次の検索結果',
+                            onPressed: () => _move(1),
+                            icon: const Icon(
+                              LucideIcons.chevronDown,
+                              size: previewToolbarIconSize,
+                            ),
+                          ),
+                          GakujoIconButton(
                             tooltip: '前の検索結果',
                             onPressed: () => _move(-1),
                             icon: const Icon(
@@ -285,10 +296,16 @@ class _TextPreviewState extends State<TextPreview> {
                             ),
                           ),
                           GakujoIconButton(
-                            tooltip: '次の検索結果',
-                            onPressed: () => _move(1),
+                            tooltip: '検索語を消去',
+                            onPressed: _search.text.isEmpty
+                                ? null
+                                : () {
+                                    _search.clear();
+                                    unawaited(_find(''));
+                                    _searchFocus.requestFocus();
+                                  },
                             icon: const Icon(
-                              LucideIcons.chevronDown,
+                              LucideIcons.x,
                               size: previewToolbarIconSize,
                             ),
                           ),
@@ -316,41 +333,46 @@ class _TextPreviewState extends State<TextPreview> {
               Expanded(
                 child: ColoredBox(
                   color: Colors.white,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final longest = _wrap ? 0 : _longestLine;
-                      final width = _wrap
-                          ? constraints.maxWidth
-                          : math.max(
-                              constraints.maxWidth,
-                              math.min(20000.0, longest * _fontSize * 1.2),
-                            );
-                      final contentWidth = math.max(1.0, width - 16);
-                      if (_width != contentWidth) {
-                        _width = contentWidth;
-                        _heights.clear();
-                      }
-                      final list = SizedBox(
-                        width: width,
-                        child: SelectionArea(
-                          child: ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            itemCount: _lines.length,
-                            itemExtentBuilder: (index, dimensions) =>
-                                _height(index),
-                            itemBuilder: (context, index) =>
-                                Text.rich(_lineSpan(index), style: _style),
+                  child: ClipRect(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final longest = _wrap ? 0 : _longestLine;
+                        final width = _wrap
+                            ? constraints.maxWidth
+                            : math.max(
+                                constraints.maxWidth,
+                                math.min(20000.0, longest * _fontSize * 1.2),
+                              );
+                        final contentWidth = math.max(
+                          1.0,
+                          width - _documentPadding.horizontal,
+                        );
+                        if (_width != contentWidth) {
+                          _width = contentWidth;
+                          _heights.clear();
+                        }
+                        final list = SizedBox(
+                          width: width,
+                          child: SelectionArea(
+                            child: ListView.builder(
+                              controller: _scroll,
+                              padding: _documentPadding,
+                              itemCount: _lines.length,
+                              itemExtentBuilder: (index, dimensions) =>
+                                  _height(index),
+                              itemBuilder: (context, index) =>
+                                  Text.rich(_lineSpan(index), style: _style),
+                            ),
                           ),
-                        ),
-                      );
-                      return _wrap
-                          ? list
-                          : SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: list,
-                            );
-                    },
+                        );
+                        return _wrap
+                            ? list
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: list,
+                              );
+                      },
+                    ),
                   ),
                 ),
               ),
