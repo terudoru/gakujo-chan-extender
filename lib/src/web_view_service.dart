@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:gakujo_theme/gakujo_loading_indicator.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -1398,7 +1398,22 @@ class WindowsGakujoWebViewService extends GakujoWebViewService {
             );
           }
           if (!windowsController._inner.value.isInitialized) {
-            return const GakujoLoadingIndicator(label: 'WebViewを準備中');
+            // The platform does not report progress while creating WebView2.
+            // Show a static arc without implying a completion percentage.
+            return Center(
+              child: Semantics(
+                label: 'WebViewを準備中',
+                role: SemanticsRole.loadingSpinner,
+                excludeSemantics: true,
+                child: const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator.adaptive(
+                    strokeWidth: 2,
+                    value: 0.25,
+                  ),
+                ),
+              ),
+            );
           }
           return windows.Webview(windowsController._inner);
         },
