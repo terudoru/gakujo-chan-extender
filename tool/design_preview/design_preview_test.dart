@@ -217,7 +217,10 @@ void main() {
     expect(find.text('設定'), findsOneWidget);
     expect(find.byTooltip('閉じる'), findsOneWidget);
     expect(find.text('閉じる'), findsNothing);
-    expect(find.byKey(SettingsWorkspace.sidebarKey), findsOneWidget);
+    final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
+    expect(sidebar, findsOneWidget);
+    Finder sidebarSection(String label) =>
+        find.descendant(of: sidebar, matching: find.text(label));
     await capture('06-settings');
 
     for (final (label, name) in [
@@ -229,7 +232,7 @@ void main() {
       ('同期とバックアップ', '16-settings-sync'),
       ('保存データ', '17-settings-saved-data'),
     ]) {
-      await revealAndTap(label);
+      await tap(sidebarSection(label));
       await capture(name);
       if (name == '08-settings-appearance') {
         await revealAndTap('ツールバーとメニューを編集');
@@ -310,7 +313,7 @@ void main() {
     await closeRoute();
     await closeRoute();
 
-    await revealAndTap('このアプリについて');
+    await tap(sidebarSection('このアプリについて'));
     await Scrollable.ensureVisible(tester.element(find.text('アップデートの通知')));
     await tester.pumpAndSettle();
     await capture('18-settings-about');
@@ -320,10 +323,22 @@ void main() {
     await closeRoute();
 
     final search = find.byKey(SettingsWorkspace.searchKey);
+    expect(tester.widget<TextField>(search).focusNode!.hasFocus, isFalse);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
     await tester.enterText(search, '提出期限');
     await tester.pumpAndSettle();
     final result = find.text('通知 › 通知する提出期限');
     expect(result, findsOneWidget);
+    final pane = find.byKey(SettingsWorkspace.paneKey);
+    expect(
+      find.descendant(of: pane, matching: find.text('通知')),
+      findsOneWidget,
+    );
+    expect(find.text('アップデートの通知'), findsNothing);
     await capture('39-settings-search-results');
     await tap(result);
     expect(find.text('通知する提出期限').hitTestable(), findsOneWidget);

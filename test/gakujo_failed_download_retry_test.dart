@@ -11,6 +11,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart'
 import 'package:morebettergakujo_flutter/src/gakujo_download_request.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:morebettergakujo_flutter/src/generated/course_name_estimate.g.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
@@ -238,7 +239,13 @@ void main() {
 
       Future<void> openSavedData() async {
         await _tap(tester, find.byTooltip('設定'));
-        await _tap(tester, find.text('保存データ'));
+        await _tap(
+          tester,
+          find.descendant(
+            of: find.byKey(SettingsWorkspace.sidebarKey),
+            matching: find.text('保存データ'),
+          ),
+        );
       }
 
       Future<void> openFailedList() async {

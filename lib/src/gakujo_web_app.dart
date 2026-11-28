@@ -786,8 +786,11 @@ const _settingsSaveFailureMessage = '設定を保存できませんでした。�
 /// Settings fills the window but leaves the portal layout active underneath.
 class _SettingsPageRoute extends PageRoute<void>
     with MaterialRouteTransitionMixin<void> {
-  _SettingsPageRoute({required BuildContext context, required this.builder})
-    : barrierColor =
+  _SettingsPageRoute({
+    required BuildContext context,
+    required this.builder,
+    required this.onKeyEvent,
+  }) : barrierColor =
           DialogTheme.of(context).barrierColor ??
           Theme.of(context).colorScheme.scrim.withValues(alpha: .54),
       barrierLabel = MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -799,6 +802,7 @@ class _SettingsPageRoute extends PageRoute<void>
       );
 
   final WidgetBuilder builder;
+  final FocusOnKeyEventCallback onKeyEvent;
 
   @override
   final Color barrierColor;
@@ -810,7 +814,11 @@ class _SettingsPageRoute extends PageRoute<void>
   bool get opaque => false;
 
   @override
-  Widget buildContent(BuildContext context) => builder(context);
+  Widget buildContent(BuildContext context) {
+    // After dismissing a nested route, the route scope itself may own focus.
+    FocusScope.of(context).onKeyEvent = onKeyEvent;
+    return builder(context);
+  }
 }
 
 @visibleForTesting
@@ -3819,6 +3827,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       );
       final settingsPage = _SettingsPageRoute(
         context: context,
+        onKeyEvent: (node, event) =>
+            workspace.currentState?.handlePageKey(node, event) ??
+            KeyEventResult.ignored,
         builder: (dialogContext) {
           final settingsRoute = ModalRoute.of<void>(dialogContext)!;
           dialogRoute = settingsRoute;

@@ -10,6 +10,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const _success = '保存場所をコピーしました';
@@ -203,7 +204,12 @@ void main() {
           late ModalRoute<dynamic> settings;
           Future<void> openSettings() async {
             await tap(find.byTooltip('設定'));
-            await tap(find.text('保存データ'));
+            await tap(
+              find.descendant(
+                of: find.byKey(SettingsWorkspace.sidebarKey),
+                matching: find.text('保存データ'),
+              ),
+            );
             settings = ModalRoute.of(tester.element(button))!;
           }
 

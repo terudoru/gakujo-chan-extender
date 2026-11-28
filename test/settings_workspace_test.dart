@@ -100,6 +100,14 @@ void main() {
       find.descendant(of: sidebar, matching: find.byType(ListTile)),
       findsNWidgets(8),
     );
+    expect(
+      tester
+          .getSize(
+            find.descendant(of: sidebar, matching: find.byType(ListTile)).first,
+          )
+          .height,
+      40,
+    );
     expect(find.text('セクションの説明'), findsNothing);
     expect(find.text('ログイン自動入力'), findsOneWidget);
 
@@ -168,6 +176,62 @@ void main() {
       expect(find.byKey(SettingsWorkspace.highlightKey), findsNothing);
     },
   );
+
+  testWidgets('search pane shows only grouped matches and an empty state', (
+    tester,
+  ) async {
+    await _show(tester, 1280);
+    final search = find.byKey(SettingsWorkspace.searchKey);
+    final pane = find.byKey(SettingsWorkspace.paneKey);
+    Finder inPane(String label) =>
+        find.descendant(of: pane, matching: find.text(label));
+
+    await tester.enterText(search, '保存');
+    await tester.pumpAndSettle();
+    expect(inPane('ダウンロード'), findsOneWidget);
+    expect(inPane('Google ドライブにも保存'), findsOneWidget);
+    expect(inPane('保存データ'), findsOneWidget);
+    expect(inPane('保存データの設定'), findsOneWidget);
+    expect(inPane('ログイン'), findsNothing);
+    expect(inPane('ログイン自動入力'), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
+
+    await tester.enterText(search, '該当する設定がない検索');
+    await tester.pumpAndSettle();
+    expect(inPane('該当なし'), findsOneWidget);
+    expect(inPane('ダウンロード'), findsNothing);
+    expect(inPane('ログイン'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(inPane('ログイン自動入力'), findsOneWidget);
+  });
+
+  testWidgets('arrows move through sidebar sections and results, Enter opens', (
+    tester,
+  ) async {
+    SettingsSectionId? selected;
+    await _show(tester, 1280, onSelected: (section) => selected = section);
+    Future<void> key(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.arrowUp);
+    await key(LogicalKeyboardKey.enter);
+    expect(selected, SettingsSectionId.portal);
+
+    await tester.enterText(find.byKey(SettingsWorkspace.searchKey), '保存');
+    await tester.pumpAndSettle();
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.arrowUp);
+    await key(LogicalKeyboardKey.enter);
+    expect(selected, SettingsSectionId.downloads);
+    expect(find.text('Google ドライブにも保存').hitTestable(), findsOneWidget);
+    expect(find.byKey(SettingsWorkspace.highlightKey), findsOneWidget);
+  });
 
   for (final width in [900.0, 1280.0]) {
     testWidgets('Drive shortcut reveals its setting at width $width', (
