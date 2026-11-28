@@ -9,6 +9,7 @@ import 'src/debug_launch_config.dart';
 import 'src/desktop_window_material.dart';
 import 'src/gakujo_web_app.dart';
 import 'src/linux_overlay_guard.dart';
+import 'src/web_view_popup_dismissal.dart';
 import 'src/web_view_service.dart';
 
 const gakujoLocale = Locale('ja');
@@ -67,6 +68,7 @@ class MoreBetterGakujoApp extends StatefulWidget {
 
 class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
   final _linuxOverlayObserver = LinuxOverlayObserver();
+  final _webViewPopupObserver = WebViewPopupObserver();
 
   @override
   void dispose() {
@@ -81,7 +83,7 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
       supportedLocales: const [gakujoLocale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: gakujoMotionBuilder,
-      navigatorObservers: [_linuxOverlayObserver],
+      navigatorObservers: [_linuxOverlayObserver, _webViewPopupObserver],
       title: 'More Better Gakujo',
       theme: buildGakujoTheme(
         defaultTargetPlatform,
@@ -91,6 +93,7 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
         startUrl: widget.debugLaunchConfig.startUrl,
         initialTwoFactorSecret: widget.debugLaunchConfig.twoFactorSecret,
         linuxOverlayObscured: _linuxOverlayObserver.obscured,
+        onNativePagePointerDown: _webViewPopupObserver.onPagePointerDown,
       ),
     );
   }

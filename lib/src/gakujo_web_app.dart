@@ -110,6 +110,7 @@ import 'gakujo_quick_jump_destination.dart';
 export 'gakujo_quick_jump_destination.dart';
 import 'login_autofill_assist_script.dart';
 import 'linux_overlay_guard.dart';
+import 'web_view_popup_dismissal.dart';
 import 'linux_session_settings.dart';
 import 'macos_input_focus_service.dart';
 import 'totp_generator.dart';
@@ -756,6 +757,7 @@ class GakujoWebApp extends StatefulWidget {
     this._webViewService,
     this._googleAuth,
     this.linuxOverlayObscured,
+    this.onNativePagePointerDown,
   });
 
   final TwoFactorSecretStore? _secretStore;
@@ -773,6 +775,7 @@ class GakujoWebApp extends StatefulWidget {
   final GakujoWebViewService? _webViewService;
   final StarSyncGoogleAuth? _googleAuth;
   final ValueListenable<bool>? linuxOverlayObscured;
+  final VoidCallback? onNativePagePointerDown;
 
   @override
   State<GakujoWebApp> createState() => _GakujoWebAppState();
@@ -9245,6 +9248,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _configureWebViewController() async {
     await _controller.setJavaScriptModeUnrestricted();
+    if (_supportsDesktopZoom && widget.onNativePagePointerDown != null) {
+      await _addGakujoJavaScriptChannel(
+        webViewPopupChannel,
+        onMessageReceived: (_) {
+          if (mounted) widget.onNativePagePointerDown?.call();
+        },
+      );
+    }
     await _addGakujoJavaScriptChannel(
       GakujoDownloadCaptureScript.channelName,
       onMessageReceived: _handleDownloadMessage,
@@ -9399,6 +9410,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _pageFinishedProcessing = (url: url, completer: processing);
           try {
             _notifyPageFinishedWaiters(url);
+            if (stillCurrent() &&
+                _supportsDesktopZoom &&
+                widget.onNativePagePointerDown != null) {
+              await _injectPageScriptIfAllowed(
+                () => webViewPopupScript,
+                'Failed to listen for page pointer presses',
+              );
+              if (!stillCurrent()) return;
+            }
             if (_isInternalBlankUrl(url)) {
               await _injectDownloadCaptureIfAllowed();
               await _injectGpaDisplayIfAllowed();
