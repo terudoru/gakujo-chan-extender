@@ -285,6 +285,7 @@ class _SearchResultTileState extends State<SearchResultTile> {
     TextStyle? style,
   }) {
     style ??= const TextStyle(fontSize: 14);
+    final colors = Theme.of(context).colorScheme;
     if (pageText == null) {
       return TextSpan(text: match.text, style: style);
     }
@@ -314,7 +315,10 @@ class _SearchResultTileState extends State<SearchResultTile> {
         TextSpan(text: header),
         TextSpan(
           text: body,
-          style: const TextStyle(backgroundColor: Colors.yellow),
+          style: TextStyle(
+            backgroundColor: colors.tertiaryContainer,
+            color: colors.onTertiaryContainer,
+          ),
         ),
         TextSpan(text: footer),
       ],

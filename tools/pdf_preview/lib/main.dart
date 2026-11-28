@@ -640,6 +640,12 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           initialPageNumber: _initialPdfPage,
                           params: PdfViewerParams(
                             backgroundColor: colors.surfaceContainer,
+                            matchTextColor: colors.tertiary.withValues(
+                              alpha: .35,
+                            ),
+                            activeMatchTextColor: colors.primary.withValues(
+                              alpha: .50,
+                            ),
                             // A font reload can initialize the same document again.
                             calculateInitialPageNumber: (_, _) => _lastPdfPage,
                             onPageChanged: _reportPdfPage,

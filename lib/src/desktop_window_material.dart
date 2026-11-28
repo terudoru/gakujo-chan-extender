@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 
@@ -29,7 +30,7 @@ Future<bool> initializeDesktopWindowMaterial() async {
 
   try {
     await Window.initialize();
-    await Window.setEffect(effect: effect, dark: false);
+    await _setEffect(effect);
     return true;
   } on PlatformException catch (error) {
     developer.log('Window material unavailable: ${error.code}');
@@ -38,3 +39,22 @@ Future<bool> initializeDesktopWindowMaterial() async {
   }
   return false;
 }
+
+Future<void> updateDesktopWindowMaterial() async {
+  // AppKit vibrancy inherits the window's system appearance automatically.
+  if (kIsWeb || !Platform.isWindows) return;
+  try {
+    await _setEffect(WindowEffect.mica);
+  } on PlatformException catch (error) {
+    developer.log('Window material unavailable: ${error.code}');
+  } on MissingPluginException {
+    return;
+  }
+}
+
+Future<void> _setEffect(WindowEffect effect) => Window.setEffect(
+  effect: effect,
+  dark:
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+      Brightness.dark,
+);

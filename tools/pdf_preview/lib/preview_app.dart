@@ -62,14 +62,24 @@ class PreviewApp extends StatelessWidget {
   final Widget home;
   final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = gakujoTheme(
+  ThemeData _theme({required bool dark}) {
+    final theme = (dark ? gakujoDarkTheme : gakujoTheme)(
       platform: defaultTargetPlatform,
       previewChrome: true,
       fontFamily: 'MBGPreviewUI',
       fontFamilyFallback: const ['Unifont'],
     );
+    return theme.copyWith(
+      scaffoldBackgroundColor: theme.colorScheme.surfaceContainerLow,
+      appBarTheme: theme.appBarTheme.copyWith(
+        backgroundColor: theme.colorScheme.surfaceContainerLow,
+      ),
+      textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Unifont']),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp(
       builder: gakujoMotionBuilder,
       scaffoldMessengerKey: scaffoldMessengerKey,
@@ -82,13 +92,9 @@ class PreviewApp extends StatelessWidget {
         // pdfrx 2.10.1 still looks up the material_ui delegate.
         pdfrx_material.GlobalMaterialLocalizations.delegate,
       ],
-      theme: theme.copyWith(
-        scaffoldBackgroundColor: theme.colorScheme.surfaceContainerLow,
-        appBarTheme: theme.appBarTheme.copyWith(
-          backgroundColor: theme.colorScheme.surfaceContainerLow,
-        ),
-        textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Unifont']),
-      ),
+      theme: _theme(dark: false),
+      darkTheme: _theme(dark: true),
+      themeMode: ThemeMode.system,
       home: home,
     );
   }

@@ -151,7 +151,7 @@ class _TextPreviewState extends State<TextPreview> {
     unawaited(_scrollToCurrent());
   }
 
-  InlineSpan _lineSpan(int line) {
+  InlineSpan _lineSpan(int line, ColorScheme colors) {
     final text = _lines[line];
     final indices = _byLine[line];
     if (indices == null) return TextSpan(text: text.isEmpty ? ' ' : text);
@@ -160,8 +160,20 @@ class _TextPreviewState extends State<TextPreview> {
     for (final index in indices) {
       final match = _matches[index];
       spans.add(TextSpan(text: text.substring(offset, match.start)));
-      spans.add(TextSpan(text: text.substring(match.start, match.end),
-        style: TextStyle(backgroundColor: index == _current ? Colors.orange : Colors.yellow)));
+      final active = index == _current;
+      spans.add(
+        TextSpan(
+          text: text.substring(match.start, match.end),
+          style: TextStyle(
+            backgroundColor: active
+                ? colors.primaryContainer
+                : colors.tertiaryContainer,
+            color: active
+                ? colors.onPrimaryContainer
+                : colors.onTertiaryContainer,
+          ),
+        ),
+      );
       offset = match.end;
     }
     spans.add(TextSpan(text: text.substring(offset)));
@@ -170,6 +182,11 @@ class _TextPreviewState extends State<TextPreview> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final documentTextColor = theme.brightness == Brightness.dark
+        ? colors.onInverseSurface
+        : colors.onSurface;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     void resize(double change) => setState(() {
       _fontSize = (_fontSize + change).clamp(10, 32);
@@ -360,8 +377,10 @@ class _TextPreviewState extends State<TextPreview> {
                               itemCount: _lines.length,
                               itemExtentBuilder: (index, dimensions) =>
                                   _height(index),
-                              itemBuilder: (context, index) =>
-                                  Text.rich(_lineSpan(index), style: _style),
+                              itemBuilder: (context, index) => Text.rich(
+                                _lineSpan(index, colors),
+                                style: _style.copyWith(color: documentTextColor),
+                              ),
                             ),
                           ),
                         );

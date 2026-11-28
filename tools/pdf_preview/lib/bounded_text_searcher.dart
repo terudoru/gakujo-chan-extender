@@ -379,10 +379,9 @@ class BoundedPdfTextSearcher extends Listenable {
     final range = getMatchesRangeForPage(page.pageNumber);
     if (range == null) return;
 
-    final matchTextColor =
-        controller?.params.matchTextColor ?? Colors.yellow.withAlpha(127);
-    final activeMatchTextColor =
-        controller?.params.activeMatchTextColor ?? Colors.orange.withAlpha(127);
+    final matchTextColor = controller?.params.matchTextColor;
+    final activeMatchTextColor = controller?.params.activeMatchTextColor;
+    if (matchTextColor == null || activeMatchTextColor == null) return;
 
     for (var i = range.start; i < range.end; i++) {
       final m = _matches[i];

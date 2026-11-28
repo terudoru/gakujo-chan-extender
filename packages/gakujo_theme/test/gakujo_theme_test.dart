@@ -7,48 +7,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
 void main() {
-  test('translucent surfaces meet AA over light and dark backdrops', () {
-    final theme = gakujoTheme(
-      platform: TargetPlatform.windows,
-      windowBackdrop: true,
-    );
-    final colors = theme.colorScheme;
-    final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
+  for (final (brightness, buildTheme) in [
+    (Brightness.light, gakujoTheme),
+    (Brightness.dark, gakujoDarkTheme),
+  ]) {
+    test('${brightness.name} surfaces meet AA over both backdrops', () {
+      final theme = buildTheme(
+        platform: TargetPlatform.windows,
+        windowBackdrop: true,
+      );
+      expect(theme.brightness, brightness);
+      final colors = theme.colorScheme;
+      final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
 
-    expect(theme.scaffoldBackgroundColor, colors.surface);
-    expect(theme.appBarTheme.backgroundColor, colors.surface);
-    for (final background in [
-      colors.surface.withValues(alpha: .85),
-      theme.dialogTheme.backgroundColor!,
-      theme.popupMenuTheme.color!,
-      tooltip.color!,
-    ]) {
-      expect(background.a, lessThan(1));
-      _expectAA(colors.onSurface, background);
-      _expectAA(colors.onSurfaceVariant, background);
-      _expectAA(theme.disabledColor, background);
-      _expectAA(colors.primary, background);
-    }
-    _expectAA(colors.onSurfaceVariant, colors.surfaceContainerHighest);
-    _expectAA(
-      colors.primary,
-      Color.alphaBlend(colors.primary.withValues(alpha: .12), colors.surface),
-    );
-    _expectAA(colors.onSurface, theme.snackBarTheme.backgroundColor!);
-    _expectAA(colors.primary, theme.snackBarTheme.backgroundColor!);
-    expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
-    expect(theme.snackBarTheme.insetPadding, const EdgeInsets.all(16));
+      expect(theme.scaffoldBackgroundColor, colors.surface);
+      expect(theme.appBarTheme.backgroundColor, colors.surface);
+      for (final background in [
+        colors.surface.withValues(alpha: .85),
+        theme.dialogTheme.backgroundColor!,
+        theme.popupMenuTheme.color!,
+        tooltip.color!,
+      ]) {
+        expect(background.a, lessThan(1));
+        _expectAA(colors.onSurface, background);
+        _expectAA(colors.onSurfaceVariant, background);
+        _expectAA(theme.disabledColor, background);
+        _expectAA(colors.primary, background);
+      }
+      _expectAA(colors.onSurfaceVariant, colors.surfaceContainerHighest);
+      _expectAA(
+        colors.primary,
+        Color.alphaBlend(colors.primary.withValues(alpha: .12), colors.surface),
+      );
+      _expectAA(colors.onSurface, theme.snackBarTheme.backgroundColor!);
+      _expectAA(colors.primary, theme.snackBarTheme.backgroundColor!);
+      expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+      expect(theme.snackBarTheme.insetPadding, const EdgeInsets.all(16));
 
-    final linux = gakujoTheme(
-      platform: TargetPlatform.linux,
-      windowBackdrop: true,
-    );
-    expect(linux.extension<GakujoSurfaceTheme>()!.windowBackdrop, isFalse);
-    expect(linux.extension<GakujoSurfaceTheme>()!.frostedOverlays, isFalse);
-    expect(linux.scaffoldBackgroundColor.a, 1);
-    final plain = gakujoTheme(platform: TargetPlatform.windows);
-    expect(plain.scaffoldBackgroundColor.a, 1);
-  });
+      final linux = buildTheme(
+        platform: TargetPlatform.linux,
+        windowBackdrop: true,
+      );
+      expect(linux.extension<GakujoSurfaceTheme>()!.windowBackdrop, isFalse);
+      expect(linux.extension<GakujoSurfaceTheme>()!.frostedOverlays, isFalse);
+      expect(linux.scaffoldBackgroundColor.a, 1);
+      final plain = buildTheme(platform: TargetPlatform.windows);
+      expect(plain.scaffoldBackgroundColor.a, 1);
+    });
+  }
 
   test('shares the neutral scheme, toolbar border and caller typography', () {
     final theme = gakujoTheme(

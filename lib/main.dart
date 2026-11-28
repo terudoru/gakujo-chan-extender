@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -35,7 +37,8 @@ Future<void> main() async {
 ThemeData buildGakujoTheme(
   TargetPlatform platform, {
   bool hasWindowMaterial = false,
-}) => gakujoTheme(
+  bool dark = false,
+}) => (dark ? gakujoDarkTheme : gakujoTheme)(
   platform: platform,
   windowBackdrop: hasWindowMaterial,
   fontFamily: platform == TargetPlatform.linux ? 'Noto Sans CJK JP' : null,
@@ -66,12 +69,25 @@ class MoreBetterGakujoApp extends StatefulWidget {
   State<MoreBetterGakujoApp> createState() => _MoreBetterGakujoAppState();
 }
 
-class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
+class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
+    with WidgetsBindingObserver {
   final _linuxOverlayObserver = LinuxOverlayObserver();
   final _webViewPopupObserver = WebViewPopupObserver();
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.hasWindowMaterial) WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    unawaited(updateDesktopWindowMaterial());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linuxOverlayObserver.dispose();
     super.dispose();
   }
@@ -89,6 +105,12 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp> {
         defaultTargetPlatform,
         hasWindowMaterial: widget.hasWindowMaterial,
       ),
+      darkTheme: buildGakujoTheme(
+        defaultTargetPlatform,
+        hasWindowMaterial: widget.hasWindowMaterial,
+        dark: true,
+      ),
+      themeMode: ThemeMode.system,
       home: GakujoWebApp(
         startUrl: widget.debugLaunchConfig.startUrl,
         initialTwoFactorSecret: widget.debugLaunchConfig.twoFactorSecret,

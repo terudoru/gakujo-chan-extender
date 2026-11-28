@@ -40,6 +40,7 @@ import 'package:path/path.dart' as p;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+const _dark = bool.fromEnvironment('GAKUJO_DARK');
 const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
 
 void main() {
@@ -54,7 +55,7 @@ void main() {
     LicenseRegistry.addLicense(() => Stream.fromIterable(licenses));
   });
 
-  testWidgets('capture the Windows light theme at 1280 × 800', (tester) async {
+  testWidgets('capture the Windows theme at 1280 × 800', (tester) async {
     final data = Directory.systemTemp.createTempSync('gakujo-design-preview-');
     addTearDown(() => data.delete(recursive: true));
     final webViewReady = Completer<void>();
@@ -69,7 +70,14 @@ void main() {
     final frame = GlobalKey();
     final navigator = GlobalKey<NavigatorState>();
     final output = Directory(
-      p.join('build', _largeText ? 'design_preview_150' : 'design_preview'),
+      p.join(
+        'build',
+        _dark
+            ? 'design_preview_dark'
+            : _largeText
+            ? 'design_preview_150'
+            : 'design_preview',
+      ),
     );
     Widget previewApp({GakujoAppSettingsStore? settingsStore}) =>
         RepaintBoundary(
@@ -78,7 +86,7 @@ void main() {
             key: const ValueKey('preview-semantics'),
             container: true,
             child: ColoredBox(
-              color: const Color(0xffd8dadb),
+              color: _dark ? const Color(0xff292a2c) : const Color(0xffd8dadb),
               child: MaterialApp(
                 locale: gakujoLocale,
                 supportedLocales: const [gakujoLocale],
@@ -98,6 +106,7 @@ void main() {
                 theme: buildGakujoTheme(
                   TargetPlatform.windows,
                   hasWindowMaterial: true,
+                  dark: _dark,
                 ),
                 themeMode: ThemeMode.light,
                 home: GakujoWebApp(
@@ -685,7 +694,7 @@ void main() {
         key: frame,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildGakujoTheme(TargetPlatform.windows),
+          theme: buildGakujoTheme(TargetPlatform.windows, dark: _dark),
           home: const Scaffold(),
         ),
       ),

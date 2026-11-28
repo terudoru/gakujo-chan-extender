@@ -14,16 +14,54 @@ ThemeData gakujoTheme({
   bool windowBackdrop = false,
   bool previewChrome = false,
 }) {
+  return _gakujoTheme(
+    platform: platform,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    windowBackdrop: windowBackdrop,
+    previewChrome: previewChrome,
+    dark: false,
+  );
+}
+
+ThemeData gakujoDarkTheme({
+  required TargetPlatform platform,
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
+  bool windowBackdrop = false,
+  bool previewChrome = false,
+}) {
+  return _gakujoTheme(
+    platform: platform,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    windowBackdrop: windowBackdrop,
+    previewChrome: previewChrome,
+    dark: true,
+  );
+}
+
+ThemeData _gakujoTheme({
+  required TargetPlatform platform,
+  required String? fontFamily,
+  required List<String>? fontFamilyFallback,
+  required bool windowBackdrop,
+  required bool previewChrome,
+  required bool dark,
+}) {
   final isDesktop = switch (platform) {
     TargetPlatform.linux ||
     TargetPlatform.macOS ||
     TargetPlatform.windows => true,
     _ => false,
   };
-  final theme = FlexThemeData.light(
+  final buildTheme = dark ? FlexThemeData.dark : FlexThemeData.light;
+  final theme = buildTheme(
     colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
-    keyColors: const FlexKeyColors(keepPrimary: true),
-    tones: const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
+    keyColors: FlexKeyColors(keepPrimary: !dark),
+    tones: dark
+        ? const FlexTones.dark(neutralChroma: 0, neutralVariantChroma: 0)
+        : const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
     blendLevel: 0,
     useMaterial3: true,
     visualDensity: isDesktop ? VisualDensity.compact : null,

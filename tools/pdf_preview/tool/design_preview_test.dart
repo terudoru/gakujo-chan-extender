@@ -30,7 +30,11 @@ void main() {
     'PREVIEW_CAPTURE',
     defaultValue: 'after',
   );
-  final output = Directory('build/design_preview/$capture');
+  final output = Directory(
+    capture == 'dark'
+        ? 'build/design_preview_dark'
+        : 'build/design_preview/$capture',
+  );
 
   setUpAll(() async {
     final pubCache = Platform.environment['PUB_CACHE'] ?? 'E:/dev/pub-cache';
@@ -50,6 +54,11 @@ void main() {
   });
 
   testWidgets('capture preview toolbars with bundled fonts', (tester) async {
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        capture == 'dark' ? Brightness.dark : Brightness.light;
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
     final previousCache = Pdfrx.cacheDirectoryPath;
     final previousEngine = PdfrxEntryFunctions.instance;
     Pdfrx.cacheDirectoryPath = output.absolute.path;
@@ -72,6 +81,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.byWidget(home))).brightness,
+        capture == 'dark' ? Brightness.dark : Brightness.light,
+      );
     }
 
     Future<void> save(String name) async {
