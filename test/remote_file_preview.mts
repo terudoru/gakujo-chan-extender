@@ -17,7 +17,8 @@ class Element {
   fire(key: any) { for (const fn of this.listeners[key] || []) fn({target: this}); }
   focus() {}
 }
-const doc: any = {createElement: (tag: any) => new Element(tag, doc), querySelectorAll: () => []};
+const doc: any = {createElement: (tag: any) => new Element(tag, doc),
+  createElementNS: (_namespace: string, tag: string) => new Element(tag, doc), querySelectorAll: () => []};
 doc.body = new Element('body', doc);
 const timers: any = new Map(); let timerId: any = 0;
 const window: any = {document: doc, location: {origin: 'https://gakujo.iess.niigata-u.ac.jp', href: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/page'},

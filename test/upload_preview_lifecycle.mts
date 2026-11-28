@@ -27,7 +27,8 @@ class Element {
   focus() {}
   getBoundingClientRect() { return {left:0, top:0}; }
 }
-const doc: any={createElement:(tag: any) =>new Element(tag,doc)}; doc.body=new Element('body',doc);
+const doc: any={createElement:(tag: any) =>new Element(tag,doc),
+  createElementNS:(_namespace: string, tag: string) =>new Element(tag,doc)}; doc.body=new Element('body',doc);
 let selecting = false;
 doc.getSelection = () => ({isCollapsed:!selecting});
 const parent: any=new Element('div',doc);doc.body.appendChild(parent);
@@ -111,7 +112,7 @@ assert.equal(overlay.style.left,'95px');assert.equal(overlay.style.top,'12px');
 assert.equal(overlay.style.width,'320px');assert.equal(overlay.style.height,'500px');
 window.visualViewport.offsetLeft=20; for(const listener of viewportListeners)listener();
 assert.equal(overlay.style.left,'20px','panning updates the visible preview bounds');
-bar.children.find((x: any) =>x.textContent==='次へ').fire('click');assert.equal(lastViewer.currentPageNumber,2);
+bar.children.find((x: any) =>x.attributes['aria-label']==='次のページ').fire('click');assert.equal(lastViewer.currentPageNumber,2);
 const area: any=lastViewer.options.container;
 area.scrollLeft=0;area.scrollTop=0;
 area.fire('touchstart',{touches:[{clientX:250,clientY:100}]});
@@ -182,7 +183,7 @@ assert.equal(window.__MBG_PREVIEW_ZOOM(Number.NaN),false);
 assert.equal(window.__MBG_PREVIEW_ZOOM(-1),false);
 const search: any=bar.children.find((x: any) =>x.type==='search');search.value='日本語';search.fire('input');
 assert.equal(lastViewer.events.findEvents.at(-1).query,'日本語');
-bar.children.find((x: any) =>x.textContent==='次の検索結果').fire('click');assert.equal(lastViewer.events.findEvents.at(-1).type,'again');
+bar.children.find((x: any) =>x.attributes['aria-label']==='次の検索結果').fire('click');assert.equal(lastViewer.events.findEvents.at(-1).type,'again');
 search.value='العربية';search.fire('input');
 lastViewer.events.dispatch('updatefindcontrolstate',{state:1,rawQuery:'العربية'});
 assert.equal(lastViewer.events.findEvents.at(-1).query,'ةيبرعلا');
@@ -269,7 +270,7 @@ for(const fn of [...(windowListeners.message||[])])fn({source:failedFrame.conten
 assert.equal(failedOverlay.children[0].style.display,'flex','failure restores the close bar');
 assert.match(failedOverlay.children[1].children[0].textContent,/プレビューできません/);
 const closeButton: any=failedOverlay.children[0].children.at(-1);
-assert.equal(closeButton.textContent,'×');assert.equal(closeButton.attributes['aria-label'],'閉じる');
+assert.equal(closeButton.children[0].tagName,'svg');assert.equal(closeButton.attributes['aria-label'],'閉じる');
 closeButton.fire('click');
 const textFile: any={name:'sample.txt',type:'text/plain',bytes:[104,101,108,108,111],size:5};
 inputs[0].files=[textFile];controls[0].fire('click');currentReader.finish();await ticks();

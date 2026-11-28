@@ -12,6 +12,102 @@ String gakujoUploadPreviewJs(Map<String, Object?> config) =>
 const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
 "use strict";
 (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+
+  // web_scripts/node_modules/lucide/dist/esm/defaultAttributes.mjs
+  var defaultAttributes = {
+    xmlns: "http://www.w3.org/2000/svg",
+    width: 24,
+    height: 24,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": 2,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round"
+  };
+
+  // web_scripts/node_modules/lucide/dist/esm/createElement.mjs
+  var createSVGElement = ([tag, attrs, children]) => {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((name) => {
+      element.setAttribute(name, String(attrs[name]));
+    });
+    if (children == null ? void 0 : children.length) {
+      children.forEach((child) => {
+        const childElement = createSVGElement(child);
+        element.appendChild(childElement);
+      });
+    }
+    return element;
+  };
+  var createElement = (iconNode, customAttrs = {}) => {
+    const tag = "svg";
+    const attrs = __spreadValues(__spreadValues({}, defaultAttributes), customAttrs);
+    return createSVGElement([tag, attrs, iconNode]);
+  };
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/chevron-down.mjs
+  var ChevronDown = [["path", { d: "m6 9 6 6 6-6" }]];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/chevron-left.mjs
+  var ChevronLeft = [["path", { d: "m15 18-6-6 6-6" }]];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/chevron-right.mjs
+  var ChevronRight = [["path", { d: "m9 18 6-6-6-6" }]];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/chevron-up.mjs
+  var ChevronUp = [["path", { d: "m18 15-6-6-6 6" }]];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/corner-down-left.mjs
+  var CornerDownLeft = [
+    ["path", { d: "M20 4v7a4 4 0 0 1-4 4H4" }],
+    ["path", { d: "m9 10-5 5 5 5" }]
+  ];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/move-horizontal.mjs
+  var MoveHorizontal = [
+    ["path", { d: "m18 8 4 4-4 4" }],
+    ["path", { d: "M2 12h20" }],
+    ["path", { d: "m6 8-4 4 4 4" }]
+  ];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/x.mjs
+  var X = [
+    ["path", { d: "M18 6 6 18" }],
+    ["path", { d: "m6 6 12 12" }]
+  ];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/zoom-in.mjs
+  var ZoomIn = [
+    ["circle", { cx: "11", cy: "11", r: "8" }],
+    ["line", { x1: "21", x2: "16.65", y1: "21", y2: "16.65" }],
+    ["line", { x1: "11", x2: "11", y1: "8", y2: "14" }],
+    ["line", { x1: "8", x2: "14", y1: "11", y2: "11" }]
+  ];
+
+  // web_scripts/node_modules/lucide/dist/esm/icons/zoom-out.mjs
+  var ZoomOut = [
+    ["circle", { cx: "11", cy: "11", r: "8" }],
+    ["line", { x1: "21", x2: "16.65", y1: "21", y2: "16.65" }],
+    ["line", { x1: "8", x2: "14", y1: "11", y2: "11" }]
+  ];
+
   // web_scripts/src/shared/office_zip.ts
   function validateOfficeDirectory(buffer) {
     var bytes = new Uint8Array(buffer);
@@ -332,6 +428,133 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     }
   }
 
+  // web_scripts/src/upload_preview/chrome.ts
+  var overlayStyles = `
+  --mbg-preview-surface: #f9f9f9;
+  --mbg-preview-background: #fff;
+  --mbg-preview-container: #eee;
+  --mbg-preview-on-surface: #1b1b1b;
+  --mbg-preview-divider: #c6c6c6;
+  --mbg-preview-primary: #276749;
+  --mbg-preview-on-primary: #fff;
+  --mbg-preview-hover: rgba(27, 27, 27, .08);
+  --mbg-preview-font: "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+  background: var(--mbg-preview-background);
+  color: var(--mbg-preview-on-surface);
+  font: 16px var(--mbg-preview-font);
+`;
+  var controls = `
+  /* Lucide Icons (ISC) and icons derived from Feather (MIT)
+
+  Copyright (c) 2026 Lucide Icons and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  Copyright (c) 2013-present Cole Bemis
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE. */
+
+  .mbg-preview-dialog .mbg-preview-button {
+    box-sizing: border-box;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    color: var(--mbg-preview-on-surface);
+    background: transparent;
+    cursor: pointer;
+  }
+  .mbg-preview-dialog .mbg-preview-button[hidden] { display: none; }
+  .mbg-preview-dialog .mbg-preview-button:disabled { opacity: .38; cursor: default; }
+  .mbg-preview-dialog .mbg-preview-button:enabled:hover { background: var(--mbg-preview-hover); }
+  .mbg-preview-dialog .mbg-preview-button--primary {
+    background: var(--mbg-preview-primary);
+    color: var(--mbg-preview-on-primary);
+  }
+  .mbg-preview-dialog .mbg-preview-button--primary:enabled:hover {
+    background: linear-gradient(var(--mbg-preview-hover), var(--mbg-preview-hover)) var(--mbg-preview-primary);
+  }
+  .mbg-preview-dialog .mbg-preview-field {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    font: inherit;
+    border: 1px solid var(--mbg-preview-divider);
+    border-radius: 8px;
+    background: var(--mbg-preview-background);
+    color: var(--mbg-preview-on-surface);
+  }
+  .mbg-preview-dialog .mbg-preview-button:focus-visible,
+  .mbg-preview-dialog .mbg-preview-field:focus-visible {
+    outline: 2px solid var(--mbg-preview-primary);
+    outline-offset: 1px;
+  }
+`;
+  var styledDocuments = /* @__PURE__ */ new WeakSet();
+  function applyPreviewChrome(overlay) {
+    var _a;
+    overlay.className = "mbg-preview-dialog";
+    overlay.style.cssText += ";" + overlayStyles;
+    const doc = overlay.ownerDocument;
+    if (styledDocuments.has(doc)) return;
+    const Sheet = (_a = doc.defaultView) == null ? void 0 : _a.CSSStyleSheet;
+    if (Sheet && "adoptedStyleSheets" in doc && "replaceSync" in Sheet.prototype) {
+      const sheet = new Sheet();
+      sheet.replaceSync(controls);
+      doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+    } else if (doc.head) {
+      const style = doc.createElement("style");
+      style.textContent = controls;
+      doc.head.appendChild(style);
+    }
+    styledDocuments.add(doc);
+  }
+  function previewIconButton(doc, label, icon, primary = false) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = primary ? "mbg-preview-button mbg-preview-button--primary" : "mbg-preview-button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.appendChild(createElement(icon, {
+      width: 20,
+      height: 20,
+      "aria-hidden": "true",
+      focusable: "false"
+    }));
+    return button;
+  }
+
   // web_scripts/src/upload_preview/main.ts
   var MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
   function uploadPreview() {
@@ -436,9 +659,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", "ファイルのプレビュー");
-      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;display:flex;flex-direction:column;font:16px sans-serif";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column";
+      applyPreviewChrome(overlay);
       var bar = doc.createElement("div");
-      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;background:#fff;border-bottom:1px solid #ddd";
+      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font);background:var(--mbg-preview-surface);border-bottom:1px solid var(--mbg-preview-divider)";
       var flutterViewerActive = false;
       var sourceWindow = doc.defaultView || window;
       var viewport = sourceWindow.visualViewport;
@@ -501,30 +725,15 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var title = doc.createElement("strong");
       title.textContent = mbgDisplayFileName(file.name);
       title.style.cssText = "flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-      var close = doc.createElement("button");
-      close.type = "button";
-      close.textContent = "×";
-      close.setAttribute("aria-label", "閉じる");
-      close.title = "閉じる";
-      var previous = doc.createElement("button");
-      previous.type = "button";
-      previous.textContent = "前へ";
-      var next = doc.createElement("button");
-      next.type = "button";
-      next.textContent = "次へ";
-      var zoomOut = doc.createElement("button");
-      zoomOut.type = "button";
-      zoomOut.textContent = "縮小";
-      var zoomIn = doc.createElement("button");
-      zoomIn.type = "button";
-      zoomIn.textContent = "拡大";
+      var close = previewIconButton(doc, "閉じる", X);
+      var previous = previewIconButton(doc, "前のページ", ChevronLeft);
+      var next = previewIconButton(doc, "次のページ", ChevronRight);
+      var zoomOut = previewIconButton(doc, "縮小", ZoomOut);
+      var zoomIn = previewIconButton(doc, "拡大", ZoomIn);
       var imageZoomLabel = doc.createElement("span");
       imageZoomLabel.hidden = true;
       imageZoomLabel.setAttribute("aria-label", "表示倍率");
       var count = doc.createElement("span");
-      [previous, next, zoomOut, zoomIn, close].forEach(function(button) {
-        button.style.cssText = "flex:none;padding:4px 6px";
-      });
       bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn, close);
       var body = doc.createElement("div");
       body.style.cssText = "overflow:auto;flex:1;text-align:center;padding:12px";
@@ -1319,12 +1528,11 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", "ファイルのプレビュー");
-      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:24px;font:16px sans-serif";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;padding:24px";
+      applyPreviewChrome(overlay);
       var status = doc.createElement("p");
-      status.textContent = "ファイルを読み込み中…";
-      var close = doc.createElement("button");
-      close.type = "button";
-      close.textContent = "閉じる";
+      status.textContent = "読み込み中…";
+      var close = previewIconButton(doc, "閉じる", X);
       overlay.append(status, close);
       (doc.documentElement || doc.body).appendChild(overlay);
       var controller = new AbortController(), closed = false;
@@ -1750,7 +1958,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var style = doc.createElement("style");
       style.textContent = window.__MBG_PDF_VIEWER_CSS;
       var container = doc.createElement("div");
-      container.style.cssText = "position:absolute;inset:0;overflow:auto;background:#e5e5e5";
+      container.style.cssText = "position:absolute;inset:0;overflow:auto;background:var(--mbg-preview-container)";
       var pages = doc.createElement("div");
       pages.className = "pdfViewer";
       container.appendChild(pages);
@@ -1758,35 +1966,29 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       body.appendChild(host);
       body.style.cssText = "position:relative;flex:1;min-height:0";
       bar.appendChild(status);
-      status.style.cssText = "font-size:12px;margin:0;color:#555";
-      status.textContent = "ページを読み込み中…";
+      status.style.cssText = "font-size:12px;margin:0";
+      status.textContent = "読み込み中…";
       var search = doc.createElement("input");
       search.type = "search";
-      search.placeholder = "文書内を検索";
+      search.placeholder = "検索";
+      search.className = "mbg-preview-field";
       search.setAttribute("aria-label", "文書内を検索");
       search.maxLength = 256;
-      var findPrevious = doc.createElement("button");
-      findPrevious.type = "button";
-      findPrevious.textContent = "前の検索結果";
-      var findNext = doc.createElement("button");
-      findNext.type = "button";
-      findNext.textContent = "次の検索結果";
+      var findPrevious = previewIconButton(doc, "前の検索結果", ChevronUp);
+      var findNext = previewIconButton(doc, "次の検索結果", ChevronDown);
       var matches = doc.createElement("span");
       matches.setAttribute("aria-live", "polite");
       var pageInput = doc.createElement("input");
       pageInput.type = "number";
       pageInput.min = "1";
+      pageInput.className = "mbg-preview-field";
       pageInput.max = String(pdf.numPages);
       pageInput.style.cssText = "width:4.5em";
       pageInput.setAttribute("aria-label", "ページ番号");
-      var go = doc.createElement("button");
-      go.type = "button";
-      go.textContent = "ページ移動";
+      var go = previewIconButton(doc, "ページ移動", CornerDownLeft, true);
       var zoomLabel = doc.createElement("span");
       zoomLabel.setAttribute("aria-label", "表示倍率");
-      var fit = doc.createElement("button");
-      fit.type = "button";
-      fit.textContent = "幅に合わせる";
+      var fit = previewIconButton(doc, "幅に合わせる", MoveHorizontal);
       bar.insertBefore(pageInput, zoomOut);
       bar.insertBefore(go, zoomOut);
       bar.insertBefore(search, zoomOut);

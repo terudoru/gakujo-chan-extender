@@ -16,7 +16,8 @@ class Element {
   remove() { this.isConnected = false; if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x: any) => x !== this); }
   focus() {}
 }
-const doc: any = {createElement: (tag: any) => new Element(tag, doc)};
+const doc: any = {createElement: (tag: any) => new Element(tag, doc),
+  createElementNS: (_namespace: string, tag: string) => new Element(tag, doc)};
 doc.body = new Element('body', doc);
 const input: any = new Element('input', doc); doc.body.appendChild(input);
 doc.querySelectorAll = (selector: any) => selector === 'input[type="file"]' ? [input] : [];
@@ -52,10 +53,10 @@ for (const bytes of [
   window.visualViewport.scale = 0.4;
   for (const listener of viewportListeners) listener();
   const bar: any = overlay.children[0];
-  bar.children.find((node: any) => node.textContent === '拡大').fire('click');
+  bar.children.find((node: any) => node.attributes['aria-label'] === '拡大').fire('click');
   assert.equal(pre.style.fontSize, '120%');
   assert.equal(bar.children.find((node: any) => node.attributes['aria-label'] === '表示倍率').textContent, '120%');
-  bar.children.find((node: any) => node.textContent === '縮小').fire('click');
+  bar.children.find((node: any) => node.attributes['aria-label'] === '縮小').fire('click');
   assert.equal(pre.style.fontSize, '100%');
   body.scrollLeft = body.scrollTop = 0;
   let prevented: any = false;
@@ -65,7 +66,8 @@ for (const bytes of [
   assert.ok(parseFloat(pre.style.fontSize)>100,'Ctrl-wheel zooms text');
   assert.match(bar.style.cssText, /flex-wrap:nowrap/);
   const close: any = bar.children.at(-1);
-  assert.equal(close.textContent, '×');
+  assert.equal(close.children[0].tagName, 'svg');
+  assert.equal(close.children[0].attributes['aria-hidden'], 'true');
   assert.equal(close.attributes['aria-label'], '閉じる');
   assert.equal(close.title, '閉じる');
   close.fire('click');
