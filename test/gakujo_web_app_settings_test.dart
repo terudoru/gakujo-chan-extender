@@ -1715,7 +1715,7 @@ void main() {
 
     final reloadButton = find.widgetWithIcon(IconButton, LucideIcons.refreshCw);
     expect(tester.getSize(reloadButton), const Size(40, 40));
-    expect(find.byTooltip('再読み込み'), findsOneWidget);
+    expect(find.byTooltip(RegExp(r'^再読み込み(?: \(|$)')), findsOneWidget);
     await tester.tap(reloadButton);
     expect(reloadCount, 1);
   });

@@ -24,6 +24,42 @@ const String _gakujoDesktopPageZoomJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/desktop_page_zoom/main.ts
+  function forwardShortcut(event) {
+    var _a, _b;
+    if (!event.isTrusted || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+    let action;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+      switch (event.key) {
+        case "+":
+        case "=":
+          action = "in";
+          break;
+        case "-":
+        case "_":
+          action = "out";
+          break;
+        case "0":
+          action = "reset";
+          break;
+      }
+    }
+    if (!action && !event.repeat) {
+      action = (_b = (_a = __mbgConfig.shortcuts) == null ? void 0 : _a.find(
+        (binding) => binding.key === (event.key.length === 1 ? event.key.toLowerCase() : event.key) && binding.ctrl === event.ctrlKey && binding.meta === event.metaKey && binding.alt === event.altKey && binding.shift === event.shiftKey
+      )) == null ? void 0 : _b.action;
+    }
+    if (!action) return;
+    if (event.altKey && (action === "back" || action === "forward") && event.composedPath().some((node) => {
+      var _a2;
+      const element = node;
+      return element.isContentEditable || ((_a2 = element.matches) == null ? void 0 : _a2.call(element, 'input, textarea, select, [role="textbox"]'));
+    })) return;
+    try {
+      window.MoreBetterGakujoDesktopZoom.postMessage(action);
+      event.preventDefault();
+    } catch (e) {
+    }
+  }
   function desktopPageZoom() {
     var version = 7;
     var currentCause = "user";
@@ -212,20 +248,7 @@ const String _gakujoDesktopPageZoomJsPrefix = r'''(function(__mbgConfig) {
               return;
             }
             win.__MBG_NATIVE_ZOOM_BLOCKERS_ATTACHED = true;
-            win.addEventListener("keydown", function(event) {
-              if (!event.metaKey && !event.ctrlKey) {
-                return;
-              }
-              var action = event.key === "+" || event.key === "=" ? "in" : event.key === "-" || event.key === "_" ? "out" : event.key === "0" ? "reset" : null;
-              if (!action) {
-                return;
-              }
-              event.preventDefault();
-              try {
-                window.MoreBetterGakujoDesktopZoom.postMessage(action);
-              } catch (e) {
-              }
-            }, true);
+            win.addEventListener("keydown", forwardShortcut, true);
             win.addEventListener("wheel", function(event) {
               if (!event.metaKey && !event.ctrlKey) {
                 return;

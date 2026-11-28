@@ -204,7 +204,9 @@ void main() {
 
       Future<void> tapHome() async {
         final before = loads.length;
-        await tester.tap(find.byTooltip('学務のHOMEへ').hitTestable());
+        await tester.tap(
+          find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')).hitTestable(),
+        );
         await tester.pump();
         await waitFor('issued HOME load', () => loads.length > before);
         expect(loads.skip(before), [gakujoHomePortalUrl]);

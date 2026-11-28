@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
+import 'gakujo_keyboard_shortcuts.dart';
 import 'generated/desktop_page_zoom.g.dart';
 
 /// Converts Linux wheel notches to logical pixels used by desktop gestures.
@@ -55,6 +56,7 @@ class DesktopPageZoomScript {
   static String build(double zoom, {double? originX, double? originY}) {
     return gakujoDesktopPageZoomJs({
       'zoom': double.parse(zoom.clamp(0.5, 2.0).toStringAsFixed(2)),
+      'shortcuts': GakujoKeyboardAction.pageBindings,
       'originX': originX == null
           ? null
           : double.parse(originX.toStringAsFixed(1)),

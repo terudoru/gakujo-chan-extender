@@ -326,7 +326,9 @@ class _Portal {
 
   Future<void> openHome([String next = 'generic']) async {
     final before = loads.length;
-    await tester.tap(find.byTooltip('学務のHOMEへ').hitTestable());
+    await tester.tap(
+      find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')).hitTestable(),
+    );
     await tester.pump();
     await wait('toolbar HOME load', () => loads.length > before);
     expect(loads.skip(before), [gakujoHomePortalUrl]);

@@ -39,6 +39,46 @@ window.MoreBetterGakujoDesktopZoom = {postMessage: action => actions.push(action
 const context: any = vm.createContext({window});
 vm.runInContext(script, context);
 vm.runInContext(script, context);
+function keydown(target, key, fields = {}) {
+  let blocked = false;
+  const event = {
+    key, isTrusted: true, ctrlKey: false, metaKey: false, altKey: false,
+    shiftKey: false, composedPath: () => [],
+    preventDefault() { blocked = true; }, ...fields
+  };
+  for (const listener of target.listeners.keydown) listener(event);
+  return blocked;
+}
+
+if (process.argv[3] === 'chrome') {
+  const mac = process.argv[4] === 'mac';
+  const primary = mac ? {metaKey: true} : {ctrlKey: true};
+  const back = mac ? '[:meta' : 'ArrowLeft:alt';
+  const [backKey, backModifier] = back.split(':');
+  const cases: [any, string, object][] = [
+    [window, 'r', primary],
+    [frame, 'F5', {}],
+    [frame, backKey, {[backModifier + 'Key']: true}],
+    [window, mac ? ']' : 'ArrowRight', mac ? primary : {altKey: true}],
+    [window, mac ? 'H' : 'Home', mac ? {...primary, shiftKey: true} : {altKey: true}],
+    [frame, ',', primary],
+    [window, 'r', {...primary, isTrusted: false}],
+    [window, 'r', {...primary, isComposing: true}],
+    [window, 'r', {...primary, keyCode: 229}],
+    [window, 'r', {...primary, repeat: true}],
+    [window, 'r', {...primary, shiftKey: true}],
+    [window, 'r', {...primary, defaultPrevented: true}],
+    [frame, 'ArrowLeft', {altKey: true, composedPath: () => [{isContentEditable: true}]}],
+    [frame, 'ArrowRight', {altKey: true, composedPath: () => [{matches: () => true}]}],
+    [window, 'r', {...primary, altKey: true}],
+  ];
+  const prevented = cases.map(([target, key, fields]) => keydown(target, key, fields));
+  delete window.MoreBetterGakujoDesktopZoom;
+  prevented.push(keydown(window, 'r', primary));
+  process.stdout.write(JSON.stringify({actions, prevented}));
+  process.exit(0);
+}
+
 const prevented: any = [];
 for (const [target, key, ctrlKey, metaKey] of [
   [window, '+', true, false],
@@ -50,10 +90,7 @@ for (const [target, key, ctrlKey, metaKey] of [
   [window, '+', false, false],
   [window, 'a', true, false]
 ]) {
-  let blocked = false;
-  const event: any = {key, ctrlKey, metaKey, preventDefault() { blocked = true; }};
-  for (const listener of target.listeners.keydown) listener(event);
-  prevented.push(blocked);
+  prevented.push(keydown(target, key, {ctrlKey, metaKey}));
 }
 const initial = {
   actions: actions.slice(), prevented, zoom: window.__MBG_PAGE_ZOOM_VALUE,
@@ -84,7 +121,7 @@ const navigationPrevented: boolean[] = [];
 for (const target of [navigatedFrame, nestedFrame]) {
   for (const type of ['keydown', 'wheel']) {
     let blocked = false;
-    const event = {key: '+', ctrlKey: true, preventDefault() { blocked = true; }};
+    const event = {key: '+', ctrlKey: true, isTrusted: true, preventDefault() { blocked = true; }};
     for (const listener of target.listeners[type] || []) listener(event);
     navigationPrevented.push(blocked);
   }

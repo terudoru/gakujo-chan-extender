@@ -30,10 +30,10 @@ const _listKeys = {
   'favorites': 'more_better_gakujo_favorites',
   'cachedReports': 'more_better_gakujo_cached_report_lists',
 };
-final _back = find.byTooltip('前のページ');
-final _forward = find.byTooltip('次のページ');
+final _back = find.byTooltip(RegExp(r'^前のページ(?: \(|$)'));
+final _forward = find.byTooltip(RegExp(r'^次のページ(?: \(|$)'));
 final _return = find.byTooltip('ページに戻る');
-final _homeButton = find.byTooltip('学務のHOMEへ');
+final _homeButton = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)'));
 final _stars = find.byTooltip('スター付き連絡通知');
 
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
@@ -343,7 +343,7 @@ class _Page {
       expect(_return, findsNothing);
       await tap(find.text('Beta'));
     } else {
-      await tap(find.byTooltip('設定'));
+      await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
       await tap(find.text('保存データ'));
       final favorite = kind == 'favorites';
       await tap(
@@ -559,7 +559,7 @@ void main() {
       await journey((app) async {
         await app.select('starred');
         final read = await app.startReturn('starred');
-        await app.tap(find.byTooltip('再読み込み'));
+        await app.tap(find.byTooltip(RegExp(r'^再読み込み(?: \(|$)')));
         expect(app.reloads, 1);
         await app.finish(_detail, storageHeld: true);
         final before = app.reads.length;
@@ -579,7 +579,7 @@ void main() {
       await journey((app) async {
         await app.select('favorites');
         final old = await app.startReturn('favorites');
-        await app.tap(find.byTooltip('再読み込み'));
+        await app.tap(find.byTooltip(RegExp(r'^再読み込み(?: \(|$)')));
         expect(app.reloads, 1);
         await app.finish(_favorite, storageHeld: true);
         final current = app.storage.hold('favorites');

@@ -677,6 +677,7 @@ class GakujoFixedZoomStepper extends StatelessWidget {
     child: Focus(
       child: GakujoZoomActions(
         zoomPercent: value,
+        showShortcutHints: false,
         canZoomOut: value > GakujoDesktopZoomSettings.minimum * 100,
         canZoomIn: value < GakujoDesktopZoomSettings.maximum * 100,
         onZoomOut: () => _step(-1),

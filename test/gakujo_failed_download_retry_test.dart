@@ -238,7 +238,7 @@ void main() {
       }
 
       Future<void> openSavedData() async {
-        await _tap(tester, find.byTooltip('設定'));
+        await _tap(tester, find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         await _tap(
           tester,
           find.descendant(

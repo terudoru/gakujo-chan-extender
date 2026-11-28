@@ -376,7 +376,7 @@ void main() {
               pending = report;
             }
             rejectLoad = false;
-            final home = find.byTooltip('学務のHOMEへ');
+            final home = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)'));
             await t.tap(home);
             await t.pump();
             final homeUrl = loads.last;
@@ -461,7 +461,7 @@ void main() {
           await mount(t);
           expect(finishes, isEmpty);
           rejectLoad = false;
-          await t.tap(find.byTooltip('学務のHOMEへ'));
+          await t.tap(find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')));
           await t.pump();
           await finishPage(t, loads.single);
           expect(loads, [isNot(report), report]);

@@ -203,7 +203,7 @@ void main() {
           final pops = _Pops();
           late ModalRoute<dynamic> settings;
           Future<void> openSettings() async {
-            await tap(find.byTooltip('設定'));
+            await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
             await tap(
               find.descendant(
                 of: find.byKey(SettingsWorkspace.sidebarKey),

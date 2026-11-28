@@ -3,6 +3,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_quick_jump_destination.dart';
+import '../gakujo_keyboard_shortcuts.dart';
 import 'gakujo_gpa_taunt.dart';
 
 const _toolbarButtonExtent = 40.0;
@@ -68,7 +69,7 @@ class GakujoNavigationActions extends StatelessWidget {
       width: width,
       children: [
         GakujoIconButton(
-          tooltip: '前のページ',
+          tooltip: GakujoKeyboardAction.back.tooltip('前のページ'),
           onPressed: canGoBack ? onBack : null,
           icon: const Icon(LucideIcons.arrowLeftDir),
           iconSize: iconSize,
@@ -79,7 +80,7 @@ class GakujoNavigationActions extends StatelessWidget {
           ),
         ),
         GakujoIconButton(
-          tooltip: '次のページ',
+          tooltip: GakujoKeyboardAction.forward.tooltip('次のページ'),
           onPressed: canGoForward ? onForward : null,
           icon: const Icon(LucideIcons.arrowRightDir),
           iconSize: iconSize,
@@ -107,7 +108,7 @@ class GakujoReloadAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GakujoIconButton(
-      tooltip: '再読み込み',
+      tooltip: GakujoKeyboardAction.reload.tooltip('再読み込み'),
       onPressed: enabled ? onReload : null,
       icon: Icon(gakujoLayoutItemIcon('reload')),
       iconSize: _toolbarIconSize,
@@ -130,6 +131,7 @@ class GakujoZoomActions extends StatelessWidget {
     this.onReset,
     required this.onZoomIn,
     this.iconSize = _toolbarIconSize,
+    this.showShortcutHints = true,
   });
 
   static const width = GakujoNavigationActions.width + _zoomResetButtonWidth;
@@ -141,6 +143,7 @@ class GakujoZoomActions extends StatelessWidget {
   final VoidCallback? onReset;
   final VoidCallback onZoomIn;
   final double iconSize;
+  final bool showShortcutHints;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +152,7 @@ class GakujoZoomActions extends StatelessWidget {
       width: width,
       children: [
         GakujoIconButton(
-          tooltip: '縮小',
+          tooltip: _tooltip(GakujoKeyboardAction.zoomOut, '縮小'),
           onPressed: canZoomOut ? onZoomOut : null,
           icon: const Icon(LucideIcons.minus),
           iconSize: iconSize,
@@ -171,7 +174,7 @@ class GakujoZoomActions extends StatelessWidget {
           )
         else
           GakujoTooltip(
-            message: '100%に戻す',
+            message: _tooltip(GakujoKeyboardAction.zoomReset, '100%に戻す'),
             child: TextButton(
               onPressed: onReset,
               style: TextButton.styleFrom(
@@ -192,7 +195,7 @@ class GakujoZoomActions extends StatelessWidget {
             ),
           ),
         GakujoIconButton(
-          tooltip: '拡大',
+          tooltip: _tooltip(GakujoKeyboardAction.zoomIn, '拡大'),
           onPressed: canZoomIn ? onZoomIn : null,
           icon: const Icon(LucideIcons.plus),
           iconSize: iconSize,
@@ -205,6 +208,9 @@ class GakujoZoomActions extends StatelessWidget {
       ],
     );
   }
+
+  String _tooltip(GakujoKeyboardAction action, String label) =>
+      showShortcutHints ? action.tooltip(label) : label;
 }
 
 class _ToolbarButtonGroup extends StatelessWidget {

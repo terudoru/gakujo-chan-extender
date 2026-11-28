@@ -248,7 +248,7 @@ class _Journey {
   }
 
   Future<void> expectReturnToStars(String id) async {
-    await tap(find.byTooltip('前のページ'));
+    await tap(find.byTooltip(RegExp(r'^前のページ(?: \(|$)')));
     expect(find.text('2 / 2 件'), findsOneWidget);
     expect(find.byTooltip('ページに戻る'), findsOneWidget);
     expect(webViewBacks, 0);
@@ -329,7 +329,7 @@ void main() {
         expect(app.loads, isEmpty);
         // An ordinary in-page link after a failure should have no dialog marker.
         await app.finishPage(_favorite);
-        await app.tap(find.byTooltip('前のページ'));
+        await app.tap(find.byTooltip(RegExp(r'^前のページ(?: \(|$)')));
         expect(app.stamps, isEmpty);
         expect(app.webViewBacks, 1);
       });
@@ -338,7 +338,7 @@ void main() {
         await app.select('Beta', fromMenu: true);
         await tester.pump(const Duration(minutes: 3));
         await app.completeWithDetail('2', ['1', '2']);
-        await app.tap(find.byTooltip('前のページ'));
+        await app.tap(find.byTooltip(RegExp(r'^前のページ(?: \(|$)')));
         expect(app.stamps, isEmpty);
         expect(app.webViewBacks, 1);
       });
@@ -351,7 +351,7 @@ void main() {
             addedAt: DateTime.utc(2026, 11),
           ),
         ]);
-        await app.tap(find.byTooltip('設定'));
+        await app.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         await app.tap(find.text('保存データ'));
         await app.tap(find.widgetWithText(ListTile, 'お気に入り'));
         await app.tap(find.text('Saved timetable'));
@@ -359,7 +359,7 @@ void main() {
         expect(app.loads, [_favorite]);
         app.firstReply.complete('ok');
         await app.finishPage(_favorite);
-        await app.tap(find.byTooltip('前のページ'));
+        await app.tap(find.byTooltip(RegExp(r'^前のページ(?: \(|$)')));
         expect(find.text('Saved timetable'), findsOneWidget);
         expect(find.byTooltip('ページに戻る'), findsOneWidget);
         expect(app.stamps, [(_favorite, 'favorites')]);

@@ -88,7 +88,9 @@ void main() {
     'startup page and zoom preferences apply to the real toolbar and keyboard',
     (tester) async {
       final visited = <String>[];
+      final calls = <String>[];
       messenger.setMockMethodCallHandler(windowsView, (call) async {
+        calls.add(call.method);
         if (call.method == 'loadUrl') visited.add(call.arguments as String);
         return null;
       });
@@ -135,7 +137,20 @@ void main() {
         expect(find.text('$initial%'), findsOneWidget);
         expect(visited.last, expectedUrl);
         if (mode == GakujoStartupZoom.fixed) {
-          await tester.tap(find.byTooltip('設定'));
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+          await tester.pumpAndSettle();
+          expect(calls, isNot(contains('goBack')));
+          expect(find.text('前のページはありません'), findsNothing);
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+          await tester.pumpAndSettle();
+          expect(calls.where((call) => call == 'reload'), hasLength(1));
+
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
           await tester.pumpAndSettle();
           final section = find.text('学務情報システムの画面');
           for (
@@ -169,7 +184,7 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.byTooltip('拡大'));
+        await tester.tap(find.byTooltip(RegExp(r'^拡大(?: \(|$)')));
         await tester.pumpAndSettle();
         expect(find.text('${initial + 25}%'), findsOneWidget);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

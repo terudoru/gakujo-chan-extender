@@ -78,11 +78,11 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       for (final label in [
-        '前のページ',
-        '次のページ',
-        '再読み込み',
-        '縮小',
-        '拡大',
+        '前のページ (Alt+←)',
+        '次のページ (Alt+→)',
+        '再読み込み (Ctrl+R)',
+        '縮小 (Ctrl+−)',
+        '拡大 (Ctrl++)',
         'スター付き連絡通知',
         'AKIKO（空き講義室検索・CIRCLE 運営の外部サービス）',
         '設定',
@@ -96,8 +96,9 @@ void main() {
       await mouse.moveTo(const Offset(10, 200));
       await tester.pump();
       expect(messages.last, isNull);
-      await tester.tap(find.byTooltip('前のページ'));
+      await tester.tap(find.byTooltip('前のページ (Alt+←)'));
       expect(presses, 1);
     },
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
   );
 }

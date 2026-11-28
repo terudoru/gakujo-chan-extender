@@ -202,7 +202,7 @@ void checkSettingsShortcuts(double width) {
 
       final observer = _Observer();
       final googleAuth = _GoogleAuth();
-      final home = find.byTooltip('学務のHOMEへ').hitTestable();
+      final home = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')).hitTestable();
       final close = find
           .byWidgetPredicate(
             (widget) => switch (widget) {
@@ -219,7 +219,7 @@ void checkSettingsShortcuts(double width) {
       }
 
       Future<ModalRoute<dynamic>> settings(Finder shortcut) async {
-        await tap(find.byTooltip('設定'));
+        await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         if (shortcut.evaluate().isEmpty) await tap(find.text('保存データ'));
         return ModalRoute.of(tester.element(shortcut))!;
       }
@@ -296,7 +296,7 @@ void checkSettingsShortcuts(double width) {
 
         tester.view.physicalSize = Size(width < 1000 ? 390 : width, 844);
         await tester.pumpAndSettle();
-        await tap(find.byTooltip('設定'));
+        await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         final report = find.descendant(
           of: find.byType(AppBar),
           matching: find.byTooltip('不具合・要望を報告'),
@@ -345,11 +345,11 @@ void checkSettingsShortcuts(double width) {
             await tap(find.widgetWithText(ListTile, option));
             expect(control.hitTestable(), findsOneWidget);
             await tap(close);
-            await tap(find.byTooltip('設定'));
+            await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
           }
           await tap(close);
           googleAuth.currentEmail = 'fixture@example.test';
-          await tap(find.byTooltip('設定'));
+          await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
           expect(google, findsNothing);
           googleAuth.currentEmail = null;
         } else {

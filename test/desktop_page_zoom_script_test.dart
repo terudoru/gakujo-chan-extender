@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Offset;
 
+import 'package:flutter/foundation.dart';
 import 'package:morebettergakujo_flutter/src/desktop_page_zoom_script.dart';
 import 'package:test/test.dart';
 
@@ -179,6 +180,53 @@ void main() {
     expect(script, contains('element.style.minWidth = ""'));
     expect(script, contains('element.style.minHeight = ""'));
   });
+
+  for (final platform in [
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  ]) {
+    test(
+      'trusted WebView shortcuts respect modifiers and editors on $platform',
+      () async {
+        final mac = platform == TargetPlatform.macOS;
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = platform;
+        final String script;
+        try {
+          script = DesktopPageZoomScript.build(1);
+        } finally {
+          debugDefaultTargetPlatformOverride = previousPlatform;
+        }
+        final result = await Process.run('node', [
+          'test/support/desktop_page_zoom_script_shortcut_harness.cts',
+          script,
+          'chrome',
+          if (mac) 'mac',
+        ]);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        final data =
+            jsonDecode(result.stdout as String) as Map<String, dynamic>;
+        expect(data['actions'], [
+          'reload',
+          if (!mac) 'reload',
+          'back',
+          'forward',
+          'home',
+          'settings',
+        ]);
+        expect(data['prevented'], [
+          true,
+          !mac,
+          true,
+          true,
+          true,
+          true,
+          ...List.filled(10, false),
+        ]);
+      },
+    );
+  }
 
   test('fits the 100 percent baseline to the current desktop viewport', () {
     final script = DesktopPageZoomScript.build(1);

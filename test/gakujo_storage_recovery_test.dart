@@ -263,7 +263,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('設定'));
+    await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
     await tester.pumpAndSettle();
     final settings = find.text('学務情報システムの画面');
     await tester.ensureVisible(settings);

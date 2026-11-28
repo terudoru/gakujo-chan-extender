@@ -187,7 +187,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(find.byTooltip('設定')));
+    await mouse.addPointer(
+      location: tester.getCenter(find.byTooltip(RegExp(r'^設定(?: \(|$)'))),
+    );
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     await capture('30-toolbar-tooltip');
@@ -200,6 +202,7 @@ void main() {
     await mouse.removePointer();
     await tester.pumpAndSettle();
     expect(find.text('通知履歴'), findsOneWidget);
+    expect(find.text('Ctrl+R').hitTestable(), findsOneWidget);
     await capture('02-toolbar-menu');
     await tester.ensureVisible(find.text('通知履歴'));
     await tester.pumpAndSettle();
@@ -267,7 +270,7 @@ void main() {
     await capture('05-external-service-notice');
     await tap(find.text('キャンセル'));
 
-    await tap(find.byTooltip('設定'));
+    await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
     expect(find.text('設定'), findsOneWidget);
     expect(find.byTooltip('閉じる'), findsOneWidget);
     expect(find.text('閉じる'), findsNothing);
@@ -498,7 +501,7 @@ void main() {
 
     tester.view.physicalSize = const Size(900, 800);
     await tester.pumpAndSettle();
-    await tap(find.byTooltip('設定'));
+    await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
     expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
     expect(find.byType(ExpansionTile), findsWidgets);
     await capture('41-settings-accordion-900');

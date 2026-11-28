@@ -308,7 +308,7 @@ void main() {
           await tester.idle();
         }
         await finish(tester, outcome);
-        await tester.tap(find.byTooltip('再読み込み'));
+        await tester.tap(find.byTooltip(RegExp(r'^再読み込み(?: \(|$)')));
         await tester.pump();
         expect(commands.last, 'reload');
         event('loadingStateChanged', windows.LoadingState.loading.index);

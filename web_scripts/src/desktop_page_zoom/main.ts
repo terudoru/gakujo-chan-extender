@@ -1,6 +1,53 @@
 import { visitWindowFrames } from '../shared/visit_window_frames.js';
 
-declare const __mbgConfig: { zoom: number; originX: number | null; originY: number | null };
+declare const __mbgConfig: {
+  zoom: number;
+  originX: number | null;
+  originY: number | null;
+  shortcuts?: {
+    key: string;
+    ctrl: boolean;
+    meta: boolean;
+    alt: boolean;
+    shift: boolean;
+    action: string;
+  }[];
+};
+
+function forwardShortcut(event: KeyboardEvent) {
+  if (!event.isTrusted || event.isComposing || event.keyCode === 229 ||
+      event.defaultPrevented) return;
+
+  let action: string | undefined;
+  if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+    switch (event.key) {
+      case '+': case '=': action = 'in'; break;
+      case '-': case '_': action = 'out'; break;
+      case '0': action = 'reset'; break;
+    }
+  }
+  if (!action && !event.repeat) {
+    action = __mbgConfig.shortcuts?.find(binding =>
+      binding.key === (event.key.length === 1 ? event.key.toLowerCase() : event.key) &&
+      binding.ctrl === event.ctrlKey && binding.meta === event.metaKey &&
+      binding.alt === event.altKey && binding.shift === event.shiftKey
+    )?.action;
+  }
+  if (!action) return;
+  // Alt+Arrow can belong to an editor or form control. Check the composed
+  // path so editors in shadow DOM can keep their keyboard behavior too.
+  if (event.altKey && (action === 'back' || action === 'forward') &&
+      event.composedPath().some(node => {
+        const element = node as HTMLElement;
+        return element.isContentEditable ||
+          element.matches?.('input, textarea, select, [role="textbox"]');
+      })) return;
+
+  try {
+    window.MoreBetterGakujoDesktopZoom.postMessage(action);
+    event.preventDefault();
+  } catch (e) {}
+}
 
 function desktopPageZoom() {
   var version = 7;
@@ -209,21 +256,7 @@ function desktopPageZoom() {
             return;
           }
           win.__MBG_NATIVE_ZOOM_BLOCKERS_ATTACHED = true;
-          win.addEventListener('keydown', function(event) {
-            if (!event.metaKey && !event.ctrlKey) {
-              return;
-            }
-            var action = event.key === '+' || event.key === '=' ? 'in' :
-              event.key === '-' || event.key === '_' ? 'out' :
-              event.key === '0' ? 'reset' : null;
-            if (!action) {
-              return;
-            }
-            event.preventDefault();
-            try {
-              window.MoreBetterGakujoDesktopZoom.postMessage(action);
-            } catch (e) {}
-          }, true);
+          win.addEventListener('keydown', forwardShortcut, true);
 
           win.addEventListener('wheel', function(event) {
             if (!event.metaKey && !event.ctrlKey) {

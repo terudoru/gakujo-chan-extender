@@ -41,6 +41,7 @@ import 'generated/registration_assist.g.dart';
 import 'registration_handoff.dart';
 import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
+import 'gakujo_keyboard_shortcuts.dart';
 import 'download_destination_settings.dart';
 import 'download_file_name_policy.dart';
 import 'external_service_notice.dart';
@@ -2657,7 +2658,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _previewNavigationState == 'visible' &&
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.viewInsetsOf(context).bottom > 0;
-    final page = PopScope<void>(
+    Widget page = PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
@@ -2795,6 +2796,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         ),
       ),
     );
+    if (GakujoKeyboardAction.supported) {
+      page = CallbackShortcuts(
+        bindings: GakujoKeyboardAction.bindings(_invokeKeyboardAction),
+        child: page,
+      );
+    }
     if (defaultTargetPlatform != TargetPlatform.linux) return page;
     return Focus(
       canRequestFocus: false,
@@ -2829,32 +2836,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (id == 'gpa') {
           return GakujoGpaTaunt(gpa: _reportedGpa);
         }
-        if (id == 'navigation') {
-          return GakujoNavigationActions(
-            canGoBack:
-                (_canGoBack ||
-                    _returnDialogMarker != null ||
-                    _previewNavigationState == 'visible') &&
-                !_calendarOperationGate.isRunning,
-            canGoForward:
-                (_previewNavigationState == 'hidden' ||
-                    (_previewNavigationState == 'none' &&
-                        (_canGoForward || _virtualPreviewForward))) &&
-                !_calendarOperationGate.isRunning,
-            onBack: () => unawaited(_goBack()),
-            onForward: () => unawaited(_goForward()),
-          );
-        }
-        if (id == 'zoom') {
-          return GakujoZoomActions(
-            zoomPercent: (_desktopZoom * 100).round(),
-            canZoomOut: _desktopZoom > _minimumDesktopZoom,
-            canZoomIn: _desktopZoom < _maximumDesktopZoom,
-            onZoomOut: () => unawaited(_changeDesktopZoomBy(-_desktopZoomStep)),
-            onReset: () => unawaited(_setDesktopZoom(1.0)),
-            onZoomIn: () => unawaited(_changeDesktopZoomBy(_desktopZoomStep)),
-          );
-        }
+        if (id == 'navigation') return _buildNavigationActions();
+        if (id == 'zoom') return _buildZoomActions();
         if (id == 'menu') {
           return GakujoPopupMenuButton<String>(
             tooltip: 'メニュー',
@@ -2887,38 +2870,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     child: entry == 'gpa'
                         ? GakujoGpaTaunt(gpa: _reportedGpa)
                         : entry == 'navigation'
-                        ? GakujoNavigationActions(
-                            iconSize: 18,
-                            canGoBack:
-                                (_canGoBack ||
-                                    _returnDialogMarker != null ||
-                                    _previewNavigationState == 'visible') &&
-                                !_calendarOperationGate.isRunning,
-                            canGoForward:
-                                (_previewNavigationState == 'hidden' ||
-                                    (_previewNavigationState == 'none' &&
-                                        (_canGoForward ||
-                                            _virtualPreviewForward))) &&
-                                !_calendarOperationGate.isRunning,
-                            onBack: () => unawaited(_goBack()),
-                            onForward: () => unawaited(_goForward()),
+                        ? _toolbarGroupMenuRow(
+                            _buildNavigationActions(iconSize: 18),
+                            '${GakujoKeyboardAction.back.hint} / ${GakujoKeyboardAction.forward.hint}',
                           )
                         : entry == 'zoom'
-                        ? GakujoZoomActions(
-                            iconSize: 18,
-                            zoomPercent: (_desktopZoom * 100).round(),
-                            canZoomOut: _desktopZoom > _minimumDesktopZoom,
-                            canZoomIn: _desktopZoom < _maximumDesktopZoom,
-                            onZoomOut: () => unawaited(
-                              _changeDesktopZoomBy(-_desktopZoomStep),
-                            ),
-                            onReset: () => unawaited(_setDesktopZoom(1.0)),
-                            onZoomIn: () => unawaited(
-                              _changeDesktopZoomBy(_desktopZoomStep),
-                            ),
+                        ? _toolbarGroupMenuRow(
+                            _buildZoomActions(iconSize: 18),
+                            '${GakujoKeyboardAction.zoomIn.hint} / − / 0',
                           )
                         : Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 gakujoLayoutItemIcon(
@@ -2928,7 +2889,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 size: 18,
                               ),
                               const SizedBox(width: 12),
-                              Flexible(child: Text(layout.label(entry))),
+                              Expanded(child: Text(layout.label(entry))),
+                              if ((GakujoKeyboardAction.supported
+                                      ? GakujoKeyboardAction.forLayoutItem(
+                                          entry,
+                                        )
+                                      : null)
+                                  case final shortcut?) ...[
+                                const SizedBox(width: 12),
+                                _shortcutHint(shortcut.hint),
+                              ],
                             ],
                           ),
                   ),
@@ -2936,7 +2906,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           );
         }
         return GakujoIconButton(
-          tooltip: layout.label(id),
+          tooltip:
+              GakujoKeyboardAction.forLayoutItem(id)
+                  ?.tooltip(layout.label(id)) ??
+              layout.label(id),
           iconSize: _toolbarIconSize,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 40, height: 40),
@@ -2952,6 +2925,81 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         );
       },
     );
+  }
+
+  Widget _shortcutHint(String hint) {
+    final theme = Theme.of(context);
+    return Text(
+      hint,
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _toolbarGroupMenuRow(Widget buttons, String hint) => Row(
+    children: [
+      buttons,
+      if (GakujoKeyboardAction.supported) Expanded(child: _shortcutHint(hint)),
+    ],
+  );
+
+  bool get _toolbarCanGoBack =>
+      (_canGoBack ||
+          _returnDialogMarker != null ||
+          _previewNavigationState == 'visible') &&
+      !_calendarOperationGate.isRunning;
+
+  bool get _toolbarCanGoForward =>
+      (_previewNavigationState == 'hidden' ||
+          (_previewNavigationState == 'none' &&
+              (_canGoForward || _virtualPreviewForward))) &&
+      !_calendarOperationGate.isRunning;
+
+  Widget _buildNavigationActions({double iconSize = _toolbarIconSize}) =>
+      GakujoNavigationActions(
+        iconSize: iconSize,
+        canGoBack: _toolbarCanGoBack,
+        canGoForward: _toolbarCanGoForward,
+        onBack: () => _invokeKeyboardAction(GakujoKeyboardAction.back),
+        onForward: () => _invokeKeyboardAction(GakujoKeyboardAction.forward),
+      );
+
+  Widget _buildZoomActions({double iconSize = _toolbarIconSize}) =>
+      GakujoZoomActions(
+        iconSize: iconSize,
+        zoomPercent: (_desktopZoom * 100).round(),
+        canZoomOut: _desktopZoom > _minimumDesktopZoom,
+        canZoomIn: _desktopZoom < _maximumDesktopZoom,
+        onZoomOut: () => _invokeKeyboardAction(GakujoKeyboardAction.zoomOut),
+        onReset: () => _invokeKeyboardAction(GakujoKeyboardAction.zoomReset),
+        onZoomIn: () => _invokeKeyboardAction(GakujoKeyboardAction.zoomIn),
+      );
+
+  void _invokeKeyboardAction(GakujoKeyboardAction action) =>
+      unawaited(_runKeyboardAction(action));
+
+  Future<void>? _runKeyboardAction(GakujoKeyboardAction action) {
+    if (!mounted) return null;
+    return switch (action) {
+      GakujoKeyboardAction.back => _toolbarCanGoBack ? _goBack() : null,
+      GakujoKeyboardAction.forward =>
+        _toolbarCanGoForward ? _goForward() : null,
+      GakujoKeyboardAction.zoomIn =>
+        _desktopZoom < _maximumDesktopZoom
+            ? _changeDesktopZoomBy(_desktopZoomStep)
+            : null,
+      GakujoKeyboardAction.zoomOut =>
+        _desktopZoom > _minimumDesktopZoom
+            ? _changeDesktopZoomBy(-_desktopZoomStep)
+            : null,
+      GakujoKeyboardAction.zoomReset => _setDesktopZoom(1.0),
+      _ => _selectLayoutItem(
+        action.name,
+        _toolbarLayout ?? GakujoToolbarLayout.defaults(),
+      ),
+    };
   }
 
   bool _layoutItemEnabled(String id) {
@@ -3055,7 +3103,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       absorbing: _calendarOperationGate.isRunning,
       child: Focus(
         autofocus: true,
-        onKeyEvent: _handleDesktopZoomKeyEvent,
         child: Listener(
           onPointerHover: _handleDesktopPointerHover,
           onPointerDown: _handleDesktopPointerDown,
@@ -3148,42 +3195,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _desktopZoomOrigin = event.localPosition;
   }
 
-  bool get _supportsDesktopZoom {
-    return defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
-  }
-
-  KeyEventResult _handleDesktopZoomKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    if (_handleLinuxFindKeyEvent(node, event) == KeyEventResult.handled) {
-      return KeyEventResult.handled;
-    }
-    if (!HardwareKeyboard.instance.isMetaPressed &&
-        !HardwareKeyboard.instance.isControlPressed) {
-      return KeyEventResult.ignored;
-    }
-
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.equal ||
-        key == LogicalKeyboardKey.numpadAdd) {
-      unawaited(_changeDesktopZoomBy(_desktopZoomStep));
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.minus ||
-        key == LogicalKeyboardKey.numpadSubtract) {
-      unawaited(_changeDesktopZoomBy(-_desktopZoomStep));
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
-      unawaited(_setDesktopZoom(1.0));
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
-  }
+  bool get _supportsDesktopZoom => GakujoKeyboardAction.supported;
 
   KeyEventResult _handleLinuxFindKeyEvent(FocusNode node, KeyEvent event) {
     if (defaultTargetPlatform == TargetPlatform.linux &&
@@ -3246,20 +3258,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<void> _handleDesktopZoomMessage(String message) async {
-    if (!_supportsDesktopZoom) {
+  Future<void> _handleDesktopShortcutMessage(String message) async {
+    if (!mounted ||
+        !_supportsDesktopZoom ||
+        ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
-    switch (message) {
-      case 'in':
-        await _changeDesktopZoomBy(_desktopZoomStep);
-        break;
-      case 'out':
-        await _changeDesktopZoomBy(-_desktopZoomStep);
-        break;
-      case 'reset':
-        await _setDesktopZoom(1.0);
-        break;
+    if (GakujoKeyboardAction.fromPageMessage(message) case final action?) {
+      await _runKeyboardAction(action);
     }
   }
 
@@ -9278,7 +9284,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     await _addGakujoJavaScriptChannel(
       DesktopPageZoomScript.channelName,
-      onMessageReceived: _handleDesktopZoomMessage,
+      onMessageReceived: _handleDesktopShortcutMessage,
     );
     await _addGakujoJavaScriptChannel(
       'MbgPreviewNavigation',

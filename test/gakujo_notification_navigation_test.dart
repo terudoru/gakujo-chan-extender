@@ -321,7 +321,7 @@ void checkNotificationNavigation(double width) {
       expect(find.byType(Texture), findsOneWidget);
       expect(loads, hasLength(1));
       loads.clear();
-      await tester.tap(find.byTooltip('設定'));
+      await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
       await tester.pump();
       await tester.pumpAndSettle();
       await tapText(tester, '外部連携');

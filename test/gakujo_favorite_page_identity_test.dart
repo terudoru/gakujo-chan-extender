@@ -385,7 +385,7 @@ Future<void> _selectFavorite(
     expect(favorites.map((row) => row.toJson()), raw);
     final row = favorites.first;
     if (scenario != _Case.disposeDuringWrite) {
-      await tap(find.byTooltip('設定'));
+      await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
       final savedData = find.text('保存データ');
       await waitFor(
         'Settings route settled',
