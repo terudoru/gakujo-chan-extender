@@ -56,6 +56,7 @@ class GakujoPdfPreviewServer {
     'assets/NOTICES',
     'assets/fonts/fallback/Roboto-Regular.ttf',
     'assets/fonts/MaterialIcons-Regular.otf',
+    'assets/fonts/lucide.ttf',
     'assets/packages/cupertino_icons/assets/CupertinoIcons.ttf',
     'assets/packages/material_ui/shaders/ink_sparkle.frag',
     'assets/packages/pdfrx/assets/pdfium_client.js',

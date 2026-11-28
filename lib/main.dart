@@ -1,6 +1,6 @@
-import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'src/app_licenses.dart';
@@ -21,62 +21,21 @@ Future<void> main() async {
 }
 
 @visibleForTesting
-ThemeData buildGakujoTheme(TargetPlatform platform) {
-  final isLinux = platform == TargetPlatform.linux;
-  final isDesktop = switch (platform) {
-    TargetPlatform.linux ||
-    TargetPlatform.macOS ||
-    TargetPlatform.windows => true,
-    _ => false,
-  };
-  final theme = FlexThemeData.light(
-    colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
-    keyColors: const FlexKeyColors(keepPrimary: true),
-    tones: const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
-    blendLevel: 0,
-    useMaterial3: true,
-    visualDensity: isDesktop ? VisualDensity.compact : null,
-    appBarElevation: 0,
-    subThemesData: const FlexSubThemesData(
-      defaultRadius: 10,
-      dialogRadius: 16,
-      dialogBackgroundSchemeColor: SchemeColor.surfaceContainerLow,
-      popupMenuRadius: 10,
-      popupMenuElevation: 4,
-      menuRadius: 10,
-      menuElevation: 4,
-      inputDecoratorBorderType: FlexInputBorderType.outline,
-      inputDecoratorIsFilled: false,
-      tooltipRadius: 8,
-      tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
-      chipSelectedSchemeColor: SchemeColor.surfaceContainerHigh,
-      appBarBackgroundSchemeColor: SchemeColor.surface,
-      appBarScrolledUnderElevation: 0,
-    ),
-    fontFamily: isLinux ? 'Noto Sans CJK JP' : null,
-    fontFamilyFallback: switch (platform) {
-      TargetPlatform.linux => const [
-        'Noto Sans JP',
-        'Source Han Sans JP',
-        'IPAexGothic',
-        'IPAGothic',
-        'VL Gothic',
-      ],
-      TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
-      _ => null,
-    },
-  );
-  return theme.copyWith(
-    dialogTheme: theme.dialogTheme.copyWith(
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-    ),
-    appBarTheme: theme.appBarTheme.copyWith(
-      shape: Border(
-        bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-    ),
-  );
-}
+ThemeData buildGakujoTheme(TargetPlatform platform) => gakujoTheme(
+  platform: platform,
+  fontFamily: platform == TargetPlatform.linux ? 'Noto Sans CJK JP' : null,
+  fontFamilyFallback: switch (platform) {
+    TargetPlatform.linux => const [
+      'Noto Sans JP',
+      'Source Han Sans JP',
+      'IPAexGothic',
+      'IPAGothic',
+      'VL Gothic',
+    ],
+    TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
+    _ => null,
+  },
+);
 
 class MoreBetterGakujoApp extends StatefulWidget {
   const MoreBetterGakujoApp({

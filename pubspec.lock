@@ -250,7 +250,7 @@ packages:
     source: hosted
     version: "0.9.3+5"
   flex_color_scheme:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: flex_color_scheme
       sha256: ab854146f201d2d62cc251fd525ef023b84182c4a0bfe4ae4c18ffc505b412d3
@@ -342,6 +342,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.0"
+  gakujo_theme:
+    dependency: "direct main"
+    description:
+      path: "packages/gakujo_theme"
+      relative: true
+    source: path
+    version: "0.0.0"
   glob:
     dependency: transitive
     description:

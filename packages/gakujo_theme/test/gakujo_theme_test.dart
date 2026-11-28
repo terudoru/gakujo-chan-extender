@@ -16,6 +16,14 @@ void main() {
       Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant)),
     );
     expect(theme.visualDensity, VisualDensity.compact);
+    expect(
+      theme.dialogTheme.constraints,
+      const BoxConstraints(minWidth: 280, maxWidth: 560),
+    );
+    expect(
+      theme.chipTheme.selectedColor,
+      theme.colorScheme.surfaceContainerHigh,
+    );
     expect(theme.textTheme.bodyMedium!.fontFamily, 'Preview');
     expect(theme.textTheme.bodyMedium!.fontFamilyFallback, ['Fallback']);
     expect(

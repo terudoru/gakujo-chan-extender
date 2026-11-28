@@ -58,9 +58,6 @@ class GakujoNavigationActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ToolbarButtonGroup(
-      shape: StadiumBorder(
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
       children: [
         IconButton(
           tooltip: '前のページ',
@@ -141,7 +138,6 @@ class GakujoZoomActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return _ToolbarButtonGroup(
-      color: colors.surfaceContainerHigh,
       children: [
         IconButton(
           tooltip: '縮小',
@@ -192,23 +188,20 @@ class GakujoZoomActions extends StatelessWidget {
 }
 
 class _ToolbarButtonGroup extends StatelessWidget {
-  const _ToolbarButtonGroup({
-    required this.children,
-    this.color = Colors.transparent,
-    this.shape = const StadiumBorder(),
-  });
+  const _ToolbarButtonGroup({required this.children});
 
   final List<Widget> children;
-  final Color color;
-  final ShapeBorder shape;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: _toolbarGroupInset),
     child: Material(
-      color: color,
-      shape: shape,
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: const StadiumBorder(),
+      child: SizedBox(
+        height: _toolbarButtonExtent,
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      ),
     ),
   );
 }

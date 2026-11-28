@@ -32,6 +32,7 @@ ThemeData gakujoTheme({
       inputDecoratorIsFilled: false,
       tooltipRadius: 8,
       tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
+      chipSelectedSchemeColor: SchemeColor.surfaceContainerHigh,
       appBarBackgroundSchemeColor: SchemeColor.surface,
       appBarScrolledUnderElevation: 0,
     ),
@@ -39,6 +40,9 @@ ThemeData gakujoTheme({
     fontFamilyFallback: fontFamilyFallback,
   );
   return theme.copyWith(
+    dialogTheme: theme.dialogTheme.copyWith(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
+    ),
     appBarTheme: theme.appBarTheme.copyWith(
       shape: Border(
         bottom: BorderSide(color: theme.colorScheme.outlineVariant),

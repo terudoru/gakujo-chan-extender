@@ -160,6 +160,7 @@ void main() {
       'assets/assets/NotoSansCJK-Regular.ttc',
       'assets/assets/MBGPreviewUI.otf',
       'assets/assets/unifont.otf',
+      'assets/fonts/lucide.ttf',
     ]) {
       final target = url.replace(path: '/${url.pathSegments.first}/$name');
       final response = await (await client.getUrl(target)).close();
