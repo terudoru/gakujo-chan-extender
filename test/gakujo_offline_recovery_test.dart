@@ -23,8 +23,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pageA = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/offline-a';
   const pageB = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/offline-b';
-  const automatic = '接続が戻ると自動で再読み込みします';
-  const manual = '接続を確認して再読み込みしてください';
+  const automatic = 'オフライン · 接続後に自動で再読み込み';
+  const manual = 'オフライン';
   const offline = windows.WebErrorStatus.disconnected;
   const invalid = windows.WebErrorStatus.errorHttpInvalidServerResponse;
   const tick = Duration(seconds: 5);
@@ -343,10 +343,17 @@ void main() {
     },
   );
 
+  recoveryTest('offline banner uses the manual reload action', (tester) async {
+    await failPageA(tester);
+    await tester.tap(find.widgetWithText(TextButton, '再読み込み'));
+    await tester.pump();
+    expect(commands, ['reload']);
+  });
+
   recoveryTest('expiry preserves an intervening error status', (tester) async {
     await failPageA(tester);
     await finish(tester, invalid);
-    final error = find.text('読み込みエラー: ${invalid.name}');
+    final error = find.text('ページを読み込めません');
     expect(error, findsOneWidget);
     await tester.pump(const Duration(minutes: 11));
     expect(error, findsOneWidget);

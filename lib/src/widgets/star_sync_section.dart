@@ -535,7 +535,11 @@ class _StarSyncSectionState extends State<StarSyncSection> {
               ],
               if (drive)
                 if (_backups case final backups?) ...[
-                  if (backups.isEmpty) const Text('バックアップはありません'),
+                  if (backups.isEmpty)
+                    const DialogEmptyState(
+                      icon: LucideIcons.archive,
+                      message: 'バックアップはありません',
+                    ),
                   for (final backup in backups)
                     ListTile(
                       title: SettingsSearchLabel(

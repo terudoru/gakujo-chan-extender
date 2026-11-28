@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/dialog_empty_state.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -84,9 +85,9 @@ class _TextSearchViewState extends State<TextSearchView> {
         widget.textSearcher.isSearching
             ? LinearProgressIndicator(
                 value: widget.textSearcher.searchProgress,
-                minHeight: 4,
+                minHeight: 2,
               )
-            : const SizedBox(height: 4),
+            : const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
           child: Row(
@@ -149,6 +150,13 @@ class _TextSearchViewState extends State<TextSearchView> {
           const Padding(
             padding: EdgeInsets.all(8),
             child: Text('文書の制限で検索を中断'),
+          ),
+        if (_listIndexToMatchIndex.isEmpty &&
+            !widget.textSearcher.isSearching &&
+            !widget.textSearcher.limited)
+          DialogEmptyState(
+            icon: LucideIcons.search,
+            message: searchTextController.text.isEmpty ? '検索語を入力' : '該当なし',
           ),
         Expanded(
           child: ListView.builder(

@@ -537,7 +537,7 @@ void main() {
             isConnectivityError: true,
           ),
           offlineAutoReloads: reloads,
-          expectedStatuses: ['接続が戻ったら再読み込みしてください'],
+          expectedStatuses: ['オフライン'],
         );
       }
     });
@@ -560,20 +560,20 @@ void main() {
       );
       checkError(
         error,
-        expectedStatuses: ['接続が戻ると自動で再読み込みします'],
+        expectedStatuses: ['オフライン · 接続後に自動で再読み込み'],
         expectedRetries: 1,
       );
       checkError(
         error,
         offlineAutoReloads: 3,
-        expectedStatuses: ['接続を確認して再読み込みしてください'],
+        expectedStatuses: ['オフライン'],
       );
     });
 
     test('other main-frame errors retain their error status', () {
       checkError(
         const GakujoWebResourceError(description: 'certificate failure'),
-        expectedStatuses: ['読み込みエラー: certificate failure'],
+        expectedStatuses: ['ページを読み込めません'],
       );
     });
 
@@ -581,10 +581,11 @@ void main() {
         () {
       checkError(
         const GakujoWebResourceError(
-          description: '表示が繰り返し停止したため再読み込みを止めました。再読み込みを押してください',
+          description: '表示が繰り返し停止しました',
+          isRendererRecoveryStopped: true,
         ),
         expectedStatuses: [
-          '読み込みエラー: 表示が繰り返し停止したため再読み込みを止めました。再読み込みを押してください',
+          '表示が繰り返し停止しました',
         ],
       );
     });

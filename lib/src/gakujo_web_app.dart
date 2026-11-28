@@ -682,11 +682,11 @@ String secureStorageRecoveryGuidance(
       'ログイン情報と2FA設定の再入力が必要です。';
 }
 
-const _offlineRetryStatus = '接続が戻ると自動で再読み込みします';
-const _manualReloadStatus = '接続を確認して再読み込みしてください';
+const _offlineRetryStatus = 'オフライン · 接続後に自動で再読み込み';
+const _manualReloadStatus = 'オフライン';
 const _pausedAutoLoginStatus = '自動ログイン停止中。アプリに戻るかログイン情報を保存すると再開';
 
-enum _StatusKind { hidden, loading, notice }
+enum _StatusKind { hidden, loading, notice, offline, loadError }
 
 bool _isHiddenOrPaused(AppLifecycleState? state) =>
     state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
@@ -710,7 +710,7 @@ void handleGakujoWebResourceError(
   if (!error.isForMainFrame) {
     // The portal iframe can fail offline; reloading could discard its form.
     if (error.isConnectivityError) {
-      setStatus('接続が戻ったら再読み込みしてください');
+      setStatus(_manualReloadStatus);
     }
     developer.log(
       'Sub-resource load error: ${error.description}',
@@ -718,7 +718,13 @@ void handleGakujoWebResourceError(
     );
     return;
   }
-  setStatus('読み込みエラー: ${error.description}');
+  developer.log(
+    'Page load error: ${error.description}',
+    name: 'MoreBetterGakujo',
+  );
+  setStatus(
+    error.isRendererRecoveryStopped ? error.description : 'ページを読み込めません',
+  );
 }
 
 @visibleForTesting
@@ -1361,9 +1367,18 @@ GakujoHistoryNavigation? gakujoEdgeSwipeNavigation({
 SnackBar buildTransientGakujoSnackBar(
   String message, {
   SnackBarAction? action,
+  IconData? icon,
 }) {
   return GakujoSnackBar(
-    content: Text(message),
+    content: icon == null
+        ? Text(message)
+        : Row(
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 8),
+              Flexible(child: Text(message)),
+            ],
+          ),
     action: action,
     // Leave time to reach the button; plain messages can go sooner.
     duration: Duration(seconds: action == null ? 7 : 12),
@@ -2669,7 +2684,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     minHeight: 2,
                     semanticsLabel: 'ページを読み込み中',
                   ),
-                  _StatusKind.notice => Material(
+                  _StatusKind.notice ||
+                  _StatusKind.offline ||
+                  _StatusKind.loadError => Material(
                     color: Theme.of(context)
                         .colorScheme
                         .surfaceContainerHighest,
@@ -2681,14 +2698,35 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           horizontal: 12,
                           vertical: 4,
                         ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            status.message,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
+                        child: Row(
+                          children: [
+                            if (status.kind != _StatusKind.notice) ...[
+                              Icon(
+                                status.kind == _StatusKind.offline
+                                    ? LucideIcons.wifiOff
+                                    : LucideIcons.circleAlert,
+                                size: 16,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Text(
+                                status.message,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            if (status.kind != _StatusKind.notice)
+                              TextButton(
+                                onPressed: () =>
+                                    _handleToolbarAction(_ToolbarAction.reload),
+                                child: const Text('再読み込み'),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -3499,7 +3537,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           (external.scheme == 'https' || external.scheme == 'http') &&
           external.host.isNotEmpty;
       _showSnackBar(
-        '許可されていない外部サイトをブロックしました',
+        '外部サイトをブロックしました',
+        icon: LucideIcons.shieldAlert,
         action: canOpenExternally
             ? SnackBarAction(
                 label: 'ブラウザで開く',
@@ -6655,7 +6694,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     _offlineRetryNavigationRevision = null;
     if (_status.value.message == _offlineRetryStatus) {
-      _setStatus(_manualReloadStatus);
+      _setStatus(_manualReloadStatus, kind: _StatusKind.offline);
     }
   }
 
@@ -6668,7 +6707,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _beginNavigation();
     _offlineAutoReloads += 1;
     final navigationRevision = _navigationRevision;
-    _setStatus('接続が戻りました。再読み込みします');
+    _setStatus('', kind: _StatusKind.loading);
     try {
       // Android's reload() keeps the error page's 1:1 scale, so the desktop
       // page would not fit the width; a fresh load resets the overview.
@@ -6697,7 +6736,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         stackTrace: stackTrace,
       );
       if (navigationRevision == _navigationRevision) {
-        _setStatus('読み込みエラー: $error');
+        _setStatus('ページを読み込めません', kind: _StatusKind.loadError);
       }
     }
   }
@@ -9501,7 +9540,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           handleGakujoWebResourceError(
             error,
             offlineAutoReloads: _offlineAutoReloads,
-            setStatus: _setStatus,
+            setStatus: (message) => _setStatus(
+              message,
+              kind: error.isConnectivityError
+                  ? _StatusKind.offline
+                  : _StatusKind.loadError,
+            ),
             startOfflineRetry: _requestOfflineRetry,
           );
         },
@@ -10520,10 +10564,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  void _showSnackBar(
-    String message, {
-    SnackBarAction? action,
-  }) {
+  void _showSnackBar(String message, {SnackBarAction? action, IconData? icon}) {
     if (!mounted) {
       return;
     }
@@ -10535,7 +10576,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       // set then too, or the message would end up behind the page.
       if (!_isSettingsDialogOpen) {
         setState(() {
-          _linuxSnackBar = buildTransientGakujoSnackBar(message, action: action);
+          _linuxSnackBar = buildTransientGakujoSnackBar(
+            message,
+            action: action,
+            icon: icon,
+          );
         });
         if (!(widget.linuxOverlayObscured?.value ?? false)) return;
       } else if (_linuxSnackBar != null) {
@@ -10543,7 +10588,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       }
     }
     messenger.showSnackBar(
-      buildTransientGakujoSnackBar(message, action: action),
+      buildTransientGakujoSnackBar(message, action: action, icon: icon),
     );
   }
 

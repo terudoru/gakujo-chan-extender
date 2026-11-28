@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'dialog_empty_state.dart';
 import 'settings_search.dart';
 import 'settings_sections.dart';
 
@@ -644,24 +645,6 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     ),
   );
 
-  Widget _emptyResults(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            LucideIcons.search,
-            size: 20,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 8),
-          Text('該当なし', style: theme.textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-
   // Keep settings in the same render tree as the query changes. Filtering
   // preserves field focus, controllers, and in-progress actions.
   Widget _sectionPane(
@@ -734,7 +717,11 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                     ),
                   ),
                 ),
-                if (_searching && groups.isEmpty) _emptyResults(context),
+                if (_searching && groups.isEmpty)
+                  const DialogEmptyState(
+                    icon: LucideIcons.search,
+                    message: '該当なし',
+                  ),
                 if (_highlight case final bounds?)
                   Positioned.fromRect(
                     rect: bounds,

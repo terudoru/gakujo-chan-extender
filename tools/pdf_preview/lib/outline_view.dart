@@ -2,6 +2,8 @@
 // Just a rough implementation of the document index
 //
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/dialog_empty_state.dart';
+import 'package:gakujo_theme/gakujo_loading_indicator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -20,12 +22,22 @@ class OutlineView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (error) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('目次を表示できません'),
+      return const DialogEmptyState(
+        icon: LucideIcons.circleAlert,
+        message: '目次を表示できません',
       );
     }
-    final list = _getOutlineList(outline, 0).toList();
+    final entries = outline;
+    if (entries == null) {
+      return const GakujoLoadingIndicator(label: '目次を読み込み中');
+    }
+    if (entries.isEmpty) {
+      return const DialogEmptyState(
+        icon: LucideIcons.listTree,
+        message: '目次なし',
+      );
+    }
+    final list = _getOutlineList(entries, 0).toList();
     final colors = Theme.of(context).colorScheme;
     return ListView.separated(
       itemCount: list.length,
@@ -53,10 +65,9 @@ class OutlineView extends StatelessWidget {
 
   /// Recursively create outline indent structure
   Iterable<({PdfOutlineNode node, int level})> _getOutlineList(
-    List<PdfOutlineNode>? outline,
+    List<PdfOutlineNode> outline,
     int level,
   ) sync* {
-    if (outline == null) return;
     for (var node in outline) {
       yield (node: node, level: level);
       yield* _getOutlineList(node.children, level + 1);

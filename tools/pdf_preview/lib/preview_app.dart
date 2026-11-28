@@ -1,9 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:gakujo_theme/dialog_empty_state.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' as pdfrx_material;
+
+class PdfLoadFailure extends StatelessWidget {
+  const PdfLoadFailure({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: DialogEmptyState(
+      icon: LucideIcons.circleAlert,
+      message: 'PDFを開けません',
+    ),
+  );
+}
 
 /// Zoom input intercepted by a native host, delivered once to the viewer.
 class PreviewZoomController extends ChangeNotifier {

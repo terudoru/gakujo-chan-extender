@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_loading_indicator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' as pdfrx_material;
 import 'package:pdfrx/pdfrx.dart';
@@ -554,15 +555,16 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                       children: [
                                         ValueListenableBuilder(
                                           valueListenable: textSearcher,
-                                          builder:
-                                              (context, textSearcher, child) {
-                                                if (textSearcher == null)
-                                                  return SizedBox();
-                                                return TextSearchView(
-                                                  key: ObjectKey(textSearcher),
-                                                  textSearcher: textSearcher,
-                                                );
-                                              },
+                                          builder: (context, textSearcher, child) {
+                                            if (textSearcher == null)
+                                              return const GakujoLoadingIndicator(
+                                                label: 'PDFを読み込み中',
+                                              );
+                                            return TextSearchView(
+                                              key: ObjectKey(textSearcher),
+                                              textSearcher: textSearcher,
+                                            );
+                                          },
                                         ),
                                         ValueListenableBuilder(
                                           valueListenable: outline,
@@ -608,10 +610,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                       valueListenable: documentRef,
                       builder: (context, docRef, child) {
                         if (docRef == null) {
-                          return const Center(
-                            child: CircularProgressIndicator(
-                              semanticsLabel: 'PDFを読み込んでいます',
-                            ),
+                          return const GakujoLoadingIndicator(
+                            label: 'PDFを読み込み中',
                           );
                         }
                         final viewer = PdfViewer(
@@ -736,18 +736,13 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                   ),
                                 ],
                             //
-                            // Loading progress indicator example
-                            //
                             loadingBannerBuilder:
                                 (context, bytesDownloaded, totalBytes) =>
-                                    Center(
-                                      child: CircularProgressIndicator(
-                                        value: totalBytes != null
-                                            ? bytesDownloaded / totalBytes
-                                            : null,
-                                        backgroundColor:
-                                            colors.surfaceContainerHighest,
-                                      ),
+                                    GakujoLoadingIndicator(
+                                      label: 'PDFを読み込み中',
+                                      value: totalBytes != null
+                                          ? bytesDownloaded / totalBytes
+                                          : null,
                                     ),
                             //
                             // Link handling example
@@ -784,7 +779,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                   ),
                                 ),
                               );
-                              return const Center(child: Text('PDFを開けませんでした。'));
+                              return const PdfLoadFailure();
                             },
                             onViewerReady: (document, controller) async {
                               _lastPdfPage = controller.pageNumber;

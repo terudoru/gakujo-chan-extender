@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gakujo_theme/gakujo_loading_indicator.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -55,6 +56,7 @@ class GakujoWebResourceError {
     required this.description,
     this.isForMainFrame = true,
     this.isConnectivityError = false,
+    this.isRendererRecoveryStopped = false,
   });
 
   factory GakujoWebResourceError.fromWebViewFlutter(WebResourceError error) {
@@ -106,6 +108,7 @@ class GakujoWebResourceError {
   final String description;
   final bool isForMainFrame;
   final bool isConnectivityError;
+  final bool isRendererRecoveryStopped;
 }
 
 class GakujoWebViewDownload {
@@ -971,7 +974,8 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
               mainFrameLoadFailed = true;
               delegate.onWebResourceError?.call(
                 const GakujoWebResourceError(
-                  description: '表示が繰り返し停止したため再読み込みを止めました。再読み込みを押してください',
+                  description: '表示が繰り返し停止しました',
+                  isRendererRecoveryStopped: true,
                 ),
               );
               return;
@@ -1394,7 +1398,7 @@ class WindowsGakujoWebViewService extends GakujoWebViewService {
             );
           }
           if (!windowsController._inner.value.isInitialized) {
-            return const Center(child: Text('WebViewを準備中...'));
+            return const GakujoLoadingIndicator(label: 'WebViewを準備中');
           }
           return windows.Webview(windowsController._inner);
         },
@@ -1537,7 +1541,8 @@ class WindowsGakujoWebViewController implements GakujoWebViewController {
           _rendererRecoveryStopped = true;
           _delegate?.onWebResourceError?.call(
             const GakujoWebResourceError(
-              description: '表示が繰り返し停止したため再読み込みを止めました。再読み込みを押してください',
+              description: '表示が繰り返し停止しました',
+              isRendererRecoveryStopped: true,
             ),
           );
         }

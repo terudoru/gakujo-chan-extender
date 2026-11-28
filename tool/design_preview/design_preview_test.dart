@@ -25,6 +25,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_notification_history.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/google_drive_file_saver.dart';
 import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.dart';
@@ -32,8 +33,11 @@ import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog
 import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
 import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
+import 'package:morebettergakujo_flutter/src/widgets/star_sync_section.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
+import 'package:webview_flutter_windows/webview_flutter_windows.dart'
+    as windows;
 
 void main() {
   _DesignPreviewBinding();
@@ -50,7 +54,8 @@ void main() {
   testWidgets('capture the Windows light theme at 1280 × 800', (tester) async {
     final data = Directory.systemTemp.createTempSync('gakujo-design-preview-');
     addTearDown(() => data.delete(recursive: true));
-    _mockPlatform(tester, data);
+    final webViewReady = Completer<void>();
+    final webViewEvents = _mockPlatform(tester, data, webViewReady.future);
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 800);
@@ -85,13 +90,12 @@ void main() {
                   available: settingsStore == null,
                 ),
                 googleAuth: _SignedOutGoogle(),
-                gakujoReachable: () async => true,
+                gakujoReachable: () async => false,
               ),
             ),
           ),
         );
     await tester.pumpWidget(previewApp());
-    await tester.pumpAndSettle();
 
     Future<void> tap(Finder finder) async {
       expect(finder.hitTestable(), findsOneWidget);
@@ -131,6 +135,11 @@ void main() {
     }
 
     final menu = find.byTooltip('メニュー');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.bySemanticsLabel('WebViewを準備中'), findsOneWidget);
+    await capture('44-webview-loading');
+    webViewReady.complete();
+    await tester.pumpAndSettle();
     expect(find.byType(Texture), findsOneWidget);
     final update = find.byType(AppUpdateBanner);
     for (
@@ -144,6 +153,39 @@ void main() {
     await capture('23-update-banner');
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
+
+    final events = webViewEvents[73]!;
+    Future<void> webViewEvent(String type, Object value) async {
+      events.success({'type': type, 'value': value});
+      await tester.pumpAndSettle();
+    }
+
+    await webViewEvent(
+      'onLoadError',
+      windows.WebErrorStatus.disconnected.index,
+    );
+    expect(find.text('オフライン · 接続後に自動で再読み込み'), findsOneWidget);
+    await capture('45-webview-offline');
+    await webViewEvent(
+      'onLoadError',
+      windows.WebErrorStatus.errorHttpInvalidServerResponse.index,
+    );
+    expect(find.text('ページを読み込めません'), findsOneWidget);
+    await capture('46-webview-error');
+    await webViewEvent('navigationBlocked', 'https://example.com/');
+    expect(find.text('外部サイトをブロックしました'), findsOneWidget);
+    await capture('47-webview-blocked');
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pumpAndSettle();
+    events.success({
+      'type': 'navigationStarting',
+      'value': 'https://gakujo.iess.niigata-u.ac.jp/campusweb/',
+    });
+    events.success({
+      'type': 'loadingStateChanged',
+      'value': windows.LoadingState.navigationCompleted.index,
+    });
+    await tester.pumpAndSettle();
     final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
     await mouse.addPointer(location: tester.getCenter(find.byTooltip('設定')));
     await tester.pump(const Duration(seconds: 1));
@@ -424,6 +466,12 @@ void main() {
       findsWidgets,
     );
     await capture('39-settings-search-results');
+    await tester.enterText(search, '架空語');
+    await tester.pumpAndSettle();
+    expect(find.text('該当なし'), findsOneWidget);
+    await capture('48-settings-search-empty');
+    await tester.enterText(search, '提出期限');
+    await tester.pumpAndSettle();
     await tap(result);
     expect(find.text('通知する提出期限').hitTestable(), findsOneWidget);
     expect(find.byKey(SettingsWorkspace.highlightKey), findsOneWidget);
@@ -518,6 +566,70 @@ void main() {
     await closeRoute();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+
+    final syncStatus = ValueNotifier(
+      const StarSyncStatusSnapshot(enabled: true),
+    );
+    addTearDown(syncStatus.dispose);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildGakujoTheme(TargetPlatform.windows),
+          home: Scaffold(
+            body: Center(
+              child: GakujoAlertDialog(
+                title: const Text('同期とバックアップ'),
+                scrollable: true,
+                content: SizedBox(
+                  width: 520,
+                  child: StarSyncSection(
+                    status: syncStatus,
+                    googleAvailable: true,
+                    googleEmail: () => null,
+                    onGoogleSignIn: ({
+                      required clearLocalStars,
+                      required expectedAccount,
+                      required expectedGeneration,
+                      required onSignedIn,
+                    }) async => StarSyncDriveSetup.created,
+                    onGoogleSignOut: () async {},
+                    onGoogleReSignIn: () async {},
+                    onLocalStarCount: () async => 0,
+                    onSnapshotLocalStars: () async => {},
+                    onRequireAccount: () => 'preview',
+                    onAccountGeneration: () => 0,
+                    onSetUpWithDrive: ({
+                      required resetExisting,
+                      required clearLocalStars,
+                      required expectedAccount,
+                      required expectedGeneration,
+                    }) async => StarSyncDriveSetup.created,
+                    onResetWithDrive: () async {},
+                    onSyncNow: () async {},
+                    onResumeKeepingLocal: () async {},
+                    onResumeDiscardingLocal: () async {},
+                    onListDevices: () async => [],
+                    onDeleteDevice: (_) async {},
+                    onDisable: ({required deleteOwnRemoteFile}) async {},
+                    onBackup: () async {},
+                    onListBackups: () async => [],
+                    onRestoreBackup: (_) async {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(find.text('バックアップから復元'));
+    expect(find.text('バックアップはありません'), findsOneWidget);
+    await capture('49-drive-backups-empty');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
 
@@ -592,7 +704,11 @@ File _materialIconsFile() {
   }
 }
 
-void _mockPlatform(WidgetTester tester, Directory data) {
+Map<int, MockStreamHandlerEventSink> _mockPlatform(
+  WidgetTester tester,
+  Directory data,
+  Future<void> webViewReady,
+) {
   FlutterSecureStorage.setMockInitialValues({
     'more_better_gakujo_setup_completed': 'true',
     'more_better_gakujo_download_history': jsonEncode([
@@ -629,6 +745,7 @@ void _mockPlatform(WidgetTester tester, Directory data) {
 
   // Keep the real Windows WebView widget and return a blank test texture.
   const textureIds = [73, 74, 75];
+  final sinks = <int, MockStreamHandlerEventSink>{};
   var nextTexture = 0;
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(
@@ -642,15 +759,21 @@ void _mockPlatform(WidgetTester tester, Directory data) {
     final events = EventChannel('io.jns.webview.win/$id/events');
     messenger.setMockStreamHandler(
       events,
-      MockStreamHandler.inline(onListen: (_, _) {}),
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          sinks[id] = sink;
+        },
+      ),
     );
     addTearDown(() => messenger.setMockStreamHandler(events, null));
   }
 
   final handlers = <String, Future<Object?> Function(MethodCall)>{
-    'io.jns.webview.win': (call) async => call.method == 'initialize'
-        ? {'textureId': textureIds[nextTexture++]}
-        : null,
+    'io.jns.webview.win': (call) async {
+      if (call.method != 'initialize') return null;
+      await webViewReady;
+      return {'textureId': textureIds[nextTexture++]};
+    },
     for (final id in textureIds)
       'io.jns.webview.win/$id': (call) async => switch (call.method) {
         'addScriptToExecuteOnDocumentCreated' => 'preview-script',
@@ -669,6 +792,7 @@ void _mockPlatform(WidgetTester tester, Directory data) {
     messenger.setMockMethodCallHandler(channel, handler);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   }
+  return sinks;
 }
 
 class _PreviewPrefs extends Fake implements GakujoLocalPrefsStore {
