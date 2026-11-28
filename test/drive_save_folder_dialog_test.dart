@@ -16,7 +16,8 @@ const imported = GoogleDriveFolder(
   name: 'ノート',
   path: 'ノート',
 );
-const pickLabel = 'Google ドライブから選ぶ';
+Finder folderOption(String path) =>
+    find.widgetWithText(RadioListTile<String>, path);
 
 Future<void> openDialog(
   WidgetTester tester, {
@@ -70,7 +71,7 @@ void main() {
       );
       switch (action) {
         case 'pick':
-          await tester.tap(find.text(pickLabel));
+          await tester.tap(find.widgetWithText(TextButton, '変更'));
         case 'create':
           final createButton = find.widgetWithText(FilledButton, '作成');
           expect(tester.widget<FilledButton>(createButton).onPressed, isNull);
@@ -78,7 +79,7 @@ void main() {
           await tester.pump();
           await tester.tap(find.text('作成'));
         case 'selection':
-          await tester.tap(find.text(school.path));
+          await tester.tap(folderOption(school.path));
       }
       await tester.pumpAndSettle();
       final dialog = tester.widget<AlertDialog>(find.byWidgetPredicate((widget) => widget is AlertDialog));
@@ -86,7 +87,7 @@ void main() {
         matching: find.byType(Text)), findsOneWidget);
       expect(find.text('一覧を再読み込み'), findsNothing);
       expect(find.text('1つ上のフォルダを選ぶ'), findsNothing);
-      expect(find.text(school.path), findsOneWidget);
+      expect(folderOption(school.path), findsOneWidget);
       expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, school.id);
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
@@ -106,7 +107,7 @@ void main() {
       save: (_, _) async {},
     );
     expect(find.text('1つ上のフォルダを選ぶ'), findsOneWidget);
-    await tester.tap(find.text(imported.path));
+    await tester.tap(folderOption(imported.path));
     await tester.pumpAndSettle();
     expect(find.text('1つ上のフォルダを選ぶ'), findsNothing);
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, imported.id);
@@ -129,7 +130,7 @@ void main() {
       save: (_, _) async {},
     );
     expect(find.text(parentLabel), findsNothing);
-    await tester.tap(find.text(school.path));
+    await tester.tap(folderOption(school.path));
     await tester.pumpAndSettle();
     expect(find.text(parentLabel), findsOneWidget);
     await tester.tap(find.text(parentLabel));
@@ -166,8 +167,8 @@ void main() {
       tester,
       save: (id, commit) => commit(() async => saved.add(id)),
     );
-    expect(find.text(school.path), findsOneWidget);
-    await tester.tap(find.text(school.path));
+    expect(folderOption(school.path), findsOneWidget);
+    await tester.tap(folderOption(school.path));
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved, [school.id]);
@@ -189,7 +190,7 @@ void main() {
           .groupValue,
       school.id,
     );
-    await tester.tap(find.text('既定（More Better Gakujo）'));
+    await tester.tap(folderOption('既定（More Better Gakujo）'));
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved, [null]);
@@ -226,7 +227,7 @@ void main() {
     );
     pending.complete(school);
     await tester.pumpAndSettle();
-    expect(find.text(school.path), findsOneWidget);
+    expect(folderOption(school.path), findsOneWidget);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved, [school.id]);
@@ -257,23 +258,23 @@ void main() {
           .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
           .groupValue;
       await tester.enterText(find.byType(TextField), '入力中');
-      await tester.tap(find.text(pickLabel));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
       await tester.pumpAndSettle();
       expect(selected(), school.id);
       expect(find.text('入力中'), findsOneWidget);
-      await tester.tap(find.text(pickLabel));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
       await tester.pumpAndSettle();
       expect(find.text('自分の共有していないフォルダを選択'), findsOneWidget);
       expect(selected(), school.id);
-      await tester.tap(find.text(pickLabel));
-      await tester.tap(find.text(pickLabel));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
       await tester.tap(find.text('保存'));
       await tester.pump();
       expect(picks, 3);
       expect(saved, isEmpty);
       pending.complete(imported);
       await tester.pumpAndSettle();
-      expect(find.text(imported.name), findsOneWidget);
+      expect(folderOption(imported.name), findsOneWidget);
       expect(selected(), imported.id);
       expect(saved, isEmpty);
       await tester.tap(find.text('保存'));
@@ -292,7 +293,7 @@ void main() {
       pick: () => pending.future,
       save: (id, commit) => commit(() async => saved.add(id)),
     );
-    await tester.tap(find.text(pickLabel));
+    await tester.tap(find.widgetWithText(TextButton, '変更'));
     await tester.pump();
     await tester.tap(find.text('キャンセル'));
     await tester.pumpAndSettle();
@@ -324,7 +325,7 @@ void main() {
               await commit(() async => written.add(id));
             }),
           );
-          await tester.tap(find.text(school.path));
+          await tester.tap(folderOption(school.path));
           await tester.tap(find.text('保存'));
           if (validating) upload.complete();
           await tester.pump();
@@ -415,12 +416,12 @@ void main() {
           if (attempts.length == 1) throw const GoogleDriveSaveFolderMissing();
         },
       );
-      await tester.tap(find.text(pickLabel));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('一覧を再読み込み'));
       await tester.pumpAndSettle();
-      expect(find.text(school.path), findsOneWidget);
-      expect(find.text(imported.name), findsOneWidget);
+      expect(folderOption(school.path), findsOneWidget);
+      expect(folderOption(imported.name), findsOneWidget);
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       expect(find.textContaining('現在のアカウントでは確認できません。保存先'), findsOneWidget);

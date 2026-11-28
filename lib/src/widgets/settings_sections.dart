@@ -7,6 +7,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'gakujo_toolbar_actions.dart';
+import 'settings_picker_row.dart';
 import 'settings_search.dart';
 
 import '../gakujo_app_settings.dart';
@@ -324,30 +325,22 @@ class DownloadDestinationSection extends StatelessWidget {
         ),
         if (saveMode.needsConfiguredRoot) ...[
           const SizedBox(height: 8),
-          InputDecorator(
-            decoration: const InputDecoration(
-              label: SettingsSearchLabel('保存先フォルダ'),
-            ),
-            child: Text(rootLabel),
+          SettingsPickerRow(
+            icon: LucideIcons.folderOpen,
+            label: '保存先フォルダ',
+            value: isConfigured ? rootLabel : null,
+            onPressed: onPick,
+            searchAlias: 'フォルダを選択',
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: onPick,
-                icon: const Icon(LucideIcons.folderOpen),
-                label: const SettingsSearchLabel('フォルダを選択'),
+          if (isConfigured)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: onClear,
+                icon: const Icon(LucideIcons.unlink),
+                label: const SettingsSearchLabel('解除'),
               ),
-              if (isConfigured)
-                TextButton.icon(
-                  onPressed: onClear,
-                  icon: const Icon(LucideIcons.unlink),
-                  label: const SettingsSearchLabel('解除'),
-                ),
-            ],
-          ),
+            ),
         ],
         if (helperText != null) ...[
           const SizedBox(height: 8),
@@ -1150,12 +1143,10 @@ class DriveSaveFolderTile extends StatelessWidget {
   final VoidCallback onChange;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    title: const Text('Google ドライブの保存先'),
-    subtitle: Text(name ?? '既定（マイドライブ / More Better Gakujo）'),
-    onTap: onChange,
-    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+  Widget build(BuildContext context) => SettingsPickerRow(
+    icon: LucideIcons.folderOpen,
+    label: 'Google ドライブの保存先',
+    value: name ?? '既定（マイドライブ / More Better Gakujo）',
+    onPressed: onChange,
   );
 }

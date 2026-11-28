@@ -2251,7 +2251,7 @@ void main() {
   });
 
   testWidgets('download destination controls show unset state', (tester) async {
-    var didPick = false;
+    var pickCount = 0;
     var didClear = false;
 
     await tester.pumpWidget(
@@ -2264,7 +2264,7 @@ void main() {
             helperText: null,
             onSaveModeChanged: (_) {},
             onPick: () async {
-              didPick = true;
+              pickCount++;
             },
             onClear: () async {
               didClear = true;
@@ -2281,26 +2281,31 @@ void main() {
     expect(find.text('仕分けずに指定フォルダに保存'), findsOneWidget);
     expect(find.text('保存のたびに場所を選ぶ'), findsOneWidget);
     expect(find.text('保存先フォルダ'), findsOneWidget);
-    expect(find.text('未設定'), findsOneWidget);
-    expect(find.text('フォルダを選択'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '未設定'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '選択'), findsOneWidget);
     expect(find.widgetWithText(TextButton, '解除'), findsNothing);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'フォルダを選択'));
+    await tester.tap(find.widgetWithText(TextButton, '選択'));
     await tester.pump();
+    expect(pickCount, 1);
 
-    expect(didPick, isTrue);
+    await tester.tap(find.text('保存先フォルダ'));
+    await tester.pump();
+    expect(pickCount, 2);
     expect(didClear, isFalse);
   });
 
-  testWidgets('download destination clear is enabled after configuration',
-      (tester) async {
+  testWidgets('download destination clear is enabled after configuration', (
+    tester,
+  ) async {
     var didClear = false;
+    final path = 'C:/${List.filled(40, '講義資料').join('/')}/Downloads';
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: DownloadDestinationSection(
-            rootLabel: 'Downloads',
+            rootLabel: path,
             isConfigured: true,
             saveMode: DownloadSaveMode.flatToConfiguredFolder,
             helperText: null,
@@ -2314,12 +2319,13 @@ void main() {
       ),
     );
 
-    expect(find.text('Downloads'), findsOneWidget);
+    expect(find.byTooltip(path), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^C:/.*….*Downloads$')), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '変更'), findsOneWidget);
     expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '解除'))
-            .enabled,
-        isTrue);
+      tester.widget<TextButton>(find.widgetWithText(TextButton, '解除')).enabled,
+      isTrue,
+    );
 
     await tester.tap(find.widgetWithText(TextButton, '解除'));
     await tester.pump();

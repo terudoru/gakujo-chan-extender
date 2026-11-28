@@ -8,6 +8,7 @@ import '../google_drive_file_saver.dart';
 import '../star_sync/star_sync_google_auth.dart';
 import '../star_sync/star_sync_quota_meter.dart';
 import '../star_sync/star_sync_transport.dart';
+import 'settings_picker_row.dart';
 import 'star_sync_section.dart';
 
 typedef DriveFolderCommit = Future<void> Function(
@@ -226,13 +227,13 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
               children: [
                 const Text('自分の共有していないフォルダを選択。'),
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: idle ? () => _run(_Action.pick) : null,
-                    icon: const Icon(LucideIcons.folderOpen, size: 18),
-                    label: const Text('Google ドライブから選ぶ'),
-                  ),
+                SettingsPickerRow(
+                  icon: LucideIcons.folderOpen,
+                  label: 'Google ドライブ',
+                  value: _selectedId == null
+                      ? '既定（More Better Gakujo）'
+                      : selected?.path,
+                  onPressed: idle ? () => _run(_Action.pick) : null,
                 ),
                 const SizedBox(height: 8),
                 if (_selectedId != null && _parentId != null &&

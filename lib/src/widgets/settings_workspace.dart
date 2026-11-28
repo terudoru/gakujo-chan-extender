@@ -7,6 +7,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'dialog_empty_state.dart';
+import 'settings_picker_row.dart';
 import 'settings_search.dart';
 import 'settings_sections.dart';
 
@@ -409,6 +410,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           title,
           searchAlias,
         ),
+        SettingsPickerRow(:final label, :final searchAlias, :final value) => (
+          label,
+          '$searchAlias ${value ?? ''}',
+        ),
         InputDecorator(:final decoration) => (
           decoration.labelText ?? _widgetText(decoration.label),
           '',
@@ -431,7 +436,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           headingGroup: identical(widget, group?.$2) ? group?.$1 : null,
         ));
       }
-      element.visitChildren((child) => visit(child, rows, group));
+      if (widget is! SettingsPickerRow) {
+        element.visitChildren((child) => visit(child, rows, group));
+      }
     }
 
     _sectionBodies[section]?.currentContext?.visitChildElements(
