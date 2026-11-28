@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,6 +22,7 @@ FILES = (
     'canvaskit/webparagraph/canvaskit.js', 'canvaskit/webparagraph/canvaskit.wasm',
     'assets/AssetManifest.bin', 'assets/FontManifest.json', 'assets/NOTICES',
     'assets/fonts/fallback/Roboto-Regular.ttf', 'assets/fonts/MaterialIcons-Regular.otf',
+    'assets/fonts/lucide.ttf',
     'assets/packages/cupertino_icons/assets/CupertinoIcons.ttf',
     'assets/packages/material_ui/shaders/ink_sparkle.frag',
     'assets/packages/pdfrx/assets/pdfium_client.js',
@@ -65,6 +67,16 @@ def main() -> None:
     subprocess.run(['git', 'apply', '--directory=tools/pdf_preview/build/web',
                     'tools/pdf_preview/pdfium_client.patch'], cwd=ROOT, check=True)
     WASM.write_bytes(pdfium)
+    # The desktop app bundles fonts from this directory. The viewer uses
+    # only the regular Lucide family, so omit the unused weight variants.
+    manifest = WEB / 'assets' / 'FontManifest.json'
+    fonts = json.loads(manifest.read_text(encoding='utf-8'))
+    lucide = next(font for font in fonts if font['family'] == 'packages/lucide_icons_flutter/Lucide')
+    asset = lucide['fonts'][0]
+    shutil.copyfile(WEB / 'assets' / asset['asset'], WEB / 'assets' / 'fonts/lucide.ttf')
+    asset['asset'] = 'fonts/lucide.ttf'
+    fonts = [font for font in fonts if not font['family'].startswith('packages/lucide_icons_flutter/') or font is lucide]
+    manifest.write_text(json.dumps(fonts, separators=(',', ':')) + '\n', encoding='utf-8')
     for name in FILES:
         destination = OUTPUT / name
         destination.parent.mkdir(parents=True, exist_ok=True)

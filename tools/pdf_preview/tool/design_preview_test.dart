@@ -1,0 +1,110 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mbg_pdf_preview/image_view.dart';
+import 'package:mbg_pdf_preview/preview_app.dart';
+import 'package:mbg_pdf_preview/text_view.dart';
+
+Future<void> loadFont(String family, String path) async {
+  final data = await File(path).readAsBytes();
+  await (FontLoader(
+    family,
+  )..addFont(Future.value(ByteData.sublistView(data)))).load();
+}
+
+void main() {
+  const capture = String.fromEnvironment(
+    'PREVIEW_CAPTURE',
+    defaultValue: 'after',
+  );
+  final output = Directory('build/design_preview/$capture');
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final pubCache = Platform.environment['PUB_CACHE'] ?? 'E:/dev/pub-cache';
+    await loadFont('MBGPreviewUI', 'assets/MBGPreviewUI.otf');
+    await loadFont('Unifont', 'assets/unifont.otf');
+    await loadFont(
+      'packages/lucide_icons_flutter/Lucide',
+      '$pubCache/hosted/pub.dev/lucide_icons_flutter-4.0.5/assets/lucide.ttf',
+    );
+    if (capture == 'before') {
+      await loadFont(
+        'MaterialIcons',
+        '../../assets/pdf_preview/web/assets/fonts/MaterialIcons-Regular.otf',
+      );
+    }
+    await output.create(recursive: true);
+  });
+
+  testWidgets('capture preview toolbars with bundled fonts', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundaryKey = GlobalKey();
+
+    Future<void> show(Widget home) async {
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: PreviewApp(home: home),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> save(String name) async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('${output.path}/$name.png').writeAsBytes(
+            png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+          );
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(tester.takeException(), isNull);
+    }
+
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+    );
+    final messages = <String>[];
+    await show(
+      ImagePreview(title: '資料.png', bytes: png, onMessage: messages.add),
+    );
+    for (var attempt = 0; attempt < 20 && messages.isEmpty; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(messages, contains('mbg-preview-loaded'));
+    await save('image');
+
+    await show(
+      TextPreview(
+        title: '配布資料.txt',
+        text: '配布資料\n\n授業の予定\n授業の内容\n提出する資料',
+        onMessage: (_) {},
+      ),
+    );
+    await tester.tap(find.byTooltip('検索'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '資料');
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await save('text-search');
+  });
+}

@@ -1,4 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' as pdfrx_material;
 
 /// Zoom input intercepted by a native host, delivered once to the viewer.
 class PreviewZoomController extends ChangeNotifier {
@@ -11,6 +16,27 @@ class PreviewZoomController extends ChangeNotifier {
   }
 }
 
+class PreviewMenuLabel extends StatelessWidget {
+  const PreviewMenuLabel(this.icon, this.label, {this.checked, super.key});
+
+  final IconData icon;
+  final String label;
+  final bool? checked;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: checked,
+    child: Row(
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label)),
+        if (checked == true) const Icon(LucideIcons.check, size: 18),
+      ],
+    ),
+  );
+}
+
 /// Shared by every preview type so selection menus, localization and failure
 /// feedback use the same Material widget family.
 class PreviewApp extends StatelessWidget {
@@ -21,16 +47,22 @@ class PreviewApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeData(
+    final theme = gakujoTheme(
+      platform: defaultTargetPlatform,
       fontFamily: 'MBGPreviewUI',
       fontFamilyFallback: const ['Unifont'],
     );
     return MaterialApp(
       scaffoldMessengerKey: scaffoldMessengerKey,
+      debugShowCheckedModeBanner: false,
       title: 'PDFプレビュー',
       locale: const Locale('ja'),
       supportedLocales: const [Locale('ja')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      localizationsDelegates: const [
+        ...GlobalMaterialLocalizations.delegates,
+        // pdfrx 2.10.1 still looks up the material_ui delegate.
+        pdfrx_material.GlobalMaterialLocalizations.delegate,
+      ],
       theme: theme.copyWith(
         textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Unifont']),
       ),

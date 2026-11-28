@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 
 import 'image_view.dart' show previewTitleStyle;
-import 'preview_app.dart' show PreviewZoomController;
+import 'preview_app.dart' show PreviewMenuLabel, PreviewZoomController;
 
 class TextPreview extends StatefulWidget {
   const TextPreview({super.key, required this.title, required this.text, this.note, required this.onMessage, this.zoomController});
@@ -165,58 +166,175 @@ class _TextPreviewState extends State<TextPreview> {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    void resize(double change) => setState(() { _fontSize = (_fontSize + change).clamp(10, 32); _heights.clear(); });
+    void resize(double change) => setState(() {
+      _fontSize = (_fontSize + change).clamp(10, 32);
+      _heights.clear();
+    });
     void option(String value) => setState(() {
       if (value == 'wrap') _wrap = !_wrap;
       if (value == 'mono') _mono = !_mono;
       _heights.clear();
     });
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => widget.onMessage('mbg-preview-close')},
-      child: Focus(autofocus: true, child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: narrow ? 48 : null,
-          title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: previewTitleStyle),
-          actions: [
-            IconButton(tooltip: '検索', onPressed: () => setState(() => _searchOpen = !_searchOpen), icon: const Icon(Icons.search)),
-            IconButton(tooltip: '縮小', onPressed: () => resize(-2), icon: const Icon(Icons.text_decrease)),
-            IconButton(tooltip: '拡大', onPressed: () => resize(2), icon: const Icon(Icons.text_increase)),
-            PopupMenuButton<String>(tooltip: 'その他', onSelected: option, itemBuilder: (_) => [
-              CheckedPopupMenuItem(value: 'wrap', checked: _wrap, child: const Text('折り返し', style: previewTitleStyle)),
-              CheckedPopupMenuItem(value: 'mono', checked: _mono, child: const Text('等幅', style: previewTitleStyle)),
-            ]),
-            IconButton(tooltip: '閉じる', onPressed: () => widget.onMessage('mbg-preview-close'), icon: const Icon(Icons.close)),
-          ],
-          bottom: _searchOpen ? PreferredSize(preferredSize: const Size.fromHeight(52), child: Row(children: [
-            Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: TextField(
-              controller: _search, autofocus: true, onChanged: _find,
-              decoration: const InputDecoration(hintText: '検索', isDense: true),
-            ))),
-            Text('${_matches.isEmpty ? 0 : _current + 1} / ${_matches.length}${_limited ? '+' : ''}'),
-            IconButton(tooltip: '前の検索結果', onPressed: () => _move(-1), icon: const Icon(Icons.keyboard_arrow_up)),
-            IconButton(tooltip: '次の検索結果', onPressed: () => _move(1), icon: const Icon(Icons.keyboard_arrow_down)),
-          ])) : null,
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            widget.onMessage('mbg-preview-close'),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            toolbarHeight: narrow ? 48 : null,
+            title: Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: previewTitleStyle,
+            ),
+            actions: [
+              IconButton(
+                tooltip: '検索',
+                isSelected: _searchOpen,
+                onPressed: () => setState(() => _searchOpen = !_searchOpen),
+                icon: const Icon(LucideIcons.search, size: 20),
+              ),
+              IconButton(
+                tooltip: '縮小',
+                onPressed: () => resize(-2),
+                icon: const Icon(LucideIcons.minus, size: 20),
+              ),
+              IconButton(
+                tooltip: '拡大',
+                onPressed: () => resize(2),
+                icon: const Icon(LucideIcons.plus, size: 20),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                tooltip: 'その他',
+                onSelected: option,
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'wrap',
+                    child: PreviewMenuLabel(
+                      LucideIcons.wrapText,
+                      '折り返し',
+                      checked: _wrap,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'mono',
+                    child: PreviewMenuLabel(
+                      LucideIcons.type,
+                      '等幅',
+                      checked: _mono,
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                tooltip: '閉じる',
+                onPressed: () => widget.onMessage('mbg-preview-close'),
+                icon: const Icon(LucideIcons.x, size: 20),
+              ),
+            ],
+            bottom: _searchOpen
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(52),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 4, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: TextField(
+                                controller: _search,
+                                autofocus: true,
+                                onChanged: _find,
+                                decoration: const InputDecoration(
+                                  hintText: '検索',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${_matches.isEmpty ? 0 : _current + 1} / ${_matches.length}${_limited ? '+' : ''}',
+                          ),
+                          IconButton(
+                            tooltip: '前の検索結果',
+                            onPressed: () => _move(-1),
+                            icon: const Icon(LucideIcons.chevronUp, size: 20),
+                          ),
+                          IconButton(
+                            tooltip: '次の検索結果',
+                            onPressed: () => _move(1),
+                            icon: const Icon(LucideIcons.chevronDown, size: 20),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+          body: Column(
+            children: [
+              if (widget.note != null &&
+                  widget.note!.isNotEmpty &&
+                  !_noteDismissed)
+                MaterialBanner(
+                  content: Text(widget.note!, style: previewTitleStyle),
+                  actions: [
+                    TextButton(
+                      onPressed: () => setState(() => _noteDismissed = true),
+                      child: const Text('閉じる', style: previewTitleStyle),
+                    ),
+                  ],
+                ),
+              if (_limited)
+                const Text('検索結果は10000件まで表示しています。', style: previewTitleStyle),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final longest = _wrap ? 0 : _longestLine;
+                    final width = _wrap
+                        ? constraints.maxWidth
+                        : math.max(
+                            constraints.maxWidth,
+                            math.min(20000.0, longest * _fontSize * 1.2),
+                          );
+                    final contentWidth = math.max(1.0, width - 16);
+                    if (_width != contentWidth) {
+                      _width = contentWidth;
+                      _heights.clear();
+                    }
+                    final list = SizedBox(
+                      width: width,
+                      child: SelectionArea(
+                        child: ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          itemCount: _lines.length,
+                          itemExtentBuilder: (index, dimensions) =>
+                              _height(index),
+                          itemBuilder: (context, index) =>
+                              Text.rich(_lineSpan(index), style: _style),
+                        ),
+                      ),
+                    );
+                    return _wrap
+                        ? list
+                        : SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: list,
+                          );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
-        body: Column(children: [
-          if (widget.note != null && widget.note!.isNotEmpty && !_noteDismissed)
-            MaterialBanner(content: Text(widget.note!, style: previewTitleStyle), actions: [TextButton(onPressed: () => setState(() => _noteDismissed = true), child: const Text('閉じる', style: previewTitleStyle))]),
-          if (_limited) const Text('検索結果は10000件まで表示しています。', style: previewTitleStyle),
-          Expanded(child: LayoutBuilder(builder: (context, constraints) {
-            final longest = _wrap ? 0 : _longestLine;
-            final width = _wrap ? constraints.maxWidth : math.max(constraints.maxWidth, math.min(20000.0, longest * _fontSize * 1.2));
-            final contentWidth = math.max(1.0, width - 16);
-            if (_width != contentWidth) { _width = contentWidth; _heights.clear(); }
-            final list = SizedBox(width: width, child: SelectionArea(child: ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              itemCount: _lines.length,
-              itemExtentBuilder: (index, dimensions) => _height(index),
-              itemBuilder: (context, index) => Text.rich(_lineSpan(index), style: _style),
-            )));
-            return _wrap ? list : SingleChildScrollView(scrollDirection: Axis.horizontal, child: list);
-          })),
-        ]),
-      )),
+      ),
     );
   }
 }

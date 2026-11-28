@@ -11,12 +11,15 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  gakujo_theme:
+    path: ../../packages/gakujo_theme
   characters: ^1.4.1
   pdfrx: 2.10.1
   cupertino_icons: ^1.0.9
   web: ^1.1.1
   synchronized: ^3.4.0
   material_ui: ^1.0.0
+  lucide_icons_flutter: 4.0.5
 
 dev_dependencies:
   flutter_test:

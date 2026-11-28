@@ -6,7 +6,9 @@ import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart' as pdfrx_material;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -26,12 +28,11 @@ const _maxPdfPages = 2000;
 final _clipboardMessenger = GlobalKey<ScaffoldMessengerState>();
 
 void main(List<String> args) {
+  LucideIcons.forceCompileTimeTreeShaking();
   PreviewClipboardBinding(
     writeText: writePreviewClipboard,
     onError: () => _clipboardMessenger.currentState?.showSnackBar(
-      const SnackBar(
-        content: Text('テキストをコピーできませんでした。もう一度お試しください。'),
-      ),
+      const SnackBar(content: Text('テキストをコピーできませんでした。もう一度お試しください。')),
     ),
   );
   runApp(
@@ -318,388 +319,517 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_imageData != null) {
-      return ImagePreview(title: _title, bytes: _imageData!, onMessage: _postPreviewMessage, zoomController: _nativeZoom);
+      return ImagePreview(
+        title: _title,
+        bytes: _imageData!,
+        onMessage: _postPreviewMessage,
+        zoomController: _nativeZoom,
+      );
     }
     if (_textData != null) {
-      return TextPreview(title: _title, text: _textData!, note: _textNote,
-          onMessage: _postPreviewMessage, zoomController: _nativeZoom);
+      return TextPreview(
+        title: _title,
+        text: _textData!,
+        note: _textNote,
+        onMessage: _postPreviewMessage,
+        zoomController: _nativeZoom,
+      );
     }
     // Flutter Web's MediaQuery can lag the embedded frame's actual height
     // while Android's keyboard is animating. Use the frame's own viewport.
     final width = web.window.innerWidth;
     final height = web.window.innerHeight;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final compactSearch = web.window.navigator.userAgent.contains('Android') &&
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final compactSearch =
+        web.window.navigator.userAgent.contains('Android') &&
         showLeftPane.value &&
-        width > height && height < 180;
+        width > height &&
+        height < 180;
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closePreview},
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _closePreview,
+      },
       child: Focus(
         autofocus: true,
         child: Scaffold(
-      appBar: compactSearch ? null : AppBar(
-        toolbarHeight: narrow ? 48 : null,
-        bottom: _textLimitReached
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(40),
-                child: Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text('文書が大きいため、一部の文字の検索・選択を省略しています。'),
+          appBar: compactSearch
+              ? null
+              : AppBar(
+                  toolbarHeight: narrow ? 48 : null,
+                  bottom: _textLimitReached
+                      ? const PreferredSize(
+                          preferredSize: Size.fromHeight(40),
+                          child: Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Text('文書が大きいため、一部の文字の検索・選択を省略しています。'),
+                          ),
+                        )
+                      : null,
+                  leading: IconButton(
+                    tooltip: 'サイドパネル',
+                    isSelected: showLeftPane.value,
+                    icon: const Icon(LucideIcons.panelLeft, size: 20),
+                    selectedIcon: const Icon(
+                      LucideIcons.panelLeftClose,
+                      size: 20,
+                    ),
+                    onPressed: () => showLeftPane.value = !showLeftPane.value,
+                  ),
+                  title: Text(
+                    _title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    if (!narrow)
+                      IconButton(
+                        tooltip: 'ページの並びを変更',
+                        onPressed: _changeLayoutType,
+                        icon: const Icon(LucideIcons.columns2, size: 20),
+                      ),
+                    IconButton(
+                      tooltip: '縮小',
+                      onPressed: () {
+                        if (controller.isReady)
+                          unawaited(controller.zoomDown());
+                      },
+                      icon: const Icon(LucideIcons.zoomOut, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: '拡大',
+                      onPressed: () {
+                        if (controller.isReady) unawaited(controller.zoomUp());
+                      },
+                      icon: const Icon(LucideIcons.zoomIn, size: 20),
+                    ),
+                    if (!narrow)
+                      IconButton(
+                        tooltip: '最初のページ',
+                        onPressed: () {
+                          if (controller.isReady) {
+                            unawaited(controller.goToPage(pageNumber: 1));
+                          }
+                        },
+                        icon: const Icon(LucideIcons.skipBack, size: 20),
+                      ),
+                    if (!narrow)
+                      IconButton(
+                        tooltip: '最後のページ',
+                        onPressed: () {
+                          if (controller.isReady) {
+                            unawaited(
+                              controller.goToPage(
+                                pageNumber: controller.pageCount,
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(LucideIcons.skipForward, size: 20),
+                      ),
+                    if (narrow)
+                      PopupMenuButton<String>(
+                        icon: const Icon(
+                          LucideIcons.ellipsisVertical,
+                          size: 20,
+                        ),
+                        tooltip: 'その他',
+                        onSelected: (value) {
+                          if (value == 'layout') {
+                            _changeLayoutType();
+                          } else if (controller.isReady) {
+                            unawaited(
+                              controller.goToPage(
+                                pageNumber: value == 'first'
+                                    ? 1
+                                    : controller.pageCount,
+                              ),
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'layout',
+                            child: PreviewMenuLabel(
+                              LucideIcons.columns2,
+                              'ページの並びを変更',
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'first',
+                            child: PreviewMenuLabel(
+                              LucideIcons.skipBack,
+                              '最初のページ',
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'last',
+                            child: PreviewMenuLabel(
+                              LucideIcons.skipForward,
+                              '最後のページ',
+                            ),
+                          ),
+                        ],
+                      ),
+                    IconButton(
+                      tooltip: '閉じる',
+                      onPressed: _closePreview,
+                      icon: const Icon(LucideIcons.x, size: 20),
+                    ),
+                  ],
                 ),
-              )
-            : null,
-        leading: IconButton(
-          tooltip: '検索・目次・ページ一覧',
-          icon: const Icon(Icons.menu),
-          onPressed: () => showLeftPane.value = !showLeftPane.value,
-        ),
-        title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          if (!narrow) IconButton(
-            tooltip: 'ページの並びを変更',
-            onPressed: _changeLayoutType,
-            icon: const Icon(Icons.view_agenda),
-          ),
-          IconButton(
-            tooltip: '縮小',
-            onPressed: () {
-              if (controller.isReady) unawaited(controller.zoomDown());
-            },
-            icon: const Icon(Icons.zoom_out),
-          ),
-          IconButton(
-            tooltip: '拡大',
-            onPressed: () {
-              if (controller.isReady) unawaited(controller.zoomUp());
-            },
-            icon: const Icon(Icons.zoom_in),
-          ),
-          if (!narrow) IconButton(
-            tooltip: '最初のページ',
-            onPressed: () {
-              if (controller.isReady) {
-                unawaited(controller.goToPage(pageNumber: 1));
-              }
-            },
-            icon: const Icon(Icons.first_page),
-          ),
-          if (!narrow) IconButton(
-            tooltip: '最後のページ',
-            onPressed: () {
-              if (controller.isReady) {
-                unawaited(
-                  controller.goToPage(pageNumber: controller.pageCount),
-                );
-              }
-            },
-            icon: const Icon(Icons.last_page),
-          ),
-          if (narrow) PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            tooltip: 'その他',
-            onSelected: (value) {
-              if (value == 'layout') {
-                _changeLayoutType();
-              } else if (controller.isReady) {
-                unawaited(controller.goToPage(
-                  pageNumber: value == 'first' ? 1 : controller.pageCount,
-                ));
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'layout', child: Text('ページの並びを変更')),
-              PopupMenuItem(value: 'first', child: Text('最初のページ')),
-              PopupMenuItem(value: 'last', child: Text('最後のページ')),
-            ],
-          ),
-          IconButton(
-            tooltip: '閉じる',
-            onPressed: _closePreview,
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ),
-      body: Row(
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            child: ValueListenableBuilder(
-              valueListenable: showLeftPane,
-              builder: (context, isLeftPaneShown, child) {
-                final isMobileDevice = determineWhetherMobileDeviceOrNot();
-                return SizedBox(
-                  width: isLeftPaneShown
-                      ? (isMobileDevice
+          body: Row(
+            children: [
+              AnimatedSize(
+                duration: const Duration(milliseconds: 300),
+                child: ValueListenableBuilder(
+                  valueListenable: showLeftPane,
+                  builder: (context, isLeftPaneShown, child) {
+                    final isMobileDevice = determineWhetherMobileDeviceOrNot();
+                    return Visibility(
+                      visible: isLeftPaneShown,
+                      maintainState: true,
+                      child: SizedBox(
+                        width: isMobileDevice
                             ? MediaQuery.sizeOf(context).width * .8
-                            : 300)
-                      : 0,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(1, 0, 4, 0),
-                    child: DefaultTabController(
-                      length: 3,
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            height: compactSearch ? 0 : null,
-                            child: ClipRect(
-                              // NOTE: without ClipRect, TabBar shown even if the width is 0
-                              child: const TabBar(
-                                tabs: [
-                                  Tab(icon: Icon(Icons.search), text: '検索'),
-                                  Tab(icon: Icon(Icons.menu_book), text: '目次'),
-                                  Tab(icon: Icon(Icons.image), text: 'ページ'),
+                            : 300,
+                        child: DecoratedBox(
+                          position: DecorationPosition.foreground,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              right: BorderSide(color: colors.outlineVariant),
+                            ),
+                          ),
+                          child: Material(
+                            clipBehavior: Clip.hardEdge,
+                            color: colors.surfaceContainerLow,
+                            child: DefaultTabController(
+                              length: 3,
+                              child: Column(
+                                children: [
+                                  SizedBox(
+                                    height: compactSearch ? 0 : null,
+                                    child: ClipRect(
+                                      child: TabBar(
+                                        dividerColor: colors.outlineVariant,
+                                        tabs: [
+                                          const Tooltip(
+                                            message: '検索',
+                                            child: Tab(
+                                              icon: Icon(
+                                                LucideIcons.search,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                          const Tooltip(
+                                            message: '目次',
+                                            child: Tab(
+                                              icon: Icon(
+                                                LucideIcons.listTree,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                          const Tooltip(
+                                            message: 'ページ一覧',
+                                            child: Tab(
+                                              icon: Icon(
+                                                LucideIcons.images,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: TabBarView(
+                                      children: [
+                                        ValueListenableBuilder(
+                                          valueListenable: textSearcher,
+                                          builder:
+                                              (context, textSearcher, child) {
+                                                if (textSearcher == null)
+                                                  return SizedBox();
+                                                return TextSearchView(
+                                                  key: ObjectKey(textSearcher),
+                                                  textSearcher: textSearcher,
+                                                );
+                                              },
+                                        ),
+                                        ValueListenableBuilder(
+                                          valueListenable: outline,
+                                          builder: (context, outline, child) =>
+                                              ValueListenableBuilder(
+                                                valueListenable: outlineError,
+                                                builder:
+                                                    (context, error, child) =>
+                                                        OutlineView(
+                                                          outline: outline,
+                                                          controller:
+                                                              controller,
+                                                          error: error,
+                                                        ),
+                                              ),
+                                        ),
+                                        ValueListenableBuilder(
+                                          valueListenable: documentRef,
+                                          builder:
+                                              (context, documentRef, child) =>
+                                                  ThumbnailsView(
+                                                    documentRef: documentRef,
+                                                    controller: controller,
+                                                  ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: TabBarView(
-                              children: [
-                                ValueListenableBuilder(
-                                  valueListenable: textSearcher,
-                                  builder: (context, textSearcher, child) {
-                                    if (textSearcher == null) return SizedBox();
-                                    return TextSearchView(
-                                      key: ObjectKey(textSearcher),
-                                      textSearcher: textSearcher,
-                                    );
-                                  },
-                                ),
-                                ValueListenableBuilder(
-                                  valueListenable: outline,
-                                  builder: (context, outline, child) =>
-                                      ValueListenableBuilder(
-                                        valueListenable: outlineError,
-                                        builder: (context, error, child) =>
-                                            OutlineView(
-                                              outline: outline,
-                                              controller: controller,
-                                              error: error,
-                                            ),
-                                      ),
-                                ),
-                                ValueListenableBuilder(
-                                  valueListenable: documentRef,
-                                  builder: (context, documentRef, child) =>
-                                      ThumbnailsView(
-                                        documentRef: documentRef,
-                                        controller: controller,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Expanded(
-            child: Stack(
-              children: [
-                ValueListenableBuilder(
-                  valueListenable: documentRef,
-                  builder: (context, docRef, child) {
-                    if (docRef == null) {
-                      return const Center(
-                        child: Text(
-                          'PDFを読み込んでいます',
-                          style: TextStyle(fontSize: 20),
                         ),
-                      );
-                    }
-                    return PdfViewer(
-                      docRef,
-                      controller: controller,
-                      fontManager: _fontManager,
-                      initialPageNumber: _initialPdfPage,
-                      params: PdfViewerParams(
-                        // A font reload can initialize the same document again.
-                        calculateInitialPageNumber: (_, _) => _lastPdfPage,
-                        onPageChanged: _reportPdfPage,
-                        layoutPages: _layoutPages[_layoutTypeIndex],
-                        maxImageBytesCachedOnMemory:
-                            determineWhetherMobileDeviceOrNot()
-                            ? 16 * 1024 * 1024
-                            : 32 * 1024 * 1024,
-                        horizontalCacheExtent: .25,
-                        verticalCacheExtent: .25,
-                        onePassRenderingSizeThreshold:
-                            determineWhetherMobileDeviceOrNot() ? 1400 : 2000,
-                        getPageRenderingScale:
-                            (context, page, controller, estimatedScale) {
-                              final area = page.width * page.height;
-                              if (!area.isFinite || area <= 0) {
-                                return estimatedScale;
-                              }
-                              final pixelLimit =
-                                  determineWhetherMobileDeviceOrNot()
-                                  ? 2500000
-                                  : 8000000;
-                              return math.min(
-                                estimatedScale,
-                                math.sqrt(pixelLimit / area),
-                              );
-                            },
-                        // pdfrx's default is 0.2, which makes each wheel and
-                        // trackpad scroll move only one fifth of its delta.
-                        scrollByMouseWheel: 1.0,
-                        scrollHorizontallyByMouseWheel: isHorizontalLayout,
-                        zoomStepsDelegateProvider:
-                            const PdfViewerZoomStepsDelegateProviderSmart(
-                              zoomStep: 1.2,
-                            ),
-                        pageAnchor: isHorizontalLayout
-                            ? PdfPageAnchor.left
-                            : PdfPageAnchor.top,
-                        pageAnchorEnd: isHorizontalLayout
-                            ? PdfPageAnchor.right
-                            : PdfPageAnchor.bottom,
-                        textSelectionParams: const PdfTextSelectionParams(),
-                        buildContextMenu: buildSelectionMenu,
-                        onKey: (_, key, isRealKeyPress) => handleSelectionCopyKey(
-                          controller.textSelectionDelegate,
-                          key,
-                          isRealKeyPress,
-                        ),
-                        keyHandlerParams: PdfViewerKeyHandlerParams(
-                          autofocus: true,
-                        ),
-                        sizeDelegateProvider:
-                            PdfViewerSizeDelegateProviderLegacy(
-                              useAlternativeFitScaleAsMinScale: false,
-                              maxScale: 8,
-                            ),
-                        // #547: At least, on Flutter Web on Windows, the default scroll physics
-                        // seems to have some issues with zooming and we don't use it here.
-                        //scrollPhysics: PdfViewerParams.getScrollPhysics(context),
-                        viewerOverlayBuilder: (context, size, handleLinkTap) => [
-                          //
-                          // Example use of PdfOverlayInteractionRegion to handle double-tap for zooming
-                          //
-                          PdfOverlayInteractionRegion(
-                            onDoubleTap: (details) {
-                              unawaited(
-                                controller.zoomUpOnLocalPosition(
-                                  localPosition: details.localPosition,
-                                  loop: true,
-                                ),
-                              );
-                              return true;
-                            },
-                            child: SizedBox(
-                              width: size.width,
-                              height: size.height,
-                            ),
-                          ),
-                          PdfViewerScrollThumb(
-                            key: ValueKey(isHorizontalLayout),
-                            controller: controller,
-                            orientation: isHorizontalLayout
-                                ? ScrollbarOrientation.bottom
-                                : ScrollbarOrientation.right,
-                            thumbSize: const Size(40, 25),
-                            thumbBuilder:
-                                (context, thumbSize, pageNumber, controller) =>
-                                    Container(
-                                      color: Colors.black,
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        pageNumber.toString(),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                          ),
-                        ],
-                        //
-                        // Loading progress indicator example
-                        //
-                        loadingBannerBuilder:
-                            (context, bytesDownloaded, totalBytes) => Center(
-                              child: CircularProgressIndicator(
-                                value: totalBytes != null
-                                    ? bytesDownloaded / totalBytes
-                                    : null,
-                                backgroundColor: Colors.grey,
-                              ),
-                            ),
-                        //
-                        // Link handling example
-                        //
-                        linkHandlerParams: PdfLinkHandlerParams(
-                          onLinkTap: (link) {
-                            if (link.dest != null) {
-                              unawaited(controller.goToDest(link.dest));
-                            } else if (link.url != null) {
-                              unawaited(_openExternalLink(link.url!));
-                            }
-                          },
-                        ),
-                        pagePaintCallbacks: [
-                          if (textSearcher.value != null)
-                            textSearcher.value!.pageTextMatchPaintCallback,
-                        ],
-                        onDocumentChanged: (document) async {
-                          if (!mounted) return;
-                          _outlineRequest++;
-                          outline.value = null;
-                          outlineError.value = false;
-                          if (document == null) {
-                            textSearcher.value?.dispose();
-                            textSearcher.value = null;
-                          }
-                        },
-                        errorBannerBuilder: (context, error, stack, ref) {
-                          unawaited(
-                            Future.microtask(
-                              () => web.window.parent?.postMessage(
-                                'mbg-preview-failed'.toJS,
-                                '*'.toJS,
-                              ),
-                            ),
-                          );
-                          return const Center(child: Text('PDFを開けませんでした。'));
-                        },
-                        onViewerReady: (document, controller) async {
-                          _lastPdfPage = controller.pageNumber;
-                          final outlineRequest = ++_outlineRequest;
-                          outline.value = null;
-                          outlineError.value = false;
-                          web.window.parent?.postMessage(
-                            'mbg-preview-loaded'.toJS,
-                            '*'.toJS,
-                          );
-                          textSearcher.value?.dispose();
-                          textSearcher.value = BoundedPdfTextSearcher(
-                            controller,
-                          )..addListener(_update);
-                          try {
-                            final entries = await document.loadOutline();
-                            if (mounted && outlineRequest == _outlineRequest) {
-                              outline.value = entries;
-                            }
-                          } catch (_) {
-                            if (mounted && outlineRequest == _outlineRequest) {
-                              outlineError.value = true;
-                            }
-                          }
-                          if (!mounted) return;
-                          controller.requestFocus();
-                        },
                       ),
                     );
                   },
                 ),
-              ],
-            ),
+              ),
+              Expanded(
+                child: Stack(
+                  children: [
+                    ValueListenableBuilder(
+                      valueListenable: documentRef,
+                      builder: (context, docRef, child) {
+                        if (docRef == null) {
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              semanticsLabel: 'PDFを読み込んでいます',
+                            ),
+                          );
+                        }
+                        final viewer = PdfViewer(
+                          docRef,
+                          controller: controller,
+                          fontManager: _fontManager,
+                          initialPageNumber: _initialPdfPage,
+                          params: PdfViewerParams(
+                            backgroundColor: colors.surfaceContainer,
+                            // A font reload can initialize the same document again.
+                            calculateInitialPageNumber: (_, _) => _lastPdfPage,
+                            onPageChanged: _reportPdfPage,
+                            layoutPages: _layoutPages[_layoutTypeIndex],
+                            maxImageBytesCachedOnMemory:
+                                determineWhetherMobileDeviceOrNot()
+                                ? 16 * 1024 * 1024
+                                : 32 * 1024 * 1024,
+                            horizontalCacheExtent: .25,
+                            verticalCacheExtent: .25,
+                            onePassRenderingSizeThreshold:
+                                determineWhetherMobileDeviceOrNot()
+                                ? 1400
+                                : 2000,
+                            getPageRenderingScale:
+                                (context, page, controller, estimatedScale) {
+                                  final area = page.width * page.height;
+                                  if (!area.isFinite || area <= 0) {
+                                    return estimatedScale;
+                                  }
+                                  final pixelLimit =
+                                      determineWhetherMobileDeviceOrNot()
+                                      ? 2500000
+                                      : 8000000;
+                                  return math.min(
+                                    estimatedScale,
+                                    math.sqrt(pixelLimit / area),
+                                  );
+                                },
+                            // pdfrx's default is 0.2, which makes each wheel and
+                            // trackpad scroll move only one fifth of its delta.
+                            scrollByMouseWheel: 1.0,
+                            scrollHorizontallyByMouseWheel: isHorizontalLayout,
+                            zoomStepsDelegateProvider:
+                                const PdfViewerZoomStepsDelegateProviderSmart(
+                                  zoomStep: 1.2,
+                                ),
+                            pageAnchor: isHorizontalLayout
+                                ? PdfPageAnchor.left
+                                : PdfPageAnchor.top,
+                            pageAnchorEnd: isHorizontalLayout
+                                ? PdfPageAnchor.right
+                                : PdfPageAnchor.bottom,
+                            textSelectionParams: const PdfTextSelectionParams(),
+                            buildContextMenu: buildSelectionMenu,
+                            onKey: (_, key, isRealKeyPress) =>
+                                handleSelectionCopyKey(
+                                  controller.textSelectionDelegate,
+                                  key,
+                                  isRealKeyPress,
+                                ),
+                            keyHandlerParams: PdfViewerKeyHandlerParams(
+                              autofocus: true,
+                            ),
+                            sizeDelegateProvider:
+                                PdfViewerSizeDelegateProviderLegacy(
+                                  useAlternativeFitScaleAsMinScale: false,
+                                  maxScale: 8,
+                                ),
+                            // #547: At least, on Flutter Web on Windows, the default scroll physics
+                            // seems to have some issues with zooming and we don't use it here.
+                            //scrollPhysics: PdfViewerParams.getScrollPhysics(context),
+                            viewerOverlayBuilder:
+                                (context, size, handleLinkTap) => [
+                                  //
+                                  // Example use of PdfOverlayInteractionRegion to handle double-tap for zooming
+                                  //
+                                  PdfOverlayInteractionRegion(
+                                    onDoubleTap: (details) {
+                                      unawaited(
+                                        controller.zoomUpOnLocalPosition(
+                                          localPosition: details.localPosition,
+                                          loop: true,
+                                        ),
+                                      );
+                                      return true;
+                                    },
+                                    child: SizedBox(
+                                      width: size.width,
+                                      height: size.height,
+                                    ),
+                                  ),
+                                  PdfViewerScrollThumb(
+                                    key: ValueKey(isHorizontalLayout),
+                                    controller: controller,
+                                    orientation: isHorizontalLayout
+                                        ? ScrollbarOrientation.bottom
+                                        : ScrollbarOrientation.right,
+                                    thumbSize: const Size(40, 25),
+                                    thumbBuilder:
+                                        (
+                                          context,
+                                          thumbSize,
+                                          pageNumber,
+                                          controller,
+                                        ) => Container(
+                                          decoration: BoxDecoration(
+                                            color:
+                                                colors.surfaceContainerHighest,
+                                            border: Border.all(
+                                              color: colors.outlineVariant,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            pageNumber.toString(),
+                                            style: theme.textTheme.labelMedium,
+                                          ),
+                                        ),
+                                  ),
+                                ],
+                            //
+                            // Loading progress indicator example
+                            //
+                            loadingBannerBuilder:
+                                (context, bytesDownloaded, totalBytes) =>
+                                    Center(
+                                      child: CircularProgressIndicator(
+                                        value: totalBytes != null
+                                            ? bytesDownloaded / totalBytes
+                                            : null,
+                                        backgroundColor:
+                                            colors.surfaceContainerHighest,
+                                      ),
+                                    ),
+                            //
+                            // Link handling example
+                            //
+                            linkHandlerParams: PdfLinkHandlerParams(
+                              onLinkTap: (link) {
+                                if (link.dest != null) {
+                                  unawaited(controller.goToDest(link.dest));
+                                } else if (link.url != null) {
+                                  unawaited(_openExternalLink(link.url!));
+                                }
+                              },
+                            ),
+                            pagePaintCallbacks: [
+                              if (textSearcher.value != null)
+                                textSearcher.value!.pageTextMatchPaintCallback,
+                            ],
+                            onDocumentChanged: (document) async {
+                              if (!mounted) return;
+                              _outlineRequest++;
+                              outline.value = null;
+                              outlineError.value = false;
+                              if (document == null) {
+                                textSearcher.value?.dispose();
+                                textSearcher.value = null;
+                              }
+                            },
+                            errorBannerBuilder: (context, error, stack, ref) {
+                              unawaited(
+                                Future.microtask(
+                                  () => web.window.parent?.postMessage(
+                                    'mbg-preview-failed'.toJS,
+                                    '*'.toJS,
+                                  ),
+                                ),
+                              );
+                              return const Center(child: Text('PDFを開けませんでした。'));
+                            },
+                            onViewerReady: (document, controller) async {
+                              _lastPdfPage = controller.pageNumber;
+                              final outlineRequest = ++_outlineRequest;
+                              outline.value = null;
+                              outlineError.value = false;
+                              web.window.parent?.postMessage(
+                                'mbg-preview-loaded'.toJS,
+                                '*'.toJS,
+                              );
+                              textSearcher.value?.dispose();
+                              textSearcher.value = BoundedPdfTextSearcher(
+                                controller,
+                              )..addListener(_update);
+                              try {
+                                final entries = await document.loadOutline();
+                                if (mounted &&
+                                    outlineRequest == _outlineRequest) {
+                                  outline.value = entries;
+                                }
+                              } catch (_) {
+                                if (mounted &&
+                                    outlineRequest == _outlineRequest) {
+                                  outlineError.value = true;
+                                }
+                              }
+                              if (!mounted) return;
+                              controller.requestFocus();
+                            },
+                          ),
+                        );
+                        // pdfrx uses a separate Material theme for PDF selections.
+                        return pdfrx_material.Theme(
+                          data: pdfrx_material.ThemeData(
+                            textSelectionTheme:
+                                pdfrx_material.TextSelectionThemeData(
+                                  selectionColor:
+                                      theme.textSelectionTheme.selectionColor,
+                                ),
+                          ),
+                          child: viewer,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
         ),
       ),
     );

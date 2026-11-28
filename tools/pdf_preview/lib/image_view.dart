@@ -1,8 +1,9 @@
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
-import 'preview_app.dart' show PreviewZoomController;
+
+import 'preview_app.dart' show PreviewMenuLabel, PreviewZoomController;
 
 /// Titles carry arbitrary file names, so name the bundled fonts explicitly.
 const previewTitleStyle = TextStyle(fontFamily: 'MBGPreviewUI', fontFamilyFallback: ['Unifont']);
@@ -99,49 +100,109 @@ class _ImagePreviewState extends State<ImagePreview> {
     final narrow = MediaQuery.sizeOf(context).width < 600;
     void action(String value) {
       switch (value) {
-        case 'fit': _transform.value = Matrix4.identity();
-        case 'rotate': setState(() => _rotation = (_rotation + 1) % 4);
+        case 'fit':
+          _transform.value = Matrix4.identity();
+        case 'rotate':
+          setState(() => _rotation = (_rotation + 1) % 4);
       }
     }
+
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => widget.onMessage('mbg-preview-close')},
-      child: Focus(autofocus: true, child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: narrow ? 48 : null,
-          title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: previewTitleStyle),
-          actions: [
-            IconButton(tooltip: '縮小', onPressed: () => _zoom(1 / 1.2), icon: const Icon(Icons.zoom_out)),
-            Text('${(_scale * 100).round()}%'),
-            IconButton(tooltip: '拡大', onPressed: () => _zoom(1.2), icon: const Icon(Icons.zoom_in)),
-            if (!narrow) ...[
-              IconButton(tooltip: '全体を表示', onPressed: () => action('fit'), icon: const Icon(Icons.fit_screen)),
-              IconButton(tooltip: '右に回転', onPressed: () => action('rotate'), icon: const Icon(Icons.rotate_right)),
-            ] else PopupMenuButton<String>(tooltip: 'その他', onSelected: action, itemBuilder: (_) => const [
-              PopupMenuItem(value: 'fit', child: Text('全体を表示', style: previewTitleStyle)),
-              PopupMenuItem(value: 'rotate', child: Text('右に回転', style: previewTitleStyle)),
-            ]),
-            IconButton(tooltip: '閉じる', onPressed: () => widget.onMessage('mbg-preview-close'), icon: const Icon(Icons.close)),
-          ],
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            widget.onMessage('mbg-preview-close'),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            toolbarHeight: narrow ? 48 : null,
+            title: Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: previewTitleStyle,
+            ),
+            actions: [
+              IconButton(
+                tooltip: '縮小',
+                onPressed: () => _zoom(1 / 1.2),
+                icon: const Icon(LucideIcons.zoomOut, size: 20),
+              ),
+              Text('${(_scale * 100).round()}%'),
+              IconButton(
+                tooltip: '拡大',
+                onPressed: () => _zoom(1.2),
+                icon: const Icon(LucideIcons.zoomIn, size: 20),
+              ),
+              if (!narrow) ...[
+                IconButton(
+                  tooltip: '全体を表示',
+                  onPressed: () => action('fit'),
+                  icon: const Icon(LucideIcons.scan, size: 20),
+                ),
+                IconButton(
+                  tooltip: '右に回転',
+                  onPressed: () => action('rotate'),
+                  icon: const Icon(LucideIcons.rotateCw, size: 20),
+                ),
+              ] else
+                PopupMenuButton<String>(
+                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+                  tooltip: 'その他',
+                  onSelected: action,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'fit',
+                      child: PreviewMenuLabel(LucideIcons.scan, '全体を表示'),
+                    ),
+                    PopupMenuItem(
+                      value: 'rotate',
+                      child: PreviewMenuLabel(LucideIcons.rotateCw, '右に回転'),
+                    ),
+                  ],
+                ),
+              IconButton(
+                tooltip: '閉じる',
+                onPressed: () => widget.onMessage('mbg-preview-close'),
+                icon: const Icon(LucideIcons.x, size: 20),
+              ),
+            ],
+          ),
+          body: Listener(
+            onPointerSignal: _scroll,
+            child: InteractiveViewer(
+              key: _viewerKey,
+              transformationController: _transform,
+              minScale: .25,
+              maxScale: 8,
+              trackpadScrollCausesScale: false,
+              // PointerScaleEvent and pan/zoom pinches still use their real scale.
+              scaleFactor: double.infinity,
+              child: Center(
+                child: RotatedBox(
+                  quarterTurns: _rotation,
+                  child: Image.memory(
+                    widget.bytes,
+                    fit: BoxFit.contain,
+                    frameBuilder: (context, child, frame, synchronous) {
+                      if (frame != null || synchronous)
+                        _report('mbg-preview-loaded');
+                      return child;
+                    },
+                    errorBuilder: (context, error, stack) {
+                      _report('mbg-preview-failed');
+                      return const Center(
+                        child: Text('画像を開けませんでした。', style: previewTitleStyle),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        body: Listener(onPointerSignal: _scroll, child: InteractiveViewer(
-          key: _viewerKey,
-          transformationController: _transform,
-          minScale: .25, maxScale: 8, trackpadScrollCausesScale: false,
-          // PointerScaleEvent and pan/zoom pinches still use their real scale.
-          scaleFactor: double.infinity,
-          child: Center(child: RotatedBox(quarterTurns: _rotation, child: Image.memory(
-            widget.bytes, fit: BoxFit.contain,
-            frameBuilder: (context, child, frame, synchronous) {
-              if (frame != null || synchronous) _report('mbg-preview-loaded');
-              return child;
-            },
-            errorBuilder: (context, error, stack) {
-              _report('mbg-preview-failed');
-              return const Center(child: Text('画像を開けませんでした。', style: previewTitleStyle));
-            },
-          ))),
-        )),
-      )),
+      ),
     );
   }
 }

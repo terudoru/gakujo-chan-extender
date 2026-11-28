@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'bounded_text_searcher.dart';
@@ -75,6 +76,8 @@ class _TextSearchViewState extends State<TextSearchView> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       children: [
         widget.textSearcher.isSearching
@@ -83,78 +86,64 @@ class _TextSearchViewState extends State<TextSearchView> {
                 minHeight: 4,
               )
             : const SizedBox(height: 4),
-        Row(
-          children: [
-            const SizedBox(width: 8),
-            Expanded(
-              child: Stack(
-                alignment: Alignment.centerLeft,
-                children: [
-                  TextField(
-                    autofocus: true,
-                    focusNode: focusNode,
-                    controller: searchTextController,
-                    decoration: const InputDecoration(
-                      hintText: '文書内を検索',
-                      contentPadding: EdgeInsets.only(right: 50),
-                    ),
-                    textInputAction: TextInputAction.search,
-                    // onSubmitted: (value) {
-                    //   // just focus back to the text field
-                    //   focusNode.requestFocus();
-                    // },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  autofocus: true,
+                  focusNode: focusNode,
+                  controller: searchTextController,
+                  decoration: InputDecoration(
+                    hintText: '検索',
+                    isDense: true,
+                    suffixText: widget.textSearcher.hasMatches
+                        ? '${widget.textSearcher.currentIndex! + 1} / ${widget.textSearcher.matches.length}'
+                        : null,
+                    suffixStyle: theme.textTheme.labelMedium,
                   ),
-                  if (widget.textSearcher.hasMatches)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${widget.textSearcher.currentIndex! + 1} / ${widget.textSearcher.matches.length}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                ],
+                  textInputAction: TextInputAction.search,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed:
-                  (widget.textSearcher.currentIndex ?? 0) <
-                      widget.textSearcher.matches.length
-                  ? () async {
-                      await widget.textSearcher.goToNextMatch();
-                      _conditionScrollPosition();
-                    }
-                  : null,
-              icon: const Icon(Icons.arrow_downward),
-              iconSize: 20,
-            ),
-            IconButton(
-              onPressed: (widget.textSearcher.currentIndex ?? 0) > 0
-                  ? () async {
-                      await widget.textSearcher.goToPrevMatch();
-                      _conditionScrollPosition();
-                    }
-                  : null,
-              icon: const Icon(Icons.arrow_upward),
-              iconSize: 20,
-            ),
-            IconButton(
-              onPressed: searchTextController.text.isNotEmpty
-                  ? () {
-                      searchTextController.text = '';
-                      widget.textSearcher.resetTextSearch();
-                      focusNode.requestFocus();
-                    }
-                  : null,
-              icon: const Icon(Icons.close),
-              iconSize: 20,
-            ),
-          ],
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: '次の検索結果',
+                onPressed:
+                    (widget.textSearcher.currentIndex ?? 0) <
+                        widget.textSearcher.matches.length
+                    ? () async {
+                        await widget.textSearcher.goToNextMatch();
+                        _conditionScrollPosition();
+                      }
+                    : null,
+                icon: const Icon(LucideIcons.chevronDown, size: 20),
+              ),
+              IconButton(
+                tooltip: '前の検索結果',
+                onPressed: (widget.textSearcher.currentIndex ?? 0) > 0
+                    ? () async {
+                        await widget.textSearcher.goToPrevMatch();
+                        _conditionScrollPosition();
+                      }
+                    : null,
+                icon: const Icon(LucideIcons.chevronUp, size: 20),
+              ),
+              IconButton(
+                tooltip: '検索語を消去',
+                onPressed: searchTextController.text.isNotEmpty
+                    ? () {
+                        searchTextController.text = '';
+                        widget.textSearcher.resetTextSearch();
+                        focusNode.requestFocus();
+                      }
+                    : null,
+                icon: const Icon(LucideIcons.x, size: 20),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
+        Divider(height: 1, color: colors.outlineVariant),
         if (widget.textSearcher.limited)
           const Padding(
             padding: EdgeInsets.all(8),
@@ -184,12 +173,11 @@ class _TextSearchViewState extends State<TextSearchView> {
                 return Container(
                   height: itemHeight,
                   alignment: Alignment.bottomLeft,
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: Text(
-                    '${-matchIndex} ページ',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                    '${-matchIndex}ページ',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 );
@@ -244,6 +232,7 @@ class SearchResultTile extends StatefulWidget {
 class _SearchResultTileState extends State<SearchResultTile> {
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final text = Text.rich(
       createTextSpanForMatch(widget.match.pageText, widget.match),
     );
@@ -252,17 +241,15 @@ class _SearchResultTileState extends State<SearchResultTile> {
       height: widget.height,
       child: Material(
         color: widget.isCurrent
-            ? DefaultSelectionStyle.of(context).selectionColor!
-            : null,
+            ? colors.primaryContainer
+            : colors.surfaceContainerLow,
         child: InkWell(
           onTap: () => widget.onTap(),
           child: Container(
-            decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: Colors.black12, width: 0.5),
-              ),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
             ),
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: text,
           ),
         ),

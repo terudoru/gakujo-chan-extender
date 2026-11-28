@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 // pdfrx's web copy bypasses Flutter's platform channel and ignores the

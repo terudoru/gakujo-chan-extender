@@ -2,7 +2,7 @@
 """Generate the small Japanese UI font from the bundled Noto collection.
 
 Install fonttools==4.60.1, then pass the generated localization Dart files from
-the versions of material_ui and cupertino_ui recorded in pubspec.lock.
+the Flutter SDK's flutter_localizations package.
 """
 
 import argparse
