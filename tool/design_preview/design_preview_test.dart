@@ -308,14 +308,54 @@ void main() {
         await capture('07-settings-login');
         final saves = find.widgetWithText(FilledButton, '保存');
         expect(saves, findsNWidgets(2));
-        for (final save in saves.evaluate()) {
-          expect(
-            tester.getSize(find.byWidget(save.widget)).height,
-            greaterThanOrEqualTo(48),
+        const minimumTouchSize = Size.square(48);
+        for (var index = 0; index < 2; index++) {
+          final save = saves.at(index);
+          final surface = find
+              .descendant(of: save, matching: find.byType(Material))
+              .first;
+          final target = tester.getSize(save);
+          final painted = tester.getSize(surface);
+          debugPrint(
+            'Phone save ${index + 1}: target $target, surface $painted',
           );
+          for (final size in [target, painted]) {
+            expect(size.width, greaterThanOrEqualTo(minimumTouchSize.width));
+            expect(size.height, greaterThanOrEqualTo(minimumTouchSize.height));
+          }
+          final style = tester.widget<FilledButton>(save).style!;
+          const states = {WidgetState.disabled};
+          final textLum = style.foregroundColor!
+              .resolve(states)!
+              .computeLuminance();
+          final bgLum = style.backgroundColor!
+              .resolve(states)!
+              .computeLuminance();
+          final ratio = (textLum + .05) / (bgLum + .05);
+          final contrast = ratio < 1 ? 1 / ratio : ratio;
+          debugPrint(
+            'Phone disabled save contrast: ${contrast.toStringAsFixed(2)}:1',
+          );
+          expect(contrast, greaterThanOrEqualTo(4.5));
         }
-        final info = find.byTooltip('QRコード横のBase32を使用（6桁コード不可）');
-        expect(tester.getSize(info), const Size.square(48));
+        const help = 'QRコード横のBase32を使用（6桁コード不可）';
+        final info = find.byTooltip(help);
+        final infoSize = tester.getSize(info);
+        debugPrint('Phone info: $infoSize');
+        expect(infoSize, minimumTouchSize);
+        await tester.tapAt(tester.getTopLeft(info) + const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.text(help), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        for (final label in ['端末内に保存', '共用端末には保存しない']) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          final size = paragraph.text.style!.fontSize!;
+          debugPrint('Phone helper $label: ${size}sp');
+          expect(size, greaterThanOrEqualTo(14));
+        }
         final eyes = find.byTooltip('表示');
         expect(eyes, findsNWidgets(2));
         for (var index = 0; index < 2; index++) {
