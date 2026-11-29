@@ -57,16 +57,37 @@ ThemeData _gakujoTheme({
   };
   final buildTheme = dark ? FlexThemeData.dark : FlexThemeData.light;
   final theme = buildTheme(
-    colors: FlexSchemeColor.from(primary: const Color(0xff276749)),
-    keyColors: FlexKeyColors(keepPrimary: !dark),
+    colors: dark
+        ? const FlexSchemeColor(
+            primary: Color(0xff7faf97),
+            primaryContainer: Color(0xff385044),
+            secondary: Color(0xff3e7a5e),
+            tertiary: Color(0xff4f8a6e),
+          )
+        : FlexSchemeColor.from(primary: const Color(0xff276749)),
+    keyColors: FlexKeyColors(
+      keepPrimary: true,
+      keepSecondary: dark,
+      keepTertiary: dark,
+      keepPrimaryContainer: dark,
+    ),
     tones: dark
         ? const FlexTones.dark(
-            primaryTone: 74,
-            onPrimaryTone: 8,
+            primaryTone: 68,
+            onPrimaryTone: 12,
+            onSecondaryTone: 96,
+            onTertiaryTone: 96,
+            onSurfaceTone: 91,
+            onSurfaceVariantTone: 68,
+            surfaceTone: 8,
+            surfaceContainerLowTone: 11,
+            surfaceContainerTone: 14,
+            surfaceContainerHighTone: 17,
+            surfaceContainerHighestTone: 20,
             primaryContainerTone: 35,
             outlineVariantTone: 45,
-            neutralChroma: 0,
-            neutralVariantChroma: 0,
+            neutralChroma: 2,
+            neutralVariantChroma: 2,
           )
         : const FlexTones.light(neutralChroma: 0, neutralVariantChroma: 0),
     blendLevel: 0,
@@ -74,6 +95,9 @@ ThemeData _gakujoTheme({
     visualDensity: isDesktop ? VisualDensity.compact : null,
     appBarElevation: 0,
     subThemesData: FlexSubThemesData(
+      filledButtonSchemeColor: dark ? SchemeColor.secondary : null,
+      switchSchemeColor: dark ? SchemeColor.tertiary : null,
+      switchThumbSchemeColor: dark ? SchemeColor.onTertiary : null,
       defaultRadius: gakujoControlRadius,
       filledButtonRadius: gakujoControlRadius,
       outlinedButtonRadius: gakujoControlRadius,
@@ -160,6 +184,9 @@ ThemeData _gakujoTheme({
     chipTheme: dark
         ? theme.chipTheme.copyWith(
             showCheckmark: true,
+            labelStyle: theme.chipTheme.labelStyle?.copyWith(
+              color: colors.onSurface,
+            ),
             checkmarkColor: colors.onPrimaryContainer,
             side: WidgetStateBorderSide.resolveWith((states) {
               if (states.contains(WidgetState.disabled)) return outline;
