@@ -466,7 +466,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       decoration: InputDecoration(
         hintText: '設定を検索',
         prefixIcon: const Icon(LucideIcons.search, size: 16),
-        isDense: true,
+        isDense: !_phone,
+        suffixIconConstraints: _phone
+            ? const BoxConstraints.tightFor(width: 48, height: 48)
+            : null,
         suffixIcon: _searching
             ? GakujoIconButton(
                 tooltip: '検索をクリア',

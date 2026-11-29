@@ -131,6 +131,14 @@ void main() {
       );
       final result = find.byType(ListTile).first;
       expect(tester.getSize(result).height, greaterThanOrEqualTo(48));
+      final clear = find.byTooltip('検索をクリア');
+      expect(tester.getSize(clear), const Size.square(48));
+      await tester.tapAt(tester.getTopLeft(clear) + const Offset(4, 4));
+      await tester.pumpAndSettle();
+      final search = find.byKey(SettingsWorkspace.searchKey);
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      await tester.enterText(search, 'ログイン');
+      await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(
