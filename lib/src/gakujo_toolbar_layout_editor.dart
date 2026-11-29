@@ -16,12 +16,22 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   late List<String> _toolbar = [...widget.initialLayout.toolbar];
   late List<String> _menu = [...widget.initialLayout.menu];
   late Map<String, GakujoToolbarLink> _links = {...widget.initialLayout.links};
+  final _toolbarScroll = ScrollController();
+  final _menuScroll = ScrollController();
   bool get _phone => isGakujoPhone(context);
   bool get _compact => MediaQuery.sizeOf(context).width < 600;
   bool _saving = false;
   String? _error;
   GakujoToolbarLayout get _layout =>
       GakujoToolbarLayout(toolbar: _toolbar, menu: _menu, links: _links);
+
+  @override
+  void dispose() {
+    _toolbarScroll.dispose();
+    _menuScroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _editLink([String? id]) async {
     final link = await showGakujoDialog<GakujoToolbarLink>(
       context: context,
@@ -67,6 +77,13 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   }
 
   Widget _section(String title, List<String> items, bool bar) {
+    final controller = _phone ? (bar ? _toolbarScroll : _menuScroll) : null;
+    Widget listViewport(Widget list) => Expanded(
+      child: controller == null
+          ? list
+          : Scrollbar(controller: controller, thumbVisibility: true, child: list),
+    );
+
     final indices = [
       for (var index = 0; index < items.length; index++)
         if (!_phone || (items[index] != 'spacer' && items[index] != 'zoom'))
@@ -137,8 +154,9 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
             ],
           ),
         ),
-        Expanded(
-          child: ReorderableListView.builder(
+        listViewport(
+          ReorderableListView.builder(
+            scrollController: controller,
             primary: false,
             padding: const EdgeInsets.only(bottom: 8),
             buildDefaultDragHandles: false,

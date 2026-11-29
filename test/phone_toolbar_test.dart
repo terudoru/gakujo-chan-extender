@@ -152,6 +152,15 @@ void main() {
     for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
       expect(tile.minTileHeight, 48);
     }
+    final scrollbars = tester.widgetList<Scrollbar>(find.byType(Scrollbar));
+    expect(scrollbars, hasLength(2));
+    final lists = find.byType(ReorderableListView);
+    for (final (index, scrollbar) in scrollbars.indexed) {
+      expect(scrollbar.thumbVisibility, isTrue);
+      await tester.drag(lists.at(index), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(scrollbar.controller!.offset, greaterThan(0));
+    }
     expect(find.text('表示倍率'), findsNothing);
     await tester.tap(find.byTooltip('追加').last);
     await tester.pumpAndSettle();
