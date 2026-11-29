@@ -113,6 +113,26 @@ Future<void> _show(
 }
 
 void main() {
+  testWidgets(
+    'phone search clears with Escape and reveals actionable results',
+    (tester) async {
+      await _show(tester, 393);
+      expect(find.byKey(SettingsWorkspace.searchKey), findsOneWidget);
+      await tester.enterText(find.byKey(SettingsWorkspace.searchKey), 'ログイン');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ログイン ›'), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(SettingsWorkspace.searchKey))
+            .controller!
+            .text,
+        isEmpty,
+      );
+    },
+  );
+
   testWidgets('sidebar clears old selection and pointer focus paint', (tester) async {
     final workspace = GlobalKey<SettingsWorkspaceState>();
     final downloads = GlobalKey();

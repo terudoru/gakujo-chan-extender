@@ -111,6 +111,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   int _revealRevision = 0;
 
   bool _wide = false;
+  bool _phone = false;
   bool _keyboardNavigation = false;
   bool get _searching => _query.trim().isNotEmpty;
 
@@ -180,7 +181,6 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   KeyEventResult handlePageKey(FocusNode node, KeyEvent event) {
-    if (!_wide) return KeyEventResult.ignored;
     const find = SingleActivator(LogicalKeyboardKey.keyF, control: true);
     if (find.accepts(event, HardwareKeyboard.instance)) {
       _searchFocus.requestFocus();
@@ -380,20 +380,16 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     _clearSearch();
     FocusScope.of(context).unfocus();
     unawaited(
-      _reveal(
-        result.section,
-        () {
-          if (result.label == null) {
-            return _sectionBodies[result.section]?.currentContext;
-          }
-          if (result.target case final target? when target.mounted) return target;
-          return _labels(result.section)
-              .where((label) => label.title == result.label)
-              .firstOrNull
-              ?.element;
-        },
-        highlight: result.label != null,
-      ),
+      _reveal(result.section, () {
+        if (result.label == null) {
+          return _sectionBodies[result.section]?.currentContext;
+        }
+        if (result.target case final target? when target.mounted) return target;
+        return _labels(result.section)
+            .where((label) => label.title == result.label)
+            .firstOrNull
+            ?.element;
+      }, highlight: result.label != null),
     );
   }
 
@@ -454,6 +450,31 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     child: KeyedSubtree(key: _sectionBodies[section.id], child: section.child),
   );
 
+  Widget _searchField() => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): _clearSearch},
+    child: TextField(
+      key: SettingsWorkspace.searchKey,
+      controller: _search,
+      focusNode: _searchFocus,
+      onChanged: _searchChanged,
+      onSubmitted: (_) {
+        if (_results.isNotEmpty) _openResult(_results.first);
+      },
+      decoration: InputDecoration(
+        hintText: '設定を検索',
+        prefixIcon: const Icon(LucideIcons.search, size: 16),
+        isDense: true,
+        suffixIcon: _searching
+            ? GakujoIconButton(
+                tooltip: '検索をクリア',
+                icon: const Icon(LucideIcons.x, size: 16),
+                onPressed: _clearSearch,
+              )
+            : null,
+      ),
+    ),
+  );
+
   Widget _narrow() => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
     child: Center(
@@ -462,6 +483,14 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_phone) _searchField(),
+            if (_searching)
+              for (final result in _results)
+                _navigationTile(
+                  context,
+                  title: _resultTitle(result, Theme.of(context).colorScheme),
+                  onTap: () => _openResult(result),
+                ),
             for (final (index, section) in widget.sections.indexed) ...[
               if (index > 0) const Divider(height: 1),
               SettingsExpansionSection(
@@ -534,27 +563,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-                      child: TextField(
-                        key: SettingsWorkspace.searchKey,
-                        controller: _search,
-                        focusNode: _searchFocus,
-                        onChanged: _searchChanged,
-                        onSubmitted: (_) {
-                          if (_results.isNotEmpty) _openResult(_results.first);
-                        },
-                        decoration: InputDecoration(
-                          hintText: '設定を検索',
-                          prefixIcon: const Icon(LucideIcons.search, size: 16),
-                          isDense: true,
-                          suffixIcon: _searching
-                              ? GakujoIconButton(
-                                  tooltip: '検索をクリア',
-                                  icon: const Icon(LucideIcons.x, size: 16),
-                                  onPressed: _clearSearch,
-                                )
-                              : null,
-                        ),
-                      ),
+                      child: _searchField(),
                     ),
                     Expanded(
                       child: FocusTraversalGroup(
@@ -816,6 +825,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      _phone = constraints.maxWidth < 600;
       final wasWide = _wide;
       _wide = constraints.maxWidth >= SettingsWorkspace.wideBreakpoint;
       if (_wide && !wasWide && _searching) {
