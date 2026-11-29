@@ -114,6 +114,69 @@ class SettingsSubheading extends StatelessWidget {
   }
 }
 
+class _SecretTextField extends StatefulWidget {
+  const _SecretTextField({
+    required this.controller,
+    required this.label,
+    required this.onChanged,
+    this.autofillHints,
+  });
+
+  final TextEditingController? controller;
+  final String label;
+  final ValueChanged<String> onChanged;
+  final Iterable<String>? autofillHints;
+
+  @override
+  State<_SecretTextField> createState() => _SecretTextFieldState();
+}
+
+class _SecretTextFieldState extends State<_SecretTextField> {
+  bool _visible = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = isGakujoPhone(context);
+    return TextField(
+      controller: widget.controller,
+      decoration: InputDecoration(
+        label: SettingsSearchLabel(widget.label),
+        suffixIcon: phone
+            ? IconButton(
+                tooltip: _visible ? '非表示' : '表示',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(48),
+                  visualDensity: VisualDensity.standard,
+                ),
+                onPressed: () => setState(() => _visible = !_visible),
+                icon: Icon(_visible ? LucideIcons.eyeOff : LucideIcons.eye),
+              )
+            : null,
+      ),
+      autofillHints: widget.autofillHints,
+      obscureText: !phone || !_visible,
+      enableSuggestions: false,
+      autocorrect: false,
+      textInputAction: TextInputAction.done,
+      onChanged: widget.onChanged,
+    );
+  }
+}
+
+ButtonStyle? _credentialSaveStyle(BuildContext context) {
+  if (!isGakujoPhone(context)) return null;
+  final colors = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    minimumSize: const Size.square(48),
+    visualDensity: VisualDensity.standard,
+    disabledForegroundColor: colors.onSurface,
+    disabledBackgroundColor: colors.surfaceContainerHighest,
+  );
+}
+
+TextStyle? _credentialHelpStyle(BuildContext context) =>
+    isGakujoPhone(context) ? const TextStyle(fontSize: 14) : null;
+
 class TwoFactorSecretSection extends StatelessWidget {
   const TwoFactorSecretSection({
     super.key,
@@ -137,17 +200,11 @@ class TwoFactorSecretSection extends StatelessWidget {
       children: [
         const SettingsSubheading('2FA秘密鍵', help: 'QRコード横のBase32を使用（6桁コード不可）'),
         const SizedBox(height: 8),
-        const Text('共用端末には保存しない'),
+        Text('共用端末には保存しない', style: _credentialHelpStyle(context)),
         const SizedBox(height: 12),
-        TextField(
+        _SecretTextField(
           controller: controller,
-          decoration: const InputDecoration(
-            label: SettingsSearchLabel('2FA秘密鍵（長いBase32文字列）'),
-          ),
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          textInputAction: TextInputAction.done,
+          label: '2FA秘密鍵（長いBase32文字列）',
           onChanged: onChanged,
         ),
         if (onSave != null || onClear != null) ...[
@@ -157,14 +214,7 @@ class TwoFactorSecretSection extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                style: isGakujoPhone(context)
-                    ? FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        disabledForegroundColor: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant,
-                      )
-                    : null,
+                style: _credentialSaveStyle(context),
                 onPressed: canSave && onSave != null
                     ? () => unawaited(onSave!())
                     : null,
@@ -247,7 +297,7 @@ class LoginCredentialsSection extends StatelessWidget {
             positiveStatus: isConfigured,
           ),
           const SizedBox(height: 8),
-          const Text('端末内に保存'),
+          Text('端末内に保存', style: _credentialHelpStyle(context)),
           const SizedBox(height: 12),
           TextField(
             controller: loginIdController,
@@ -262,16 +312,10 @@ class LoginCredentialsSection extends StatelessWidget {
             onChanged: onLoginIdChanged,
           ),
           const SizedBox(height: 8),
-          TextField(
+          _SecretTextField(
             controller: passwordController,
-            decoration: const InputDecoration(
-              label: SettingsSearchLabel('パスワード'),
-            ),
+            label: 'パスワード',
             autofillHints: const [AutofillHints.password],
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            textInputAction: TextInputAction.done,
             onChanged: onPasswordChanged,
           ),
           if (onSave != null || onClear != null) ...[
@@ -281,14 +325,7 @@ class LoginCredentialsSection extends StatelessWidget {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  style: isGakujoPhone(context)
-                      ? FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          disabledForegroundColor: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
-                        )
-                      : null,
+                  style: _credentialSaveStyle(context),
                   onPressed: canSave && onSave != null
                       ? () => unawaited(onSave!())
                       : null,

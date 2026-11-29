@@ -301,6 +301,41 @@ void main() {
         await capture('06-settings');
         await revealAndTap('ログイン');
         await capture('07-settings-login');
+        final saves = find.widgetWithText(FilledButton, '保存');
+        expect(saves, findsNWidgets(2));
+        for (final save in saves.evaluate()) {
+          expect(
+            tester.getSize(find.byWidget(save.widget)).height,
+            greaterThanOrEqualTo(48),
+          );
+        }
+        final info = find.byTooltip('QRコード横のBase32を使用（6桁コード不可）');
+        expect(tester.getSize(info), const Size.square(48));
+        final eyes = find.byTooltip('表示');
+        expect(eyes, findsNWidgets(2));
+        for (var index = 0; index < 2; index++) {
+          final eye = eyes.at(index);
+          expect(tester.getSize(eye), const Size.square(48));
+          await tap(eye);
+          final hide = find.byTooltip('非表示');
+          final field = find.ancestor(
+            of: hide,
+            matching: find.byType(TextField),
+          );
+          expect(tester.widget<TextField>(field).obscureText, isFalse);
+          await tap(hide);
+          expect(
+            tester
+                .widget<TextField>(
+                  find.ancestor(
+                    of: eyes.at(index),
+                    matching: find.byType(TextField),
+                  ),
+                )
+                .obscureText,
+            isTrue,
+          );
+        }
         if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
           await tester.enterText(
             find.byKey(SettingsWorkspace.searchKey),
