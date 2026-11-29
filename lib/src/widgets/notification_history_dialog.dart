@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
