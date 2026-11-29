@@ -224,23 +224,63 @@ void main() {
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
     if (_phone) {
+        const gestureInset = 24.0;
+        tester.view.padding = const FakeViewPadding(bottom: gestureInset);
+        addTearDown(tester.view.resetPadding);
+        final toolbar = find.byType(GakujoCustomToolbar);
+        for (final width in [320.0, 393.0, 430.0]) {
+          tester.view.physicalSize = Size(width, 852);
+          await tester.pumpAndSettle();
+          final barBounds = tester.getRect(toolbar);
+          expect(barBounds.bottom, 852 - gestureInset);
+          for (final tooltip in ['前のページ', '次のページ', '再読み込み', 'メニュー']) {
+            final action = find.descendant(
+              of: toolbar,
+              matching: find.byTooltip(tooltip),
+            );
+            final bounds = tester.getRect(action);
+            expect(bounds.width, greaterThanOrEqualTo(48));
+            expect(bounds.height, greaterThanOrEqualTo(48));
+            expect(bounds.left, greaterThanOrEqualTo(barBounds.left));
+            expect(bounds.right, lessThanOrEqualTo(barBounds.right));
+          }
+          await tap(menu);
+          final sheet = find.byType(BottomSheet);
+          expect(sheet, findsOneWidget);
+          expect(
+            find.descendant(of: sheet, matching: find.text('再読み込み')),
+            findsNothing,
+          );
+          expect(
+            tester.getSize(find.widgetWithText(ListTile, 'URLをコピー')).height,
+            greaterThanOrEqualTo(48),
+          );
+          await closeRoute();
+        }
+        tester.view.physicalSize = const Size(393, 852);
+        await tester.pumpAndSettle();
+        await tester.longPress(menu);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReorderableListView), findsOneWidget);
+        await tester.runAsync(() => tester.tap(find.text('完了')));
+        for (var attempt = 0; attempt < 50 && menu.evaluate().isEmpty; attempt++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pumpAndSettle();
+        }
         await tap(menu);
         await capture('02-toolbar-menu');
         await closeRoute();
-        await tester.tapAt(const Offset(320, 24));
+        await tap(find.byTooltip('通知履歴'));
         await tester.pumpAndSettle();
         await capture('03-notification-history');
         await closeRoute();
-        await tap(menu);
-        await revealAndTap('スター付き連絡通知');
+        await tap(find.byTooltip('スター付き連絡通知'));
         await capture('04-starred-notices');
         await closeRoute();
-        await tester.drag(
-          find.byType(GakujoCustomToolbar),
-          const Offset(-160, 0),
-        );
-        await tester.pumpAndSettle();
-        await tester.tapAt(const Offset(320, 24));
+        await tap(menu);
+        await revealAndTap('設定');
         await tester.pumpAndSettle();
         await capture('06-settings');
         await revealAndTap('ログイン');
@@ -261,12 +301,8 @@ void main() {
         await capture('11-report');
         await closeRoute();
         await closeRoute();
-        await tester.drag(
-          find.byType(GakujoCustomToolbar),
-          const Offset(-160, 0),
-        );
-        await tester.pumpAndSettle();
-        await tester.tapAt(const Offset(320, 24));
+        await tap(menu);
+        await revealAndTap('設定');
         await tester.pumpAndSettle();
         await revealAndTap('学務情報システムの画面');
         await revealAndTap('ツールバーとメニューを編集');

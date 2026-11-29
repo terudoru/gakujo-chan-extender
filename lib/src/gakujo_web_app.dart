@@ -2733,6 +2733,77 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _previewNavigationState == 'visible' &&
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.viewInsetsOf(context).bottom > 0;
+    final phone = _phoneToolbar;
+    final toolbarStrips = <Widget>[
+      if (!compactPreviewForKeyboard)
+        ValueListenableBuilder(
+          valueListenable: _status,
+          builder: (context, status, _) => switch (status.kind) {
+            _StatusKind.hidden => const SizedBox.shrink(),
+            _StatusKind.loading => const LinearProgressIndicator(
+              minHeight: 2,
+              semanticsLabel: 'ページを読み込み中',
+            ),
+            _StatusKind.notice ||
+            _StatusKind.offline ||
+            _StatusKind.loadError => Material(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surfaceContainerLow
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      if (status.kind != _StatusKind.notice) ...[
+                        Icon(
+                          status.kind == _StatusKind.offline
+                              ? LucideIcons.wifiOff
+                              : LucideIcons.circleAlert,
+                          size: 16,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          status.message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      if (status.kind != _StatusKind.notice)
+                        TextButton(
+                          onPressed: () =>
+                              _handleToolbarAction(_ToolbarAction.reload),
+                          child: const Text('再読み込み'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          },
+        ),
+      if (defaultTargetPlatform == TargetPlatform.linux &&
+          _linuxSnackBar != null)
+        LinuxSnackBarStrip(
+          snackBar: _linuxSnackBar!,
+          onDismiss: () => setState(() => _linuxSnackBar = null),
+        ),
+      if (_availableUpdate != null &&
+          _appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice) &&
+          !compactPreviewForKeyboard)
+        _buildUpdateBanner(_availableUpdate!),
+    ];
     Widget page = PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -2743,7 +2814,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       },
       child: Scaffold(
         backgroundColor: windowBackdrop ? Colors.transparent : null,
-        appBar: compactPreviewForKeyboard ? null : _wrapToolbar(AppBar(
+        appBar: compactPreviewForKeyboard || phone ? null : _wrapToolbar(AppBar(
           flexibleSpace: gakujoAppBarBackdrop,
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? Theme.of(context).colorScheme.surfaceContainerLow
@@ -2756,76 +2827,37 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           centerTitle: false,
           title: _buildCustomToolbar(),
         )),
-        body: Column(
-          children: [
-            if (!compactPreviewForKeyboard)
-              ValueListenableBuilder(
-                valueListenable: _status,
-                builder: (context, status, _) => switch (status.kind) {
-                  _StatusKind.hidden => const SizedBox.shrink(),
-                  _StatusKind.loading => const LinearProgressIndicator(
-                    minHeight: 2,
-                    semanticsLabel: 'ページを読み込み中',
-                  ),
-                  _StatusKind.notice ||
-                  _StatusKind.offline ||
-                  _StatusKind.loadError => Material(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Theme.of(context).colorScheme.surfaceContainerLow
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    child: SafeArea(
-                      top: false,
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          children: [
-                            if (status.kind != _StatusKind.notice) ...[
-                              Icon(
-                                status.kind == _StatusKind.offline
-                                    ? LucideIcons.wifiOff
-                                    : LucideIcons.circleAlert,
-                                size: 16,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Expanded(
-                              child: Text(
-                                status.message,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            if (status.kind != _StatusKind.notice)
-                              TextButton(
-                                onPressed: () =>
-                                    _handleToolbarAction(_ToolbarAction.reload),
-                                child: const Text('再読み込み'),
-                              ),
-                          ],
+        bottomNavigationBar: phone && !compactPreviewForKeyboard
+            ? Material(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...toolbarStrips,
+                      SizedBox(
+                        height: 48,
+                        child: TooltipTheme(
+                          data: TooltipTheme.of(context).copyWith(
+                            triggerMode: TooltipTriggerMode.manual,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) =>
+                                _buildCustomToolbar(
+                                  phoneWidth: constraints.maxWidth,
+                                ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                },
-              ),
-            if (defaultTargetPlatform == TargetPlatform.linux &&
-                _linuxSnackBar != null)
-              LinuxSnackBarStrip(
-                snackBar: _linuxSnackBar!,
-                onDismiss: () => setState(() => _linuxSnackBar = null),
-              ),
-            if (_availableUpdate != null &&
-                _appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice) &&
-                !compactPreviewForKeyboard)
-              _buildUpdateBanner(_availableUpdate!),
+                ),
+              )
+            : null,
+        body: Column(
+          children: [
+            if (!phone) ...toolbarStrips,
             if (defaultTargetPlatform == TargetPlatform.linux &&
                 _linuxFindOpen &&
                 !_isSettingsDialogOpen)
@@ -2843,7 +2875,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               // Android 15+ draws edge to edge; without this the end of a
               // page (often a submit button) stays under the navigation bar.
               child: SafeArea(
-                top: compactPreviewForKeyboard,
+                top: phone || compactPreviewForKeyboard,
+                bottom: !phone || compactPreviewForKeyboard,
                 child: _isSettingsDialogOpen &&
                         defaultTargetPlatform != TargetPlatform.linux
                     ? const SizedBox.expand()
@@ -2887,7 +2920,82 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  Widget _buildCustomToolbar() {
+  bool get _phoneToolbar =>
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS) &&
+      MediaQuery.sizeOf(context).width < 600;
+
+  /// Phone menu: toolbar items that did not fit, then the layout's menu.
+  Future<void> _showPhoneMenuSheet(
+    GakujoToolbarLayout layout,
+    Iterable<String> hidden,
+    Set<String> onBar,
+  ) {
+    const notRows = {'spacer', 'navigation', 'zoom', 'menu'};
+    final groups = <List<String>>[[]];
+    void add(String id) {
+      if (id == 'divider') {
+        if (groups.last.isNotEmpty) groups.add([]);
+      } else if (!notRows.contains(id) &&
+          !onBar.contains(id) &&
+          (id != 'gpa' || shouldShowGakujoGpaTaunt(_reportedGpa)) &&
+          !groups.any((group) => group.contains(id))) {
+        groups.last.add(id);
+      }
+    }
+
+    for (final id in hidden) {
+      add(id);
+    }
+    if (groups.last.isNotEmpty) groups.add([]);
+    for (final id in layout.menu.where(_plannerItemVisible)) {
+      add(id);
+    }
+    groups.removeWhere((group) => group.isEmpty);
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, group) in groups.indexed) ...[
+                if (index > 0) const Divider(height: 1),
+                for (final entry in group)
+                  if (entry == 'gpa')
+                    ListTile(
+                      minTileHeight: 48,
+                      title: GakujoGpaTaunt(gpa: _reportedGpa),
+                    )
+                  else
+                    ListTile(
+                      minTileHeight: 48,
+                      leading: Icon(
+                        gakujoLayoutItemIcon(
+                          entry,
+                          destination: layout.links[entry]?.destination,
+                        ),
+                      ),
+                      title: Text(layout.label(entry)),
+                      enabled: _layoutItemEnabled(entry),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_selectLayoutItem(entry, layout));
+                      },
+                    ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCustomToolbar({double? phoneWidth}) {
     final layout = _toolbarLayout ?? GakujoToolbarLayout.defaults();
     final theme = Theme.of(context);
     final menuLabelStyle = WidgetStateProperty.resolveWith<TextStyle?>(
@@ -2897,7 +3005,39 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             : theme.colorScheme.onSurface,
       ),
     );
+    double widthOf(String id) => switch (id) {
+      'spacer' => 0,
+      'gpa' => 120,
+      'navigation' =>
+        gakujoTouchToolbar(context) ? 104 : GakujoNavigationActions.width,
+      'zoom' => GakujoZoomActions.widthOf(context),
+      _ => gakujoToolbarExtent(context),
+    };
+    final candidates = layout.toolbar
+        .where(_plannerItemVisible)
+        .where((id) => id != 'zoom' || _supportsDesktopZoom)
+        .toList();
+    final visible = <String>{'navigation', 'reload', 'menu'};
+    List<String>? phoneItems;
+    if (phoneWidth != null) {
+      var remaining =
+          phoneWidth - visible.fold<double>(0, (sum, id) => sum + widthOf(id));
+      for (final id in candidates) {
+        if (visible.contains(id)) continue;
+        if (id == 'gpa' && !shouldShowGakujoGpaTaunt(_reportedGpa)) continue;
+        final width = widthOf(id) + (id == 'gpa' ? 12 : 0);
+        if (width <= remaining) {
+          visible.add(id);
+          remaining -= width;
+        }
+      }
+      phoneItems = [
+        ...candidates.where(visible.contains),
+        ...visible.where((id) => !candidates.contains(id)),
+      ];
+    }
     return GakujoCustomToolbar(
+      visibleItems: phoneItems,
       gpa: _reportedGpa,
       onReorder: (items) async {
         final placed = [...items];
@@ -2912,17 +3052,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         setState(() => _toolbarLayout = updated);
         return true;
       },
-      items: layout.toolbar
-          .where(_plannerItemVisible)
-          .where((id) => id != 'zoom' || _supportsDesktopZoom)
-          .toList(),
-      widthOf: (id) => switch (id) {
-        'spacer' => 0,
-        'gpa' => 120,
-        'navigation' => gakujoTouchToolbar(context) ? 104 : GakujoNavigationActions.width,
-        'zoom' => GakujoZoomActions.widthOf(context),
-        _ => gakujoToolbarExtent(context),
-      },
+      items: candidates,
+      widthOf: widthOf,
       itemBuilder: (id) {
         if (id == 'gpa') {
           return GakujoGpaTaunt(gpa: _reportedGpa);
@@ -2930,6 +3061,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (id == 'navigation') return _buildNavigationActions();
         if (id == 'zoom') return _buildZoomActions();
         if (id == 'menu') {
+          if (phoneWidth != null) {
+            return IconButton(
+              tooltip: 'メニュー',
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: Icon(gakujoLayoutItemIcon(id), size: 22),
+              onPressed: () => _showPhoneMenuSheet(
+                layout,
+                candidates.where((id) => !visible.contains(id)),
+                visible,
+              ),
+            );
+          }
           return GakujoPopupMenuButton<String>(
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
