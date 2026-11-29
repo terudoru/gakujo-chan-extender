@@ -7,6 +7,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
 void main() {
+  for (final behavior in [null, ...SnackBarBehavior.values]) {
+    testWidgets('frosted snackbar supports behavior $behavior', (tester) async {
+      final messenger = GlobalKey<ScaffoldMessengerState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: messenger,
+          theme: ThemeData(
+            snackBarTheme: SnackBarThemeData(behavior: behavior),
+            extensions: const [GakujoSurfaceTheme(frostedOverlays: true)],
+          ),
+          home: const Scaffold(body: SizedBox.expand()),
+        ),
+      );
+      messenger.currentState!.showSnackBar(
+        const GakujoSnackBar(content: Text('Saved')),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Saved'), findsOneWidget);
+      final inner = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(inner.behavior, behavior ?? SnackBarBehavior.fixed);
+      expect(
+        inner.margin,
+        behavior == SnackBarBehavior.floating ? EdgeInsets.zero : null,
+      );
+      expect(find.byType(GakujoFrostedSurface), findsOneWidget);
+      expect(find.byType(ClipRRect), findsOneWidget);
+    });
+  }
+
   for (final (brightness, buildTheme) in [
     (Brightness.light, gakujoTheme),
     (Brightness.dark, gakujoDarkTheme),

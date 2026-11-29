@@ -183,6 +183,8 @@ class GakujoSnackBar extends SnackBar {
 class _GakujoSnackBarState extends State<SnackBar> {
   @override
   Widget build(BuildContext context) {
+    final behavior =
+        SnackBarTheme.of(context).behavior ?? SnackBarBehavior.fixed;
     return Align(
       alignment: Alignment.bottomCenter,
       heightFactor: 1,
@@ -196,7 +198,10 @@ class _GakujoSnackBarState extends State<SnackBar> {
             borderRadius: BorderRadius.circular(gakujoControlRadius),
             child: GakujoFrostedSurface(
               child: SnackBar(
-                margin: EdgeInsets.zero,
+                behavior: behavior,
+                margin: behavior == SnackBarBehavior.floating
+                    ? EdgeInsets.zero
+                    : null,
                 elevation: 0,
                 content: widget.content,
                 action: widget.action,
