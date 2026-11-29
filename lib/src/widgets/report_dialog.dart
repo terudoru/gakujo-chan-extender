@@ -451,8 +451,10 @@ class _ReportDialogState extends State<ReportDialog> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text('設定状況と件数のみ。名前・内容は送信しません'),
-                                    const Text('診断情報は開発者のみ閲覧'),
+                                    if (!isGakujoPhone(context))
+                                      const Text('設定状況と件数のみ。名前・内容は送信しません'),
+                                    if (!isGakujoPhone(context))
+                                      const Text('診断情報は開発者のみ閲覧'),
                                     if (_collecting) const Text('診断情報を集めています…'),
                                     if (!_collecting &&
                                         _diagnostic == null &&
@@ -595,7 +597,9 @@ class _ReportDialogState extends State<ReportDialog> {
                 const SizedBox(height: 12),
                 Text(
                   isGakujoPhone(context)
-                      ? '??????????????????????????'
+                      ? _type == ReportType.bug && !_omitDiagnostics
+                            ? '開発者に送信。診断情報は設定と件数のみ'
+                            : '入力内容・アプリ情報を開発者に送信'
                       : _type == ReportType.bug && !_omitDiagnostics
                       ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
                       : '入力内容・アプリのバージョン・OSを開発者に送信',
