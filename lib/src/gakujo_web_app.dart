@@ -4061,6 +4061,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _showSettingsDialog() async {
     unawaited(_notificationService.checkPermission());
+    final mobileSettings = gakujoTouchToolbar(context);
+    bool? hasSavedTwoFactorSecret;
+    Future<void> refreshSavedTwoFactorSecret() async {
+      if (!mobileSettings) return;
+      try {
+        hasSavedTwoFactorSecret = await _secretStore.hasSecret();
+      } on Object catch (error) {
+        developer.log(
+          'Could not check for a saved 2FA secret: ${error.runtimeType}',
+          name: 'MoreBetterGakujo',
+        );
+      }
+    }
+
     var protectionEnabled = (Platform.isAndroid || Platform.isIOS)
         ? (await _appSettingsStore.protectionState.read()).enabled : false;
     var protectionAvailable = true;
@@ -4103,6 +4117,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ModalRoute<void>? dialogRoute;
     try {
       await _prepareSettingsDialogInput();
+      await refreshSavedTwoFactorSecret();
       if (_secureStorageAccessAllowed) {
         try {
           await _ensureStarSyncLoaded();
@@ -4222,6 +4237,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               Future<void> clearTwoFactorSecret() async {
                 try {
                   await _secretStore.clear();
+                  if (mobileSettings) {
+                    hasSavedTwoFactorSecret = false;
+                    if (dialogContext.mounted) setDialogState(() {});
+                  }
                   await _applyFeatureFlagRuntimeState(
                     GakujoFeatureFlag.twoFactorAutofill,
                     enabled: false,
@@ -4355,10 +4374,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           setDialogState(() {});
                         },
                         onSave: () async {
-                          await _saveLoginCredentialsInput(
+                          final saved = await _saveLoginCredentialsInput(
                             loginId: loginIdInput,
                             password: loginPasswordInput,
                           );
+                          if (saved) await refreshSavedTwoFactorSecret();
                           if (dialogContext.mounted) {
                             setDialogState(() {});
                           }
@@ -4411,6 +4431,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               } on Object {
                                 // Keep the last known value when state cannot be read.
                               }
+                              await refreshSavedTwoFactorSecret();
                               if (dialogContext.mounted) setDialogState(() => protectionBusy = false);
                             }
                           },
@@ -4425,35 +4446,40 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           setDialogState(() {});
                         },
                         onSave: () async {
-                          await _saveTwoFactorSecretInput(secretInput);
+                          final saved = await _saveTwoFactorSecretInput(secretInput);
+                          if (saved) await refreshSavedTwoFactorSecret();
                           if (dialogContext.mounted) {
                             setDialogState(() {});
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
-                      SettingsActionGroup(
-                        chooser: (
-                          label: '保存済みの認証情報を削除',
-                          icon: LucideIcons.trash2,
+                      if (!isGakujoPhone(context) ||
+                          _appSettings.hasLoginCredentials ||
+                          hasSavedTwoFactorSecret != false) ...[
+                        const SizedBox(height: 12),
+                        SettingsActionGroup(
+                          chooser: (
+                            label: '保存済みの認証情報を削除',
+                            icon: LucideIcons.trash2,
+                          ),
+                          actions: [
+                            SettingsAction(
+                              label: 'ログイン情報を削除',
+                              destructive: true,
+                              icon: LucideIcons.logIn,
+                              description: 'ログインの自動入力が止まります。',
+                              run: clearLoginCredentials,
+                            ),
+                            SettingsAction(
+                              label: '2FA秘密鍵を削除',
+                              destructive: true,
+                              icon: LucideIcons.shieldOff,
+                              description: '2段階認証の自動入力が止まります。',
+                              run: clearTwoFactorSecret,
+                            ),
+                          ],
                         ),
-                        actions: [
-                          SettingsAction(
-                            label: 'ログイン情報を削除',
-                            destructive: true,
-                            icon: LucideIcons.logIn,
-                            description: 'ログインの自動入力が止まります。',
-                            run: clearLoginCredentials,
-                          ),
-                          SettingsAction(
-                            label: '2FA秘密鍵を削除',
-                            destructive: true,
-                            icon: LucideIcons.shieldOff,
-                            description: '2段階認証の自動入力が止まります。',
-                            run: clearTwoFactorSecret,
-                          ),
-                        ],
-                      ),
+                      ],
                       settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,

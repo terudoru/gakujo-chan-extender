@@ -337,6 +337,7 @@ void main() {
         await tester.pumpAndSettle();
         await capture('06-settings');
         await revealAndTap('ログイン');
+        expect(find.text('保存済みの認証情報を削除'), findsNothing);
         await capture('07-settings-login');
         final saves = find.widgetWithText(FilledButton, '保存');
         expect(saves, findsNWidgets(2));
@@ -355,14 +356,24 @@ void main() {
             expect(size.width, greaterThanOrEqualTo(minimumTouchSize.width));
             expect(size.height, greaterThanOrEqualTo(minimumTouchSize.height));
           }
-          final style = tester.widget<FilledButton>(save).style!;
+          final button = tester.widget<FilledButton>(save);
+          expect(button.onPressed, isNull);
+          final style = button.style!;
+          final theme = Theme.of(tester.element(save));
           const states = {WidgetState.disabled};
+          expect(style.backgroundColor!.resolve(states), Colors.transparent);
+          expect(
+            style.foregroundColor!.resolve(states),
+            theme.colorScheme.onSurfaceVariant,
+          );
+          expect(
+            style.side!.resolve(states)?.color,
+            theme.colorScheme.outlineVariant,
+          );
           final textLum = style.foregroundColor!
               .resolve(states)!
               .computeLuminance();
-          final bgLum = style.backgroundColor!
-              .resolve(states)!
-              .computeLuminance();
+          final bgLum = theme.scaffoldBackgroundColor.computeLuminance();
           final ratio = (textLum + .05) / (bgLum + .05);
           final contrast = ratio < 1 ? 1 / ratio : ratio;
           debugPrint(

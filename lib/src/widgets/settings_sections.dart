@@ -169,8 +169,14 @@ ButtonStyle? _credentialSaveStyle(BuildContext context) {
   return FilledButton.styleFrom(
     minimumSize: const Size.square(48),
     visualDensity: VisualDensity.standard,
-    disabledForegroundColor: colors.onSurface,
-    disabledBackgroundColor: colors.surfaceContainerHighest,
+    disabledForegroundColor: colors.onSurfaceVariant,
+    disabledBackgroundColor: Colors.transparent,
+  ).copyWith(
+    side: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? BorderSide(color: colors.outlineVariant)
+          : null,
+    ),
   );
 }
 
