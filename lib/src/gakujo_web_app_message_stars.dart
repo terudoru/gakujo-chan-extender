@@ -109,84 +109,99 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
         return _historyDialogInput(
           returned: returned,
           child: StatefulBuilder(
-        builder: (context, setDialogState) {
-          refreshStarredMessages ??= () async {
-            final updatedEntries = await _activityStore.loadStarredMessages();
-            if (!dialogContext.mounted) return;
-            setDialogState(() => entries = updatedEntries);
-          };
-          _refreshOpenStarredMessages = refreshStarredMessages;
-          final visible = queryStarredMessages(entries, query, sort);
-          final size = MediaQuery.sizeOf(context);
-          return PhoneDialog(
-            title: _historyDialogTitle('スター付き連絡通知', returned),
-            content: SizedBox(
-              width: 512,
-              height: visible.isEmpty ? null : size.height * .70,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    decoration: const InputDecoration(
-                      labelText: '保存した通知を検索',
-                      hintText: '表題・本文・差出人など',
-                      prefixIcon: Icon(LucideIcons.search, size: 18),
-                    ),
-                    onChanged: (value) => setDialogState(() => query = value),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 16,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('${visible.length} / ${entries.length} 件'),
-                      GakujoDropdownButton<GakujoStarredMessageSort>(
-                        value: sort,
-                        items: const [
-                          DropdownMenuItem(
-                            value: GakujoStarredMessageSort.starredNewest,
-                            child: Text('スターを付けた順'),
-                          ),
-                          DropdownMenuItem(
-                            value: GakujoStarredMessageSort.postedNewest,
-                            child: Text('掲載日の新しい順'),
-                          ),
-                          DropdownMenuItem(
-                            value: GakujoStarredMessageSort.postedOldest,
-                            child: Text('掲載日の古い順'),
-                          ),
-                          DropdownMenuItem(
-                            value: GakujoStarredMessageSort.title,
-                            child: Text('表題順'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) setDialogState(() => sort = value);
-                        },
+            builder: (context, setDialogState) {
+              refreshStarredMessages ??= () async {
+                final updatedEntries = await _activityStore
+                    .loadStarredMessages();
+                if (!dialogContext.mounted) return;
+                setDialogState(() => entries = updatedEntries);
+              };
+              _refreshOpenStarredMessages = refreshStarredMessages;
+              final visible = queryStarredMessages(entries, query, sort);
+              final size = MediaQuery.sizeOf(context);
+              final phone = isGakujoPhone(context);
+              final search = TextField(
+                decoration: InputDecoration(
+                  labelText: phone ? '通知を検索' : '保存した通知を検索',
+                  hintText: '表題・本文・差出人など',
+                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                ),
+                onChanged: (value) => setDialogState(() => query = value),
+              );
+              final sortControl =
+                  GakujoDropdownButton<GakujoStarredMessageSort>(
+                    value: sort,
+                    items: const [
+                      DropdownMenuItem(
+                        value: GakujoStarredMessageSort.starredNewest,
+                        child: Text('スターを付けた順'),
+                      ),
+                      DropdownMenuItem(
+                        value: GakujoStarredMessageSort.postedNewest,
+                        child: Text('掲載日の新しい順'),
+                      ),
+                      DropdownMenuItem(
+                        value: GakujoStarredMessageSort.postedOldest,
+                        child: Text('掲載日の古い順'),
+                      ),
+                      DropdownMenuItem(
+                        value: GakujoStarredMessageSort.title,
+                        child: Text('表題順'),
                       ),
                     ],
-                  ),
-                  const Divider(),
-                  if (visible.isEmpty)
-                    DialogEmptyState(
-                      icon: entries.isEmpty
-                          ? gakujoLayoutItemIcon('messageStars')
-                          : LucideIcons.search,
-                      message: entries.isEmpty
-                          ? 'スター付き通知なし'
-                          : '一致する通知はありません。',
-                    )
-                  else
-                    Expanded(
-                      child: ListView.separated(
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => sort = value);
+                      }
+                    },
+                  );
+              return PhoneDialog(
+                title: _historyDialogTitle('スター付き連絡通知', returned),
+                appBarBottom: phone
+                    ? PhoneListFilters(search: search, sort: sortControl)
+                    : null,
+                content: SizedBox(
+                  width: 512,
+                  height: visible.isEmpty ? null : size.height * .70,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!phone) ...[
+                        search,
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 16,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text('${visible.length} / ${entries.length} 件'),
+                            sortControl,
+                          ],
+                        ),
+                      ],
+                      if (!phone) const Divider(),
+                      if (visible.isEmpty)
+                        DialogEmptyState(
+                          icon: entries.isEmpty
+                              ? gakujoLayoutItemIcon('messageStars')
+                              : LucideIcons.search,
+                          message: entries.isEmpty
+                              ? 'スター付き通知なし'
+                              : '一致する通知はありません。',
+                        )
+                      else
+                        Expanded(
+                          child: ListView.separated(
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final entry = visible[index];
                               return ListTile(
-                                leading: const Icon(LucideIcons.star, color: Color(0xFFF5B700)),
+                                leading: const Icon(
+                                  LucideIcons.star,
+                                  color: Color(0xFFF5B700),
+                                ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 8,
@@ -274,18 +289,19 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                               );
                             },
                           ),
+                        ),
+                    ],
                   ),
+                ),
+                actions: [
+                  if (!phone)
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('閉じる'),
+                    ),
                 ],
-              ),
-            ),
-            actions: [
-              if (!isGakujoPhone(context)) TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('閉じる'),
-              ),
-            ],
-          );
-        },
+              );
+            },
           ),
         );
       },

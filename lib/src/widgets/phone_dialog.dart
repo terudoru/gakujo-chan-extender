@@ -17,7 +17,10 @@ class PhoneDialog extends GakujoAlertDialog {
     super.content,
     super.actions,
     super.constraints,
+    this.appBarBottom,
   });
+
+  final PreferredSizeWidget? appBarBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -32,21 +35,49 @@ class PhoneDialog extends GakujoAlertDialog {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: title,
+          bottom: appBarBottom,
         ),
         body: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: body,
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: actions ?? const [],
-            ),
-          ),
-        ),
+        bottomNavigationBar: actions?.isEmpty ?? true
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: actions ?? const [],
+                  ),
+                ),
+              ),
       ),
     );
   }
+}
+
+class PhoneListFilters extends StatelessWidget implements PreferredSizeWidget {
+  const PhoneListFilters({super.key, required this.search, required this.sort});
+
+  final Widget search;
+  final Widget sort;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(64);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: preferredSize.height,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Expanded(child: search),
+          const SizedBox(width: 12),
+          sort,
+        ],
+      ),
+    ),
+  );
 }
