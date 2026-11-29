@@ -310,7 +310,12 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: PhoneDialog(
-      title: const Text('ツールバーとメニューを編集'),
+      title: _phone
+          ? Text(
+              'ツールバー・メニュー編集',
+              style: Theme.of(context).textTheme.titleMedium,
+            )
+          : const Text('ツールバーとメニューを編集'),
       appBarActions: _phone
           ? [
               SizedBox.square(

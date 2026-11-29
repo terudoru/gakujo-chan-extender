@@ -380,6 +380,10 @@ void main() {
         await tester.pumpAndSettle();
         await revealAndTap('学務情報システムの画面');
         await revealAndTap('ツールバーとメニューを編集');
+        final editorTitle = tester.renderObject<RenderParagraph>(
+          find.text('ツールバー・メニュー編集'),
+        );
+        expect(editorTitle.didExceedMaxLines, isFalse);
         await capture('13-toolbar-layout-editor');
         final addLink = find.widgetWithText(OutlinedButton, 'リンクを追加');
         expect(tester.getSize(addLink).height, greaterThanOrEqualTo(48));
