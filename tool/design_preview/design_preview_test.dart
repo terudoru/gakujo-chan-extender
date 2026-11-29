@@ -883,7 +883,7 @@ Map<int, MockStreamHandlerEventSink> _mockPlatform(
       GakujoDownloadHistoryEntry(
         fileName: '講義資料.pdf',
         courseName: '情報科学入門',
-        savedAt: DateTime.now(),
+        savedAt: DateUtils.dateOnly(DateTime.now()),
         location: 'C:/Downloads/情報科学入門/講義資料.pdf',
       ).toJson(),
     ]),
@@ -897,7 +897,7 @@ Map<int, MockStreamHandlerEventSink> _mockPlatform(
           fileName: '課題の説明.pdf',
           formFields: {},
         ),
-        failedAt: DateTime.now(),
+        failedAt: DateUtils.dateOnly(DateTime.now()),
         errorMessage: '通信がタイムアウトしました',
       ).toJson(),
     ]),

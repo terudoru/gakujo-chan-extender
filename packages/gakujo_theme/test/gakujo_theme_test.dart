@@ -51,7 +51,16 @@ void main() {
       final tooltip = theme.tooltipTheme.decoration! as BoxDecoration;
 
       expect(theme.scaffoldBackgroundColor, colors.surface);
-      expect(theme.appBarTheme.backgroundColor, colors.surface);
+      expect(
+        theme.appBarTheme.backgroundColor,
+        brightness == Brightness.dark
+            ? colors.surfaceContainerLow
+            : colors.surface,
+      );
+      expect(
+        theme.extension<GakujoSurfaceTheme>()!.frostedChrome,
+        brightness == Brightness.light,
+      );
       for (final background in [
         colors.surface.withValues(alpha: .85),
         theme.dialogTheme.backgroundColor!,

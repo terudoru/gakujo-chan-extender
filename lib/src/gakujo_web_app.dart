@@ -2745,7 +2745,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         backgroundColor: windowBackdrop ? Colors.transparent : null,
         appBar: compactPreviewForKeyboard ? null : _wrapToolbar(AppBar(
           flexibleSpace: gakujoAppBarBackdrop,
-          backgroundColor: windowBackdrop
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? Theme.of(context).colorScheme.surfaceContainerLow
+              : windowBackdrop
               ? Theme.of(context).colorScheme.surface.withValues(alpha: .85)
               : null,
           toolbarHeight: _compactToolbarHeight,
@@ -2768,9 +2770,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   _StatusKind.notice ||
                   _StatusKind.offline ||
                   _StatusKind.loadError => Material(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Theme.of(context).colorScheme.surfaceContainerLow
+                        : Theme.of(context).colorScheme.surfaceContainerHighest,
                     child: SafeArea(
                       top: false,
                       bottom: false,

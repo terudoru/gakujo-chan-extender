@@ -127,7 +127,8 @@ ThemeData _gakujoTheme({
       platform == TargetPlatform.windows || platform == TargetPlatform.macOS;
   final surfaces = GakujoSurfaceTheme(
     windowBackdrop: desktopMaterial && windowBackdrop,
-    frostedChrome: (desktopMaterial && windowBackdrop) || previewChrome,
+    frostedChrome:
+        !dark && ((desktopMaterial && windowBackdrop) || previewChrome),
     frostedOverlays: desktopMaterial || previewChrome,
   );
   final colors = theme.colorScheme;
@@ -249,7 +250,9 @@ ThemeData _gakujoTheme({
       clipBehavior: surfaces.frostedOverlays ? Clip.antiAlias : null,
     ),
     appBarTheme: theme.appBarTheme.copyWith(
-      backgroundColor: previewChrome
+      backgroundColor: dark
+          ? colors.surfaceContainerLow
+          : previewChrome
           ? colors.surface.withValues(alpha: .85)
           : null,
       shape: Border(

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 
 @visibleForTesting
 bool supportsWindowsMica(String version) {
@@ -52,9 +53,17 @@ Future<void> updateDesktopWindowMaterial() async {
   }
 }
 
-Future<void> _setEffect(WindowEffect effect) => Window.setEffect(
-  effect: effect,
-  dark:
+Future<void> _setEffect(WindowEffect effect) {
+  final dark =
       WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-      Brightness.dark,
-);
+      Brightness.dark;
+  return Window.setEffect(
+    effect: Platform.isWindows && dark ? WindowEffect.solid : effect,
+    color: Platform.isWindows && dark
+        ? gakujoDarkTheme(platform: TargetPlatform.windows)
+              .colorScheme
+              .surfaceContainerLow
+        : const Color(0x00000000),
+    dark: dark,
+  );
+}
