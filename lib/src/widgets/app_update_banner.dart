@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AppUpdateBanner extends StatelessWidget {
@@ -18,11 +19,15 @@ class AppUpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    final phone =
+        narrow &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonStyle = TextButton.styleFrom(
-      visualDensity: VisualDensity.compact,
-      minimumSize: const Size(0, 28),
+      visualDensity: phone ? VisualDensity.standard : VisualDensity.compact,
+      minimumSize: phone ? const Size(48, 48) : const Size(0, 28),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
@@ -57,7 +62,8 @@ class AppUpdateBanner extends StatelessWidget {
                           ? 'アップデート $latestVersion'
                           : 'アップデート $latestVersion（現在 $currentVersion）',
                       maxLines:
-                          narrow &&
+                          !phone &&
+                              narrow &&
                               MediaQuery.textScalerOf(context).scale(14) > 14
                           ? 2
                           : 1,
@@ -70,8 +76,9 @@ class AppUpdateBanner extends StatelessWidget {
                   TextButton(
                     style: buttonStyle,
                     onPressed: onOpen,
-                    child: const Text('更新内容を見る'),
+                    child: Text(phone ? '詳細' : '更新内容を見る'),
                   ),
+                  if (phone) const SizedBox(width: 8),
                   TextButton(
                     style: buttonStyle,
                     onPressed: onDismiss,

@@ -17,7 +17,10 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: MediaQuery(
-              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              data: MediaQueryData(
+                size: Size(width, 800),
+                textScaler: TextScaler.linear(scale),
+              ),
               child: Scaffold(
                 body: Column(
                   children: [
@@ -35,9 +38,24 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         final height = tester.getSize(find.byType(AppUpdateBanner)).height;
-        if (scale == 1) expect(height, 32);
+        if (scale == 1) expect(height, width < 600 ? 52 : 32);
         expect(height, greaterThanOrEqualTo(32));
-        await tester.tap(find.text('更新内容を見る'));
+        final details = find.text(width < 600 ? '詳細' : '更新内容を見る');
+        if (width < 600) {
+          final buttons = find.byType(TextButton);
+          for (final button in buttons.evaluate()) {
+            final size = tester.getSize(find.byWidget(button.widget));
+            expect(size.width, greaterThanOrEqualTo(48));
+            expect(size.height, greaterThanOrEqualTo(48));
+          }
+          expect(
+            tester.getTopLeft(buttons.last).dx -
+                tester.getTopRight(buttons.first).dx,
+            8,
+          );
+          expect(tester.widget<Text>(find.text('アップデート 0.76.0')).maxLines, 1);
+        }
+        await tester.tap(details);
         await tester.tap(find.text('閉じる'));
         expect(opened, isTrue);
         expect(dismissed, isTrue);
