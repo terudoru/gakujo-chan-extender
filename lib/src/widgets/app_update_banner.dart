@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'phone_dialog.dart';
 
 class AppUpdateBanner extends StatelessWidget {
   const AppUpdateBanner({
@@ -19,15 +20,12 @@ class AppUpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final phone =
-        narrow &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+    final phone = isGakujoPhone(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonStyle = TextButton.styleFrom(
-      visualDensity: phone ? VisualDensity.standard : VisualDensity.compact,
-      minimumSize: phone ? const Size(48, 48) : const Size(0, 28),
+      visualDensity: VisualDensity.compact,
+      minimumSize: const Size(0, 28),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
@@ -73,17 +71,42 @@ class AppUpdateBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                  TextButton(
-                    style: buttonStyle,
-                    onPressed: onOpen,
-                    child: Text(phone ? '詳細' : '更新内容を見る'),
-                  ),
-                  if (phone) const SizedBox(width: 8),
-                  TextButton(
-                    style: buttonStyle,
-                    onPressed: onDismiss,
-                    child: const Text('閉じる'),
-                  ),
+                  if (phone) ...[
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        visualDensity: VisualDensity.standard,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: onOpen,
+                      child: const Text('詳細'),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: '閉じる',
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(48),
+                        visualDensity: VisualDensity.standard,
+                        foregroundColor: colors.onSurface,
+                      ),
+                      onPressed: onDismiss,
+                      icon: const Icon(LucideIcons.x),
+                    ),
+                  ] else ...[
+                    TextButton(
+                      style: buttonStyle,
+                      onPressed: onOpen,
+                      child: const Text('更新内容を見る'),
+                    ),
+                    TextButton(
+                      style: buttonStyle,
+                      onPressed: onDismiss,
+                      child: const Text('閉じる'),
+                    ),
+                  ],
                 ],
               ),
             ),

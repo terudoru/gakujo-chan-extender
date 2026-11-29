@@ -221,7 +221,12 @@ void main() {
     }
     expect(update, findsOneWidget);
     await capture('23-update-banner');
-    await tap(find.descendant(of: update, matching: find.text('閉じる')));
+    await tap(
+      find.descendant(
+        of: update,
+        matching: _phone ? find.byTooltip('閉じる') : find.text('閉じる'),
+      ),
+    );
     await capture('01-main');
     if (_phone) {
         const gestureInset = 24.0;

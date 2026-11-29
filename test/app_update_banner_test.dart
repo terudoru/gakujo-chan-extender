@@ -42,7 +42,10 @@ void main() {
         expect(height, greaterThanOrEqualTo(32));
         final details = find.text(width < 600 ? '詳細' : '更新内容を見る');
         if (width < 600) {
-          final buttons = find.byType(TextButton);
+          final buttons = find.byWidgetPredicate(
+            (widget) => widget is FilledButton || widget is IconButton,
+          );
+          expect(buttons, findsNWidgets(2));
           for (final button in buttons.evaluate()) {
             final size = tester.getSize(find.byWidget(button.widget));
             expect(size.width, greaterThanOrEqualTo(48));
@@ -56,7 +59,9 @@ void main() {
           expect(tester.widget<Text>(find.text('アップデート 0.76.0')).maxLines, 1);
         }
         await tester.tap(details);
-        await tester.tap(find.text('閉じる'));
+        await tester.tap(
+          width < 600 ? find.byTooltip('閉じる') : find.text('閉じる'),
+        );
         expect(opened, isTrue);
         expect(dismissed, isTrue);
       });
