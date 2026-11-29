@@ -221,9 +221,9 @@ PDF の Web リンクは、同じ保護を持つ `POST open-link` を経由し�
 ### 代替フォント
 
 - 代替フォントは Noto Sans CJK と GNU Unifont 18.0.01
-- `MBGPreviewUI.otf` は、画面のラベルにだけ使う Noto Sans CJK のサブセットを改名したもの。操作部品の表示に要るメモリを減らすために使う
+- `MBGPreviewUI.otf` は、UI と任意のファイル名に使う Noto Sans CJK のサブセットを改名したもの。操作部品の表示に要るメモリを減らすために使う
 - `MBGPreviewUI.otf` は、`subset_ui_font.py` と fontTools 4.60.1 で作り直す。Flutter SDK の `packages/flutter_localizations/lib/src/l10n/` にある `generated_material_localizations.dart` と `generated_cupertino_localizations.dart` を、それぞれ `--material-localizations` と `--cupertino-localizations` に渡す
-- 文字の集合はビューアのソースとそのローカライズから作るので、ラベルを追加したら作り直す
+- ASCII・Latin-1 と日本語の文字領域を収録する。元フォントのハッシュと保存後の cmap を検証し、出力の SHA-256 を表示する
 - 代替フォントがあっても、フォントを埋め込んでいない文書の字形や組版が意図どおりになるとは限らない。フォントを埋め込んだ文書のほうが確実
 - ライセンスと PDFium の第三者の告知は `tools/pdf_preview/licenses/` にある
 
