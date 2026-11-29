@@ -2908,10 +2908,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  bool get _phoneToolbar =>
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) &&
-      MediaQuery.sizeOf(context).width < 600;
+  bool get _phoneToolbar => isGakujoPhone(context);
 
   List<String> _phoneMenuEntries(
     GakujoToolbarLayout layout,

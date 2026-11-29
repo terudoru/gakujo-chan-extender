@@ -57,7 +57,7 @@ void main() {
             8,
           );
           final label = tester.widget<Text>(find.text('アップデート 0.76.0'));
-          expect(label.maxLines, 1);
+          expect(label.maxLines, scale > 1 ? 2 : 1);
           expect(label.style?.fontSize, 14);
         }
         await tester.tap(details);

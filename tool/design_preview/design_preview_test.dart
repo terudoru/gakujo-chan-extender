@@ -1,5 +1,6 @@
 // This widget test lives outside test/ to keep screenshots opt-in.
 // Pass --dart-define=GAKUJO_PHONE=true for Android at 393 x 852 (DPR 1).
+// Add --dart-define=GAKUJO_PHONE_SIZE=small (320 x 640) or landscape (852 x 393).
 // Add --dart-define=GAKUJO_DARK=true for the matching dark capture.
 // Pass --dart-define=GAKUJO_LARGE_TEXT=true for 150% text and keyboard checks.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
@@ -45,6 +46,14 @@ import 'package:webview_flutter_windows/webview_flutter_windows.dart'
 const _phone = bool.fromEnvironment('GAKUJO_PHONE');
 const _dark = bool.fromEnvironment('GAKUJO_DARK');
 const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
+const _phoneSize = String.fromEnvironment('GAKUJO_PHONE_SIZE');
+final _previewSize = !_phone
+    ? const Size(1280, 800)
+    : switch (_phoneSize) {
+        'small' => const Size(320, 640),
+        'landscape' => const Size(852, 393),
+        _ => const Size(393, 852),
+      };
 
 void main() {
   _DesignPreviewBinding();
@@ -58,14 +67,14 @@ void main() {
     LicenseRegistry.addLicense(() => Stream.fromIterable(licenses));
   });
 
-  testWidgets('capture the Windows theme at 1280 × 800', (tester) async {
+  testWidgets('capture the preview theme', (tester) async {
     final data = Directory.systemTemp.createTempSync('gakujo-design-preview-');
     addTearDown(() => data.delete(recursive: true));
     final webViewReady = Completer<void>();
     final webViewEvents = _mockPlatform(tester, data, webViewReady.future);
 
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = _phone ? const Size(393, 852) : const Size(1280, 800);
+    tester.view.physicalSize = _previewSize;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -76,7 +85,12 @@ void main() {
       p.join(
         'build',
         _phone
-            ? (_dark ? 'design_preview_phone_dark' : 'design_preview_phone')
+            ? [
+                'design_preview_phone',
+                if (_phoneSize.isNotEmpty) _phoneSize,
+                if (_largeText) 'large',
+                if (_dark) 'dark',
+              ].join('_')
             : _dark
             ? 'design_preview_dark'
             : _largeText
@@ -168,6 +182,21 @@ void main() {
       await tester.ensureVisible(text);
       await tester.pumpAndSettle();
       await tap(text);
+    }
+
+    Future<void> tapPhoneAction(String label) async {
+      final direct = find.descendant(
+        of: find.byType(GakujoCustomToolbar),
+        matching: find.byTooltip(
+          RegExp('^${RegExp.escape(label)}(?: \\(.*\\))?\$'),
+        ),
+      );
+      if (direct.evaluate().isNotEmpty) {
+        await tap(direct);
+      } else {
+        await tap(find.byTooltip('メニュー'));
+        await revealAndTap(label);
+      }
     }
 
     Future<void> captureSettingsKeyboard() async {
@@ -276,10 +305,7 @@ void main() {
               (widget) => widget is PopupMenuItem<String>,
             ),
           );
-          expect(
-            tester.getSize(copyRow).height,
-            greaterThanOrEqualTo(48),
-          );
+          expect(tester.getSize(copyRow).height, greaterThanOrEqualTo(48));
           if (width == 320) {
             expect(
               tester.getRect(find.text('設定')).top,
@@ -288,24 +314,32 @@ void main() {
           }
           await closeRoute();
         }
-        tester.view.physicalSize = const Size(320, 360);
+        tester.view.physicalSize = _phoneSize.isEmpty && !_largeText
+            ? const Size(320, 360)
+            : _previewSize;
         await tester.pumpAndSettle();
         await tap(menu);
         final menuScrollbar = find.byType(Scrollbar);
         expect(tester.widget<Scrollbar>(menuScrollbar).thumbVisibility, isTrue);
-        expect(find.text('URLをコピー').hitTestable(), findsNothing);
+        if (_phoneSize.isEmpty && !_largeText) {
+          expect(find.text('URLをコピー').hitTestable(), findsNothing);
+        }
         await tester.ensureVisible(find.text('URLをコピー'));
         await tester.pumpAndSettle();
         expect(find.text('URLをコピー').hitTestable(), findsOneWidget);
         await capture('02-toolbar-menu-scrolled');
         await closeRoute();
-        tester.view.physicalSize = const Size(393, 852);
+        tester.view.physicalSize = _previewSize;
         await tester.pumpAndSettle();
         await tester.longPress(menu);
         await tester.pumpAndSettle();
         expect(find.byType(ReorderableListView), findsOneWidget);
         await tester.runAsync(() => tester.tap(find.text('完了')));
-        for (var attempt = 0; attempt < 50 && menu.evaluate().isEmpty; attempt++) {
+        for (
+          var attempt = 0;
+          attempt < 50 && menu.evaluate().isEmpty;
+          attempt++
+        ) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );
@@ -314,26 +348,31 @@ void main() {
         await tap(menu);
         await capture('02-toolbar-menu');
         await closeRoute();
-        await tap(find.byTooltip('通知履歴'));
+        await tapPhoneAction('通知履歴');
         await tester.pumpAndSettle();
         await capture('03-notification-history');
         await closeRoute();
-        await tap(find.byTooltip('スター付き連絡通知'));
+        await tapPhoneAction('スター付き連絡通知');
         await capture('04-starred-notices');
         expect(
           tester.getSize(find.widgetWithText(TextField, '通知を検索')).width,
-          393 - 32,
+          _previewSize.width - 32,
         );
         final sort = find.byTooltip('並べ替え');
         expect(tester.getSize(sort), const Size.square(48));
         await tap(sort);
         await capture('36-starred-notices-sort-menu');
-        await tester.tap(find.text('掲載日の古い順'), warnIfMissed: false);
-        await tester.pumpAndSettle();
+        await tap(
+          find.ancestor(
+            of: find.text('掲載日の古い順'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is CheckedPopupMenuItem,
+            ),
+          ),
+        );
         expect(find.text('掲載日の古い順'), findsNothing);
         await closeRoute();
-        await tap(menu);
-        await revealAndTap('設定');
+        await tapPhoneAction('設定');
         await tester.pumpAndSettle();
         await capture('06-settings');
         await revealAndTap('ログイン');
@@ -395,6 +434,8 @@ void main() {
         final infoSize = tester.getSize(info);
         debugPrint('Phone info: $infoSize');
         expect(infoSize, minimumTouchSize);
+        await tester.ensureVisible(info);
+        await tester.pumpAndSettle();
         await tester.tapAt(tester.getTopLeft(info) + const Offset(4, 4));
         await tester.pumpAndSettle();
         expect(find.text(help), findsOneWidget);
@@ -450,9 +491,8 @@ void main() {
         } else {
           await capture('39-settings-search-unavailable');
         }
-        await tester.tapAt(const Offset(369, 28));
-        await tester.pumpAndSettle();
-        await tap(find.text('アプリから報告する'));
+        await tap(find.byTooltip('不具合・要望を報告'));
+        await revealAndTap('アプリから報告する');
         await capture('11-report');
         final report = find.byType(ReportDialog);
         final send = find.widgetWithText(FilledButton, '送信');
@@ -497,13 +537,12 @@ void main() {
         expect(canSend(), isFalse);
         await closeRoute();
         await closeRoute();
-        await tap(menu);
-        await revealAndTap('設定');
+        await tapPhoneAction('設定');
         await tester.pumpAndSettle();
         await revealAndTap('学務情報システムの画面');
         await revealAndTap('ツールバーとメニューを編集');
         final editorTitle = tester.renderObject<RenderParagraph>(
-          find.text('ツールバー・メニュー編集'),
+          find.text('配置を編集'),
         );
         expect(editorTitle.didExceedMaxLines, isFalse);
         await capture('13-toolbar-layout-editor');

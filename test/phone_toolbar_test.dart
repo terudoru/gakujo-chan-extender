@@ -6,6 +6,45 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 
 void main() {
+  testWidgets('landscape editor keeps both lists and save reachable', (
+    tester,
+  ) async {
+    const size = Size(852, 393);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var saved = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: GakujoToolbarLayoutEditor(
+          initialLayout: GakujoToolbarLayout.defaults(),
+          onSave: (_) async => saved = true,
+        ),
+      ),
+    );
+    final lists = find.byType(ReorderableListView);
+    final toolbar = tester.getRect(lists.first);
+    final menu = tester.getRect(lists.last);
+    expect(toolbar.right, lessThan(menu.left));
+    expect(toolbar.height, greaterThanOrEqualTo(96));
+    expect(menu.height, toolbar.height);
+    expect(find.byTooltip('編集メニュー').hitTestable(), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'リンクを追加').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets(
     'desktop toolbar stays compact at phone and desktop widths',
     (tester) async {

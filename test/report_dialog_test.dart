@@ -75,6 +75,7 @@ Future<void> openDialog(
   Future<String> Function()? version,
   Future<void> Function(Uri)? openUrl,
   Size size = const Size(1100, 900),
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -82,6 +83,11 @@ Future<void> openDialog(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -151,6 +157,25 @@ void main() {
     expect(find.text('送信'), findsOneWidget);
     expect(tester.getSize(find.byType(Dialog)), const Size(393, 852));
   });
+
+  for (final size in [const Size(320, 640), const Size(852, 393)]) {
+    testWidgets('phone report can submit at $size with 150% text', (
+      tester,
+    ) async {
+      await openDialog(tester, size: size, textScale: 1.5);
+      expect(tester.getSize(find.byType(Dialog)), size);
+      expect(find.byTooltip('閉じる').hitTestable(), findsOneWidget);
+      expect(find.text('期待した結果'), findsOneWidget);
+      await validForm(tester);
+      expect(
+        find.widgetWithText(FilledButton, '送信').hitTestable(),
+        findsOneWidget,
+      );
+      await send(tester);
+      expect(find.text('報告受付'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'submission note reflects the actual diagnostic choice and always includes version and OS',

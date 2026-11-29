@@ -19,7 +19,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   final _toolbarScroll = ScrollController();
   final _menuScroll = ScrollController();
   bool get _phone => isGakujoPhone(context);
-  bool get _compact => MediaQuery.sizeOf(context).width < 600;
+  bool get _compact => _phone || MediaQuery.sizeOf(context).width < 600;
   bool _saving = false;
   String? _error;
   GakujoToolbarLayout get _layout =>
@@ -331,10 +331,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
     canPop: !_saving,
     child: PhoneDialog(
       title: _phone
-          ? Text(
-              'ツールバー・メニュー編集',
-              style: Theme.of(context).textTheme.titleMedium,
-            )
+          ? Text('配置を編集', style: Theme.of(context).textTheme.titleMedium)
           : const Text('ツールバーとメニューを編集'),
       appBarActions: _phone
           ? [
@@ -359,9 +356,22 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_error case final error?) Text(error),
-            Expanded(child: _section('ツールバー', _toolbar, true)),
-            const Divider(height: 14),
-            Expanded(child: _section('メニュー', _menu, false)),
+            if (_phone && MediaQuery.sizeOf(context).width >= 600)
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _section('ツールバー', _toolbar, true)),
+                    const VerticalDivider(width: 14),
+                    Expanded(child: _section('メニュー', _menu, false)),
+                  ],
+                ),
+              )
+            else ...[
+              Expanded(child: _section('ツールバー', _toolbar, true)),
+              const Divider(height: 14),
+              Expanded(child: _section('メニュー', _menu, false)),
+            ],
           ],
         ),
       ),

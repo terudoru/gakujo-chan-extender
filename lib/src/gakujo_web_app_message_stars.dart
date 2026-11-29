@@ -119,6 +119,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
               final visible = queryStarredMessages(entries, query, sort);
               final size = MediaQuery.sizeOf(context);
               final phone = isGakujoPhone(context);
+              final searchHeight =
+                  64 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
                 decoration: InputDecoration(
                   labelText: phone ? '通知を検索' : '保存した通知を検索',
@@ -162,7 +164,10 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 message: entries.isEmpty ? 'スター付き通知なし' : '一致する通知はありません。',
               );
               return PhoneDialog(
-                title: _historyDialogTitle('スター付き連絡通知', returned),
+                title: _historyDialogTitle(
+                  phone ? 'スター付き通知' : 'スター付き連絡通知',
+                  returned,
+                ),
                 appBarActions: phone
                     ? [
                         SizedBox.square(
@@ -170,6 +175,10 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                           child: PopupMenuButton<GakujoStarredMessageSort>(
                             tooltip: '並べ替え',
                             icon: const Icon(LucideIcons.arrowDownUp),
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size.square(48),
+                              visualDensity: VisualDensity.standard,
+                            ),
                             initialValue: sort,
                             onSelected: (value) =>
                                 setDialogState(() => sort = value),
@@ -188,10 +197,13 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     : null,
                 appBarBottom: phone
                     ? PreferredSize(
-                        preferredSize: const Size.fromHeight(64),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: search,
+                        preferredSize: Size.fromHeight(searchHeight),
+                        child: SizedBox(
+                          height: searchHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: search,
+                          ),
                         ),
                       )
                     : null,

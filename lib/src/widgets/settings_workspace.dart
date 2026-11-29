@@ -844,7 +844,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     builder: (context, constraints) {
       _phone = isGakujoPhone(context);
       final wasWide = _wide;
-      _wide = constraints.maxWidth >= SettingsWorkspace.wideBreakpoint;
+      _wide =
+          !_phone && constraints.maxWidth >= SettingsWorkspace.wideBreakpoint;
       if (_wide && !wasWide && _searching) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _wide && _searching) _refreshResults();
@@ -854,7 +855,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           ? _widePane(context, constraints.maxWidth)
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: _narrow(showSearch: constraints.maxWidth < 600),
+              child: _narrow(showSearch: _phone || constraints.maxWidth < 600),
             );
     },
   );

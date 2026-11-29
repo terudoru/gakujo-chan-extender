@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+// Use the compact dimension so rotating a phone preserves its touch layout.
 bool isGakujoPhone(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < 600 &&
+    MediaQuery.sizeOf(context).shortestSide < 600 &&
     {
       TargetPlatform.android,
       TargetPlatform.iOS,

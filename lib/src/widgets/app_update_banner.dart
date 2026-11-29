@@ -59,12 +59,11 @@ class AppUpdateBanner extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      narrow
+                      narrow || phone
                           ? 'アップデート $latestVersion'
                           : 'アップデート $latestVersion（現在 $currentVersion）',
                       maxLines:
-                          !phone &&
-                              narrow &&
+                          (narrow || phone) &&
                               MediaQuery.textScalerOf(context).scale(14) > 14
                           ? 2
                           : 1,

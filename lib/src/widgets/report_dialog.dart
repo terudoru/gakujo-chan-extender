@@ -449,7 +449,9 @@ class _ReportDialogState extends State<ReportDialog> {
                             ),
                             _field(
                               'expected',
-                              '本来どうなってほしかったか',
+                              isGakujoPhone(context)
+                                  ? '期待した結果'
+                                  : '本来どうなってほしかったか',
                               _expected,
                               1000,
                               lines: 2,
