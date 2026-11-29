@@ -26,7 +26,7 @@
           "date": "2026-11-29",
           "localizedDescription": "iOS/iPadOS self-signed build. See the GitHub release notes for details.",
           "downloadURL": "https://github.com/terudoru/gakujo-chan-extender/releases/download/v0.77.1/MoreBetterGakujo-v0.77.1.ipa",
-          "size": 42600445,
+          "size": 42600597,
           "minOSVersion": "15.0"
         }
       ],
