@@ -299,6 +299,24 @@ void main() {
         await tester.pumpAndSettle();
         await tap(find.text('アプリから報告する'));
         await capture('11-report');
+        final report = find.byType(ReportDialog);
+        final scroll = find.descendant(
+          of: report,
+          matching: find.byType(SingleChildScrollView),
+        );
+        final viewport = tester.getRect(scroll);
+        expect(
+          tester.getTopLeft(find.text('報告の種類（必須）')).dy,
+          greaterThan(viewport.top),
+        );
+        final consent = find.byKey(const ValueKey('report-consent'));
+        await tester.ensureVisible(consent);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(consent).bottom,
+          lessThanOrEqualTo(viewport.bottom),
+        );
+        await capture('11-report-scrolled');
         await closeRoute();
         await closeRoute();
         await tap(menu);

@@ -301,18 +301,20 @@ class _ReportDialogState extends State<ReportDialog> {
       key: ValueKey('report-$name'),
       controller: controller,
       enabled: !_sending,
-      autofocus: name == 'title',
+      autofocus: name == 'title' && !isGakujoPhone(context),
       minLines: lines,
       maxLines: lines == 1 ? 1 : lines + 3,
       maxLength: limit,
       // Validate UTF-16 units, matching the intake contract, including emoji.
       maxLengthEnforcement: .none,
-      buildCounter: (
-        context, {
-        required currentLength,
-        required isFocused,
-        maxLength,
-      }) => Text('${cleanReportText(controller.text).length}/$limit'),
+      buildCounter:
+          (context, {required currentLength, required isFocused, maxLength}) =>
+              Text(
+                '${cleanReportText(controller.text).length}/$limit',
+                style: isGakujoPhone(context)
+                    ? const TextStyle(fontSize: 14)
+                    : null,
+              ),
       decoration: InputDecoration(
         labelText: required ? '$label（必須）' : label,
         hintText: hint,
@@ -354,11 +356,10 @@ class _ReportDialogState extends State<ReportDialog> {
           thumbVisibility: true,
           child: SingleChildScrollView(
             controller: _formScroll,
-            padding: _receipt == null
-                ? EdgeInsets.only(
-                    top: isGakujoPhone(context) ? 20 : 8,
-                    bottom: 24,
-                  )
+            padding: isGakujoPhone(context)
+                ? const EdgeInsets.symmetric(vertical: 16)
+                : _receipt == null
+                ? const EdgeInsets.only(top: 8, bottom: 24)
                 : EdgeInsets.zero,
             child: _receipt != null
                 ? Column(
@@ -456,7 +457,8 @@ class _ReportDialogState extends State<ReportDialog> {
                                     if (!isGakujoPhone(context))
                                       const Text('診断情報は開発者のみ閲覧'),
                                     if (_collecting) const Text('診断情報を集めています…'),
-                                    if (!_collecting &&
+                                    if (!isGakujoPhone(context) &&
+                                        !_collecting &&
                                         _diagnostic == null &&
                                         _diagnosticError == null)
                                       const Text('診断情報は未収集です。'),
@@ -495,13 +497,14 @@ class _ReportDialogState extends State<ReportDialog> {
                                         }
                                       },
                                       children: [
-                                        if (_omitDiagnostics)
+                                        if (_omitDiagnostics &&
+                                            !isGakujoPhone(context))
                                           const Text('診断情報は付けずに送ります。')
-                                        else if (_diagnostic
-                                            case final diagnostic?)
+                                        else if (!_omitDiagnostics &&
+                                            _diagnostic != null)
                                           Align(
                                             alignment: Alignment.centerLeft,
-                                            child: SelectableText(diagnostic),
+                                            child: SelectableText(_diagnostic!),
                                           ),
                                       ],
                                     ),
@@ -605,6 +608,7 @@ class _ReportDialogState extends State<ReportDialog> {
                       : '入力内容・アプリのバージョン・OSを開発者に送信',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: isGakujoPhone(context) ? 14 : null,
                   ),
                 ),
                 if (_message case final message?)
