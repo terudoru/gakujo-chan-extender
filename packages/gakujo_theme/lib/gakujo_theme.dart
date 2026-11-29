@@ -326,12 +326,14 @@ Future<T?> showGakujoDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   bool? requestFocus,
+  bool useSafeArea = true,
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     requestFocus: requestFocus,
+    useSafeArea: useSafeArea,
     animationStyle: reduceMotion
         ? AnimationStyle.noAnimation
         : const AnimationStyle(

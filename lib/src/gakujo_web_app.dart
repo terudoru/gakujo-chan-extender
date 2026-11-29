@@ -6456,7 +6456,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     if (!mounted || !settingsContext.mounted) return;
     final generation = _toolbarLinksGeneration;
-    await showGakujoDialog<void>(
+    await showGakujoPhoneDialog<void>(
       context: settingsContext,
       barrierDismissible: false,
       builder: (_) => GakujoToolbarLayoutEditor(
@@ -6498,7 +6498,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final entries = account == null
         ? Future.value(const <GakujoNotificationHistoryEntry>[])
         : _notificationService.loadHistory(account);
-    final target = await showGakujoDialog<String>(
+    final target = await showGakujoPhoneDialog<String>(
       context: context,
       builder: (_) => NotificationHistoryDialog(
         account: account,

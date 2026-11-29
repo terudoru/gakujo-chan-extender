@@ -102,7 +102,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     var query = '';
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
-    await showGakujoDialog<void>(
+    await showGakujoPhoneDialog<void>(
       context: context,
       builder: (dialogContext) {
         if (returned) _returnedDialogContext = dialogContext;

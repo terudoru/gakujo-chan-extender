@@ -9,6 +9,17 @@ bool isGakujoPhone(BuildContext context) =>
       TargetPlatform.iOS,
     }.contains(Theme.of(context).platform);
 
+Future<T?> showGakujoPhoneDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) => showGakujoDialog<T>(
+  context: context,
+  builder: builder,
+  barrierDismissible: barrierDismissible,
+  useSafeArea: !isGakujoPhone(context),
+);
+
 /// Keeps the desktop dialog while giving phone forms the whole viewport.
 class PhoneDialog extends GakujoAlertDialog {
   const PhoneDialog({
@@ -45,9 +56,15 @@ class PhoneDialog extends GakujoAlertDialog {
           title: title,
           bottom: appBarBottom,
         ),
-        body: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: body,
+        body: SafeArea(
+          top: false,
+          left: phone,
+          right: phone,
+          bottom: phone && (actions?.isEmpty ?? true),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: body,
+          ),
         ),
         bottomNavigationBar: phone && (actions?.isEmpty ?? true)
             ? null

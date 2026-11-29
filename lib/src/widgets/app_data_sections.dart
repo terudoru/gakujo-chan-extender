@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../gakujo_app_settings.dart';
 import '../report_form.dart';
 import 'gakujo_toolbar_actions.dart';
+import 'phone_dialog.dart';
 import 'report_dialog.dart';
 import 'settings_sections.dart';
 import 'settings_search.dart';
@@ -418,7 +419,7 @@ class AppSupportButton extends StatelessWidget {
           description: 'GitHub アカウント不要',
           run: () async {
             unawaited(
-              showGakujoDialog<void>(
+              showGakujoPhoneDialog<void>(
                 context: context,
                 barrierDismissible: false,
                 builder: (_) => ReportDialog(
