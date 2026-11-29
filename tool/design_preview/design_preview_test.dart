@@ -584,9 +584,7 @@ void main() {
           );
         }
         await capture('13-toolbar-layout-editor');
-        final addLink = _phoneSize == 'landscape'
-            ? find.byTooltip('リンクを追加')
-            : find.widgetWithText(OutlinedButton, 'リンクを追加');
+        final addLink = find.widgetWithText(OutlinedButton, 'リンクを追加');
         expect(tester.getSize(addLink).height, greaterThanOrEqualTo(48));
         await tap(find.byTooltip('編集メニュー'));
         await tap(find.text('初期状態に戻す'));

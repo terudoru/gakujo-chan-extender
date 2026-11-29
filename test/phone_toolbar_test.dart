@@ -44,10 +44,14 @@ void main() {
       matching: find.widgetWithText(FilledButton, '保存'),
     );
     final menuButton = find.byTooltip('編集メニュー').hitTestable();
-    final addLink = find.byTooltip('リンクを追加').hitTestable();
+    final addLink = find.descendant(
+      of: appBar,
+      matching: find.widgetWithText(OutlinedButton, 'リンクを追加'),
+    );
     expect(addLink, findsOneWidget);
     expect(menuButton, findsOneWidget);
-    expect(tester.getSize(addLink), const Size.square(48));
+    expect(addLink.hitTestable(), findsOneWidget);
+    expect(tester.getSize(addLink).height, greaterThanOrEqualTo(48));
     expect(
       tester.getRect(menuButton).left,
       greaterThanOrEqualTo(tester.getRect(save).right),

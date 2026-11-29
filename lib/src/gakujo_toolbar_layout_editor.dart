@@ -327,6 +327,16 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
     if (mounted && confirmed == true) _resetLayout();
   }
 
+  Widget _addLinkButton() => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      visualDensity: VisualDensity.standard,
+    ),
+    onPressed: _saving ? null : () => unawaited(_editLink()),
+    icon: const Icon(LucideIcons.plus),
+    label: const Text('リンクを追加'),
+  );
+
   Widget _saveButton() => FilledButton(
     style: _phone
         ? FilledButton.styleFrom(
@@ -347,15 +357,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
       appBarActions: _phone
           ? [
               if (_landscapePhone) ...[
-                IconButton(
-                  tooltip: 'リンクを追加',
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(48),
-                    visualDensity: VisualDensity.standard,
-                  ),
-                  onPressed: _saving ? null : () => unawaited(_editLink()),
-                  icon: const Icon(LucideIcons.plus),
-                ),
+                _addLinkButton(),
                 _saveButton(),
               ],
               SizedBox.square(
@@ -410,17 +412,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   overflowSpacing: 4,
                   children: [
                     if (_phone)
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        onPressed: _saving
-                            ? null
-                            : () => unawaited(_editLink()),
-                        icon: const Icon(LucideIcons.plus),
-                        label: const Text('リンクを追加'),
-                      )
+                      _addLinkButton()
                     else
                       Wrap(
                         spacing: 4,
