@@ -47,6 +47,57 @@ void main() {
     });
   }
 
+  testWidgets('signed-out phone history fills the route and opens login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    final active = ValueNotifier<String?>(null);
+    addTearDown(active.dispose);
+    var openedLogin = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showGakujoPhoneDialog<void>(
+                context: context,
+                builder: (_) => NotificationHistoryDialog(
+                  account: null,
+                  activeAccount: active,
+                  entries: Future.value([]),
+                  targetUrl: (_) => null,
+                  onLogin: () => openedLogin = true,
+                ),
+              ),
+              child: const Text('履歴を開く'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('履歴を開く'));
+    await tester.pumpAndSettle();
+    final dialog = find.descendant(
+      of: find.byType(PhoneDialog),
+      matching: find.byType(Scaffold),
+    );
+    expect(tester.getRect(dialog), const Rect.fromLTWH(0, 0, 393, 852));
+    final login = find.widgetWithText(FilledButton, 'ログイン画面を開く');
+    expect(tester.getSize(login).height, greaterThanOrEqualTo(48));
+    expect(tester.getCenter(login).dy, inInclusiveRange(426, 536));
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(openedLogin, isTrue);
+    expect(dialog, findsNothing);
+  });
+
   testWidgets('existing dialogs stay full screen on narrow desktop', (
     tester,
   ) async {

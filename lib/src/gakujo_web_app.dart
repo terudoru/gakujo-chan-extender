@@ -4804,7 +4804,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           LucideIcons.chevronRight,
                           size: 18,
                         ),
-                        onTap: () => unawaited(_showNotificationHistory()),
+                        onTap: () => unawaited(
+                          _showNotificationHistory(
+                            settingsRoute: settingsRoute,
+                          ),
+                        ),
                       ),
                       settingsGroupDivider,
                       FeatureFlagsSection(
@@ -6494,7 +6498,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _handleToolbarAction(selection as _ToolbarAction);
   }
 
-  Future<void> _showNotificationHistory() async {
+  Future<void> _showNotificationHistory({
+    ModalRoute<void>? settingsRoute,
+  }) async {
     final account = _activeLoginAccount;
     final identityRevision = _loginIdentity.revision;
     final navigation = _navigationRevision;
@@ -6507,6 +6513,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         account: account,
         activeAccount: _notificationHistoryAccount,
         entries: entries,
+        onLogin: () {
+          if (!mounted) return;
+          if (settingsRoute?.isCurrent == true) {
+            settingsRoute?.navigator?.pop();
+          }
+          unawaited(_openGakujoHome());
+        },
         targetUrl: (url) =>
             _notificationService.targetUrl(url, debugAllowed: _debugAllowed),
       ),

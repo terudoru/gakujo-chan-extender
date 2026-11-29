@@ -13,12 +13,14 @@ class NotificationHistoryDialog extends StatefulWidget {
     required this.activeAccount,
     required this.entries,
     required this.targetUrl,
+    this.onLogin,
   });
 
   final String? account;
   final ValueNotifier<String?> activeAccount;
   final Future<List<GakujoNotificationHistoryEntry>> entries;
   final String? Function(String?) targetUrl;
+  final VoidCallback? onLogin;
 
   @override
   State<NotificationHistoryDialog> createState() =>
@@ -62,9 +64,33 @@ class _NotificationHistoryDialogState extends State<NotificationHistoryDialog> {
         valueListenable: widget.activeAccount,
         builder: (context, currentAccount, child) {
           if (widget.account == null || currentAccount != widget.account) {
-            return const DialogEmptyState(
+            const state = DialogEmptyState(
               icon: LucideIcons.logIn,
               message: '学務にログインしてください。',
+            );
+            if (!phone) return state;
+            return Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    state,
+                    if (widget.onLogin case final onLogin?)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onLogin();
+                        },
+                        icon: const Icon(LucideIcons.logIn),
+                        label: const Text('ログイン画面を開く'),
+                      ),
+                  ],
+                ),
+              ),
             );
           }
           return child!;
