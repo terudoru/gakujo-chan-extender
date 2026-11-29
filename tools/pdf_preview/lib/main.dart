@@ -407,8 +407,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                     GakujoIconButton(
                       tooltip: '縮小',
                       onPressed: () {
-                        if (controller.isReady)
+                        if (controller.isReady) {
                           unawaited(controller.zoomDown());
+                        }
                       },
                       icon: const Icon(
                         LucideIcons.zoomOut,
@@ -581,10 +582,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                         ValueListenableBuilder(
                                           valueListenable: textSearcher,
                                           builder: (context, textSearcher, child) {
-                                            if (textSearcher == null)
+                                            if (textSearcher == null) {
                                               return const GakujoLoadingIndicator(
                                                 label: 'PDFを読み込み中',
                                               );
+                                            }
                                             return TextSearchView(
                                               key: ObjectKey(textSearcher),
                                               textSearcher: textSearcher,

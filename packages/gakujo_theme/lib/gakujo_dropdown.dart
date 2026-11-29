@@ -29,6 +29,8 @@ class GakujoDropdownButton<T> extends StatelessWidget {
 }
 
 class GakujoDropdownButtonFormField<T> extends DropdownButtonFormField<T> {
+  // isExpanded is also kept for the menu builder, so it can't be a super parameter.
+  // ignore: use_super_parameters
   GakujoDropdownButtonFormField({
     super.key,
     required List<DropdownMenuItem<T>> items,

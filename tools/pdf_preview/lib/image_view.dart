@@ -228,8 +228,9 @@ class _ImagePreviewState extends State<ImagePreview> {
                     widget.bytes,
                     fit: BoxFit.contain,
                     frameBuilder: (context, child, frame, synchronous) {
-                      if (frame != null || synchronous)
+                      if (frame != null || synchronous) {
                         _report('mbg-preview-loaded');
+                      }
                       return child;
                     },
                     errorBuilder: (context, error, stack) {

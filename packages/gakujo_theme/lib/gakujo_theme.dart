@@ -144,8 +144,9 @@ ThemeData _gakujoTheme({
           return style?.side?.resolve(states);
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (readable && states.contains(WidgetState.disabled))
+          if (readable && states.contains(WidgetState.disabled)) {
             return disabled;
+          }
           return style?.foregroundColor?.resolve(states);
         }),
       );

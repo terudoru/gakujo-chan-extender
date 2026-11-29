@@ -178,8 +178,9 @@ class _TextPreviewState extends State<TextPreview> {
         }
       }
     }
-    if (_scroll.hasClients)
+    if (_scroll.hasClients) {
       _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
+    }
   }
 
   void _move(int delta) {
@@ -530,10 +531,11 @@ class _PreviewTextLineState extends State<_PreviewTextLine> {
         start = stop;
         if (stop == link.end) index++;
       }
-      if (start < end)
+      if (start < end) {
         spans.add(
           TextSpan(text: text.substring(start - offset), style: span.style),
         );
+      }
       offset = end;
     }
     return Text.rich(TextSpan(children: spans), style: widget.style);
