@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'gakujo_toolbar_actions.dart';
 import 'settings_picker_row.dart';
 import 'settings_search.dart';
+import 'phone_dialog.dart';
 
 import '../gakujo_app_settings.dart';
 
@@ -93,10 +94,14 @@ class SettingsSubheading extends StatelessWidget {
           GakujoTooltip(
             message: message,
             triggerMode: TooltipTriggerMode.tap,
-            child: Icon(
-              LucideIcons.info,
-              size: 16,
-              color: colors.onSurfaceVariant,
+            child: SizedBox(
+              width: isGakujoPhone(context) ? 48 : null,
+              height: isGakujoPhone(context) ? 48 : null,
+              child: Icon(
+                LucideIcons.info,
+                size: 16,
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
       ],
@@ -128,14 +133,9 @@ class TwoFactorSecretSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsSubheading(
-          '2FA秘密鍵',
-          help: 'QRコード横のBase32を使用（6桁コード不可）',
-        ),
+        const SettingsSubheading('2FA秘密鍵', help: 'QRコード横のBase32を使用（6桁コード不可）'),
         const SizedBox(height: 8),
-        const Text(
-          '共用端末には保存しない',
-        ),
+        const Text('共用端末には保存しない'),
         const SizedBox(height: 12),
         TextField(
           controller: controller,
@@ -177,8 +177,12 @@ class TwoFactorSecretSection extends StatelessWidget {
 }
 
 class SecretProtectionSection extends StatelessWidget {
-  const SecretProtectionSection({super.key, required this.enabled,
-    required this.isAndroid, required this.onChanged});
+  const SecretProtectionSection({
+    super.key,
+    required this.enabled,
+    required this.isAndroid,
+    required this.onChanged,
+  });
 
   final bool enabled;
   final bool isAndroid;
@@ -240,10 +244,7 @@ class LoginCredentialsSection extends StatelessWidget {
             decoration: const InputDecoration(
               label: SettingsSearchLabel('ログインID'),
             ),
-            autofillHints: const [
-              AutofillHints.username,
-              AutofillHints.email,
-            ],
+            autofillHints: const [AutofillHints.username, AutofillHints.email],
             keyboardType: TextInputType.emailAddress,
             enableSuggestions: false,
             autocorrect: false,
@@ -816,7 +817,7 @@ class NotificationTopicsSection extends StatelessWidget {
 
   final GakujoNotificationPreferences preferences;
   final Future<void> Function(NotificationPreferencesUpdate update)
-      onPreferencesChanged;
+  onPreferencesChanged;
 
   /// The OS cannot book reminders ahead here; they come from the open app.
   final bool remindersOnlyWhileOpen;
@@ -828,7 +829,7 @@ class NotificationTopicsSection extends StatelessWidget {
   final bool notificationsEnabled;
   final void Function(GakujoNotificationTopic topic, bool enabled) onChanged;
   final Future<bool> Function(MessageNotificationUpdate update)
-      onMessagesChanged;
+  onMessagesChanged;
   final TextEditingController keywordController;
   final bool canAddKeyword;
   final ValueChanged<String> onKeywordInputChanged;
@@ -940,10 +941,7 @@ class NotificationTopicsSection extends StatelessWidget {
         ),
         settingsGroupGap,
         SettingsSearchColumn(
-          heading: const SettingsSubheading(
-            '連絡通知',
-            help: '設定後の通知が対象',
-          ),
+          heading: const SettingsSubheading('連絡通知', help: '設定後の通知が対象'),
           children: [
             RadioGroup<GakujoMessageNotificationMode>(
               groupValue: messages.mode,
