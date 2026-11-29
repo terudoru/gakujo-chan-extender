@@ -1,6 +1,6 @@
 # More Better Gakujo
 
-More Better Gakujo は、新潟大学の学務情報システム（学情）をアプリの中で開き、ログイン、2段階認証、資料の保存を楽にする非公式アプリです。Android、iOS/iPadOS、Windows、macOS、Linux に対応します。新潟大学とも、元のブラウザ拡張の作者とも関係ありません。
+新潟大学の学務情報システム（学情）をアプリの中で開き、ログイン、2段階認証、資料の保存などを楽にする非公式アプリです。Android、iOS/iPadOS、Windows、macOS、Linux に対応します。Slop。
 
 
 ## 入手とインストール
