@@ -1,9 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 
 void main() {
+  testWidgets(
+    'desktop toolbar stays compact at phone and desktop widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final width in [393.0, 1280.0]) {
+        tester.view.physicalSize = Size(width, 852);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GakujoNavigationActions(
+                canGoBack: true,
+                canGoForward: true,
+                onBack: () {},
+                onForward: () {},
+              ),
+            ),
+          ),
+        );
+        for (final target in find.byType(GakujoIconButton).evaluate()) {
+          expect(
+            tester.getSize(find.byWidget(target.widget)),
+            const Size(40, 40),
+          );
+        }
+      }
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
   testWidgets('phone toolbar targets and editor use touch dimensions', (
     tester,
   ) async {
@@ -40,5 +76,5 @@ void main() {
     for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
       expect(tile.minTileHeight, 48);
     }
-  });
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
 }

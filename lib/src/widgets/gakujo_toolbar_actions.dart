@@ -8,9 +8,11 @@ import '../gakujo_keyboard_shortcuts.dart';
 import 'gakujo_gpa_taunt.dart';
 
 bool gakujoTouchToolbar(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < 600 ||
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) &&
+    // A host can explicitly embed these controls in a compact app bar.
+    (context.findAncestorWidgetOfExactType<AppBar>()?.toolbarHeight ?? 48) >=
+        48;
 double gakujoToolbarExtent(BuildContext context) =>
     gakujoTouchToolbar(context) ? 48 : 40;
 const _toolbarButtonExtent = 40.0;
