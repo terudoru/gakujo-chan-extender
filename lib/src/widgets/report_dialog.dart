@@ -618,12 +618,13 @@ class _ReportDialogState extends State<ReportDialog> {
                 spacing: 8,
                 overflowAlignment: OverflowBarAlignment.end,
                 children: [
-                  TextButton(
-                    onPressed: _sending
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: const Text('閉じる'),
-                  ),
+                  if (MediaQuery.sizeOf(context).width >= 600)
+                    TextButton(
+                      onPressed: _sending
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: const Text('閉じる'),
+                    ),
                   if (_receipt != null)
                     FilledButton(
                       onPressed: _anotherReport,

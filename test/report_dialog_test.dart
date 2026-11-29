@@ -147,6 +147,7 @@ void main() {
     await openDialog(tester, size: const Size(393, 852));
     expect(find.byType(AppBar), findsOneWidget);
     expect(find.byTooltip('閉じる'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '閉じる'), findsNothing);
     expect(find.text('送信'), findsOneWidget);
     expect(tester.getSize(find.byType(Dialog)), const Size(393, 852));
   });
