@@ -483,7 +483,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_phone) _searchField(),
+            if (_phone) ...[_searchField(), const SizedBox(height: 10)],
             if (_searching)
               for (final result in _results)
                 _navigationTile(
