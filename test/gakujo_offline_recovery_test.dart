@@ -185,6 +185,39 @@ void main() {
     );
   }
 
+  testWidgets(
+    'phone covers main-frame DNS errors through retry until success',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(393, 852);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await mount(tester);
+      await navigate(tester, pageA);
+      await finish(tester, windows.WebErrorStatus.hostNameNotResolved);
+
+      expect(find.text(manual), findsOneWidget);
+      expect(find.text(automatic), findsNothing);
+      expect(find.byType(Texture), findsNothing);
+      final retry = find.widgetWithText(TextButton, '再読み込み');
+      expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));
+      await tester.tap(retry);
+      expect(commands, ['loadUrl $pageA']);
+      await navigate(tester, pageA);
+      expect(find.text(manual), findsOneWidget);
+      expect(find.byType(Texture), findsNothing);
+
+      await finish(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(manual), findsNothing);
+      expect(find.byType(Texture), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    skip: !Platform.isWindows,
+  );
+
   for (final pause in [false, true]) {
     for (final failFirst in [false, true]) {
       final background = pause ? 'pause' : 'hide';

@@ -2027,7 +2027,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   late final bool _debugAllowed;
   String? _currentPageUrl;
   String? _lastAllowedPageUrl;
-  final _status = ValueNotifier((kind: _StatusKind.hidden, message: ''));
+  final _status = ValueNotifier<
+    ({_StatusKind kind, String message, _StatusKind? mainFrameError})
+  >((kind: _StatusKind.hidden, message: '', mainFrameError: null));
   SnackBar? _linuxSnackBar;
   final _linuxDownloads = <String, LinuxDownloadProgress>{};
   bool _linuxFindOpen = false;
@@ -2744,6 +2746,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               minHeight: 2,
               semanticsLabel: 'ページを読み込み中',
             ),
+            _StatusKind.offline || _StatusKind.loadError
+                when phone && status.mainFrameError != null =>
+              const SizedBox.shrink(),
             _StatusKind.notice ||
             _StatusKind.offline ||
             _StatusKind.loadError => Material(
@@ -2784,6 +2789,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         TextButton(
                           onPressed: () =>
                               _handleToolbarAction(_ToolbarAction.reload),
+                          style: phone ? _phoneReloadStyle : null,
                           child: const Text('再読み込み'),
                         ),
                     ],
@@ -2814,7 +2820,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       },
       child: Scaffold(
         backgroundColor: windowBackdrop ? Colors.transparent : null,
-        appBar: compactPreviewForKeyboard || phone ? null : _wrapToolbar(AppBar(
+        appBar: compactPreviewForKeyboard ? null : _wrapToolbar(AppBar(
           flexibleSpace: gakujoAppBarBackdrop,
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? Theme.of(context).colorScheme.surfaceContainerLow
@@ -2825,39 +2831,22 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           automaticallyImplyLeading: false,
           titleSpacing: 0,
           centerTitle: false,
-          title: _buildCustomToolbar(),
-        )),
-        bottomNavigationBar: phone && !compactPreviewForKeyboard
-            ? Material(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ...toolbarStrips,
-                      SizedBox(
-                        height: 48,
-                        child: TooltipTheme(
-                          data: TooltipTheme.of(context).copyWith(
-                            triggerMode: TooltipTriggerMode.manual,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (context, constraints) =>
-                                _buildCustomToolbar(
-                                  phoneWidth: constraints.maxWidth,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ],
+          title: phone
+              ? TooltipTheme(
+                  data: TooltipTheme.of(context).copyWith(
+                    triggerMode: TooltipTriggerMode.manual,
                   ),
-                ),
-              )
-            : null,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => _buildCustomToolbar(
+                      phoneWidth: constraints.maxWidth,
+                    ),
+                  ),
+                )
+              : _buildCustomToolbar(),
+        )),
         body: Column(
           children: [
-            if (!phone) ...toolbarStrips,
+            ...toolbarStrips,
             if (defaultTargetPlatform == TargetPlatform.linux &&
                 _linuxFindOpen &&
                 !_isSettingsDialogOpen)
@@ -2875,8 +2864,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               // Android 15+ draws edge to edge; without this the end of a
               // page (often a submit button) stays under the navigation bar.
               child: SafeArea(
-                top: phone || compactPreviewForKeyboard,
-                bottom: !phone || compactPreviewForKeyboard,
+                top: compactPreviewForKeyboard,
                 child: _isSettingsDialogOpen &&
                         defaultTargetPlatform != TargetPlatform.linux
                     ? const SizedBox.expand()
@@ -2925,8 +2913,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           defaultTargetPlatform == TargetPlatform.iOS) &&
       MediaQuery.sizeOf(context).width < 600;
 
-  /// Phone menu: toolbar items that did not fit, then the layout's menu.
-  Future<void> _showPhoneMenuSheet(
+  List<String> _phoneMenuEntries(
     GakujoToolbarLayout layout,
     Iterable<String> hidden,
     Set<String> onBar,
@@ -2951,51 +2938,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     for (final id in layout.menu.where(_plannerItemVisible)) {
       add(id);
     }
-    final settingsInSheet = groups.any((group) => group.remove('settings'));
     groups.removeWhere((group) => group.isEmpty);
-    if (settingsInSheet) groups.add(['settings']);
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (index, group) in groups.indexed) ...[
-                if (index > 0) const Divider(height: 1),
-                for (final entry in group)
-                  if (entry == 'gpa')
-                    ListTile(
-                      minTileHeight: 48,
-                      title: GakujoGpaTaunt(gpa: _reportedGpa),
-                    )
-                  else
-                    ListTile(
-                      minTileHeight: 48,
-                      leading: Icon(
-                        gakujoLayoutItemIcon(
-                          entry,
-                          destination: layout.links[entry]?.destination,
-                        ),
-                      ),
-                      title: Text(layout.label(entry)),
-                      enabled: _layoutItemEnabled(entry),
-                      onTap: () {
-                        Navigator.pop(sheetContext);
-                        unawaited(_selectLayoutItem(entry, layout));
-                      },
-                    ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+    return [
+      for (final (index, group) in groups.indexed) ...[
+        if (index > 0) 'divider',
+        ...group,
+      ],
+    ];
   }
 
   Widget _buildCustomToolbar({double? phoneWidth}) {
@@ -3035,8 +2984,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         }
       }
       phoneItems = [
-        ...candidates.where(visible.contains),
-        ...visible.where((id) => !candidates.contains(id)),
+        ...candidates.where((id) => id != 'menu' && visible.contains(id)),
+        ...visible.where((id) => id != 'menu' && !candidates.contains(id)),
+        if (!visible.contains('spacer')) 'spacer',
+        'menu',
       ];
     }
     return GakujoCustomToolbar(
@@ -3064,19 +3015,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (id == 'navigation') return _buildNavigationActions();
         if (id == 'zoom') return _buildZoomActions();
         if (id == 'menu') {
-          if (phoneWidth != null) {
-            return IconButton(
-              tooltip: 'メニュー',
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              icon: Icon(gakujoLayoutItemIcon(id), size: 22),
-              onPressed: () => _showPhoneMenuSheet(
-                layout,
-                candidates.where((id) => !visible.contains(id)),
-                visible,
-              ),
-            );
-          }
+          final phone = phoneWidth != null;
+          final entries = phone
+              ? _phoneMenuEntries(
+                  layout,
+                  candidates.where((id) => !visible.contains(id)),
+                  visible,
+                )
+              : layout.menu.where(_plannerItemVisible);
+          final rowHeight = phone ? 48.0 : 40.0;
           return GakujoPopupMenuButton<String>(
+            rowHeight: rowHeight,
+            child: phone
+                ? SizedBox.square(
+                    dimension: 48,
+                    child: Icon(gakujoLayoutItemIcon(id), size: 22),
+                  )
+                : null,
             tooltip: 'メニュー',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
@@ -3088,13 +3043,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             icon: Icon(gakujoLayoutItemIcon(id)),
             onSelected: (id) => unawaited(_selectLayoutItem(id, layout)),
             itemBuilder: (_) => [
-              for (final entry in layout.menu.where(_plannerItemVisible))
+              for (final entry in entries)
                 if (entry == 'divider')
                   const PopupMenuDivider()
                 else if (entry != 'zoom' || _supportsDesktopZoom)
                   PopupMenuItem(
                     value: entry,
-                    height: 40,
+                    height: rowHeight,
                     padding: switch (entry) {
                       'gpa' || 'navigation' || 'zoom' => null,
                       _ => const EdgeInsets.symmetric(
@@ -3103,7 +3058,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                     },
                     labelTextStyle: menuLabelStyle,
-                    enabled: _layoutItemEnabled(entry),
+                    enabled:
+                        (!phone || entry != 'gpa') && _layoutItemEnabled(entry),
                     child: entry == 'gpa'
                         ? GakujoGpaTaunt(gpa: _reportedGpa)
                         : entry == 'navigation'
@@ -3293,6 +3249,36 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
+  static final _phoneReloadStyle = TextButton.styleFrom(
+    minimumSize: const Size(48, 48),
+    visualDensity: VisualDensity.standard,
+  );
+
+  Widget _buildPhoneWebViewError(_StatusKind kind) {
+    final offline = kind == _StatusKind.offline;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(offline ? LucideIcons.wifiOff : LucideIcons.circleAlert),
+              const SizedBox(height: 8),
+              Text(offline ? 'オフライン' : 'ページを読み込めません'),
+              TextButton(
+                style: _phoneReloadStyle,
+                onPressed: () => _handleToolbarAction(_ToolbarAction.reload),
+                child: const Text('再読み込み'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildWebViewArea() {
     Widget content = Listener(
       onPointerDown: _handleTouchHistorySwipeDown,
@@ -3331,6 +3317,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             ? controller.restoreLinuxFocus
             : null,
         child: content,
+      );
+    }
+
+    if (_phoneToolbar) {
+      final webView = content;
+      content = ValueListenableBuilder(
+        valueListenable: _status,
+        builder: (context, status, _) {
+          final error = status.mainFrameError;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(offstage: error != null, child: webView),
+              if (error != null) _buildPhoneWebViewError(error),
+            ],
+          );
+        },
       );
     }
 
@@ -6583,7 +6586,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           return;
         }
         _beginNavigation();
-        await _controller.reload();
+        final failedUrl = _currentPageUrl;
+        if (_phoneToolbar &&
+            _status.value.mainFrameError != null &&
+            failedUrl != null &&
+            AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
+          await _controller.loadUrl(failedUrl);
+        } else {
+          await _controller.reload();
+        }
         return;
       case _ToolbarAction.addFavorite:
       case _ToolbarAction.copyUrl:
@@ -9680,8 +9691,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           }
           if (stillCurrent()) {
             _pendingPageFinishedNavigationRevision = null;
-            if (_status.value.kind == _StatusKind.loading) {
-              _setStatus('', kind: _StatusKind.hidden);
+            if (_status.value.kind == _StatusKind.loading ||
+                _status.value.mainFrameError != null) {
+              _setStatus(
+                '',
+                kind: _StatusKind.hidden,
+                clearMainFrameError: true,
+              );
             }
           }
           GakujoPortalAuthState? finishedAuthState;
@@ -9857,6 +9873,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               kind: error.isConnectivityError
                   ? _StatusKind.offline
                   : _StatusKind.loadError,
+              mainFrameFailed:
+                  error.isForMainFrame && gakujoTouchToolbar(context),
             ),
             startOfflineRetry: _requestOfflineRetry,
           );
@@ -10865,7 +10883,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  void _setStatus(String status, {_StatusKind kind = _StatusKind.notice}) {
+  void _setStatus(
+    String status, {
+    _StatusKind kind = _StatusKind.notice,
+    bool mainFrameFailed = false,
+    bool clearMainFrameError = false,
+  }) {
     if (!mounted) {
       return;
     }
@@ -10873,6 +10896,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _status.value = (
       kind: kind,
       message: gakujoUserFacingMessage(status, platform: defaultTargetPlatform),
+      mainFrameError: mainFrameFailed
+          ? kind
+          : clearMainFrameError
+          ? null
+          : _status.value.mainFrameError,
     );
   }
 

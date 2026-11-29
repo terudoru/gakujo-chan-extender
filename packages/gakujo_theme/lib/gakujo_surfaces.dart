@@ -379,6 +379,7 @@ class GakujoPopupMenuButton<T> extends StatefulWidget {
     this.padding = const EdgeInsets.all(8),
     this.constraints,
     this.requestFocus,
+    this.rowHeight = 40,
   });
 
   final PopupMenuItemBuilder<T> itemBuilder;
@@ -391,6 +392,7 @@ class GakujoPopupMenuButton<T> extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final BoxConstraints? constraints;
   final bool? requestFocus;
+  final double rowHeight;
 
   @override
   State<GakujoPopupMenuButton<T>> createState() =>
@@ -399,7 +401,6 @@ class GakujoPopupMenuButton<T> extends StatefulWidget {
 
 class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
   static const _minWidth = 200.0;
-  static const _rowHeight = 40.0;
   // The SDK popup route keeps an 8 dp margin around the viewport.
   static const _screenMargin = 8.0;
   static const _gap = 4.0;
@@ -427,7 +428,7 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
     final availableAbove = rect.top - media.padding.top - _screenMargin - _gap;
     final entryHeights = [
       for (final item in items)
-        item.runtimeType == (PopupMenuItem<T>) ? _rowHeight : item.height,
+        item.runtimeType == (PopupMenuItem<T>) ? widget.rowHeight : item.height,
     ];
     final totalHeight = entryHeights.fold(8.0, (total, row) => total + row);
     final preferredHeight = math.min(
@@ -492,6 +493,7 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
           items,
           frosted: frost,
           viewportHeight: height,
+          rowHeight: widget.rowHeight,
           pointerOpened: _pointerActivation,
           autofocus:
               !_pointerActivation &&
@@ -558,6 +560,7 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
     this.entries, {
     required this.frosted,
     required this.viewportHeight,
+    required this.rowHeight,
     required this.pointerOpened,
     required this.autofocus,
   });
@@ -565,6 +568,7 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
   final List<PopupMenuEntry<T>> entries;
   final bool frosted;
   final double viewportHeight;
+  final double rowHeight;
   final bool pointerOpened;
   final bool autofocus;
 
@@ -634,7 +638,7 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
             children: [
               for (final entry in widget.entries)
                 if (entry.runtimeType == PopupMenuItem<T>)
-                  _FrostedMenuItem(entry as PopupMenuItem<T>)
+                  _FrostedMenuItem(entry as PopupMenuItem<T>, widget.rowHeight)
                 else
                   entry,
             ],
@@ -690,13 +694,13 @@ Widget _overlayInteractionTheme(
 }
 
 class _FrostedMenuItem<T> extends PopupMenuItem<T> {
-  _FrostedMenuItem(PopupMenuItem<T> entry)
+  _FrostedMenuItem(PopupMenuItem<T> entry, double rowHeight)
     : super(
         key: entry.key,
         value: entry.value,
         enabled: entry.enabled,
         child: entry.child,
-        height: _GakujoPopupMenuButtonState._rowHeight,
+        height: rowHeight,
         padding: entry.padding,
         onTap: entry.onTap,
         textStyle: entry.textStyle,

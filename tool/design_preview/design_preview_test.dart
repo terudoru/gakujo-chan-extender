@@ -220,6 +220,13 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(update, findsOneWidget);
+    if (_phone) {
+      expect(
+        tester.getTopLeft(update).dy,
+        tester.getBottomLeft(find.byType(GakujoCustomToolbar)).dy,
+      );
+      expect(tester.getSize(find.byTooltip('閉じる')), const Size.square(48));
+    }
     await capture('23-update-banner');
     await tap(
       find.descendant(
@@ -230,14 +237,20 @@ void main() {
     await capture('01-main');
     if (_phone) {
         const gestureInset = 24.0;
-        tester.view.padding = const FakeViewPadding(bottom: gestureInset);
+        const statusInset = 24.0;
+        tester.view.padding = const FakeViewPadding(
+          top: statusInset,
+          bottom: gestureInset,
+        );
         addTearDown(tester.view.resetPadding);
         final toolbar = find.byType(GakujoCustomToolbar);
         for (final width in [320.0, 393.0, 430.0]) {
           tester.view.physicalSize = Size(width, 852);
           await tester.pumpAndSettle();
           final barBounds = tester.getRect(toolbar);
-          expect(barBounds.bottom, 852 - gestureInset);
+          expect(barBounds.top, statusInset);
+          expect(barBounds.height, 48);
+          expect(tester.getRect(menu).right, width);
           for (final tooltip in ['前のページ', '次のページ', '再読み込み', 'メニュー']) {
             final action = find.descendant(
               of: toolbar,
@@ -250,23 +263,42 @@ void main() {
             expect(bounds.right, lessThanOrEqualTo(barBounds.right));
           }
           await tap(menu);
-          final sheet = find.byType(BottomSheet);
-          expect(sheet, findsOneWidget);
-          expect(
-            find.descendant(of: sheet, matching: find.text('再読み込み')),
-            findsNothing,
+          final popup = find.byType(Scrollbar);
+          expect(popup, findsOneWidget);
+          final popupBounds = tester.getRect(popup);
+          expect(popupBounds.top, greaterThanOrEqualTo(barBounds.bottom));
+          expect(popupBounds.bottom, lessThanOrEqualTo(852 - gestureInset));
+          expect(find.text('再読み込み'), findsNothing);
+          expect(find.text('スター付き連絡通知'), findsNothing);
+          final copyRow = find.ancestor(
+            of: find.text('URLをコピー'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is PopupMenuItem<String>,
+            ),
           );
           expect(
-            tester.getSize(find.widgetWithText(ListTile, 'URLをコピー')).height,
+            tester.getSize(copyRow).height,
             greaterThanOrEqualTo(48),
           );
-          final settings = find.widgetWithText(ListTile, '設定');
-          expect(
-            tester.getRect(settings).bottom,
-            tester.getRect(sheet).bottom - gestureInset - 16,
-          );
+          if (width == 320) {
+            expect(
+              tester.getRect(find.text('設定')).top,
+              lessThan(tester.getRect(find.text('URLをコピー')).top),
+            );
+          }
           await closeRoute();
         }
+        tester.view.physicalSize = const Size(320, 360);
+        await tester.pumpAndSettle();
+        await tap(menu);
+        final menuScrollbar = find.byType(Scrollbar);
+        expect(tester.widget<Scrollbar>(menuScrollbar).thumbVisibility, isTrue);
+        expect(find.text('URLをコピー').hitTestable(), findsNothing);
+        await tester.ensureVisible(find.text('URLをコピー'));
+        await tester.pumpAndSettle();
+        expect(find.text('URLをコピー').hitTestable(), findsOneWidget);
+        await capture('02-toolbar-menu-scrolled');
+        await closeRoute();
         tester.view.physicalSize = const Size(393, 852);
         await tester.pumpAndSettle();
         await tester.longPress(menu);
@@ -456,10 +488,33 @@ void main() {
         await tap(find.text('キャンセル'));
         await closeRoute();
         await closeRoute();
-        ScaffoldMessenger.of(tester.element(find.byType(GakujoCustomToolbar)))
-            .showSnackBar(const SnackBar(content: Text('保存場所をコピーしました')));
+        final messenger = ScaffoldMessenger.of(
+          tester.element(find.byType(GakujoCustomToolbar)),
+        );
+        messenger.showSnackBar(const SnackBar(content: Text('保存場所をコピーしました')));
         await tester.pumpAndSettle();
         await capture('24-snackbar');
+        messenger.hideCurrentSnackBar();
+        await tester.pumpAndSettle();
+        final events = webViewEvents[73]!;
+        for (final (error, label, captureName) in [
+          (
+            windows.WebErrorStatus.hostNameNotResolved,
+            'オフライン',
+            '45-webview-offline',
+          ),
+          (
+            windows.WebErrorStatus.errorHttpInvalidServerResponse,
+            'ページを読み込めません',
+            '46-webview-error',
+          ),
+        ]) {
+          events.success({'type': 'onLoadError', 'value': error.index});
+          await tester.pumpAndSettle();
+          expect(find.text(label), findsOneWidget);
+          expect(find.byType(Texture), findsNothing);
+          await capture(captureName);
+        }
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
         return;
