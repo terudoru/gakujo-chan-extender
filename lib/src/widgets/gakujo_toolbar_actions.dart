@@ -255,70 +255,202 @@ class _ToolbarButtonGroup extends StatelessWidget {
 }
 
 /// Keeps the menu reachable while the remaining items scroll at narrow widths.
-class GakujoCustomToolbar extends StatelessWidget {
+class GakujoCustomToolbar extends StatefulWidget {
   const GakujoCustomToolbar({
     super.key,
     required this.items,
     required this.widthOf,
     required this.itemBuilder,
     this.gpa,
+    this.onReorder,
   });
+  final Future<bool> Function(List<String>)? onReorder;
   final List<String> items;
   final double Function(String) widthOf;
   final Widget Function(String) itemBuilder;
   final double? gpa;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final active = items
-          .where((id) => id != 'gpa' || shouldShowGakujoGpaTaunt(gpa))
-          .toList();
-      final hasGpa = active.contains('gpa');
-      final gpaInset = active.firstOrNull == 'gpa' ? 12.0 : 0.0;
-      final total =
-          active.fold<double>(0, (sum, id) => sum + widthOf(id)) + gpaInset;
-      final overflow = total > constraints.maxWidth;
-      final visible = overflow
-          ? active.where((id) => id != 'menu').toList()
-          : active;
-      final menuWidth = overflow ? 40.0 : 0.0;
-      final viewport = (constraints.maxWidth - menuWidth).clamp(
-        0.0,
-        double.infinity,
-      );
-      final natural =
-          visible.fold<double>(0, (sum, id) => sum + widthOf(id)) + gpaInset;
-      return Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: natural > viewport ? natural : viewport,
-                child: Row(
-                  children: [
-                    for (final id in visible)
-                      if (id == 'gpa')
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(left: gpaInset),
-                            child: itemBuilder(id),
-                          ),
-                        )
-                      else if (id == 'spacer')
-                        // GPA consumes the spare width just like the old title.
-                        // Without GPA, the spacer still separates left/right items.
-                        if (hasGpa) const SizedBox.shrink() else const Spacer()
-                      else
-                        SizedBox(width: widthOf(id), child: itemBuilder(id)),
-                  ],
-                ),
+  State<GakujoCustomToolbar> createState() => _CustomToolbarState();
+}
+
+class _CustomToolbarState extends State<GakujoCustomToolbar> {
+  bool editing = false;
+  bool saving = false;
+  late List<String> draft;
+  List<String> get items => widget.items;
+  double Function(String) get widthOf => widget.widthOf;
+  Widget Function(String) get itemBuilder => widget.itemBuilder;
+  double? get gpa => widget.gpa;
+  void edit() {
+    if (widget.onReorder == null) return;
+    setState(() {
+      draft = [...items];
+      editing = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPress: edit,
+    onSecondaryTapDown: widget.onReorder == null
+        ? null
+        : (details) async {
+            final choice = await showMenu<bool>(
+              context: context,
+              position: RelativeRect.fromLTRB(
+                details.globalPosition.dx,
+                details.globalPosition.dy,
+                0,
+                0,
               ),
+              items: const [
+                PopupMenuItem(value: true, child: Text('ツールバーを編集')),
+              ],
+            );
+            if (choice == true && mounted) edit();
+          },
+    child: editing
+        ? SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ReorderableListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    buildDefaultDragHandles: false,
+                    itemCount: draft.length,
+                    onReorderItem: (oldIndex, newIndex) => setState(
+                      () => draft.insert(newIndex, draft.removeAt(oldIndex)),
+                    ),
+                    itemBuilder: (context, index) =>
+                        ReorderableDragStartListener(
+                          key: ValueKey(index),
+                          index: index,
+                          child: Tooltip(
+                            message: draft[index] == 'spacer'
+                                ? '伸縮スペース'
+                                : 'ドラッグして移動',
+                            child: SizedBox(
+                              width: draft[index] == 'spacer'
+                                  ? 64
+                                  : widthOf(draft[index]).clamp(40, 160),
+                              child: Center(
+                                child: Icon(gakujoLayoutItemIcon(draft[index])),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '伸縮スペースを追加',
+                  onPressed: saving
+                      ? null
+                      : () => setState(() => draft.add('spacer')),
+                  icon: const Icon(LucideIcons.plus),
+                ),
+                IconButton(
+                  tooltip: '伸縮スペースを削除',
+                  onPressed: saving || !draft.contains('spacer')
+                      ? null
+                      : () => setState(() => draft.remove('spacer')),
+                  icon: const Icon(LucideIcons.minus),
+                ),
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setState(() => saving = true);
+                          var saved = false;
+                          try {
+                            saved = await widget.onReorder!(draft);
+                          } on Object {
+                            /* Keep edits for retry. */
+                          }
+                          if (!mounted) return;
+                          setState(() {
+                            saving = false;
+                            if (saved) editing = false;
+                          });
+                          if (!saved && context.mounted) {
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              const SnackBar(content: Text('保存できませんでした')),
+                            );
+                          }
+                        },
+                  child: const Text('完了'),
+                ),
+              ],
             ),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final active = items
+                  .where((id) => id != 'gpa' || shouldShowGakujoGpaTaunt(gpa))
+                  .toList();
+              final flexibleGpa =
+                  active.contains('gpa') &&
+                  active.where((id) => id == 'spacer').length <= 1;
+              final gpaInset = active.firstOrNull == 'gpa' ? 12.0 : 0.0;
+              final total =
+                  active.fold<double>(0, (sum, id) => sum + widthOf(id)) +
+                  gpaInset;
+              final overflow = total > constraints.maxWidth;
+              final visible = overflow
+                  ? active.where((id) => id != 'menu').toList()
+                  : active;
+              final menuWidth = overflow ? 40.0 : 0.0;
+              final viewport = (constraints.maxWidth - menuWidth).clamp(
+                0.0,
+                double.infinity,
+              );
+              final natural =
+                  visible.fold<double>(0, (sum, id) => sum + widthOf(id)) +
+                  gpaInset;
+              return Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: natural > viewport ? natural : viewport,
+                        child: Row(
+                          children: [
+                            for (final id in visible)
+                              if (id == 'gpa' && flexibleGpa)
+                                Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(left: gpaInset),
+                                    child: itemBuilder(id),
+                                  ),
+                                )
+                              else if (id == 'gpa')
+                                SizedBox(
+                                  width: widthOf(id) + gpaInset,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(left: gpaInset),
+                                    child: itemBuilder(id),
+                                  ),
+                                )
+                              else if (id == 'spacer')
+                                if (flexibleGpa)
+                                  const SizedBox.shrink()
+                                else
+                                  const Spacer()
+                              else
+                                SizedBox(
+                                  width: widthOf(id),
+                                  child: itemBuilder(id),
+                                ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (overflow) SizedBox(width: 40, child: itemBuilder('menu')),
+                ],
+              );
+            },
           ),
-          if (overflow) SizedBox(width: 40, child: itemBuilder('menu')),
-        ],
-      );
-    },
   );
 }

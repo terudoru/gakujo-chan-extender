@@ -86,7 +86,7 @@ void main() {
         'menu',
       ],
     });
-    expect(layout.toolbar, ['notificationHistory', 'settings', 'spacer']);
+    expect(layout.toolbar, ['notificationHistory', 'settings', 'spacer', 'spacer']);
     expect(layout.menu, ['reload', 'divider', 'divider']);
   });
   test('v1 adds missing history once and preserves an existing placement', () {

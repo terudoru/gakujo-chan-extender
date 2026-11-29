@@ -2897,6 +2897,19 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     return GakujoCustomToolbar(
       gpa: _reportedGpa,
+      onReorder: (items) async {
+        final placed = [...items];
+        for (final (index, id) in layout.toolbar.indexed) {
+          if (!_plannerItemVisible(id) || (id == 'zoom' && !_supportsDesktopZoom)) {
+            placed.insert(index.clamp(0, placed.length), id);
+          }
+        }
+        final updated = GakujoToolbarLayout(toolbar: placed, menu: layout.menu, links: layout.links);
+        await _toolbarLinksStore.saveLayout(updated);
+        if (!mounted) return false;
+        setState(() => _toolbarLayout = updated);
+        return true;
+      },
       items: layout.toolbar
           .where(_plannerItemVisible)
           .where((id) => id != 'zoom' || _supportsDesktopZoom)

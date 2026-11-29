@@ -96,7 +96,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                     if (bar) 'spacer' else 'divider',
                   ])
                     if ((bar || id != 'menu') &&
-                        (id == 'divider' || !items.contains(id)))
+                        (id == 'divider' || id == 'spacer' || !items.contains(id)))
                       PopupMenuItem(
                         value: id,
                         padding: const EdgeInsets.symmetric(

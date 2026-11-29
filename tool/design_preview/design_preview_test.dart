@@ -685,6 +685,9 @@ void main() {
     expect(find.byType(RegistrationAssistPanel), findsOneWidget);
     await capture('21-registration-assist');
     await closeRoute();
+    await tester.longPress(find.byType(GakujoCustomToolbar));
+    await tester.pumpAndSettle();
+    await capture('49-toolbar-placement');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

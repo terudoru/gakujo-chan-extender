@@ -14,7 +14,7 @@ class GakujoToolbarLayout {
           (id) =>
               (known.contains(id) || id == (bar ? 'spacer' : 'divider')) &&
               (bar || id != 'menu') &&
-              (id == 'divider' || seen.add(id)),
+              (id == 'divider' || id == 'spacer' || seen.add(id)),
         ),
       );
     }
