@@ -71,6 +71,10 @@ class SettingsSubheading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final phone = isGakujoPhone(context);
+    final mutedText = phone && theme.brightness == Brightness.dark
+        ? colors.onSurface
+        : colors.onSurfaceVariant;
     final heading = Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -85,9 +89,7 @@ class SettingsSubheading extends StatelessWidget {
             backgroundColor: positiveStatus
                 ? colors.primary.withValues(alpha: .12)
                 : colors.surfaceContainerHighest,
-            textColor: positiveStatus
-                ? colors.primary
-                : colors.onSurfaceVariant,
+            textColor: positiveStatus ? colors.primary : mutedText,
             label: Text(label),
           ),
         if (help case final message?)
@@ -95,8 +97,8 @@ class SettingsSubheading extends StatelessWidget {
             message: message,
             triggerMode: TooltipTriggerMode.tap,
             child: SizedBox(
-              width: isGakujoPhone(context) ? 48 : null,
-              height: isGakujoPhone(context) ? 48 : null,
+              width: phone ? 48 : null,
+              height: phone ? 48 : null,
               child: Icon(
                 LucideIcons.info,
                 size: 16,
@@ -545,11 +547,7 @@ class _SettingsExpansionSectionState extends State<SettingsExpansionSection> {
         title: SettingsSearchLabel(widget.title),
         subtitle: widget.subtitle == null
             ? null
-            : SettingsSearchLabel(
-                isGakujoPhone(context) && widget.title == '????'
-                    ? '???????2FA??????'
-                    : widget.subtitle!,
-              ),
+            : SettingsSearchLabel(widget.subtitle!),
         initiallyExpanded: widget.initiallyExpanded,
         expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle.noAnimation
