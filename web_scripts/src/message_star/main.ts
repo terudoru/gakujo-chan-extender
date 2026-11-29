@@ -85,7 +85,7 @@ function messageStar() {
     var style = doc.createElement('style');
     style.id = 'mbg-message-star-style';
     // Treat the inline SVG as part of the button in pointer events.
-    style.textContent = 'button[data-mbg-message-star] svg { pointer-events: none; }';
+    style.textContent = 'button[data-mbg-message-star] svg { pointer-events: none; } button[data-mbg-message-star][aria-pressed="true"] svg { fill: #F5B700; stroke: #926C00; }';
     (doc.head || doc.documentElement).appendChild(style);
     styles.push(style);
   }

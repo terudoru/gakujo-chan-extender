@@ -186,6 +186,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                             itemBuilder: (context, index) {
                               final entry = visible[index];
                               return ListTile(
+                                leading: const Icon(LucideIcons.star, color: Color(0xFFF5B700)),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 8,

@@ -559,7 +559,7 @@ const String _gakujoMessageStarJsPrefix = r'''(function(__mbgConfig) {
       if (doc.getElementById("mbg-message-star-style")) return;
       var style = doc.createElement("style");
       style.id = "mbg-message-star-style";
-      style.textContent = "button[data-mbg-message-star] svg { pointer-events: none; }";
+      style.textContent = 'button[data-mbg-message-star] svg { pointer-events: none; } button[data-mbg-message-star][aria-pressed="true"] svg { fill: #F5B700; stroke: #926C00; }';
       (doc.head || doc.documentElement).appendChild(style);
       styles.push(style);
     }
