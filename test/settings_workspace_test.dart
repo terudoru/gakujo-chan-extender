@@ -113,6 +113,58 @@ Future<void> _show(
 }
 
 void main() {
+  testWidgets('sidebar clears old selection and pointer focus paint', (tester) async {
+    final workspace = GlobalKey<SettingsWorkspaceState>();
+    final downloads = GlobalKey();
+    await _show(tester, 1280, workspace: workspace, downloads: downloads);
+    final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
+    final tiles = find.descendant(of: sidebar, matching: find.byType(ListTile));
+    void expectSelection(int index) {
+      final items = tester.widgetList<ListTile>(tiles).toList();
+      expect(items.where((tile) => tile.selected), hasLength(1));
+      expect(items[index].selected, isTrue);
+      for (final tile in items) {
+        expect(tile.focusColor, Colors.transparent);
+      }
+    }
+    Finder outlines() => find.descendant(
+      of: sidebar,
+      matching: find.byWidgetPredicate((widget) => widget is DecoratedBox &&
+          widget.position == DecorationPosition.foreground &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).border is Border &&
+          ((widget.decoration as BoxDecoration).border! as Border).top.width == 2),
+    );
+    await tester.tap(tiles.at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(tiles.at(3));
+    await tester.pumpAndSettle();
+    expectSelection(3);
+    expect(outlines(), findsNothing);
+    final oldInk = tester.widget<InkWell>(find.descendant(
+      of: tiles.at(0), matching: find.byType(InkWell),
+    ));
+    expect(oldInk.focusColor, Colors.transparent);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // Pointer activation does not move focus on every desktop platform.
+    expect(tester.widgetList<ListTile>(tiles).where((tile) => tile.selected), hasLength(1));
+    expect(outlines(), findsOneWidget);
+    await tester.tap(tiles.at(6));
+    await tester.pumpAndSettle();
+    expectSelection(6);
+    expect(outlines(), findsNothing);
+
+    final reveal = workspace.currentState!.reveal(SettingsSectionId.downloads, downloads);
+    await tester.pumpAndSettle();
+    await reveal;
+    expectSelection(2);
+    expect(outlines(), findsNothing);
+  });
+
   testWidgets('wide settings show eight sidebar items and one pane', (
     tester,
   ) async {

@@ -111,6 +111,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   int _revealRevision = 0;
 
   bool _wide = false;
+  bool _keyboardNavigation = false;
   bool get _searching => _query.trim().isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
@@ -503,72 +504,90 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           color: colors.surfaceContainerLow.withValues(
             alpha: surface.windowBackdrop ? .82 : 1,
           ),
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                  _moveSidebarFocus(TraversalDirection.down),
-              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                  _moveSidebarFocus(TraversalDirection.up),
-              if (_searching)
-                const SingleActivator(LogicalKeyboardKey.escape): _clearSearch,
+          child: Listener(
+            onPointerDown: (_) {
+              if (_keyboardNavigation) {
+                setState(() => _keyboardNavigation = false);
+              }
             },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-                  child: TextField(
-                    key: SettingsWorkspace.searchKey,
-                    controller: _search,
-                    focusNode: _searchFocus,
-                    onChanged: _searchChanged,
-                    onSubmitted: (_) {
-                      if (_results.isNotEmpty) _openResult(_results.first);
-                    },
-                    decoration: InputDecoration(
-                      hintText: '設定を検索',
-                      prefixIcon: const Icon(LucideIcons.search, size: 16),
-                      isDense: true,
-                      suffixIcon: _searching
-                          ? GakujoIconButton(
-                              tooltip: '検索をクリア',
-                              icon: const Icon(LucideIcons.x, size: 16),
-                              onPressed: _clearSearch,
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: FocusTraversalGroup(
-                    policy: WidgetOrderTraversalPolicy(),
-                    child: FocusScope(
-                      node: _sidebarRows,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                        children: [
-                          if (!_searching)
-                            for (final section in widget.sections)
-                              _navigationTile(
-                                context,
-                                title: _sidebarTitle(section.title),
-                                icon: section.icon,
-                                selected: section.id == _selected,
-                                onTap: () => _select(section.id),
-                              )
-                          else
-                            for (final result in _results)
-                              _navigationTile(
-                                context,
-                                title: _resultTitle(result, colors),
-                                onTap: () => _openResult(result),
-                              ),
-                        ],
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, event) {
+                if (!_keyboardNavigation) {
+                  setState(() => _keyboardNavigation = true);
+                }
+                return KeyEventResult.ignored;
+              },
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                      _moveSidebarFocus(TraversalDirection.down),
+                  const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                      _moveSidebarFocus(TraversalDirection.up),
+                  if (_searching)
+                    const SingleActivator(LogicalKeyboardKey.escape):
+                        _clearSearch,
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+                      child: TextField(
+                        key: SettingsWorkspace.searchKey,
+                        controller: _search,
+                        focusNode: _searchFocus,
+                        onChanged: _searchChanged,
+                        onSubmitted: (_) {
+                          if (_results.isNotEmpty) _openResult(_results.first);
+                        },
+                        decoration: InputDecoration(
+                          hintText: '設定を検索',
+                          prefixIcon: const Icon(LucideIcons.search, size: 16),
+                          isDense: true,
+                          suffixIcon: _searching
+                              ? GakujoIconButton(
+                                  tooltip: '検索をクリア',
+                                  icon: const Icon(LucideIcons.x, size: 16),
+                                  onPressed: _clearSearch,
+                                )
+                              : null,
+                        ),
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: FocusTraversalGroup(
+                        policy: WidgetOrderTraversalPolicy(),
+                        child: FocusScope(
+                          node: _sidebarRows,
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                            children: [
+                              if (!_searching)
+                                for (final section in widget.sections)
+                                  _navigationTile(
+                                    context,
+                                    title: _sidebarTitle(section.title),
+                                    icon: section.icon,
+                                    selected: section.id == _selected,
+                                    onTap: () => _select(section.id),
+                                  )
+                              else
+                                for (final result in _results)
+                                  _navigationTile(
+                                    context,
+                                    title: _resultTitle(result, colors),
+                                    onTap: () => _openResult(result),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -626,32 +645,38 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return GakujoFocusOutline(
-      child: ListTile(
-        autofocus: selected,
-        dense: true,
-        visualDensity: VisualDensity.standard,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        minVerticalPadding: 6,
-        minTileHeight: 40,
-        minLeadingWidth: 16,
-        horizontalTitleGap: 8,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        selected: selected,
-        selectedTileColor: colors.onSurface.withValues(alpha: .08),
-        focusColor: colors.primary.withValues(alpha: .12),
-        leading: icon == null
-            ? null
-            : Icon(
-                icon,
-                size: 18,
-                color: selected ? colors.primary : colors.onSurfaceVariant,
-              ),
-        titleTextStyle: theme.textTheme.bodyMedium?.copyWith(
-          color: colors.onSurface,
+    return _SettingsNavigationFocus(
+      keyboardNavigation: _keyboardNavigation,
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          autofocus: selected,
+          dense: true,
+          visualDensity: VisualDensity.standard,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          minVerticalPadding: 6,
+          minTileHeight: 40,
+          minLeadingWidth: 16,
+          horizontalTitleGap: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          selected: selected,
+          selectedTileColor: colors.onSurface.withValues(alpha: .08),
+          focusColor: Colors.transparent,
+          leading: icon == null
+              ? null
+              : Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                ),
+          titleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.onSurface,
+          ),
+          title: title,
+          onTap: onTap,
         ),
-        title: title,
-        onTap: onTap,
       ),
     );
   }
@@ -820,4 +845,40 @@ String? _firstText(Element element) {
   String? childText;
   element.visitChildren((child) => childText ??= _firstText(child));
   return childText;
+}
+
+// A focus fill resembles selection; reserve the outline for keyboard navigation.
+class _SettingsNavigationFocus extends StatefulWidget {
+  const _SettingsNavigationFocus({
+    required this.keyboardNavigation,
+    required this.child,
+  });
+
+  final bool keyboardNavigation;
+  final Widget child;
+
+  @override
+  State<_SettingsNavigationFocus> createState() =>
+      _SettingsNavigationFocusState();
+}
+
+class _SettingsNavigationFocusState extends State<_SettingsNavigationFocus> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    child: DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: _focused && widget.keyboardNavigation
+            ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2)
+            : null,
+      ),
+      child: widget.child,
+    ),
+  );
 }
