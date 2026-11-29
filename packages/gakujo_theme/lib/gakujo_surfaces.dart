@@ -190,13 +190,21 @@ class _GakujoSnackBarState extends State<SnackBar> {
         constraints: const BoxConstraints(
           maxWidth: gakujoSnackBarMaxWidth + 2 * gakujoSnackBarMargin,
         ),
-        child: GakujoFrostedSurface(
-          child: SnackBar(
-            content: widget.content,
-            action: widget.action,
-            duration: widget.duration,
-            persist: widget.persist,
-            animation: widget.animation,
+        child: Padding(
+          padding: const EdgeInsets.all(gakujoSnackBarMargin),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(gakujoControlRadius),
+            child: GakujoFrostedSurface(
+              child: SnackBar(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                content: widget.content,
+                action: widget.action,
+                duration: widget.duration,
+                persist: widget.persist,
+                animation: widget.animation,
+              ),
+            ),
           ),
         ),
       ),
