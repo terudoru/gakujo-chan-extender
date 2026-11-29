@@ -31,12 +31,14 @@ class SettingsPageSection {
     required this.subtitle,
     required this.icon,
     required this.child,
+    this.phoneSubtitle,
     this.onShown,
   });
 
   final SettingsSectionId id;
   final String title;
   final String subtitle;
+  final String? phoneSubtitle;
   final IconData icon;
   final Widget child;
   final VoidCallback? onShown;
@@ -476,7 +478,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     ),
   );
 
-  Widget _narrow() => SingleChildScrollView(
+  Widget _narrow({required bool showSearch}) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
     child: Center(
       child: ConstrainedBox(
@@ -484,7 +486,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_phone) ...[_searchField(), const SizedBox(height: 10)],
+            if (showSearch) ...[_searchField(), const SizedBox(height: 10)],
+            if (_phone && _searching && _results.isEmpty)
+              const DialogEmptyState(icon: LucideIcons.search, message: '該当なし'),
             if (_searching)
               for (final result in _results) ...[
                 if (_phone) const Divider(height: 1),
@@ -502,7 +506,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                 maintainState: true,
                 child: SettingsExpansionSection(
                   title: section.title,
-                  subtitle: section.subtitle,
+                  subtitle: _phone
+                      ? section.phoneSubtitle ?? section.subtitle
+                      : section.subtitle,
                   icon: section.icon,
                   controller: _accordion[section.id],
                   initiallyExpanded:
@@ -845,7 +851,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           ? _widePane(context, constraints.maxWidth)
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: _narrow(),
+              child: _narrow(showSearch: constraints.maxWidth < 600),
             );
     },
   );

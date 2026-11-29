@@ -116,11 +116,21 @@ void main() {
   testWidgets(
     'phone search clears with Escape and reveals actionable results',
     (tester) async {
+      tester.view.physicalSize = const Size(393, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await _show(tester, 393);
       expect(find.byKey(SettingsWorkspace.searchKey), findsOneWidget);
       await tester.enterText(find.byKey(SettingsWorkspace.searchKey), 'ログイン');
       await tester.pumpAndSettle();
       expect(find.textContaining('ログイン ›'), findsWidgets);
+      expect(
+        find.text(_titles[SettingsSectionId.downloads.index]),
+        findsNothing,
+      );
+      final result = find.byType(ListTile).first;
+      expect(tester.getSize(result).height, greaterThanOrEqualTo(48));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(
