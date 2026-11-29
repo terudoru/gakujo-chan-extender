@@ -181,7 +181,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 key: ValueKey(title + index.toString() + id),
                 dense: true,
                 minTileHeight: _compact ? 48 : 40,
-                minVerticalPadding: 0,
+                minVerticalPadding: _phone ? 6 : 0,
                 minLeadingWidth: 18,
                 horizontalTitleGap: 12,
                 contentPadding: const EdgeInsetsDirectional.only(

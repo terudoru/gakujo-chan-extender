@@ -558,6 +558,29 @@ void main() {
           find.text('配置を編集'),
         );
         expect(editorTitle.didExceedMaxLines, isFalse);
+        if (_largeText) {
+          final label = find.text('AKIKO（空き講義室検索）');
+          final list = find.byType(ReorderableListView).first;
+          await tester.scrollUntilVisible(
+            label,
+            80,
+            scrollable: find.descendant(
+              of: list,
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final tile = find.ancestor(of: label, matching: find.byType(ListTile));
+          final bounds = tester.getRect(list);
+          final labelBounds = tester.getRect(label);
+          expect(tester.getSize(tile).height, greaterThan(48));
+          expect(labelBounds.top, greaterThanOrEqualTo(bounds.top));
+          expect(labelBounds.bottom, lessThanOrEqualTo(bounds.bottom));
+          expect(
+            tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+            isFalse,
+          );
+        }
         await capture('13-toolbar-layout-editor');
         final addLink = _phoneSize == 'landscape'
             ? find.byTooltip('リンクを追加')
