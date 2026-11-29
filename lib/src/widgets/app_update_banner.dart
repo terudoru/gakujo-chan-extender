@@ -17,6 +17,7 @@ class AppUpdateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonStyle = TextButton.styleFrom(
@@ -52,8 +53,14 @@ class AppUpdateBanner extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'アップデート $latestVersion（現在 $currentVersion）',
-                      maxLines: 1,
+                      narrow
+                          ? 'アップデート $latestVersion'
+                          : 'アップデート $latestVersion（現在 $currentVersion）',
+                      maxLines:
+                          narrow &&
+                              MediaQuery.textScalerOf(context).scale(14) > 14
+                          ? 2
+                          : 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
