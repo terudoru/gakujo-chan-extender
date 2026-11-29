@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,6 +7,12 @@ import '../gakujo_quick_jump_destination.dart';
 import '../gakujo_keyboard_shortcuts.dart';
 import 'gakujo_gpa_taunt.dart';
 
+bool gakujoTouchToolbar(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600 ||
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+double gakujoToolbarExtent(BuildContext context) =>
+    gakujoTouchToolbar(context) ? 48 : 40;
 const _toolbarButtonExtent = 40.0;
 const _toolbarIconSize = 20.0;
 const _toolbarGroupInset = 4.0;
@@ -66,28 +73,32 @@ class GakujoNavigationActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ToolbarButtonGroup(
-      width: width,
+      width: gakujoTouchToolbar(context) ? 104 : width,
       children: [
         GakujoIconButton(
           tooltip: GakujoKeyboardAction.back.tooltip('前のページ'),
           onPressed: canGoBack ? onBack : null,
           icon: const Icon(LucideIcons.arrowLeftDir),
-          iconSize: iconSize,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(
-            width: _toolbarButtonExtent,
-            height: _toolbarButtonExtent,
+          iconSize: gakujoTouchToolbar(context) ? 22 : iconSize,
+          visualDensity: gakujoTouchToolbar(context)
+              ? VisualDensity.standard
+              : VisualDensity.compact,
+          constraints: BoxConstraints.tightFor(
+            width: gakujoToolbarExtent(context),
+            height: gakujoToolbarExtent(context),
           ),
         ),
         GakujoIconButton(
           tooltip: GakujoKeyboardAction.forward.tooltip('次のページ'),
           onPressed: canGoForward ? onForward : null,
           icon: const Icon(LucideIcons.arrowRightDir),
-          iconSize: iconSize,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(
-            width: _toolbarButtonExtent,
-            height: _toolbarButtonExtent,
+          iconSize: gakujoTouchToolbar(context) ? 22 : iconSize,
+          visualDensity: gakujoTouchToolbar(context)
+              ? VisualDensity.standard
+              : VisualDensity.compact,
+          constraints: BoxConstraints.tightFor(
+            width: gakujoToolbarExtent(context),
+            height: gakujoToolbarExtent(context),
           ),
         ),
       ],
@@ -111,11 +122,13 @@ class GakujoReloadAction extends StatelessWidget {
       tooltip: GakujoKeyboardAction.reload.tooltip('再読み込み'),
       onPressed: enabled ? onReload : null,
       icon: Icon(gakujoLayoutItemIcon('reload')),
-      iconSize: _toolbarIconSize,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(
-        width: _toolbarButtonExtent,
-        height: _toolbarButtonExtent,
+      iconSize: gakujoTouchToolbar(context) ? 22 : _toolbarIconSize,
+      visualDensity: gakujoTouchToolbar(context)
+          ? VisualDensity.standard
+          : VisualDensity.compact,
+      constraints: BoxConstraints.tightFor(
+        width: gakujoToolbarExtent(context),
+        height: gakujoToolbarExtent(context),
       ),
     );
   }
@@ -135,7 +148,8 @@ class GakujoZoomActions extends StatelessWidget {
   });
 
   static double widthOf(BuildContext context) =>
-      GakujoNavigationActions.width + _resetWidth(context);
+      (gakujoTouchToolbar(context) ? 104 : GakujoNavigationActions.width) +
+      _resetWidth(context);
 
   static double _resetWidth(BuildContext context) =>
       _zoomResetButtonWidth * MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -160,11 +174,13 @@ class GakujoZoomActions extends StatelessWidget {
           tooltip: _tooltip(GakujoKeyboardAction.zoomOut, '縮小'),
           onPressed: canZoomOut ? onZoomOut : null,
           icon: const Icon(LucideIcons.minus),
-          iconSize: iconSize,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(
-            width: _toolbarButtonExtent,
-            height: _toolbarButtonExtent,
+          iconSize: gakujoTouchToolbar(context) ? 22 : iconSize,
+          visualDensity: gakujoTouchToolbar(context)
+              ? VisualDensity.standard
+              : VisualDensity.compact,
+          constraints: BoxConstraints.tightFor(
+            width: gakujoToolbarExtent(context),
+            height: gakujoToolbarExtent(context),
           ),
         ),
         if (onReset == null)
@@ -183,8 +199,10 @@ class GakujoZoomActions extends StatelessWidget {
             child: TextButton(
               onPressed: onReset,
               style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                fixedSize: Size(resetWidth, _toolbarButtonExtent),
+                visualDensity: gakujoTouchToolbar(context)
+                    ? VisualDensity.standard
+                    : VisualDensity.compact,
+                fixedSize: Size(resetWidth, gakujoToolbarExtent(context)),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -200,11 +218,13 @@ class GakujoZoomActions extends StatelessWidget {
           tooltip: _tooltip(GakujoKeyboardAction.zoomIn, '拡大'),
           onPressed: canZoomIn ? onZoomIn : null,
           icon: const Icon(LucideIcons.plus),
-          iconSize: iconSize,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(
-            width: _toolbarButtonExtent,
-            height: _toolbarButtonExtent,
+          iconSize: gakujoTouchToolbar(context) ? 22 : iconSize,
+          visualDensity: gakujoTouchToolbar(context)
+              ? VisualDensity.standard
+              : VisualDensity.compact,
+          constraints: BoxConstraints.tightFor(
+            width: gakujoToolbarExtent(context),
+            height: gakujoToolbarExtent(context),
           ),
         ),
       ],
@@ -224,7 +244,7 @@ class _ToolbarButtonGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
-    height: _toolbarButtonExtent,
+    height: gakujoToolbarExtent(context),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: _toolbarGroupInset),
       child: Stack(
@@ -292,7 +312,7 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
   @override
   Widget build(BuildContext context) => GestureDetector(
     onLongPress: edit,
-    onSecondaryTapDown: widget.onReorder == null
+    onSecondaryTapDown: gakujoTouchToolbar(context) || widget.onReorder == null
         ? null
         : (details) async {
             final choice = await showMenu<bool>(
@@ -311,7 +331,7 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
           },
     child: editing
         ? SizedBox(
-            height: 40,
+            height: gakujoToolbarExtent(context),
             child: Row(
               children: [
                 Expanded(
@@ -399,7 +419,7 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
               final visible = overflow
                   ? active.where((id) => id != 'menu').toList()
                   : active;
-              final menuWidth = overflow ? 40.0 : 0.0;
+              final menuWidth = overflow ? gakujoToolbarExtent(context) : 0.0;
               final viewport = (constraints.maxWidth - menuWidth).clamp(
                 0.0,
                 double.infinity,
@@ -447,7 +467,11 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
                       ),
                     ),
                   ),
-                  if (overflow) SizedBox(width: 40, child: itemBuilder('menu')),
+                  if (overflow)
+                    SizedBox(
+                      width: gakujoToolbarExtent(context),
+                      child: itemBuilder('menu'),
+                    ),
                 ],
               );
             },

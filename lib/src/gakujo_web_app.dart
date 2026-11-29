@@ -233,7 +233,6 @@ const _schedulePortalUrl =
 const gakujoHomePortalUrl =
     'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do?page=main&tabId=home';
 const _compactToolbarHeight = 40.0;
-const _toolbarButtonExtent = 40.0;
 const _toolbarIconSize = 20.0;
 
 typedef _PageScriptBuilder = String Function();
@@ -2751,7 +2750,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               : windowBackdrop
               ? Theme.of(context).colorScheme.surface.withValues(alpha: .85)
               : null,
-          toolbarHeight: _compactToolbarHeight,
+          toolbarHeight: gakujoTouchToolbar(context) ? 48 : _compactToolbarHeight,
           automaticallyImplyLeading: false,
           titleSpacing: 0,
           centerTitle: false,
@@ -2920,9 +2919,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       widthOf: (id) => switch (id) {
         'spacer' => 0,
         'gpa' => 120,
-        'navigation' => GakujoNavigationActions.width,
+        'navigation' => gakujoTouchToolbar(context) ? 104 : GakujoNavigationActions.width,
         'zoom' => GakujoZoomActions.widthOf(context),
-        _ => _toolbarButtonExtent,
+        _ => gakujoToolbarExtent(context),
       },
       itemBuilder: (id) {
         if (id == 'gpa') {
@@ -2939,7 +2938,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               maxWidth: 336,
               maxHeight: double.infinity,
             ),
-            iconSize: _toolbarIconSize,
+            iconSize: gakujoTouchToolbar(context) ? 22 : _toolbarIconSize,
             icon: Icon(gakujoLayoutItemIcon(id)),
             onSelected: (id) => unawaited(_selectLayoutItem(id, layout)),
             itemBuilder: (_) => [
@@ -3002,9 +3001,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               GakujoKeyboardAction.forLayoutItem(id)
                   ?.tooltip(layout.label(id)) ??
               layout.label(id),
-          iconSize: _toolbarIconSize,
+          iconSize: gakujoTouchToolbar(context) ? 22 : _toolbarIconSize,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          visualDensity: gakujoTouchToolbar(context) ? VisualDensity.standard : null,
+          constraints: BoxConstraints.tightFor(width: gakujoToolbarExtent(context), height: gakujoToolbarExtent(context)),
           onPressed: _layoutItemEnabled(id)
               ? () => unawaited(_selectLayoutItem(id, layout))
               : null,

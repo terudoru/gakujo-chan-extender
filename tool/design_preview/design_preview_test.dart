@@ -224,52 +224,64 @@ void main() {
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
     if (_phone) {
-      await tap(menu);
-      await capture('02-toolbar-menu');
-      await closeRoute();
-      await tester.tapAt(const Offset(293, 20));
-      await tester.pumpAndSettle();
-      await capture('03-notification-history');
-      await closeRoute();
-      await tap(menu);
-      await revealAndTap('スター付き連絡通知');
-      await capture('04-starred-notices');
-      await closeRoute();
-      await tester.tapAt(const Offset(333, 20));
-      await tester.pumpAndSettle();
-      await capture('06-settings');
-      await revealAndTap('ログイン');
-      await capture('07-settings-login');
-      if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
-        await tester.enterText(find.byKey(SettingsWorkspace.searchKey), '提出期限');
+        await tap(menu);
+        await capture('02-toolbar-menu');
+        await closeRoute();
+        await tester.tapAt(const Offset(320, 24));
         await tester.pumpAndSettle();
-        await capture('39-settings-search-results');
-      } else {
-        await capture('39-settings-search-unavailable');
+        await capture('03-notification-history');
+        await closeRoute();
+        await tap(menu);
+        await revealAndTap('スター付き連絡通知');
+        await capture('04-starred-notices');
+        await closeRoute();
+        await tester.drag(
+          find.byType(GakujoCustomToolbar),
+          const Offset(-160, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(320, 24));
+        await tester.pumpAndSettle();
+        await capture('06-settings');
+        await revealAndTap('ログイン');
+        await capture('07-settings-login');
+        if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
+          await tester.enterText(
+            find.byKey(SettingsWorkspace.searchKey),
+            '提出期限',
+          );
+          await tester.pumpAndSettle();
+          await capture('39-settings-search-results');
+        } else {
+          await capture('39-settings-search-unavailable');
+        }
+        await tester.tapAt(const Offset(369, 28));
+        await tester.pumpAndSettle();
+        await tap(find.text('アプリから報告する'));
+        await capture('11-report');
+        await closeRoute();
+        await closeRoute();
+        await tester.drag(
+          find.byType(GakujoCustomToolbar),
+          const Offset(-160, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(320, 24));
+        await tester.pumpAndSettle();
+        await revealAndTap('学務情報システムの画面');
+        await revealAndTap('ツールバーとメニューを編集');
+        await capture('13-toolbar-layout-editor');
+        await closeRoute();
+        await closeRoute();
+        ScaffoldMessenger.of(tester.element(find.byType(GakujoCustomToolbar)))
+            .showSnackBar(const SnackBar(content: Text('保存場所をコピーしました')));
+        await tester.pumpAndSettle();
+        await capture('24-snackbar');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        return;
       }
-      await tester.tapAt(const Offset(369, 28));
-      await tester.pumpAndSettle();
-      await tap(find.text('アプリから報告する'));
-      await capture('11-report');
-      await closeRoute();
-      await closeRoute();
-      await tester.tapAt(const Offset(333, 20));
-      await tester.pumpAndSettle();
-      await revealAndTap('学務情報システムの画面');
-      await revealAndTap('ツールバーとメニューを編集');
-      await capture('13-toolbar-layout-editor');
-      await closeRoute();
-      await closeRoute();
-      ScaffoldMessenger.of(tester.element(find.byType(GakujoCustomToolbar))).showSnackBar(
-        const SnackBar(content: Text('保存場所をコピーしました')),
-      );
-      await tester.pumpAndSettle();
-      await capture('24-snackbar');
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      return;
-    }
-    if (_largeText) {
+      if (_largeText) {
       final semantics = tester.ensureSemantics();
       await tester.pump();
       _expectNamedButtons(tester);
