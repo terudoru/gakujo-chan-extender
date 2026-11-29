@@ -1,3 +1,5 @@
+import 'phone_dialog.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -343,7 +345,7 @@ class _ReportDialogState extends State<ReportDialog> {
 
   Widget _buildDialog(BuildContext context) => PopScope(
     canPop: !_sending,
-    child: GakujoAlertDialog(
+    child: PhoneDialog(
       title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
       content: SizedBox(
         width: 512,

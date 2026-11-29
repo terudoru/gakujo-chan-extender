@@ -141,6 +141,16 @@ Future<void> selectType(WidgetTester tester, ReportType type) async {
 }
 
 void main() {
+  testWidgets('phone report fills viewport with close and send actions', (
+    tester,
+  ) async {
+    await openDialog(tester, size: const Size(393, 852));
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byTooltip('閉じる'), findsOneWidget);
+    expect(find.text('送信'), findsOneWidget);
+    expect(tester.getSize(find.byType(Dialog)), const Size(393, 852));
+  });
+
   testWidgets(
     'submission note reflects the actual diagnostic choice and always includes version and OS',
     (tester) async {
