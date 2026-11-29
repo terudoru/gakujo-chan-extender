@@ -155,6 +155,14 @@ class TwoFactorSecretSection extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
+                style: isGakujoPhone(context)
+                    ? FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        disabledForegroundColor: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
+                      )
+                    : null,
                 onPressed: canSave && onSave != null
                     ? () => unawaited(onSave!())
                     : null,
@@ -271,6 +279,14 @@ class LoginCredentialsSection extends StatelessWidget {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
+                  style: isGakujoPhone(context)
+                      ? FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          disabledForegroundColor: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        )
+                      : null,
                   onPressed: canSave && onSave != null
                       ? () => unawaited(onSave!())
                       : null,
@@ -529,7 +545,11 @@ class _SettingsExpansionSectionState extends State<SettingsExpansionSection> {
         title: SettingsSearchLabel(widget.title),
         subtitle: widget.subtitle == null
             ? null
-            : SettingsSearchLabel(widget.subtitle!),
+            : SettingsSearchLabel(
+                isGakujoPhone(context) && widget.title == '????'
+                    ? '???????2FA??????'
+                    : widget.subtitle!,
+              ),
         initiallyExpanded: widget.initiallyExpanded,
         expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle.noAnimation
@@ -993,6 +1013,14 @@ class NotificationTopicsSection extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
+                    style: isGakujoPhone(context)
+                        ? FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            disabledForegroundColor: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          )
+                        : null,
                     onPressed: notificationsEnabled && canAddKeyword
                         ? () => unawaited(_addKeyword())
                         : null,
@@ -1085,6 +1113,14 @@ class MessageExcludeKeywordsSection extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             FilledButton.icon(
+              style: isGakujoPhone(context)
+                  ? FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      disabledForegroundColor: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant,
+                    )
+                  : null,
               onPressed: canAdd ? () => unawaited(onAdd()) : null,
               icon: const Icon(LucideIcons.plus),
               label: const SettingsSearchLabel('追加'),
