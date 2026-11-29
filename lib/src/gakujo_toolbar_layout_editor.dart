@@ -16,7 +16,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   late List<String> _toolbar = [...widget.initialLayout.toolbar];
   late List<String> _menu = [...widget.initialLayout.menu];
   late Map<String, GakujoToolbarLink> _links = {...widget.initialLayout.links};
-  bool get _phone => MediaQuery.sizeOf(context).width < 600;
+  bool get _phone => isGakujoPhone(context);
   bool _saving = false;
   String? _error;
   GakujoToolbarLayout get _layout =>
@@ -94,7 +94,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   for (final id in [
                     ...GakujoToolbarLayout.labels.keys,
                     ..._links.keys,
-                    if (bar) 'spacer' else 'divider',
+                    if (bar && !_phone) 'spacer' else if (!bar) 'divider',
                   ])
                     if ((bar || id != 'menu') &&
                         (id == 'divider' ||
@@ -139,6 +139,8 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
           },
           itemBuilder: (_, index) {
             final id = items[index];
+            if (_phone && id == 'spacer')
+              return SizedBox.shrink(key: ValueKey('spacer$index'));
             final label = _layout.label(id);
             return ListTile(
               key: ValueKey(title + index.toString() + id),
@@ -302,11 +304,17 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
               Wrap(
                 spacing: 8,
                 children: [
-                  TextButton(
-                    onPressed: _saving ? null : () => Navigator.pop(context),
-                    child: const Text('キャンセル'),
-                  ),
+                  if (!_phone)
+                    TextButton(
+                      onPressed: _saving ? null : () => Navigator.pop(context),
+                      child: const Text('キャンセル'),
+                    ),
                   FilledButton(
+                    style: _phone
+                        ? FilledButton.styleFrom(
+                            minimumSize: const Size(120, 48),
+                          )
+                        : null,
                     onPressed: _saving ? null : _save,
                     child: Text(_saving ? '保存中…' : '保存'),
                   ),
