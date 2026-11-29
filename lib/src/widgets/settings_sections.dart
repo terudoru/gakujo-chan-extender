@@ -210,7 +210,9 @@ class TwoFactorSecretSection extends StatelessWidget {
         const SizedBox(height: 12),
         _SecretTextField(
           controller: controller,
-          label: '2FA秘密鍵（長いBase32文字列）',
+          label: isGakujoPhone(context)
+              ? '2FA秘密鍵（Base32）'
+              : '2FA秘密鍵（長いBase32文字列）',
           onChanged: onChanged,
         ),
         if (onSave != null || onClear != null) ...[

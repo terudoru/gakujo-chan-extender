@@ -4353,7 +4353,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'ログイン',
                   icon: LucideIcons.circleUser,
                   subtitle: 'ログイン情報・2FA・ログイン状態の維持',
-                  phoneSubtitle: 'ログイン情報・2FA・セッション',
+                  phoneSubtitle: 'ID・2FA・自動延長',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

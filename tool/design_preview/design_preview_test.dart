@@ -374,6 +374,15 @@ void main() {
         await closeRoute();
         await tapPhoneAction('設定');
         await tester.pumpAndSettle();
+        if (_phoneSize == 'small') {
+          final subtitle = tester.renderObject<RenderParagraph>(
+            find.text('ID・2FA・自動延長'),
+          );
+          expect(
+            subtitle.getMaxIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(subtitle.size.width),
+          );
+        }
         await capture('06-settings');
         await revealAndTap('ログイン');
         expect(find.text('保存済みの認証情報を削除'), findsNothing);
@@ -387,6 +396,10 @@ void main() {
           expect(paragraph.text.style!.fontSize, 14);
         }
         await capture('07-settings-login');
+        expect(
+          find.widgetWithText(TextField, '2FA秘密鍵（Base32）'),
+          findsOneWidget,
+        );
         final saves = find.widgetWithText(FilledButton, '保存');
         expect(saves, findsNWidgets(2));
         const minimumTouchSize = Size.square(48);
