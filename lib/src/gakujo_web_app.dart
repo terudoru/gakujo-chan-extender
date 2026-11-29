@@ -127,6 +127,7 @@ import 'widgets/dialog_empty_state.dart';
 import 'widgets/drive_save_folder_dialog.dart';
 import 'widgets/gakujo_gpa_taunt.dart';
 import 'widgets/gakujo_toolbar_actions.dart';
+import 'widgets/phone_dialog.dart';
 import 'widgets/linux_find_bar.dart';
 import 'widgets/linux_download_strip.dart';
 import 'widgets/linux_native_toolbar_tooltips.dart';

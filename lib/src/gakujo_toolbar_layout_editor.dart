@@ -16,6 +16,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   late List<String> _toolbar = [...widget.initialLayout.toolbar];
   late List<String> _menu = [...widget.initialLayout.menu];
   late Map<String, GakujoToolbarLink> _links = {...widget.initialLayout.links};
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
   bool _saving = false;
   String? _error;
   GakujoToolbarLayout get _layout =>
@@ -81,7 +82,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
               ),
             ),
             SizedBox.square(
-              dimension: 40,
+              dimension: _phone ? 48 : 40,
               child: GakujoPopupMenuButton<String>(
                 enabled: !_saving,
                 tooltip: '追加',
@@ -96,7 +97,9 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                     if (bar) 'spacer' else 'divider',
                   ])
                     if ((bar || id != 'menu') &&
-                        (id == 'divider' || id == 'spacer' || !items.contains(id)))
+                        (id == 'divider' ||
+                            id == 'spacer' ||
+                            !items.contains(id)))
                       PopupMenuItem(
                         value: id,
                         padding: const EdgeInsets.symmetric(
@@ -140,7 +143,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
             return ListTile(
               key: ValueKey(title + index.toString() + id),
               dense: true,
-              minTileHeight: 40,
+              minTileHeight: _phone ? 48 : 40,
               minVerticalPadding: 0,
               minLeadingWidth: 18,
               horizontalTitleGap: 12,
@@ -160,7 +163,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox.square(
-                    dimension: 40,
+                    dimension: _phone ? 48 : 40,
                     child: GakujoPopupMenuButton<String>(
                       enabled: !_saving,
                       tooltip: '$title: $labelの操作',
@@ -225,7 +228,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                     index: index,
                     enabled: !_saving,
                     child: SizedBox.square(
-                      dimension: 36,
+                      dimension: _phone ? 48 : 36,
                       child: Icon(
                         LucideIcons.gripVertical,
                         size: 18,
@@ -245,7 +248,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
-    child: GakujoAlertDialog(
+    child: PhoneDialog(
       title: const Text('ツールバーとメニューを編集'),
       content: SizedBox(
         width: 560,
