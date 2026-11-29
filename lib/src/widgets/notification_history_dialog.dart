@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
 import 'dialog_empty_state.dart';
+import 'phone_dialog.dart';
 
 class NotificationHistoryDialog extends StatelessWidget {
   const NotificationHistoryDialog({
@@ -21,7 +22,7 @@ class NotificationHistoryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GakujoAlertDialog(
+    return PhoneDialog(
       title: const Text('通知履歴'),
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       content: ValueListenableBuilder(
@@ -99,10 +100,11 @@ class NotificationHistoryDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('閉じる'),
-        ),
+        if (!isGakujoPhone(context))
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('閉じる'),
+          ),
       ],
     );
   }

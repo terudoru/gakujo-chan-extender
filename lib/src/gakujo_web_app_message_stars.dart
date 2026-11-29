@@ -118,7 +118,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           _refreshOpenStarredMessages = refreshStarredMessages;
           final visible = queryStarredMessages(entries, query, sort);
           final size = MediaQuery.sizeOf(context);
-          return GakujoAlertDialog(
+          return PhoneDialog(
             title: _historyDialogTitle('スター付き連絡通知', returned),
             content: SizedBox(
               width: 512,
@@ -279,7 +279,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
               ),
             ),
             actions: [
-              TextButton(
+              if (!isGakujoPhone(context)) TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text('閉じる'),
               ),
