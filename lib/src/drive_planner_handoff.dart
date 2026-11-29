@@ -12,6 +12,19 @@ const drivePlannerMaxBytes = 8 * 1024 * 1024;
 const _plannerTimetableMaxBytes = 4 * 1024 * 1024;
 const _plannerBindingName = 'mbg-planner-student-binding-v1';
 
+Future<void> deleteDrivePlannerData({
+  required StarSyncTransport transport,
+  required Future<Map<String, String>> Function() readCache,
+  required Future<void> Function(String) deleteCache,
+}) async {
+  for (final key in (await readCache()).keys) {
+    if (key.startsWith('planner_drive_capture_')) await deleteCache(key);
+  }
+  for (final name in [drivePlannerHandoffName, driveScopedPlannerHandoffName, drivePlannerTimetableName]) {
+    await transport.delete(name);
+  }
+}
+
 bool isPlannerInquiryName(String name) =>
     name == drivePlannerHandoffName || name == driveScopedPlannerHandoffName ||
     name == drivePlannerTimetableName;

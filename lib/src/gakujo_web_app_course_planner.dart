@@ -18,6 +18,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
   }
 
   void _retryPlannerSharing({bool restoreGoogle = false}) {
+    if (_plannerShareLoaded && !_plannerShareEnabled) return;
     if (restoreGoogle) _plannerGoogleRetryEpoch = _plannerShareEpoch;
     _plannerShareRetry ??= Timer(const Duration(minutes: 5), () {
       final retryGoogle = _plannerGoogleRetryEpoch == _plannerShareEpoch;
@@ -265,6 +266,18 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       if (mounted) _showSnackBar('削除できませんでした。通信を確認してください');
       return;
     }
+    final confirmed = await showGakujoDialog<bool>(
+      context: context,
+      builder: (dialog) => GakujoAlertDialog(
+        title: const Text('履修手帖用のデータを削除'),
+        content: const Text('この端末の履修手帖用キャッシュと、このアプリがGoogle DriveのappDataFolderに作成した照会結果・時間割の3ファイルを削除します。連携がオンの場合は次回の照会で再び共有します。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('キャンセル')),
+          TextButton(style: gakujoDestructiveStyle(context), onPressed: () => Navigator.pop(dialog, true), child: const Text('削除')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     _plannerShareEpoch++;
     _plannerShareDeleting = true;
     _plannerSharePending = false;
@@ -280,9 +293,13 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         accessToken: session.accessToken,
         checkCurrent: session.checkCurrent,
       );
-      await transport.delete(drivePlannerHandoffName);
-      await transport.delete(driveScopedPlannerHandoffName);
-      await transport.delete(drivePlannerTimetableName);
+      final storage = SecureStorageFactory.create();
+      await deleteDrivePlannerData(
+        transport: transport,
+        readCache: storage.readAll,
+        deleteCache: (key) => storage.delete(key: key),
+      );
+      _plannerShareAttempts.clear();
       if (mounted) {
         _showSnackBar('共有データを削除しました。自動共有がオンなら次回の照会で共有します');
       }

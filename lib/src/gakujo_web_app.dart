@@ -2898,6 +2898,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return GakujoCustomToolbar(
       gpa: _reportedGpa,
       items: layout.toolbar
+          .where(_plannerItemVisible)
           .where((id) => id != 'zoom' || _supportsDesktopZoom)
           .toList(),
       widthOf: (id) => switch (id) {
@@ -2926,7 +2927,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             icon: Icon(gakujoLayoutItemIcon(id)),
             onSelected: (id) => unawaited(_selectLayoutItem(id, layout)),
             itemBuilder: (_) => [
-              for (final entry in layout.menu)
+              for (final entry in layout.menu.where(_plannerItemVisible))
                 if (entry == 'divider')
                   const PopupMenuDivider()
                 else if (entry != 'zoom' || _supportsDesktopZoom)
@@ -3077,7 +3078,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     };
   }
 
+  bool _plannerItemVisible(String id) => _plannerShareEnabled ||
+      !const {'hostedPlanner', 'coursePlanner', 'copyCoursePlanner', 'registrationAssist'}.contains(id);
+
   bool _layoutItemEnabled(String id) {
+    if (!_plannerItemVisible(id)) return false;
     if (id == 'settings') return !_isSettingsDialogOpen;
     if (id == 'akiko') return true;
     if (_calendarOperationGate.isRunning) return false;
@@ -4737,12 +4742,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (googleAvailable) ...[
                         settingsGroupDivider,
                         SwitchListTile(
-                          title: const SettingsSearchLabel('学務の照会結果を履修手帖に自動共有'),
+                          title: const SettingsSearchLabel('履修手帖と連携'),
                           value: _plannerShareEnabled,
                           onChanged: !_plannerShareLoaded
                               ? null
                               : (value) async {
                                   _plannerShareEpoch++;
+                                  _plannerShareRetry?.cancel();
+                                  _plannerShareRetry = null;
+                                  _plannerSharePending = false;
                                   setState(() => _plannerShareEnabled = value);
                                   setDialogState(() {});
                                   try {
@@ -4766,7 +4774,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               ? null
                               : () => unawaited(_deleteSharedPlannerResults()),
                           child: const SettingsSearchLabel(
-                            '共有した照会結果をGoogleから削除',
+                            '履修手帖用のデータを削除',
                           ),
                         ),
                       ],
