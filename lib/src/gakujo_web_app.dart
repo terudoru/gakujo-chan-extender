@@ -4188,6 +4188,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'ログイン',
                   icon: LucideIcons.circleUser,
                   subtitle: 'ログイン情報・2FA・ログイン状態の維持',
+                  phoneSubtitle: 'ログイン情報・2FA・セッション',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -4495,6 +4496,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'ダウンロード',
                   icon: LucideIcons.folderDown,
                   subtitle: '保存方法・保存先・Google ドライブ',
+                  phoneSubtitle: '保存先・Google ドライブ',
                   onShown: () {
                     if (_appSettings.downloadSaveMode.needsConfiguredRoot) {
                       unawaited(
