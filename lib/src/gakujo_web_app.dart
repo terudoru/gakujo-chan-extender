@@ -4484,7 +4484,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
-                        title: 'ログインの補助',
+                        title: isGakujoPhone(context) ? null : 'ログインの補助',
                         flags: settingsLoginFeatureFlags,
                       ),
                     ],

@@ -338,6 +338,8 @@ void main() {
         await capture('06-settings');
         await revealAndTap('ログイン');
         expect(find.text('保存済みの認証情報を削除'), findsNothing);
+        expect(find.text('ログインの補助'), findsNothing);
+        expect(find.text('ログイン補助'), findsOneWidget);
         await capture('07-settings-login');
         final saves = find.widgetWithText(FilledButton, '保存');
         expect(saves, findsNWidgets(2));
@@ -425,6 +427,13 @@ void main() {
           );
         }
         if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
+          await tester.enterText(
+            find.byKey(SettingsWorkspace.searchKey),
+            'ログイン補助',
+          );
+          await tester.pumpAndSettle();
+          await tap(find.text('ログイン › ログイン補助'));
+          expect(find.text('ログイン補助').hitTestable(), findsOneWidget);
           await tester.enterText(
             find.byKey(SettingsWorkspace.searchKey),
             '提出期限',
