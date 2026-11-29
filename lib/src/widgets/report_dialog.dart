@@ -38,6 +38,9 @@ class ReportDialog extends StatefulWidget {
 }
 
 class _ReportDialogState extends State<ReportDialog> {
+  static const _titleLimit = 80;
+  static const _contentLimit = 4000;
+
   final _formScroll = ScrollController();
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
@@ -109,6 +112,16 @@ class _ReportDialogState extends State<ReportDialog> {
       _diagnostic = diagnostic;
       _diagnosticError = error;
     });
+  }
+
+  bool get _requiredFieldsReady {
+    final title = cleanReportText(_title.text);
+    final content = cleanReportText(_content.text);
+    return title.isNotEmpty &&
+        title.length <= _titleLimit &&
+        content.isNotEmpty &&
+        content.length <= _contentLimit &&
+        _consent;
   }
 
   void _markEdited() {
@@ -332,6 +345,7 @@ class _ReportDialogState extends State<ReportDialog> {
         if (_fieldErrors.remove(name) != null) {
           _formKey.currentState?.validate();
         }
+        if (required && isGakujoPhone(context)) setState(() {});
       },
     ),
   );
@@ -357,7 +371,7 @@ class _ReportDialogState extends State<ReportDialog> {
           child: SingleChildScrollView(
             controller: _formScroll,
             padding: isGakujoPhone(context)
-                ? const EdgeInsets.symmetric(vertical: 16)
+                ? const EdgeInsetsDirectional.fromSTEB(0, 16, 12, 16)
                 : _receipt == null
                 ? const EdgeInsets.only(top: 8, bottom: 24)
                 : EdgeInsets.zero,
@@ -409,12 +423,18 @@ class _ReportDialogState extends State<ReportDialog> {
                                 : (type) => _changeType(type!),
                           ),
                           const SizedBox(height: 8),
-                          _field('title', '件名', _title, 80, required: true),
+                          _field(
+                            'title',
+                            '件名',
+                            _title,
+                            _titleLimit,
+                            required: true,
+                          ),
                           _field(
                             'content',
                             _type.contentLabel,
                             _content,
-                            4000,
+                            _contentLimit,
                             required: true,
                             lines: 4,
                             hint: _type.contentHint,
@@ -456,6 +476,12 @@ class _ReportDialogState extends State<ReportDialog> {
                                       const Text('設定状況と件数のみ。名前・内容は送信しません'),
                                     if (!isGakujoPhone(context))
                                       const Text('診断情報は開発者のみ閲覧'),
+                                    if (isGakujoPhone(context) &&
+                                        !_omitDiagnostics)
+                                      const Text(
+                                        '診断情報は設定と件数のみ',
+                                        style: TextStyle(fontSize: 14),
+                                      ),
                                     if (_collecting) const Text('診断情報を集めています…'),
                                     if (!isGakujoPhone(context) &&
                                         !_collecting &&
@@ -598,19 +624,15 @@ class _ReportDialogState extends State<ReportDialog> {
               if (_receipt == null) ...[
                 const Divider(height: 1, thickness: 1),
                 const SizedBox(height: 12),
-                Text(
-                  isGakujoPhone(context)
-                      ? _type == ReportType.bug && !_omitDiagnostics
-                            ? '開発者に送信。診断情報は設定と件数のみ'
-                            : '入力内容・アプリ情報を開発者に送信'
-                      : _type == ReportType.bug && !_omitDiagnostics
-                      ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
-                      : '入力内容・アプリのバージョン・OSを開発者に送信',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: isGakujoPhone(context) ? 14 : null,
+                if (!isGakujoPhone(context))
+                  Text(
+                    _type == ReportType.bug && !_omitDiagnostics
+                        ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
+                        : '入力内容・アプリのバージョン・OSを開発者に送信',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
                 if (_message case final message?)
                   Focus(
                     focusNode: _messageFocus,
@@ -653,7 +675,10 @@ class _ReportDialogState extends State<ReportDialog> {
                               ),
                             )
                           : null,
-                      onPressed: _sending || _loadingVersion
+                      onPressed:
+                          _sending ||
+                              _loadingVersion ||
+                              (isGakujoPhone(context) && !_requiredFieldsReady)
                           ? null
                           : () => unawaited(_submit()),
                       child: Text(_sending ? '送信中…' : '送信'),

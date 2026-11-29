@@ -356,6 +356,9 @@ void main() {
         await tap(find.text('アプリから報告する'));
         await capture('11-report');
         final report = find.byType(ReportDialog);
+        final send = find.widgetWithText(FilledButton, '送信');
+        bool canSend() => tester.widget<FilledButton>(send).onPressed != null;
+        expect(canSend(), isFalse);
         final scroll = find.descendant(
           of: report,
           matching: find.byType(SingleChildScrollView),
@@ -372,7 +375,27 @@ void main() {
           tester.getRect(consent).bottom,
           lessThanOrEqualTo(viewport.bottom),
         );
+        expect(tester.getRect(consent).right, viewport.right - 12);
         await capture('11-report-scrolled');
+        final omit = find.byKey(const ValueKey('report-omit'));
+        const scope = '診断情報は設定と件数のみ';
+        expect(find.text(scope), findsOneWidget);
+        await tap(omit);
+        expect(find.text(scope), findsNothing);
+        await tap(consent);
+        expect(canSend(), isFalse);
+        final title = find.byKey(const ValueKey('report-title'));
+        final content = find.byKey(const ValueKey('report-content'));
+        await tester.ensureVisible(title);
+        await tester.enterText(title, '確認用の件名');
+        await tester.pumpAndSettle();
+        expect(canSend(), isFalse);
+        await tester.enterText(content, '確認用の本文');
+        await tester.pumpAndSettle();
+        expect(canSend(), isTrue);
+        await tester.enterText(content, '   ');
+        await tester.pumpAndSettle();
+        expect(canSend(), isFalse);
         await closeRoute();
         await closeRoute();
         await tap(menu);
