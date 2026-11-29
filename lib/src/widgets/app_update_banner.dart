@@ -23,6 +23,9 @@ class AppUpdateBanner extends StatelessWidget {
     final phone = isGakujoPhone(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final labelStyle = phone
+        ? theme.textTheme.bodyMedium
+        : theme.textTheme.bodySmall;
     final buttonStyle = TextButton.styleFrom(
       visualDensity: VisualDensity.compact,
       minimumSize: const Size(0, 28),
@@ -66,7 +69,7 @@ class AppUpdateBanner extends StatelessWidget {
                           ? 2
                           : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: labelStyle?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
                     ),

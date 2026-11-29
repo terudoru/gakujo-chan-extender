@@ -56,7 +56,9 @@ void main() {
                 tester.getTopRight(buttons.first).dx,
             8,
           );
-          expect(tester.widget<Text>(find.text('アップデート 0.76.0')).maxLines, 1);
+          final label = tester.widget<Text>(find.text('アップデート 0.76.0'));
+          expect(label.maxLines, 1);
+          expect(label.style?.fontSize, 14);
         }
         await tester.tap(details);
         await tester.tap(
