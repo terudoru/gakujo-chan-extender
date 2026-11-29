@@ -139,8 +139,9 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
           },
           itemBuilder: (_, index) {
             final id = items[index];
-            if (_phone && id == 'spacer')
+            if (_phone && id == 'spacer') {
               return SizedBox.shrink(key: ValueKey('spacer$index'));
+            }
             final label = _layout.label(id);
             return ListTile(
               key: ValueKey(title + index.toString() + id),
