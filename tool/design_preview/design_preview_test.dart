@@ -376,6 +376,12 @@ void main() {
         await revealAndTap('学務情報システムの画面');
         await revealAndTap('ツールバーとメニューを編集');
         await capture('13-toolbar-layout-editor');
+        final addLink = find.widgetWithText(OutlinedButton, 'リンクを追加');
+        expect(tester.getSize(addLink).height, greaterThanOrEqualTo(48));
+        await tap(find.byTooltip('編集メニュー'));
+        await tap(find.text('初期状態に戻す'));
+        expect(find.text('初期状態に戻しますか？'), findsOneWidget);
+        await tap(find.text('キャンセル'));
         await closeRoute();
         await closeRoute();
         ScaffoldMessenger.of(tester.element(find.byType(GakujoCustomToolbar)))

@@ -250,7 +250,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                         ],
                       ),
                     ),
-                    if (_phone) const SizedBox(width: 8),
+                    if (_phone) const SizedBox(width: 16),
                     ReorderableDragStartListener(
                       index: visibleIndex,
                       enabled: !_saving,
@@ -273,11 +273,60 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
     );
   }
 
+  void _resetLayout() {
+    setState(() {
+      final defaults = GakujoToolbarLayout.defaults();
+      _toolbar = [...defaults.toolbar];
+      _menu = [...defaults.menu];
+      _links = {...defaults.links};
+      _error = null;
+    });
+  }
+
+  Future<void> _confirmReset() async {
+    final confirmed = await showGakujoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => GakujoAlertDialog(
+        title: const Text('初期状態に戻しますか？'),
+        content: const Text('追加したリンクと配置を初期状態に戻します。'),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('戻す'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) _resetLayout();
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: PhoneDialog(
       title: const Text('ツールバーとメニューを編集'),
+      appBarActions: _phone
+          ? [
+              SizedBox.square(
+                dimension: 48,
+                child: PopupMenuButton<String>(
+                  enabled: !_saving,
+                  tooltip: '編集メニュー',
+                  icon: const Icon(LucideIcons.ellipsisVertical),
+                  onSelected: (_) => unawaited(_confirmReset()),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'reset', child: Text('初期状態に戻す')),
+                  ],
+                ),
+              ),
+            ]
+          : null,
       content: SizedBox(
         width: 560,
         height: 494,
@@ -300,35 +349,36 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
             spacing: 8,
             overflowSpacing: 4,
             children: [
-              Wrap(
-                spacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: _saving ? null : () => unawaited(_editLink()),
-                    style: TextButton.styleFrom(
-                      minimumSize: _phone ? const Size(48, 48) : null,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: const Text('リンクを追加'),
+              if (_phone)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    visualDensity: VisualDensity.standard,
                   ),
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => setState(() {
-                            final defaults = GakujoToolbarLayout.defaults();
-                            _toolbar = [...defaults.toolbar];
-                            _menu = [...defaults.menu];
-                            _links = {...defaults.links};
-                            _error = null;
-                          }),
-                    style: TextButton.styleFrom(
-                      minimumSize: _phone ? const Size(48, 48) : null,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                  onPressed: _saving ? null : () => unawaited(_editLink()),
+                  icon: const Icon(LucideIcons.plus),
+                  label: const Text('リンクを追加'),
+                )
+              else
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    TextButton(
+                      onPressed: _saving ? null : () => unawaited(_editLink()),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('リンクを追加'),
                     ),
-                    child: const Text('初期状態に戻す'),
-                  ),
-                ],
-              ),
+                    TextButton(
+                      onPressed: _saving ? null : _resetLayout,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('初期状態に戻す'),
+                    ),
+                  ],
+                ),
               Wrap(
                 spacing: 8,
                 children: [
