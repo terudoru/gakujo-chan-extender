@@ -81,13 +81,10 @@ class AppUpdateBanner extends StatelessWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         backgroundColor: theme.brightness == Brightness.dark
                             ? colors.primaryContainer
-                            : Color.alphaBlend(
-                                colors.primary.withValues(alpha: .14),
-                                colors.surface,
-                              ),
+                            : colors.primary,
                         foregroundColor: theme.brightness == Brightness.dark
                             ? colors.onPrimaryContainer
-                            : colors.onSurface,
+                            : colors.onPrimary,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: onOpen,

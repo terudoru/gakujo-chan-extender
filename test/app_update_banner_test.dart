@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 
 void main() {
@@ -16,6 +17,7 @@ void main() {
         var dismissed = false;
         await tester.pumpWidget(
           MaterialApp(
+            theme: gakujoTheme(platform: TargetPlatform.android),
             home: MediaQuery(
               data: MediaQueryData(
                 size: Size(width, 800),
@@ -59,6 +61,12 @@ void main() {
           final label = tester.widget<Text>(find.text('アップデート 0.76.0'));
           expect(label.maxLines, scale > 1 ? 2 : 1);
           expect(label.style?.fontSize, 14);
+          final action = tester.widget<FilledButton>(buttons.first);
+          expect(
+            action.style!.backgroundColor!.resolve({}),
+            const Color(0xff276749),
+          );
+          expect(action.style!.foregroundColor!.resolve({}), Colors.white);
         }
         await tester.tap(details);
         await tester.tap(
