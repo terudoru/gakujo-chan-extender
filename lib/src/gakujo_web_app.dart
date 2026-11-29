@@ -4183,7 +4183,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       });
                     }
                   } else {
-                    _showSnackBar('ダウンロード保存先を設定できませんでした');
+                    _showSnackBar(
+                      error is PlatformException
+                          ? 'ダウンロード保存先を設定できませんでした: ${error.message ?? error.code}'
+                          : 'ダウンロード保存先を設定できませんでした',
+                    );
                   }
                 } finally {
                   if (!checking) downloadRootUpdating = false;

@@ -2,8 +2,7 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
-  // Window material plugins can replace contentViewController with a wrapper.
-  private(set) var flutterViewController: FlutterViewController?
+  let nativeBridges = MacosNativeBridges()
 
   override func awakeFromNib() {
     // Must run before the WebView plugin assigns its first UI delegate.
@@ -11,7 +10,9 @@ class MainFlutterWindow: NSWindow {
     MacosWebViewMouseNavigation.install()
 
     let flutterViewController = FlutterViewController()
-    self.flutterViewController = flutterViewController
+    // Register before loading the Flutter view or plugins: Dart startup can
+    // initialize window materials and replace contentViewController.
+    nativeBridges.register(controller: flutterViewController, mainWindow: self)
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.minSize = NSSize(width: 960, height: 600)

@@ -5,53 +5,12 @@ import WebKit
 
 @main
 class AppDelegate: FlutterAppDelegate {
-  private let downloadsBridge = MacosDownloadsBridge()
-  private let notificationsBridge = AppleNotificationsBridge()
-  private let calendarBridge = AppleCalendarBridge()
-  private let inputFocusBridge = MacosInputFocusBridge()
-
   override func applicationDidFinishLaunching(_ notification: Notification) {
     // A notification that launched the app arrives here rather than (or
     // before) the notification center delegate.
     if let response = notification.userInfo?[NSApplication.launchUserNotificationUserInfoKey]
       as? UNNotificationResponse {
-      notificationsBridge.rememberLaunchResponse(response)
-    }
-    if let controller = (mainFlutterWindow as? MainFlutterWindow)?.flutterViewController {
-      downloadsBridge.register(messenger: controller.engine.binaryMessenger)
-      notificationsBridge.register(messenger: controller.engine.binaryMessenger)
-      calendarBridge.register(messenger: controller.engine.binaryMessenger)
-      inputFocusBridge.register(
-        controller: controller,
-        messenger: controller.engine.binaryMessenger
-      )
-      FlutterMethodChannel(
-        name: "net.yoshida.morebettergakujo/pdf_preview",
-        binaryMessenger: controller.engine.binaryMessenger
-      ).setMethodCallHandler { [weak self] call, result in
-        switch call.method {
-        case "setViewerURL":
-          guard let url = call.arguments as? String,
-                MacosPdfPreviewWindow.setViewerURL(url) else {
-            result(FlutterError(code: "invalid_viewer", message: nil, details: nil))
-            return
-          }
-        case "setPreviewState":
-          guard let state = call.arguments as? String,
-                ["visible", "hidden", "none"].contains(state) else {
-            result(FlutterError(code: "invalid_visibility", message: nil, details: nil))
-            return
-          }
-          MacosWebViewMouseNavigation.setPreviewActive(state != "none", mainWindow: self?.mainFlutterWindow)
-          if state != "none" {
-            MacosPdfPreviewWindow.setVisible(state == "visible", mainWindow: self?.mainFlutterWindow)
-          }
-        default:
-          result(FlutterMethodNotImplemented)
-          return
-        }
-        result(nil)
-      }
+      (mainFlutterWindow as? MainFlutterWindow)?.nativeBridges.rememberLaunchResponse(response)
     }
     super.applicationDidFinishLaunching(notification)
   }
@@ -62,6 +21,55 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+}
+
+/// Owns channels independently of the window's replaceable content controller.
+final class MacosNativeBridges {
+  private let downloadsBridge = MacosDownloadsBridge()
+  private let notificationsBridge = AppleNotificationsBridge()
+  private let calendarBridge = AppleCalendarBridge()
+  private let inputFocusBridge = MacosInputFocusBridge()
+
+  func rememberLaunchResponse(_ response: UNNotificationResponse) {
+    notificationsBridge.rememberLaunchResponse(response)
+  }
+
+  func register(controller: FlutterViewController, mainWindow: NSWindow) {
+    downloadsBridge.register(messenger: controller.engine.binaryMessenger)
+    notificationsBridge.register(messenger: controller.engine.binaryMessenger)
+    calendarBridge.register(messenger: controller.engine.binaryMessenger)
+    inputFocusBridge.register(
+      controller: controller,
+      messenger: controller.engine.binaryMessenger
+    )
+    FlutterMethodChannel(
+      name: "net.yoshida.morebettergakujo/pdf_preview",
+      binaryMessenger: controller.engine.binaryMessenger
+    ).setMethodCallHandler { [weak mainWindow] call, result in
+      switch call.method {
+      case "setViewerURL":
+        guard let url = call.arguments as? String,
+              MacosPdfPreviewWindow.setViewerURL(url) else {
+          result(FlutterError(code: "invalid_viewer", message: nil, details: nil))
+          return
+        }
+      case "setPreviewState":
+        guard let state = call.arguments as? String,
+              ["visible", "hidden", "none"].contains(state) else {
+          result(FlutterError(code: "invalid_visibility", message: nil, details: nil))
+          return
+        }
+        MacosWebViewMouseNavigation.setPreviewActive(state != "none", mainWindow: mainWindow)
+        if state != "none" {
+          MacosPdfPreviewWindow.setVisible(state == "visible", mainWindow: mainWindow)
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(nil)
+    }
   }
 }
 
