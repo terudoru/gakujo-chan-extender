@@ -10,6 +10,10 @@ bool isGakujoPhone(BuildContext context) =>
       TargetPlatform.iOS,
     }.contains(Theme.of(context).platform);
 
+bool isGakujoLandscapePhone(BuildContext context) =>
+    isGakujoPhone(context) &&
+    MediaQuery.orientationOf(context) == Orientation.landscape;
+
 Future<T?> showGakujoPhoneDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,

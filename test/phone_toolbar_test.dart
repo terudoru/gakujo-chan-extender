@@ -32,14 +32,28 @@ void main() {
     final toolbar = tester.getRect(lists.first);
     final menu = tester.getRect(lists.last);
     expect(toolbar.right, lessThan(menu.left));
-    expect(toolbar.height, greaterThanOrEqualTo(96));
+    expect(toolbar.height, greaterThanOrEqualTo(250));
     expect(menu.height, toolbar.height);
-    expect(find.byTooltip('編集メニュー').hitTestable(), findsOneWidget);
     expect(
-      find.widgetWithText(OutlinedButton, 'リンクを追加').hitTestable(),
-      findsOneWidget,
+      tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar,
+      isNull,
     );
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    final appBar = find.byType(AppBar);
+    final save = find.descendant(
+      of: appBar,
+      matching: find.widgetWithText(FilledButton, '保存'),
+    );
+    final menuButton = find.byTooltip('編集メニュー').hitTestable();
+    final addLink = find.byTooltip('リンクを追加').hitTestable();
+    expect(addLink, findsOneWidget);
+    expect(menuButton, findsOneWidget);
+    expect(tester.getSize(addLink), const Size.square(48));
+    expect(
+      tester.getRect(menuButton).left,
+      greaterThanOrEqualTo(tester.getRect(save).right),
+    );
+    expect(tester.getSize(save).height, greaterThanOrEqualTo(48));
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(saved, isTrue);
     expect(tester.takeException(), isNull);

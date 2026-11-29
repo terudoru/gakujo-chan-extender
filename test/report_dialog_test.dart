@@ -162,15 +162,42 @@ void main() {
     testWidgets('phone report can submit at $size with 150% text', (
       tester,
     ) async {
-      await openDialog(tester, size: size, textScale: 1.5);
+      final landscape = size.width > size.height;
+      await openDialog(
+        tester,
+        size: size,
+        textScale: 1.5,
+        client: RecordingClient([
+          if (landscape) const ReportResult.failure('network'),
+          const ReportResult.success(receipt),
+        ]),
+      );
       expect(tester.getSize(find.byType(Dialog)), size);
       expect(find.byTooltip('閉じる').hitTestable(), findsOneWidget);
       expect(find.text('期待した結果'), findsOneWidget);
-      await validForm(tester);
+      final button = find.widgetWithText(FilledButton, '送信');
       expect(
-        find.widgetWithText(FilledButton, '送信').hitTestable(),
-        findsOneWidget,
+        find.descendant(of: find.byType(AppBar), matching: button),
+        landscape ? findsOneWidget : findsNothing,
       );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      await validForm(tester);
+      expect(button.hitTestable(), findsOneWidget);
+      if (landscape) {
+        final dialogScaffold = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(Scaffold),
+        );
+        expect(
+          tester.widget<Scaffold>(dialogScaffold).bottomNavigationBar,
+          isNull,
+        );
+        await send(tester);
+        expect(
+          find.textContaining('入力内容は残っています。').hitTestable(),
+          findsOneWidget,
+        );
+      }
       await send(tester);
       expect(find.text('報告受付'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -144,7 +144,12 @@ class _ReportDialogState extends State<ReportDialog> {
 
   void _focusMessage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _messageFocus.requestFocus();
+      if (!mounted) return;
+      _messageFocus.requestFocus();
+      if (_messageFocus.context case final messageContext?
+          when isGakujoLandscapePhone(context)) {
+        unawaited(Scrollable.ensureVisible(messageContext));
+      }
     });
   }
 
@@ -359,10 +364,55 @@ class _ReportDialogState extends State<ReportDialog> {
     child: _buildDialog(context),
   );
 
+  Widget _submissionFeedback(String message) => Focus(
+    focusNode: _messageFocus,
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        '$message\n入力内容は残っています。',
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    ),
+  );
+
+  Widget _submitAction({bool inAppBar = false}) {
+    final phone = isGakujoPhone(context);
+    final style = phone
+        ? FilledButton.styleFrom(
+            minimumSize: Size(
+              inAppBar ? 48 : MediaQuery.sizeOf(context).width,
+              48,
+            ),
+          )
+        : null;
+    if (_receipt != null) {
+      return FilledButton(
+        style: inAppBar ? style : null,
+        onPressed: _anotherReport,
+        child: const Text('もう1件送る'),
+      );
+    }
+    return FilledButton(
+      style: style,
+      onPressed: _sending || _loadingVersion || (phone && !_requiredFieldsReady)
+          ? null
+          : () => unawaited(_submit()),
+      child: Text(_sending ? '送信中…' : '送信'),
+    );
+  }
+
   Widget _buildDialog(BuildContext context) => PopScope(
     canPop: !_sending,
     child: PhoneDialog(
       title: Text(_receipt == null ? 'アプリから報告' : '報告受付'),
+      appBarActions: isGakujoLandscapePhone(context)
+          ? [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: _submitAction(inAppBar: true),
+              ),
+            ]
+          : null,
       content: SizedBox(
         width: 512,
         child: Scrollbar(
@@ -404,6 +454,11 @@ class _ReportDialogState extends State<ReportDialog> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (isGakujoLandscapePhone(context) &&
+                              _message != null) ...[
+                            _submissionFeedback(_message!),
+                            const SizedBox(height: 12),
+                          ],
                           GakujoDropdownButtonFormField<ReportType>(
                             key: const ValueKey('report-type'),
                             initialValue: _type,
@@ -616,81 +671,53 @@ class _ReportDialogState extends State<ReportDialog> {
           ),
         ),
       ),
-      actions: [
-        SizedBox(
-          width: 512,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_receipt == null) ...[
-                const Divider(height: 1, thickness: 1),
-                const SizedBox(height: 12),
-                if (!isGakujoPhone(context))
-                  Text(
-                    _type == ReportType.bug && !_omitDiagnostics
-                        ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
-                        : '入力内容・アプリのバージョン・OSを開発者に送信',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                if (_message case final message?)
-                  Focus(
-                    focusNode: _messageFocus,
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        '$message\n入力内容は残っています。',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-              ],
-              OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: 8,
-                overflowAlignment: OverflowBarAlignment.end,
-                children: [
-                  if (!isGakujoPhone(context))
-                    TextButton(
-                      onPressed: _sending
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('閉じる'),
-                    ),
-                  if (_receipt != null)
-                    FilledButton(
-                      onPressed: _anotherReport,
-                      child: const Text('もう1件送る'),
-                    )
-                  else
-                    FilledButton(
-                      style: isGakujoPhone(context)
-                          ? FilledButton.styleFrom(
-                              minimumSize: Size(
-                                MediaQuery.sizeOf(context).width,
-                                48,
+      actions: isGakujoLandscapePhone(context)
+          ? null
+          : [
+              SizedBox(
+                width: 512,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_receipt == null) ...[
+                      const Divider(height: 1, thickness: 1),
+                      const SizedBox(height: 12),
+                      if (!isGakujoPhone(context))
+                        Text(
+                          _type == ReportType.bug && !_omitDiagnostics
+                              ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
+                              : '入力内容・アプリのバージョン・OSを開発者に送信',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
-                            )
-                          : null,
-                      onPressed:
-                          _sending ||
-                              _loadingVersion ||
-                              (isGakujoPhone(context) && !_requiredFieldsReady)
-                          ? null
-                          : () => unawaited(_submit()),
-                      child: Text(_sending ? '送信中…' : '送信'),
+                        ),
+                      if (_message case final message?)
+                        _submissionFeedback(message),
+                      const SizedBox(height: 8),
+                    ],
+                    OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      spacing: 8,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      children: [
+                        if (!isGakujoPhone(context))
+                          TextButton(
+                            onPressed: _sending
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            child: const Text('閉じる'),
+                          ),
+                        _submitAction(),
+                      ],
                     ),
-                ],
+                  ],
+                ),
               ),
             ],
-          ),
-        ),
-      ],
     ),
   );
 }

@@ -19,6 +19,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   final _toolbarScroll = ScrollController();
   final _menuScroll = ScrollController();
   bool get _phone => isGakujoPhone(context);
+  bool get _landscapePhone => isGakujoLandscapePhone(context);
   bool get _compact => _phone || MediaQuery.sizeOf(context).width < 600;
   bool _saving = false;
   String? _error;
@@ -326,6 +327,16 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
     if (mounted && confirmed == true) _resetLayout();
   }
 
+  Widget _saveButton() => FilledButton(
+    style: _phone
+        ? FilledButton.styleFrom(
+            minimumSize: Size(_landscapePhone ? 48 : 120, 48),
+          )
+        : null,
+    onPressed: _saving ? null : _save,
+    child: Text(_saving ? '保存中…' : '保存'),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
@@ -335,6 +346,18 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
           : const Text('ツールバーとメニューを編集'),
       appBarActions: _phone
           ? [
+              if (_landscapePhone) ...[
+                IconButton(
+                  tooltip: 'リンクを追加',
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(48),
+                    visualDensity: VisualDensity.standard,
+                  ),
+                  onPressed: _saving ? null : () => unawaited(_editLink()),
+                  icon: const Icon(LucideIcons.plus),
+                ),
+                _saveButton(),
+              ],
               SizedBox.square(
                 dimension: 48,
                 child: PopupMenuButton<String>(
@@ -375,68 +398,72 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
           ],
         ),
       ),
-      actions: [
-        SizedBox(
-          width: double.infinity,
-          child: OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            overflowAlignment: OverflowBarAlignment.start,
-            spacing: 8,
-            overflowSpacing: 4,
-            children: [
-              if (_phone)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    visualDensity: VisualDensity.standard,
-                  ),
-                  onPressed: _saving ? null : () => unawaited(_editLink()),
-                  icon: const Icon(LucideIcons.plus),
-                  label: const Text('リンクを追加'),
-                )
-              else
-                Wrap(
-                  spacing: 4,
+      actions: _landscapePhone
+          ? null
+          : [
+              SizedBox(
+                width: double.infinity,
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.start,
+                  spacing: 8,
+                  overflowSpacing: 4,
                   children: [
-                    TextButton(
-                      onPressed: _saving ? null : () => unawaited(_editLink()),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                    if (_phone)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: _saving
+                            ? null
+                            : () => unawaited(_editLink()),
+                        icon: const Icon(LucideIcons.plus),
+                        label: const Text('リンクを追加'),
+                      )
+                    else
+                      Wrap(
+                        spacing: 4,
+                        children: [
+                          TextButton(
+                            onPressed: _saving
+                                ? null
+                                : () => unawaited(_editLink()),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            child: const Text('リンクを追加'),
+                          ),
+                          TextButton(
+                            onPressed: _saving ? null : _resetLayout,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            child: const Text('初期状態に戻す'),
+                          ),
+                        ],
                       ),
-                      child: const Text('リンクを追加'),
-                    ),
-                    TextButton(
-                      onPressed: _saving ? null : _resetLayout,
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: const Text('初期状態に戻す'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        if (!_phone)
+                          TextButton(
+                            onPressed: _saving
+                                ? null
+                                : () => Navigator.pop(context),
+                            child: const Text('キャンセル'),
+                          ),
+                        _saveButton(),
+                      ],
                     ),
                   ],
                 ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  if (!_phone)
-                    TextButton(
-                      onPressed: _saving ? null : () => Navigator.pop(context),
-                      child: const Text('キャンセル'),
-                    ),
-                  FilledButton(
-                    style: _phone
-                        ? FilledButton.styleFrom(
-                            minimumSize: const Size(120, 48),
-                          )
-                        : null,
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? '保存中…' : '保存'),
-                  ),
-                ],
               ),
             ],
-          ),
-        ),
-      ],
     ),
   );
 }
