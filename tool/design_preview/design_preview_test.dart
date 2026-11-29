@@ -1,4 +1,6 @@
 // This widget test lives outside test/ to keep screenshots opt-in.
+// Pass --dart-define=GAKUJO_PHONE=true for Android at 393 x 852 (DPR 1).
+// Add --dart-define=GAKUJO_DARK=true for the matching dark capture.
 // Pass --dart-define=GAKUJO_LARGE_TEXT=true for 150% text and keyboard checks.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
@@ -40,6 +42,7 @@ import 'package:path/path.dart' as p;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+const _phone = bool.fromEnvironment('GAKUJO_PHONE');
 const _dark = bool.fromEnvironment('GAKUJO_DARK');
 const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
 
@@ -62,7 +65,7 @@ void main() {
     final webViewEvents = _mockPlatform(tester, data, webViewReady.future);
 
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.physicalSize = _phone ? const Size(393, 852) : const Size(1280, 800);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -72,7 +75,9 @@ void main() {
     final output = Directory(
       p.join(
         'build',
-        _dark
+        _phone
+            ? (_dark ? 'design_preview_phone_dark' : 'design_preview_phone')
+            : _dark
             ? 'design_preview_dark'
             : _largeText
             ? 'design_preview_150'
@@ -104,8 +109,8 @@ void main() {
                 debugShowCheckedModeBanner: false,
                 navigatorKey: navigator,
                 theme: buildGakujoTheme(
-                  TargetPlatform.windows,
-                  hasWindowMaterial: true,
+                  _phone ? TargetPlatform.android : TargetPlatform.windows,
+                  hasWindowMaterial: !_phone,
                   dark: _dark,
                 ),
                 themeMode: ThemeMode.light,
@@ -125,6 +130,10 @@ void main() {
     await tester.pumpWidget(previewApp());
 
     Future<void> tap(Finder finder) async {
+      if (_phone && finder.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+      }
       expect(finder.hitTestable(), findsOneWidget);
       await tester.tap(finder.hitTestable());
       await tester.pumpAndSettle();
@@ -214,6 +223,52 @@ void main() {
     await capture('23-update-banner');
     await tap(find.descendant(of: update, matching: find.text('閉じる')));
     await capture('01-main');
+    if (_phone) {
+      await tap(menu);
+      await capture('02-toolbar-menu');
+      await closeRoute();
+      await tester.tapAt(const Offset(293, 20));
+      await tester.pumpAndSettle();
+      await capture('03-notification-history');
+      await closeRoute();
+      await tap(menu);
+      await revealAndTap('スター付き連絡通知');
+      await capture('04-starred-notices');
+      await closeRoute();
+      await tester.tapAt(const Offset(333, 20));
+      await tester.pumpAndSettle();
+      await capture('06-settings');
+      await revealAndTap('ログイン');
+      await capture('07-settings-login');
+      if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
+        await tester.enterText(find.byKey(SettingsWorkspace.searchKey), '提出期限');
+        await tester.pumpAndSettle();
+        await capture('39-settings-search-results');
+      } else {
+        await capture('39-settings-search-unavailable');
+      }
+      await tester.tapAt(const Offset(369, 28));
+      await tester.pumpAndSettle();
+      await tap(find.text('アプリから報告する'));
+      await capture('11-report');
+      await closeRoute();
+      await closeRoute();
+      await tester.tapAt(const Offset(333, 20));
+      await tester.pumpAndSettle();
+      await revealAndTap('学務情報システムの画面');
+      await revealAndTap('ツールバーとメニューを編集');
+      await capture('13-toolbar-layout-editor');
+      await closeRoute();
+      await closeRoute();
+      ScaffoldMessenger.of(tester.element(find.byType(GakujoCustomToolbar))).showSnackBar(
+        const SnackBar(content: Text('保存場所をコピーしました')),
+      );
+      await tester.pumpAndSettle();
+      await capture('24-snackbar');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      return;
+    }
     if (_largeText) {
       final semantics = tester.ensureSemantics();
       await tester.pump();
@@ -772,7 +827,7 @@ void main() {
     await tap(find.text('閉じる'));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }, variant: TargetPlatformVariant.only(_phone ? TargetPlatform.android : TargetPlatform.windows));
 }
 
 void _expectNamedButtons(WidgetTester tester) {
@@ -995,7 +1050,7 @@ class _PreviewUpdates extends AppUpdateService {
       latestVersion: available ? '0.76.0' : currentVersion,
       releaseUrl: '',
       hasUpdate: available,
-      assetNames: const ['MoreBetterGakujo-windows.zip'],
+      assetNames: const ['MoreBetterGakujo-windows.zip', 'MoreBetterGakujo.apk'],
     );
   }
 }
