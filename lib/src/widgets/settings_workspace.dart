@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dialog_empty_state.dart';
 import 'settings_picker_row.dart';
 import 'settings_search.dart';
+import 'phone_dialog.dart';
 import 'settings_sections.dart';
 
 enum SettingsSectionId {
@@ -485,28 +486,35 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           children: [
             if (_phone) ...[_searchField(), const SizedBox(height: 10)],
             if (_searching)
-              for (final result in _results)
+              for (final result in _results) ...[
+                if (_phone) const Divider(height: 1),
                 _navigationTile(
                   context,
                   title: _resultTitle(result, Theme.of(context).colorScheme),
                   onTap: () => _openResult(result),
                 ),
+              ],
             for (final (index, section) in widget.sections.indexed) ...[
-              if (index > 0) const Divider(height: 1),
-              SettingsExpansionSection(
-                title: section.title,
-                subtitle: section.subtitle,
-                icon: section.icon,
-                controller: _accordion[section.id],
-                initiallyExpanded:
-                    section.id == _selected &&
-                    (_selectedInSession || widget.initialSection != null),
-                onExpansionChanged: (expanded) {
-                  if (!expanded) return;
-                  _selected = section.id;
-                  _remember(section);
-                },
-                child: _body(section),
+              if (index > 0 && !(_phone && _searching))
+                const Divider(height: 1),
+              Visibility(
+                visible: !(_phone && _searching),
+                maintainState: true,
+                child: SettingsExpansionSection(
+                  title: section.title,
+                  subtitle: section.subtitle,
+                  icon: section.icon,
+                  controller: _accordion[section.id],
+                  initiallyExpanded:
+                      section.id == _selected &&
+                      (_selectedInSession || widget.initialSection != null),
+                  onExpansionChanged: (expanded) {
+                    if (!expanded) return;
+                    _selected = section.id;
+                    _remember(section);
+                  },
+                  child: _body(section),
+                ),
               ),
             ],
           ],
@@ -664,7 +672,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           visualDensity: VisualDensity.standard,
           contentPadding: const EdgeInsets.symmetric(horizontal: 10),
           minVerticalPadding: 6,
-          minTileHeight: 40,
+          minTileHeight: _phone ? 48 : 40,
           minLeadingWidth: 16,
           horizontalTitleGap: 8,
           shape: RoundedRectangleBorder(
@@ -825,7 +833,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      _phone = constraints.maxWidth < 600;
+      _phone = isGakujoPhone(context);
       final wasWide = _wide;
       _wide = constraints.maxWidth >= SettingsWorkspace.wideBreakpoint;
       if (_wide && !wasWide && _searching) {
