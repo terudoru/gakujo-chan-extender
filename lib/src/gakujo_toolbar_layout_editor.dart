@@ -69,7 +69,8 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   Widget _section(String title, List<String> items, bool bar) {
     final indices = [
       for (var index = 0; index < items.length; index++)
-        if (!_phone || items[index] != 'spacer') index,
+        if (!_phone || (items[index] != 'spacer' && items[index] != 'zoom'))
+          index,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,7 +106,8 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                       ..._links.keys,
                       if (bar && !_phone) 'spacer' else if (!bar) 'divider',
                     ])
-                      if ((bar || id != 'menu') &&
+                      if ((!_phone || id != 'zoom') &&
+                          (bar || id != 'menu') &&
                           (id == 'divider' ||
                               id == 'spacer' ||
                               !items.contains(id)))

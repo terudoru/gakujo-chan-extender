@@ -152,5 +152,15 @@ void main() {
     for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
       expect(tile.minTileHeight, 48);
     }
+    expect(find.text('表示倍率'), findsNothing);
+    await tester.tap(find.byTooltip('追加').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is PopupMenuItem<String> && widget.value == 'divider',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('表示倍率'), findsNothing);
   }, variant: TargetPlatformVariant({TargetPlatform.android}));
 }
