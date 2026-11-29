@@ -29,10 +29,12 @@ class PhoneDialog extends GakujoAlertDialog {
     super.actions,
     super.constraints,
     this.appBarBottom,
+    this.appBarActions,
     this.compactDesktop = true,
   });
 
   final PreferredSizeWidget? appBarBottom;
+  final List<Widget>? appBarActions;
 
   /// Preserves the full-screen layout of existing dialogs in narrow desktop
   /// windows. Dialogs migrating from a desktop alert can opt out.
@@ -55,6 +57,7 @@ class PhoneDialog extends GakujoAlertDialog {
           ),
           title: title,
           bottom: appBarBottom,
+          actions: appBarActions,
         ),
         body: SafeArea(
           top: false,

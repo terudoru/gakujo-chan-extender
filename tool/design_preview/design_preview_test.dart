@@ -283,6 +283,17 @@ void main() {
         await closeRoute();
         await tap(find.byTooltip('スター付き連絡通知'));
         await capture('04-starred-notices');
+        expect(
+          tester.getSize(find.widgetWithText(TextField, '通知を検索')).width,
+          393 - 32,
+        );
+        final sort = find.byTooltip('並べ替え');
+        expect(tester.getSize(sort), const Size.square(48));
+        await tap(sort);
+        await capture('36-starred-notices-sort-menu');
+        await tester.tap(find.text('掲載日の古い順'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.text('掲載日の古い順'), findsNothing);
         await closeRoute();
         await tap(menu);
         await revealAndTap('設定');

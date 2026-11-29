@@ -127,37 +127,73 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 ),
                 onChanged: (value) => setDialogState(() => query = value),
               );
+              const sortItems = [
+                DropdownMenuItem(
+                  value: GakujoStarredMessageSort.starredNewest,
+                  child: Text('スターを付けた順'),
+                ),
+                DropdownMenuItem(
+                  value: GakujoStarredMessageSort.postedNewest,
+                  child: Text('掲載日の新しい順'),
+                ),
+                DropdownMenuItem(
+                  value: GakujoStarredMessageSort.postedOldest,
+                  child: Text('掲載日の古い順'),
+                ),
+                DropdownMenuItem(
+                  value: GakujoStarredMessageSort.title,
+                  child: Text('表題順'),
+                ),
+              ];
               final sortControl =
                   GakujoDropdownButton<GakujoStarredMessageSort>(
                     value: sort,
-                    items: const [
-                      DropdownMenuItem(
-                        value: GakujoStarredMessageSort.starredNewest,
-                        child: Text('スターを付けた順'),
-                      ),
-                      DropdownMenuItem(
-                        value: GakujoStarredMessageSort.postedNewest,
-                        child: Text('掲載日の新しい順'),
-                      ),
-                      DropdownMenuItem(
-                        value: GakujoStarredMessageSort.postedOldest,
-                        child: Text('掲載日の古い順'),
-                      ),
-                      DropdownMenuItem(
-                        value: GakujoStarredMessageSort.title,
-                        child: Text('表題順'),
-                      ),
-                    ],
+                    items: sortItems,
                     onChanged: (value) {
                       if (value != null) {
                         setDialogState(() => sort = value);
                       }
                     },
                   );
+              final emptyState = DialogEmptyState(
+                icon: entries.isEmpty
+                    ? gakujoLayoutItemIcon('messageStars')
+                    : LucideIcons.search,
+                message: entries.isEmpty ? 'スター付き通知なし' : '一致する通知はありません。',
+              );
               return PhoneDialog(
                 title: _historyDialogTitle('スター付き連絡通知', returned),
+                appBarActions: phone
+                    ? [
+                        SizedBox.square(
+                          dimension: 48,
+                          child: PopupMenuButton<GakujoStarredMessageSort>(
+                            tooltip: '並べ替え',
+                            icon: const Icon(LucideIcons.arrowDownUp),
+                            initialValue: sort,
+                            onSelected: (value) =>
+                                setDialogState(() => sort = value),
+                            itemBuilder: (_) => [
+                              for (final item in sortItems)
+                                CheckedPopupMenuItem(
+                                  value: item.value,
+                                  checked: item.value == sort,
+                                  child: item.child,
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ]
+                    : null,
                 appBarBottom: phone
-                    ? PhoneListFilters(search: search, sort: sortControl)
+                    ? PreferredSize(
+                        preferredSize: const Size.fromHeight(64),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: search,
+                        ),
+                      )
                     : null,
                 content: SizedBox(
                   width: 512,
@@ -180,14 +216,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                       ],
                       if (!phone) const Divider(),
                       if (visible.isEmpty)
-                        DialogEmptyState(
-                          icon: entries.isEmpty
-                              ? gakujoLayoutItemIcon('messageStars')
-                              : LucideIcons.search,
-                          message: entries.isEmpty
-                              ? 'スター付き通知なし'
-                              : '一致する通知はありません。',
-                        )
+                        phone ? Expanded(child: emptyState) : emptyState
                       else
                         Expanded(
                           child: ListView.separated(
