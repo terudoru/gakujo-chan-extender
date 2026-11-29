@@ -67,14 +67,16 @@ class PreviewApp extends StatelessWidget {
       platform: defaultTargetPlatform,
       previewChrome: true,
       fontFamily: 'MBGPreviewUI',
-      fontFamilyFallback: const ['Unifont'],
+      fontFamilyFallback: const ['MBGPreviewNoto', 'Unifont'],
     );
     return theme.copyWith(
       scaffoldBackgroundColor: theme.colorScheme.surfaceContainerLow,
       appBarTheme: theme.appBarTheme.copyWith(
         backgroundColor: theme.colorScheme.surfaceContainerLow,
       ),
-      textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Unifont']),
+      textTheme: theme.textTheme.apply(
+        fontFamilyFallback: const ['MBGPreviewNoto', 'Unifont'],
+      ),
     );
   }
 

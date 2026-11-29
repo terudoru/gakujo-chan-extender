@@ -390,6 +390,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                   ),
                   title: Text(
                     _title,
+                    style: previewTitleStyle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

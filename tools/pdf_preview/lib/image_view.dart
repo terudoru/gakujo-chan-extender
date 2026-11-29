@@ -9,7 +9,10 @@ import 'preview_app.dart'
 import 'preview_qr.dart';
 
 /// Titles carry arbitrary file names, so name the bundled fonts explicitly.
-const previewTitleStyle = TextStyle(fontFamily: 'MBGPreviewUI', fontFamilyFallback: ['Unifont']);
+const previewTitleStyle = TextStyle(
+  fontFamily: 'MBGPreviewNoto',
+  fontFamilyFallback: ['Unifont'],
+);
 
 class ImagePreview extends StatefulWidget {
   const ImagePreview({

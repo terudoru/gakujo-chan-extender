@@ -87,7 +87,7 @@ Widget? buildSelectionMenu(
                 actions[i].$1,
                 style: const TextStyle(
                   fontFamily: 'MBGPreviewUI',
-                  fontFamilyFallback: ['Unifont'],
+                  fontFamilyFallback: ['MBGPreviewNoto', 'Unifont'],
                   fontSize: 14,
                 ),
               ),
@@ -103,7 +103,7 @@ Widget? buildSelectionMenu(
                 actions[i].$1,
                 style: const TextStyle(
                   fontFamily: 'MBGPreviewUI',
-                  fontFamilyFallback: ['Unifont'],
+                  fontFamilyFallback: ['MBGPreviewNoto', 'Unifont'],
                 ),
               ),
             ),

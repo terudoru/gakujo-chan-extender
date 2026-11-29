@@ -32,6 +32,9 @@ flutter:
     - family: MBGPreviewUI
       fonts:
         - asset: assets/MBGPreviewUI.otf
+    - family: MBGPreviewNoto
+      fonts:
+        - asset: assets/NotoSansCJK-Regular.ttc
     - family: Unifont
       fonts:
         - asset: assets/unifont.otf

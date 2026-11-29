@@ -39,6 +39,7 @@ void main() {
   setUpAll(() async {
     final pubCache = Platform.environment['PUB_CACHE'] ?? 'E:/dev/pub-cache';
     await loadFont('MBGPreviewUI', 'assets/MBGPreviewUI.otf');
+    await loadFont('MBGPreviewNoto', 'assets/NotoSansCJK-Regular.ttc');
     await loadFont('Unifont', 'assets/unifont.otf');
     await loadFont(
       'packages/lucide_icons_flutter/Lucide',
@@ -110,7 +111,15 @@ void main() {
     );
     final messages = <String>[];
     await show(
-      ImagePreview(title: '資料.png', bytes: png, onMessage: messages.add),
+      ImagePreview(
+        title: '配布資料_Résumé_2026.png',
+        bytes: png,
+        onMessage: messages.add,
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('配布資料_Résumé_2026.png')).style?.fontFamily,
+      'MBGPreviewNoto',
     );
     for (var attempt = 0; attempt < 20 && messages.isEmpty; attempt++) {
       await tester.runAsync(
@@ -144,7 +153,13 @@ void main() {
     await save('text-search');
 
     tester.view.physicalSize = const Size(560, 800);
-    await show(ImagePreview(title: '資料.png', bytes: png, onMessage: (_) {}));
+    await show(
+      ImagePreview(
+        title: '配布資料_Résumé_2026.png',
+        bytes: png,
+        onMessage: (_) {},
+      ),
+    );
     await tester.tap(find.byTooltip('その他'));
     await tester.pumpAndSettle();
     expect(find.text('全体を表示'), findsOneWidget);

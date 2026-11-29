@@ -141,7 +141,7 @@ class _TextPreviewState extends State<TextPreview> {
     fontSize: _fontSize,
     height: 1.4,
     fontFamily: _mono ? 'Unifont' : 'MBGPreviewUI',
-    fontFamilyFallback: const ['Unifont'],
+    fontFamilyFallback: const ['MBGPreviewNoto', 'Unifont'],
   );
 
   double _height(int index) => _heights.putIfAbsent(index, () {

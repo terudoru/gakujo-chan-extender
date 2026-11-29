@@ -91,7 +91,7 @@ def main() -> None:
     shutil.copyfile(WEB / 'assets' / asset['asset'], WEB / 'assets' / 'fonts/lucide.ttf')
     asset['asset'] = 'fonts/lucide.ttf'
     fonts = [font for font in fonts if not font['family'].startswith('packages/lucide_icons_flutter/') or font is lucide]
-    manifest.write_text(json.dumps(fonts, separators=(',', ':')) + '\n', encoding='utf-8')
+    manifest.write_bytes((json.dumps(fonts, separators=(',', ':')) + '\n').encode('utf-8'))
     for name in FILES:
         destination = OUTPUT / name
         destination.parent.mkdir(parents=True, exist_ok=True)
