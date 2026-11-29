@@ -263,7 +263,7 @@ void main() {
           final settings = find.widgetWithText(ListTile, '設定');
           expect(
             tester.getRect(settings).bottom,
-            tester.getRect(sheet).bottom - gestureInset,
+            tester.getRect(sheet).bottom - gestureInset - 16,
           );
           await closeRoute();
         }

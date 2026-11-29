@@ -2961,8 +2961,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       useSafeArea: true,
       builder: (sheetContext) => SafeArea(
         top: false,
-        minimum: const EdgeInsets.only(bottom: 8),
         child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
