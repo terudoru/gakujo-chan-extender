@@ -100,7 +100,10 @@ function installAssignmentAttachment() {
           group = doc.createElement('span');
           group.appendChild(button('共有したファイルを添付', 'share'));
           if (__mbgConfig.scan) group.appendChild(button('撮ってPDFにする', 'scan'));
-          if (__mbgConfig.drop) group.appendChild(createAttachmentDropZone(input));
+          if (__mbgConfig.drop) {
+            group.appendChild(createAttachmentDropZone(input));
+            input.style.display = 'none';
+          }
           controls.set(input, group);
         }
         group.querySelector<HTMLButtonElement>('[data-mbg-share-attachment]')!.hidden = !shared;

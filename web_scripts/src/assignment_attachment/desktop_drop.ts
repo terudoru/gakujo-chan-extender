@@ -1,5 +1,6 @@
+import { Upload } from 'lucide';
 import { acceptsAttachment, setAssignmentAttachments } from '../shared/assignment_attachment.js';
-import { styleInjected } from '../shared/design.js';
+import { styleInjected, lucideIcon } from '../shared/design.js';
 
 export function isFileDrag(event: DragEvent) {
   return Array.from(event.dataTransfer?.types || []).includes('Files');
@@ -10,7 +11,9 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
   const zone = doc.createElement('span');
   const info = doc.createElement('span');
   const caption = doc.createElement('span');
-  caption.textContent = 'ファイルをドロップ';
+  caption.textContent = 'ファイルを選択またはドロップ';
+  caption.prepend(lucideIcon(Upload, 18));
+  caption.style.cssText = 'display:flex;align-items:center;gap:8px';
   info.setAttribute('aria-live', 'polite');
   info.style.cssText = 'display:block';
   zone.setAttribute('data-mbg-attachment-drop', '');
@@ -18,6 +21,24 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
   zone.style.cssText = 'display:block;width:fit-content;max-width:100%;' +
     'margin:6px 0;padding:8px 12px;outline:1px dashed #777;outline-offset:-2px';
   zone.append(caption, info);
+  zone.setAttribute('role', 'button');
+  zone.tabIndex = 0;
+  zone.style.cursor = 'pointer';
+  function select() {
+    if (input.isConnected && !input.matches(':disabled')) input.click();
+  }
+  zone.addEventListener('click', select);
+  zone.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      select();
+    }
+  });
+  zone.addEventListener('focus', () => highlight(true));
+  zone.addEventListener('blur', () => highlight(false));
+  input.addEventListener('change', () => {
+    info.textContent = Array.from(input.files || []).map(file => file.name).join(', ');
+  });
 
   function highlight(active: boolean) {
     zone.style.backgroundColor = active ? 'var(--mbg-preview-glass-active)' : '';

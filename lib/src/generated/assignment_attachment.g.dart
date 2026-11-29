@@ -190,6 +190,13 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     return createSVGElement([tag, attrs, iconNode]);
   };
 
+  // web_scripts/node_modules/lucide/dist/esm/icons/upload.mjs
+  var Upload = [
+    ["path", { d: "M12 3v12" }],
+    ["path", { d: "m17 8-5-5-5 5" }],
+    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }]
+  ];
+
   // web_scripts/src/shared/design.ts
   var designPalette = `
   --mbg-preview-surface-rgb: 249, 249, 249;
@@ -456,13 +463,33 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     const zone = doc.createElement("span");
     const info = doc.createElement("span");
     const caption = doc.createElement("span");
-    caption.textContent = "ファイルをドロップ";
+    caption.textContent = "ファイルを選択またはドロップ";
+    caption.prepend(lucideIcon(Upload, 18));
+    caption.style.cssText = "display:flex;align-items:center;gap:8px";
     info.setAttribute("aria-live", "polite");
     info.style.cssText = "display:block";
     zone.setAttribute("data-mbg-attachment-drop", "");
     styleInjected(zone, doc, "glass");
     zone.style.cssText = "display:block;width:fit-content;max-width:100%;margin:6px 0;padding:8px 12px;outline:1px dashed #777;outline-offset:-2px";
     zone.append(caption, info);
+    zone.setAttribute("role", "button");
+    zone.tabIndex = 0;
+    zone.style.cursor = "pointer";
+    function select() {
+      if (input.isConnected && !input.matches(":disabled")) input.click();
+    }
+    zone.addEventListener("click", select);
+    zone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        select();
+      }
+    });
+    zone.addEventListener("focus", () => highlight(true));
+    zone.addEventListener("blur", () => highlight(false));
+    input.addEventListener("change", () => {
+      info.textContent = Array.from(input.files || []).map((file) => file.name).join(", ");
+    });
     function highlight(active) {
       zone.style.backgroundColor = active ? "var(--mbg-preview-glass-active)" : "";
       zone.style.outlineColor = active ? "var(--mbg-preview-primary)" : "";
@@ -587,7 +614,10 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
             group = doc.createElement("span");
             group.appendChild(button2("共有したファイルを添付", "share"));
             if (__mbgConfig.scan) group.appendChild(button2("撮ってPDFにする", "scan"));
-            if (__mbgConfig.drop) group.appendChild(createAttachmentDropZone(input));
+            if (__mbgConfig.drop) {
+              group.appendChild(createAttachmentDropZone(input));
+              input.style.display = "none";
+            }
             controls2.set(input, group);
           }
           group.querySelector("[data-mbg-share-attachment]").hidden = !shared;

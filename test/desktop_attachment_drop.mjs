@@ -20,6 +20,8 @@ class Element {
   querySelector(selector) {
     return this.children.find(child => child.attributes.has(selector.slice(1, -1))) ?? null;
   }
+  prepend(child) { this.children.unshift(child); }
+  click() { this.clicks = (this.clicks || 0) + 1; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
   appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
   after(child) {
@@ -38,6 +40,7 @@ class Transfer {
 const doc = {
   documentElement: {},
   createElement: tag => new Element(tag, doc),
+  createElementNS: (_, tag) => new Element(tag, doc),
   addEventListener(...args) { root.addEventListener(...args); },
   querySelectorAll: () => [single, multi],
 };
@@ -52,7 +55,7 @@ const view = {
   setInterval() { return 1; }, addEventListener() {},
 };
 doc.defaultView = view;
-vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {window: view});
+vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {window: view, document: doc});
 const zones = root.children.filter(child => child.tagName === 'span').map(span =>
   span.querySelector('[data-mbg-attachment-drop]'));
 assert.equal(zones.filter(Boolean).length, 2);
@@ -72,6 +75,12 @@ function drag(target, type, draggedFiles, types = ['Files'], items = []) {
   target.dispatchEvent(event);
   return event;
 }
+
+zones[0].dispatchEvent({type:'click'});
+assert.equal(single.clicks, 1);
+for (const key of ['Enter', ' ']) zones[0].dispatchEvent({type:'keydown', key, preventDefault() {}});
+assert.equal(single.clicks, 3);
+assert.equal(single.style.display, 'none');
 
 assert.equal(drag(zones[0], 'dragover', []).dataTransfer.dropEffect, 'copy');
 assert.equal(drag(zones[0], 'drop', files).defaultPrevented, true);
