@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
@@ -15,20 +15,32 @@ void main() {
         tester.view.physicalSize = Size(width, 852);
         await tester.pumpWidget(
           MaterialApp(
+            theme: gakujoTheme(platform: defaultTargetPlatform),
             home: Scaffold(
-              body: GakujoNavigationActions(
-                canGoBack: true,
-                canGoForward: true,
-                onBack: () {},
-                onForward: () {},
+              appBar: AppBar(
+                toolbarHeight: 40,
+                actions: [
+                  GakujoNavigationActions(
+                    canGoBack: true,
+                    canGoForward: true,
+                    onBack: () {},
+                    onForward: () {},
+                  ),
+                ],
               ),
             ),
           ),
         );
-        for (final target in find.byType(GakujoIconButton).evaluate()) {
+        expect(
+          tester.getSize(find.byType(GakujoNavigationActions)),
+          const Size(88, 40),
+        );
+        for (final button in tester.widgetList<IconButton>(
+          find.byType(IconButton),
+        )) {
           expect(
-            tester.getSize(find.byWidget(target.widget)),
-            const Size(40, 40),
+            button.constraints,
+            const BoxConstraints.tightFor(width: 40, height: 40),
           );
         }
       }
