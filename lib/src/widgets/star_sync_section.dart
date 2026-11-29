@@ -709,9 +709,9 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             'notified-deadlines': '通知済みの締切',
           }.entries)
             GakujoFocusOutline(
-              child: SwitchListTile(
+              child: SettingsSwitchTile(
                 key: ValueKey(item.key),
-                title: SettingsSearchLabel(item.value),
+                label: item.value,
                 value: widget.collectionEnabled!(item.key),
                 onChanged: _busy || status.syncing
                     ? null

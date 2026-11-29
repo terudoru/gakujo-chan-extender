@@ -4923,10 +4923,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       settingsGroupDivider,
                       const SettingsSubheading('外部サービス'),
                       const SizedBox(height: 8),
-                      SwitchListTile(
+                      SettingsSwitchTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: const SettingsSearchLabel('外部サービスを開く前に確認'),
+                        label: '外部サービスを開く前に確認',
                         subtitle: const SettingsSearchLabel(
                           'AKIKO（空き講義室検索・CIRCLE 運営）',
                         ),
@@ -4938,8 +4938,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                       if (googleAvailable) ...[
                         settingsGroupDivider,
-                        SwitchListTile(
-                          title: const SettingsSearchLabel('履修手帖と連携'),
+                        SettingsSwitchTile(
+                          label: '履修手帖と連携',
                           value: _plannerShareEnabled,
                           onChanged: !_plannerShareLoaded
                               ? null

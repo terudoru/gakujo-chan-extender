@@ -256,8 +256,8 @@ class SecretProtectionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GakujoFocusOutline(
-    child: SwitchListTile(
-      title: const SettingsSearchLabel('自動ログイン前の本人確認'),
+    child: SettingsSwitchTile(
+      label: '自動ログイン前の本人確認',
       subtitle: Text(
         isAndroid ? 'Android 11以降。キャンセルで自動ログインを一時停止' : 'キャンセルした回は自動ログインしません',
       ),
@@ -809,6 +809,43 @@ class GakujoReportInitialSortSection extends StatelessWidget {
       );
 }
 
+class SettingsSwitchTile extends StatelessWidget {
+  const SettingsSwitchTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.dense,
+    this.contentPadding,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Widget? subtitle;
+  final bool? dense;
+  final EdgeInsetsGeometry? contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = isGakujoPhone(context);
+    return SwitchListTile(
+      title: SettingsSearchLabel(
+        label,
+        style: phone ? Theme.of(context).textTheme.bodyMedium : null,
+      ),
+      subtitle: subtitle,
+      dense: phone ? false : dense,
+      minTileHeight: phone ? 48 : null,
+      visualDensity: phone ? VisualDensity.standard : null,
+      contentPadding: contentPadding,
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
 class FeatureFlagsSection extends StatelessWidget {
   const FeatureFlagsSection({
     super.key,
@@ -831,10 +868,10 @@ class FeatureFlagsSection extends StatelessWidget {
       children: [
         for (final flag in flags)
           GakujoFocusOutline(
-            child: SwitchListTile(
+            child: SettingsSwitchTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: SettingsSearchLabel(flag.label),
+              label: flag.label,
               subtitle: switch (flag) {
                 GakujoFeatureFlag.updateNotice => const SettingsSearchLabel(
                   'GitHub で1日1回確認',
@@ -949,10 +986,10 @@ class NotificationTopicsSection extends StatelessWidget {
                 ),
               ),
             GakujoFocusOutline(
-              child: SwitchListTile(
+              child: SettingsSwitchTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: const SettingsSearchLabel('提出済みの課題は通知しない'),
+                label: '提出済みの課題は通知しない',
                 value: preferences.skipSubmitted,
                 onChanged: notificationsEnabled
                     ? (value) => unawaited(
@@ -1208,10 +1245,10 @@ class DriveDownloadSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GakujoFocusOutline(
-    child: SwitchListTile(
+    child: SettingsSwitchTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      title: const SettingsSearchLabel('Google ドライブにも保存'),
+      label: 'Google ドライブにも保存',
       subtitle: signingIn
           ? Row(
               children: [

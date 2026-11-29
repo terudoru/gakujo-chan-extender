@@ -339,7 +339,14 @@ void main() {
         await revealAndTap('ログイン');
         expect(find.text('保存済みの認証情報を削除'), findsNothing);
         expect(find.text('ログインの補助'), findsNothing);
-        expect(find.text('ログイン補助'), findsOneWidget);
+        for (final label in ['ログイン補助', '2FA自動入力', 'セッション自動延長']) {
+          final toggle = find.widgetWithText(SwitchListTile, label);
+          expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          expect(paragraph.text.style!.fontSize, 14);
+        }
         await capture('07-settings-login');
         final saves = find.widgetWithText(FilledButton, '保存');
         expect(saves, findsNWidgets(2));
