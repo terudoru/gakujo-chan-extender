@@ -198,8 +198,8 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   size: 18,
                 ),
                 title: Text(
-                  label,
-                  maxLines: 1,
+                  _phone && id == 'akiko' ? 'AKIKO（空き講義室検索）' : label,
+                  maxLines: _phone ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: Row(

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
@@ -151,6 +152,16 @@ void main() {
     expect(tester.getSize(find.byType(Dialog)), const Size(393, 852));
     for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
       expect(tile.minTileHeight, 48);
+    }
+    final akiko = find.text('AKIKO（空き講義室検索）');
+    for (final width in [320.0, 393.0]) {
+      tester.view.physicalSize = Size(width, 852);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(akiko).maxLines, 2);
+      expect(
+        tester.renderObject<RenderParagraph>(akiko).didExceedMaxLines,
+        isFalse,
+      );
     }
     final scrollbars = tester.widgetList<Scrollbar>(find.byType(Scrollbar));
     expect(scrollbars, hasLength(2));
