@@ -17,7 +17,7 @@ class AppDelegate: FlutterAppDelegate {
       as? UNNotificationResponse {
       notificationsBridge.rememberLaunchResponse(response)
     }
-    if let controller = mainFlutterWindow?.contentViewController as? FlutterViewController {
+    if let controller = (mainFlutterWindow as? MainFlutterWindow)?.flutterViewController {
       downloadsBridge.register(messenger: controller.engine.binaryMessenger)
       notificationsBridge.register(messenger: controller.engine.binaryMessenger)
       calendarBridge.register(messenger: controller.engine.binaryMessenger)
