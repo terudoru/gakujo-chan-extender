@@ -260,6 +260,11 @@ void main() {
             tester.getSize(find.widgetWithText(ListTile, 'URLをコピー')).height,
             greaterThanOrEqualTo(48),
           );
+          final settings = find.widgetWithText(ListTile, '設定');
+          expect(
+            tester.getRect(settings).bottom,
+            tester.getRect(sheet).bottom - gestureInset,
+          );
           await closeRoute();
         }
         tester.view.physicalSize = const Size(393, 852);

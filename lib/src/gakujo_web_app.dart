@@ -2951,7 +2951,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     for (final id in layout.menu.where(_plannerItemVisible)) {
       add(id);
     }
+    final settingsInSheet = groups.any((group) => group.remove('settings'));
     groups.removeWhere((group) => group.isEmpty);
+    if (settingsInSheet) groups.add(['settings']);
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -2959,6 +2961,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       useSafeArea: true,
       builder: (sheetContext) => SafeArea(
         top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
