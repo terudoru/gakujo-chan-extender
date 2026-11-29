@@ -594,7 +594,9 @@ class _ReportDialogState extends State<ReportDialog> {
                 const Divider(height: 1, thickness: 1),
                 const SizedBox(height: 12),
                 Text(
-                  _type == ReportType.bug && !_omitDiagnostics
+                  isGakujoPhone(context)
+                      ? '??????????????????????????'
+                      : _type == ReportType.bug && !_omitDiagnostics
                       ? '入力内容・アプリのバージョン・OS・診断情報を開発者に送信'
                       : '入力内容・アプリのバージョン・OSを開発者に送信',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
