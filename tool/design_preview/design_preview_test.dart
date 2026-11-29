@@ -307,6 +307,15 @@ void main() {
           );
           expect(tester.getSize(copyRow).height, greaterThanOrEqualTo(48));
           if (width == 320) {
+            final label = tester.renderObject<RenderParagraph>(
+              find.text('AKIKO（空き講義室検索）'),
+            );
+            if (!_largeText) {
+              expect(
+                label.getMaxIntrinsicWidth(double.infinity),
+                lessThanOrEqualTo(label.size.width),
+              );
+            }
             expect(
               tester.getRect(find.text('設定')).top,
               lessThan(tester.getRect(find.text('URLをコピー')).top),

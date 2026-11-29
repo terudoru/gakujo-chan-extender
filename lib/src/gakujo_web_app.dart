@@ -3079,7 +3079,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 size: 18,
                               ),
                               const SizedBox(width: 12),
-                              Expanded(child: Text(layout.label(entry))),
+                              Expanded(
+                                child: Text(layout.label(entry, phone: phone)),
+                              ),
                               if ((GakujoKeyboardAction.supported
                                       ? GakujoKeyboardAction.forLayoutItem(
                                           entry,

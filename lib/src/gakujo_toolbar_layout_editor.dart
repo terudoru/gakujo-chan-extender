@@ -176,7 +176,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
             itemBuilder: (_, visibleIndex) {
               final index = indices[visibleIndex];
               final id = items[index];
-              final label = _layout.label(id);
+              final label = _layout.label(id, phone: _phone);
               return ListTile(
                 key: ValueKey(title + index.toString() + id),
                 dense: true,
@@ -199,7 +199,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   size: 18,
                 ),
                 title: Text(
-                  _phone && id == 'akiko' ? 'AKIKO（空き講義室検索）' : label,
+                  label,
                   maxLines: _phone ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),

@@ -44,8 +44,12 @@ class GakujoToolbarLayout {
     'copyUrl': 'URLをコピー',
     'openExternal': '外部ブラウザで開く',
   };
-  String label(String id) =>
-      links[id]?.label ?? labels[id] ?? (id == 'spacer' ? '伸縮スペース' : '区切り線');
+  String label(String id, {bool phone = false}) {
+    if (phone && id == 'akiko') return 'AKIKO（空き講義室検索）';
+    return links[id]?.label ??
+        labels[id] ??
+        (id == 'spacer' ? '伸縮スペース' : '区切り線');
+  }
   String? get validationError =>
       toolbar.contains('settings') ||
           (toolbar.contains('menu') && menu.contains('settings'))
