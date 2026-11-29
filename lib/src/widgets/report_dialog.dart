@@ -355,7 +355,10 @@ class _ReportDialogState extends State<ReportDialog> {
           child: SingleChildScrollView(
             controller: _formScroll,
             padding: _receipt == null
-                ? const EdgeInsets.only(top: 8, bottom: 24)
+                ? EdgeInsets.only(
+                    top: isGakujoPhone(context) ? 20 : 8,
+                    bottom: 24,
+                  )
                 : EdgeInsets.zero,
             child: _receipt != null
                 ? Column(
@@ -618,7 +621,7 @@ class _ReportDialogState extends State<ReportDialog> {
                 spacing: 8,
                 overflowAlignment: OverflowBarAlignment.end,
                 children: [
-                  if (MediaQuery.sizeOf(context).width >= 600)
+                  if (!isGakujoPhone(context))
                     TextButton(
                       onPressed: _sending
                           ? null
@@ -632,6 +635,14 @@ class _ReportDialogState extends State<ReportDialog> {
                     )
                   else
                     FilledButton(
+                      style: isGakujoPhone(context)
+                          ? FilledButton.styleFrom(
+                              minimumSize: Size(
+                                MediaQuery.sizeOf(context).width,
+                                48,
+                              ),
+                            )
+                          : null,
                       onPressed: _sending || _loadingVersion
                           ? null
                           : () => unawaited(_submit()),
