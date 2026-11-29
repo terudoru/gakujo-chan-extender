@@ -516,6 +516,8 @@ void main() {
           matching: find.byType(SingleChildScrollView),
         );
         final viewport = tester.getRect(scroll);
+        final reportType = find.byKey(const ValueKey('report-type'));
+        expect(tester.getTopLeft(reportType).dy, viewport.top + 16);
         expect(
           tester.getTopLeft(find.text('報告の種類（必須）')).dy,
           greaterThan(viewport.top),
