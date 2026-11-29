@@ -31,6 +31,10 @@ const checks = `
   expectOrder(['b','a','c'], 'manual deadline');
   document.getElementById('mbg-report-title-button').click();
   expectOrder(['a','b','c'], 'manual title');
+  document.getElementById('mbg-report-title-button').click();
+  expectOrder(['c','b','a'], 'second title click descends');
+  document.getElementById('mbg-report-title-button').click();
+  expectOrder(['a','b','c'], 'third title click ascends');
   window.__MBG_REPORT_SORTER_UPDATE();
   expectOrder(['a','b','c'], 'poll retains manual sort');
   ${payload.reconfigureScript}
@@ -49,6 +53,15 @@ const checks = `
   table = createTable();
   window.__MBG_REPORT_SORTER_UPDATE();
   expectOrder(${JSON.stringify(payload.reconfiguredExpected)}, 'replacement table uses new default');
+  const replacement = createTable();
+  table.rows.splice(1, 3, ...replacement.rows.slice(1));
+  window.__MBG_REPORT_SORTER_UPDATE();
+  expectOrder(${JSON.stringify(payload.reconfiguredExpected)}, 'in-place paging uses default');
+  table.rows.find(row => row.id === 'a').cells[7].innerText = '2026/11/27 09:30 ～2026/12/04 23:59';
+  table.rows.find(row => row.id === 'a').cells[2].innerText = 'Not submitted';
+  table.rows.find(row => row.id === 'b').cells[7].innerText = '2026/11/28 09:30 ～2026/12/03 23:59';
+  document.getElementById('mbg-report-date-button').click();
+  expectOrder(['b','a','c'], 'range sorts by closing date');
 })();
 `;
 process.argv = [process.argv[0], process.argv[1], 'report', checks, '', '', 'once'];

@@ -3,7 +3,7 @@ import { mainFrameDocument } from '../shared/main_frame_document.js';
 import { injectedButton } from '../shared/design.js';
 declare const __mbgConfig: { initialSort?: string };
 function reportSorter() {
-  var version = 6;
+  var version = 7;
   function normalizeInitialSort(value: unknown) {
     return value === 'original' || value === 'title' || value === 'courseNumber' ? value : 'deadline';
   }
@@ -15,7 +15,9 @@ function reportSorter() {
     return;
   }
   window.__MBG_REPORT_SORTER_VERSION = version;
-  var sortedTables = new WeakSet();
+  var sortedTables = new WeakMap<HTMLTableElement, HTMLTableRowElement[]>();
+  var manualSort = new WeakMap<HTMLTableElement, {kind: string; descending: boolean}>();
+  var descending = false;
 
   function reportTable() {
     var doc = mainFrameDocument() || document;
@@ -129,9 +131,9 @@ function reportSorter() {
     }
     var rows = bodyRows(table);
     rows.sort(function(a, b) {
-      return Number(isExpired(a)) - Number(isExpired(b)) ||
+      return (descending ? -1 : 1) * (Number(isExpired(a)) - Number(isExpired(b)) ||
         statusRank(a) - statusRank(b) ||
-        deadlineValue(a) - deadlineValue(b);
+        deadlineValue(a) - deadlineValue(b));
     });
     rewriteRows(table, rows);
   }
@@ -143,7 +145,7 @@ function reportSorter() {
     }
     var rows = bodyRows(table);
     rows.sort(function(a, b) {
-      return textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), 'ja');
+      return (descending ? -1 : 1) * textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), 'ja', {numeric: true});
     });
     rewriteRows(table, rows);
   }
@@ -155,7 +157,7 @@ function reportSorter() {
     }
     var rows = bodyRows(table);
     rows.sort(function(a, b) {
-      return textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), 'ja');
+      return (descending ? -1 : 1) * textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), 'ja');
     });
     rewriteRows(table, rows);
   }
@@ -169,7 +171,14 @@ function reportSorter() {
     button.id = id;
     button.setAttribute('data-mbg-report-sorter-owned', 'true');
     button.style.margin = '2px';
-    button.addEventListener('click', handler);
+    button.addEventListener('click', event => {
+      var table = reportTable();
+      if (!table) return;
+      var previous = manualSort.get(table);
+      descending = previous?.kind === id ? !previous.descending : false;
+      manualSort.set(table, {kind: id, descending: descending});
+      handler.call(button, event);
+    });
     target.appendChild(button);
   }
 
@@ -190,8 +199,12 @@ function reportSorter() {
     addButton('mbg-report-number-button', '開講番号順', sortByNumber);
     addButton('mbg-report-date-button', '提出期間順', sortByDate);
     colorTemporarySaved(table);
-    if (!sortedTables.has(table)) {
-      sortedTables.add(table);
+    var rows = bodyRows(table);
+    var previousRows = sortedTables.get(table);
+    if (!previousRows || previousRows.length !== rows.length || rows.some(row => !previousRows!.includes(row))) {
+      sortedTables.set(table, rows);
+      manualSort.delete(table);
+      descending = false;
       switch (initialSort) {
         case 'original': break;
         case 'title': sortByTitle(); break;

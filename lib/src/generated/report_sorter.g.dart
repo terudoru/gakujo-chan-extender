@@ -427,7 +427,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/report_sorter/main.ts
   function reportSorter() {
-    var version = 6;
+    var version = 7;
     function normalizeInitialSort(value) {
       return value === "original" || value === "title" || value === "courseNumber" ? value : "deadline";
     }
@@ -439,7 +439,9 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       return;
     }
     window.__MBG_REPORT_SORTER_VERSION = version;
-    var sortedTables = /* @__PURE__ */ new WeakSet();
+    var sortedTables = /* @__PURE__ */ new WeakMap();
+    var manualSort = /* @__PURE__ */ new WeakMap();
+    var descending = false;
     function reportTable() {
       var doc = mainFrameDocument() || document;
       return doc.querySelector("#enqListForm table:nth-of-type(2)") || document.querySelector("#enqListForm table:nth-of-type(2)");
@@ -537,7 +539,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       }
       var rows = bodyRows(table);
       rows.sort(function(a, b) {
-        return Number(isExpired(a)) - Number(isExpired(b)) || statusRank(a) - statusRank(b) || deadlineValue(a) - deadlineValue(b);
+        return (descending ? -1 : 1) * (Number(isExpired(a)) - Number(isExpired(b)) || statusRank(a) - statusRank(b) || deadlineValue(a) - deadlineValue(b));
       });
       rewriteRows(table, rows);
     }
@@ -548,7 +550,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       }
       var rows = bodyRows(table);
       rows.sort(function(a, b) {
-        return textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), "ja");
+        return (descending ? -1 : 1) * textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), "ja", { numeric: true });
       });
       rewriteRows(table, rows);
     }
@@ -559,7 +561,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       }
       var rows = bodyRows(table);
       rows.sort(function(a, b) {
-        return textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), "ja");
+        return (descending ? -1 : 1) * textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), "ja");
       });
       rewriteRows(table, rows);
     }
@@ -572,7 +574,14 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       button.id = id;
       button.setAttribute("data-mbg-report-sorter-owned", "true");
       button.style.margin = "2px";
-      button.addEventListener("click", handler);
+      button.addEventListener("click", (event) => {
+        var table = reportTable();
+        if (!table) return;
+        var previous = manualSort.get(table);
+        descending = (previous == null ? void 0 : previous.kind) === id ? !previous.descending : false;
+        manualSort.set(table, { kind: id, descending });
+        handler.call(button, event);
+      });
       target.appendChild(button);
     }
     function update(nextInitialSort) {
@@ -591,8 +600,12 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       addButton("mbg-report-number-button", "開講番号順", sortByNumber);
       addButton("mbg-report-date-button", "提出期間順", sortByDate);
       colorTemporarySaved(table);
-      if (!sortedTables.has(table)) {
-        sortedTables.add(table);
+      var rows = bodyRows(table);
+      var previousRows = sortedTables.get(table);
+      if (!previousRows || previousRows.length !== rows.length || rows.some((row) => !previousRows.includes(row))) {
+        sortedTables.set(table, rows);
+        manualSort.delete(table);
+        descending = false;
         switch (initialSort) {
           case "original":
             break;
