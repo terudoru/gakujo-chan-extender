@@ -17,6 +17,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   late List<String> _menu = [...widget.initialLayout.menu];
   late Map<String, GakujoToolbarLink> _links = {...widget.initialLayout.links};
   bool get _phone => isGakujoPhone(context);
+  bool get _compact => MediaQuery.sizeOf(context).width < 600;
   bool _saving = false;
   String? _error;
   GakujoToolbarLayout get _layout =>
@@ -87,7 +88,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 ),
               ),
               SizedBox.square(
-                dimension: _phone ? 48 : 40,
+                dimension: _compact ? 48 : 40,
                 child: GakujoPopupMenuButton<String>(
                   enabled: !_saving,
                   tooltip: '追加',
@@ -158,7 +159,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
               return ListTile(
                 key: ValueKey(title + index.toString() + id),
                 dense: true,
-                minTileHeight: _phone ? 48 : 40,
+                minTileHeight: _compact ? 48 : 40,
                 minVerticalPadding: 0,
                 minLeadingWidth: 18,
                 horizontalTitleGap: 12,
@@ -185,7 +186,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox.square(
-                      dimension: _phone ? 48 : 40,
+                      dimension: _compact ? 48 : 40,
                       child: GakujoPopupMenuButton<String>(
                         enabled: !_saving,
                         tooltip: '$title: $labelの操作',
@@ -254,7 +255,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                       index: visibleIndex,
                       enabled: !_saving,
                       child: SizedBox.square(
-                        dimension: _phone ? 48 : 36,
+                        dimension: _compact ? 48 : 36,
                         child: Icon(
                           LucideIcons.gripVertical,
                           size: 18,

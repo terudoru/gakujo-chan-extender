@@ -34,6 +34,7 @@ class _NotificationHistoryDialogState extends State<NotificationHistoryDialog> {
     final phone = isGakujoPhone(context);
     return PhoneDialog(
       title: const Text('通知履歴'),
+      compactDesktop: false,
       appBarBottom: phone && widget.account != null
           ? PhoneListFilters(
               search: TextField(

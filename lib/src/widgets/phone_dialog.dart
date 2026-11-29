@@ -18,20 +18,28 @@ class PhoneDialog extends GakujoAlertDialog {
     super.actions,
     super.constraints,
     this.appBarBottom,
+    this.compactDesktop = true,
   });
 
   final PreferredSizeWidget? appBarBottom;
 
+  /// Preserves the full-screen layout of existing dialogs in narrow desktop
+  /// windows. Dialogs migrating from a desktop alert can opt out.
+  final bool compactDesktop;
+
   @override
   Widget build(BuildContext context) {
-    if (!isGakujoPhone(context)) return super.build(context);
+    final phone = isGakujoPhone(context);
+    if (!phone && !(compactDesktop && MediaQuery.sizeOf(context).width < 600)) {
+      return super.build(context);
+    }
     final body = content is SizedBox ? (content! as SizedBox).child : content;
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             tooltip: '閉じる',
-            icon: const Icon(LucideIcons.x),
+            icon: Icon(phone ? LucideIcons.x : Icons.close),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: title,
@@ -41,7 +49,7 @@ class PhoneDialog extends GakujoAlertDialog {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: body,
         ),
-        bottomNavigationBar: actions?.isEmpty ?? true
+        bottomNavigationBar: phone && (actions?.isEmpty ?? true)
             ? null
             : SafeArea(
                 child: Padding(

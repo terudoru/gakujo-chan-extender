@@ -111,8 +111,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           child: StatefulBuilder(
             builder: (context, setDialogState) {
               refreshStarredMessages ??= () async {
-                final updatedEntries = await _activityStore
-                    .loadStarredMessages();
+                final updatedEntries = await _activityStore.loadStarredMessages();
                 if (!dialogContext.mounted) return;
                 setDialogState(() => entries = updatedEntries);
               };

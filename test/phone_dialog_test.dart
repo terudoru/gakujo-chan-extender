@@ -12,16 +12,25 @@ void main() {
     TargetPlatform.macOS,
     TargetPlatform.linux,
   ]) {
-    testWidgets('compact dialog respects $platform', (tester) async {
+    testWidgets('compact notification history respects $platform', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(393, 852);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      final activeAccount = ValueNotifier<String?>(null);
+      addTearDown(activeAccount.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: platform),
-          home: const Scaffold(
-            body: PhoneDialog(title: Text('Title'), content: Text('Body')),
+          home: Scaffold(
+            body: NotificationHistoryDialog(
+              account: null,
+              activeAccount: activeAccount,
+              entries: Future.value([]),
+              targetUrl: (_) => null,
+            ),
           ),
         ),
       );
@@ -37,6 +46,23 @@ void main() {
       }
     });
   }
+
+  testWidgets('existing dialogs stay full screen on narrow desktop', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        home: const PhoneDialog(title: Text('Title'), content: Text('Body')),
+      ),
+    );
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
+  });
 
   testWidgets('phone notification history filters and sorts from the app bar', (
     tester,
