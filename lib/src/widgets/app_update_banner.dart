@@ -16,20 +16,66 @@ class AppUpdateBanner extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final actions = [
-        TextButton(onPressed: onOpen, child: const Text('更新内容を見る')),
-        TextButton(onPressed: onDismiss, child: const Text('閉じる')),
-      ];
-      final wide =
-          constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(600);
-      return MaterialBanner(
-        leading: const Icon(LucideIcons.download, size: 20),
-        padding: wide ? const EdgeInsetsDirectional.only(start: 16) : null,
-        content: Text('アップデート $latestVersion（現在 $currentVersion）'),
-        actions: wide ? [OverflowBar(spacing: 8, children: actions)] : actions,
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final buttonStyle = TextButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      minimumSize: const Size(0, 28),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return Material(
+      color: theme.brightness == Brightness.dark
+          ? colors.surfaceContainerLow
+          : colors.surfaceContainerHighest,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: colors.outlineVariant, width: 0),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.download,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'アップデート $latestVersion（現在 $currentVersion）',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: buttonStyle,
+                    onPressed: onOpen,
+                    child: const Text('更新内容を見る'),
+                  ),
+                  TextButton(
+                    style: buttonStyle,
+                    onPressed: onDismiss,
+                    child: const Text('閉じる'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

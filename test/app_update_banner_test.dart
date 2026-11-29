@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
+
+void main() {
+  for (final scale in [1.0, 1.5]) {
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('compact banner at width $width and scale $scale', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var opened = false;
+        var dismissed = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Column(
+                  children: [
+                    AppUpdateBanner(
+                      latestVersion: '0.76.0',
+                      currentVersion: '0.75.0',
+                      onOpen: () => opened = true,
+                      onDismiss: () => dismissed = true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final height = tester.getSize(find.byType(AppUpdateBanner)).height;
+        if (scale == 1) expect(height, 32);
+        expect(height, greaterThanOrEqualTo(32));
+        await tester.tap(find.text('更新内容を見る'));
+        await tester.tap(find.text('閉じる'));
+        expect(opened, isTrue);
+        expect(dismissed, isTrue);
+      });
+    }
+  }
+}
