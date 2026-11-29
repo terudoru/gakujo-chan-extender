@@ -52,6 +52,70 @@ void main() {
     }),
   );
 
+  testWidgets(
+    'phone visible subset fits and long press edits the full layout',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final width in [320.0, 393.0, 430.0]) {
+        tester.view.physicalSize = Size(width, 852);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(
+                  height: 48,
+                  child: GakujoCustomToolbar(
+                    key: ValueKey(width),
+                    items: const [
+                      'navigation',
+                      'reload',
+                      'home',
+                      'settings',
+                      'menu',
+                    ],
+                    visibleItems: const [
+                      'navigation',
+                      'reload',
+                      'home',
+                      'menu',
+                    ],
+                    widthOf: (id) => id == 'navigation' ? 104 : 48,
+                    itemBuilder: (id) => Text(id),
+                    onReorder: (_) async => true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('settings'), findsNothing);
+        expect(
+          tester.getRect(find.text('navigation')).left,
+          greaterThanOrEqualTo(0),
+        );
+        expect(
+          tester.getRect(find.text('menu')).right,
+          lessThanOrEqualTo(width),
+        );
+        await tester.longPress(find.byType(GakujoCustomToolbar));
+        await tester.pumpAndSettle();
+        final list = tester.widget<ReorderableListView>(
+          find.byType(ReorderableListView),
+        );
+        expect(list.itemCount, 5);
+        expect(tester.takeException(), isNull);
+      }
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('phone toolbar targets and editor use touch dimensions', (
     tester,
   ) async {

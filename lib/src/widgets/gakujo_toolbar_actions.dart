@@ -284,9 +284,11 @@ class GakujoCustomToolbar extends StatefulWidget {
     required this.widthOf,
     required this.itemBuilder,
     this.gpa,
+    this.visibleItems,
     this.onReorder,
   });
   final Future<bool> Function(List<String>)? onReorder;
+  final List<String>? visibleItems;
   final List<String> items;
   final double Function(String) widthOf;
   final Widget Function(String) itemBuilder;
@@ -407,7 +409,7 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
           )
         : LayoutBuilder(
             builder: (context, constraints) {
-              final active = items
+              final active = (widget.visibleItems ?? items)
                   .where((id) => id != 'gpa' || shouldShowGakujoGpaTaunt(gpa))
                   .toList();
               final flexibleGpa =
