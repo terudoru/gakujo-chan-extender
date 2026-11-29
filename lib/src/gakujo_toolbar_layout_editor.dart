@@ -65,188 +65,212 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
     }
   }
 
-  Widget _section(String title, List<String> items, bool bar) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall,
+  Widget _section(String title, List<String> items, bool bar) {
+    final indices = [
+      for (var index = 0; index < items.length; index++)
+        if (!_phone || items[index] != 'spacer') index,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
               ),
-            ),
-            SizedBox.square(
-              dimension: _phone ? 48 : 40,
-              child: GakujoPopupMenuButton<String>(
-                enabled: !_saving,
-                tooltip: '追加',
-                icon: const Icon(LucideIcons.plus),
-                iconSize: 18,
-                constraints: const BoxConstraints(minWidth: 300, maxWidth: 336),
-                onSelected: (id) => setState(() => items.add(id)),
-                itemBuilder: (_) => [
-                  for (final id in [
-                    ...GakujoToolbarLayout.labels.keys,
-                    ..._links.keys,
-                    if (bar && !_phone) 'spacer' else if (!bar) 'divider',
-                  ])
-                    if ((bar || id != 'menu') &&
-                        (id == 'divider' ||
-                            id == 'spacer' ||
-                            !items.contains(id)))
-                      PopupMenuItem(
-                        value: id,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              gakujoLayoutItemIcon(
-                                id,
-                                destination: _links[id]?.destination,
-                              ),
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(_layout.label(id))),
-                          ],
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      Expanded(
-        child: ReorderableListView.builder(
-          primary: false,
-          padding: const EdgeInsets.only(bottom: 8),
-          buildDefaultDragHandles: false,
-          itemCount: items.length,
-          onReorderItem: (oldIndex, newIndex) {
-            if (!_saving) {
-              setState(() => items.insert(newIndex, items.removeAt(oldIndex)));
-            }
-          },
-          itemBuilder: (_, index) {
-            final id = items[index];
-            if (_phone && id == 'spacer') {
-              return SizedBox.shrink(key: ValueKey('spacer$index'));
-            }
-            final label = _layout.label(id);
-            return ListTile(
-              key: ValueKey(title + index.toString() + id),
-              dense: true,
-              minTileHeight: _phone ? 48 : 40,
-              minVerticalPadding: 0,
-              minLeadingWidth: 18,
-              horizontalTitleGap: 12,
-              contentPadding: const EdgeInsetsDirectional.only(
-                start: 8,
-                end: 4,
-              ),
-              onTap: !_saving && _links.containsKey(id)
-                  ? () => unawaited(_editLink(id))
-                  : null,
-              leading: Icon(
-                gakujoLayoutItemIcon(id, destination: _links[id]?.destination),
-                size: 18,
-              ),
-              title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox.square(
-                    dimension: _phone ? 48 : 40,
-                    child: GakujoPopupMenuButton<String>(
-                      enabled: !_saving,
-                      tooltip: '$title: $labelの操作',
-                      icon: Icon(gakujoLayoutItemIcon('menu')),
-                      iconSize: 18,
-                      onSelected: (choice) {
-                        if (choice == 'edit') {
-                          unawaited(_editLink(id));
-                          return;
-                        }
-                        setState(() {
-                          if (choice == 'delete') {
-                            _links.remove(id);
-                            _toolbar.removeWhere((v) => v == id);
-                            _menu.removeWhere((v) => v == id);
-                          } else {
-                            final value = items.removeAt(index);
-                            if (choice == 'up') {
-                              items.insert(index - 1, value);
-                            } else if (choice == 'down') {
-                              items.insert(index + 1, value);
-                            }
-                          }
-                        });
-                      },
-                      itemBuilder: (_) => [
-                        if (index > 0)
-                          const PopupMenuItem(value: 'up', child: Text('上へ移動')),
-                        if (index + 1 < items.length)
-                          const PopupMenuItem(
-                            value: 'down',
-                            child: Text('下へ移動'),
-                          ),
-                        if (_links.containsKey(id))
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Text('リンクを編集'),
-                          ),
+              SizedBox.square(
+                dimension: _phone ? 48 : 40,
+                child: GakujoPopupMenuButton<String>(
+                  enabled: !_saving,
+                  tooltip: '追加',
+                  icon: const Icon(LucideIcons.plus),
+                  iconSize: 18,
+                  constraints: const BoxConstraints(
+                    minWidth: 300,
+                    maxWidth: 336,
+                  ),
+                  onSelected: (id) => setState(() => items.add(id)),
+                  itemBuilder: (_) => [
+                    for (final id in [
+                      ...GakujoToolbarLayout.labels.keys,
+                      ..._links.keys,
+                      if (bar && !_phone) 'spacer' else if (!bar) 'divider',
+                    ])
+                      if ((bar || id != 'menu') &&
+                          (id == 'divider' ||
+                              id == 'spacer' ||
+                              !items.contains(id)))
                         PopupMenuItem(
-                          value: 'remove',
-                          child: Text(
-                            '配置から削除',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
+                          value: id,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                gakujoLayoutItemIcon(
+                                  id,
+                                  destination: _links[id]?.destination,
+                                ),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(_layout.label(id))),
+                            ],
                           ),
                         ),
-                        if (_links.containsKey(id))
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ReorderableListView.builder(
+            primary: false,
+            padding: const EdgeInsets.only(bottom: 8),
+            buildDefaultDragHandles: false,
+            itemCount: indices.length,
+            onReorderItem: (oldIndex, newIndex) {
+              if (!_saving) {
+                setState(() {
+                  if (oldIndex == newIndex) return;
+                  items.insert(
+                    indices[newIndex],
+                    items.removeAt(indices[oldIndex]),
+                  );
+                });
+              }
+            },
+            itemBuilder: (_, visibleIndex) {
+              final index = indices[visibleIndex];
+              final id = items[index];
+              final label = _layout.label(id);
+              return ListTile(
+                key: ValueKey(title + index.toString() + id),
+                dense: true,
+                minTileHeight: _phone ? 48 : 40,
+                minVerticalPadding: 0,
+                minLeadingWidth: 18,
+                horizontalTitleGap: 12,
+                contentPadding: const EdgeInsetsDirectional.only(
+                  start: 8,
+                  end: 4,
+                ),
+                onTap: !_saving && _links.containsKey(id)
+                    ? () => unawaited(_editLink(id))
+                    : null,
+                leading: Icon(
+                  gakujoLayoutItemIcon(
+                    id,
+                    destination: _links[id]?.destination,
+                  ),
+                  size: 18,
+                ),
+                title: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox.square(
+                      dimension: _phone ? 48 : 40,
+                      child: GakujoPopupMenuButton<String>(
+                        enabled: !_saving,
+                        tooltip: '$title: $labelの操作',
+                        icon: Icon(gakujoLayoutItemIcon('menu')),
+                        iconSize: 18,
+                        onSelected: (choice) {
+                          if (choice == 'edit') {
+                            unawaited(_editLink(id));
+                            return;
+                          }
+                          setState(() {
+                            if (choice == 'delete') {
+                              _links.remove(id);
+                              _toolbar.removeWhere((v) => v == id);
+                              _menu.removeWhere((v) => v == id);
+                            } else {
+                              final value = items.removeAt(index);
+                              if (choice == 'up') {
+                                items.insert(indices[visibleIndex - 1], value);
+                              } else if (choice == 'down') {
+                                items.insert(indices[visibleIndex + 1], value);
+                              }
+                            }
+                          });
+                        },
+                        itemBuilder: (_) => [
+                          if (visibleIndex > 0)
+                            const PopupMenuItem(
+                              value: 'up',
+                              child: Text('上へ移動'),
+                            ),
+                          if (visibleIndex + 1 < indices.length)
+                            const PopupMenuItem(
+                              value: 'down',
+                              child: Text('下へ移動'),
+                            ),
+                          if (_links.containsKey(id))
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('リンクを編集'),
+                            ),
                           PopupMenuItem(
-                            value: 'delete',
+                            value: 'remove',
                             child: Text(
-                              'リンクを削除',
+                              '配置から削除',
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                  ReorderableDragStartListener(
-                    index: index,
-                    enabled: !_saving,
-                    child: SizedBox.square(
-                      dimension: _phone ? 48 : 36,
-                      child: Icon(
-                        LucideIcons.gripVertical,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          if (_links.containsKey(id))
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(
+                                'リンクを削除',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
+                    if (_phone) const SizedBox(width: 8),
+                    ReorderableDragStartListener(
+                      index: visibleIndex,
+                      enabled: !_saving,
+                      child: SizedBox.square(
+                        dimension: _phone ? 48 : 36,
+                        child: Icon(
+                          LucideIcons.gripVertical,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -281,6 +305,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                   TextButton(
                     onPressed: _saving ? null : () => unawaited(_editLink()),
                     style: TextButton.styleFrom(
+                      minimumSize: _phone ? const Size(48, 48) : null,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: const Text('リンクを追加'),
@@ -296,6 +321,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                             _error = null;
                           }),
                     style: TextButton.styleFrom(
+                      minimumSize: _phone ? const Size(48, 48) : null,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: const Text('初期状態に戻す'),
