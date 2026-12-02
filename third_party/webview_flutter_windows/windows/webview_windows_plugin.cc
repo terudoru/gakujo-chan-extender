@@ -291,6 +291,13 @@ void WebviewWindowsPlugin::CreateWebviewInstance(
   auto hwnd =
       CreateWindowEx(0, window_class_.lpszClassName, L"", 0, 0, 0, 0, 0,
                      HWND_MESSAGE, nullptr, window_class_.hInstance, nullptr);
+  if (!hwnd) {
+    if (instances_.empty() && pending_creations_ == 0) {
+      webview_host_ = nullptr;
+    }
+    return result->Error(kErrorCodeWebviewCreationFailed,
+                         "Creating the webview host window failed.");
+  }
 
   std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>
       shared_result = std::move(result);

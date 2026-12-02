@@ -86,6 +86,9 @@ void WebviewHost::CreateWebview(HWND hwnd, HWND flutter_view_hwnd,
                                   E_FAIL, "Webview initialization failed."));
           }
         } else {
+          if (owns_window) {
+            DestroyWindow(hwnd);
+          }
           callback(nullptr, std::move(error));
         }
       });
