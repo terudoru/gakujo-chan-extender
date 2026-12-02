@@ -1612,6 +1612,30 @@ END:VCALENDAR
     expect(standaloneBlock, isNot(contains('RRULE:')));
   });
 
+  test('same-title one-off survives when its course code differs', () {
+    final date = DateTime(2026, 7, 6);
+    const weekly = GakujoCalendarCourse(
+      title: 'Weekly seminar',
+      weekday: DateTime.monday,
+      period: 1,
+      courseCode: '262G5001',
+    );
+    final oneOff = weekly.copyWith(recursWeekly: false, sourceDate: date);
+
+    String export(String code) => GakujoCalendarExport.buildIcs(
+      courses: [
+        weekly,
+        oneOff.copyWith(courseCode: code),
+      ],
+      rangeStart: date,
+      rangeEnd: date,
+    );
+
+    expect(_uidsFromIcs(export('262G5002')), hasLength(2));
+    expect(_uidsFromIcs(export('262G5001')), hasLength(1));
+    expect(_uidsFromIcs(export('')), hasLength(1));
+  });
+
   test('official weekly COUNT stays within the series and export range', () {
     final courses = GakujoCalendarExport.coursesFromOfficialScheduleExportText(
       '''
