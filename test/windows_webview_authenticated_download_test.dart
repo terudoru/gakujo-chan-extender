@@ -8,7 +8,7 @@ import 'package:morebettergakujo_flutter/src/windows_webview_authenticated_downl
 import 'package:test/test.dart';
 
 void main() {
-  test('preserves special form field names in GET and POST requests', () async {
+  test('preserves raw GET query bytes and special form fields', () async {
     const fields = {
       '__proto__': 'special-value',
       'constructor': 'constructor-value',
@@ -16,7 +16,8 @@ void main() {
       'normal': 'normal-value',
     };
     const getRequest = GakujoDownloadRequest(
-      url: 'https://gakujo.iess.niigata-u.ac.jp/file',
+      url: 'https://gakujo.iess.niigata-u.ac.jp/file'
+          '?name=%82%A0&spacing=a%20b&%6Eormal=old&flag',
       method: 'GET',
       fileName: 'fixture.bin',
       courseName: '',
@@ -49,7 +50,10 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stderr}');
     final behavior =
         jsonDecode(result.stdout as String) as Map<String, dynamic>;
-    expect(behavior['getFields'], fields);
+    expect(
+      behavior['getQuery'],
+      '?name=%82%A0&spacing=a%20b&flag&${Uri(queryParameters: fields).query}',
+    );
     expect(behavior['postFields'], fields);
   });
 

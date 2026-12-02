@@ -71,12 +71,18 @@ const String _gakujoAuthenticatedDownloadStartJsPrefix =
           signal: controller.signal
         };
         if (method === "GET") {
-          fields.forEach(function(field) {
-            url.searchParams.delete(field[0]);
-          });
-          fields.forEach(function(field) {
-            url.searchParams.append(field[0], field[1]);
-          });
+          if (fields.length > 0) {
+            const replacedNames = new Set(fields.map(([name]) => name));
+            const rawComponents = url.search ? url.search.slice(1).split("&") : [];
+            const retained = rawComponents.filter((component) => {
+              if (component === "") return true;
+              const rawName = component.split("=", 1)[0];
+              const name = new URLSearchParams("name=" + rawName).get("name");
+              return !replacedNames.has(name);
+            });
+            const encodedFields = new URLSearchParams(fields).toString();
+            url.search = [...retained, encodedFields].join("&");
+          }
         } else {
           const body = new URLSearchParams();
           fields.forEach(function(field) {

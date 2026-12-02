@@ -28,9 +28,9 @@ const [getStart, postStart] = process.argv.slice(2);
   vm.runInContext(postStart, context);
   await new Promise(resolve => setImmediate(resolve));
 
-  const getFields = Object.fromEntries(new URL(requests[0].url).searchParams);
+  const getQuery = new URL(requests[0].url).search;
   const postFields = Object.fromEntries(
     new URLSearchParams(requests[1].options.body)
   );
-  process.stdout.write(JSON.stringify({getFields, postFields}));
+  process.stdout.write(JSON.stringify({getQuery, postFields}));
 })();
