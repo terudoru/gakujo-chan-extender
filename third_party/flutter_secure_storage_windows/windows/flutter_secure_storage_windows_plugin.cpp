@@ -967,7 +967,10 @@ namespace flutter_secure_storage_windows
           CA2W target_name(key.c_str());
 
           bool ok = CredReadW(target_name.m_psz, CRED_TYPE_GENERIC, 0, &pcred);
-          if (ok) return true;
+          if (ok) {
+              CredFree(pcred);
+              return true;
+          }
 
           auto error = GetLastError();
           if (error == ERROR_NOT_FOUND)
