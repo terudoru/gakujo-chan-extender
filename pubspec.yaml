@@ -43,7 +43,6 @@ dependencies:
   pdf_document: 16.2.0
   pdf_graphics: 16.2.0
   cryptography: ^2.9.0
-  xml: ^7.1.0
   google_sign_in: ^7.2.0
   google_sign_in_platform_interface: ^3.1.0
 
