@@ -10,6 +10,52 @@ import 'package:morebettergakujo_flutter/src/gakujo_download_request.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('HTTP 206 fails without saving a full-file download', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final client = _LocalClient(server.port);
+    final directory = await Directory.systemTemp.createTemp('mbg-partial-');
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close(force: true);
+      await directory.delete(recursive: true);
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      'more_better_gakujo_download_root_path': directory.path,
+    });
+    server.listen((request) async {
+      request.response.statusCode = HttpStatus.partialContent;
+      request.response.headers.set(
+        HttpHeaders.contentRangeHeader,
+        'bytes 0-2/6',
+      );
+      request.response.add([1, 2, 3]);
+      await request.response.close();
+    });
+    await expectLater(
+      FileSystemGakujoDownloadService(
+        httpClientFactory: () => client,
+        usesNativeDownloadRoot: false,
+      ).download(
+        const GakujoDownloadRequest(
+          url: 'https://gakujo.iess.niigata-u.ac.jp/file',
+          method: 'GET',
+          fileName: 'notes.pdf',
+          courseName: '',
+          formFields: {},
+        ),
+        saveMode: DownloadSaveMode.flatToConfiguredFolder,
+      ),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'download_failed',
+        ),
+      ),
+    );
+    expect(await directory.list().toList(), isEmpty);
+  });
+
   for (final method in ['GET', 'POST']) {
     test('$method sends every repeated form value in order', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

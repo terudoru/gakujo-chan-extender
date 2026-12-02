@@ -20,6 +20,44 @@ const _request = GakujoDownloadRequest(
 );
 
 void main() {
+  test('Windows rejects HTTP 206 for a full-file download', () async {
+    final root = await Directory.systemTemp.createTemp('mbg-partial-webview-');
+    addTearDown(() => root.delete(recursive: true));
+    final states = [
+      {'state': 'chunk', 'index': 0, 'bodyBase64': 'AQID'},
+      {
+        'state': 'done',
+        'payload': {
+          'status': 206,
+          'ok': true,
+          'finalUrl': _request.url,
+          'bodyByteLength': 3,
+          'chunkCount': 1,
+        },
+      },
+    ].iterator;
+    await expectLater(
+      receiveWindowsWebViewDownload(
+        request: _request,
+        temporaryRoot: root,
+        start: () async {},
+        readState: () async {
+          states.moveNext();
+          return jsonEncode(states.current);
+        },
+        cleanup: () async {},
+      ),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'download_failed',
+        ),
+      ),
+    );
+    expect(await root.list().toList(), isEmpty);
+  });
+
   test(
       'Windows page errors preserve the exact message and remove scratch files',
       () async {

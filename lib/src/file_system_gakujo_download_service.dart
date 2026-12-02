@@ -570,7 +570,9 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
           }
           continue;
         }
-        if (response.statusCode < 200 || response.statusCode > 299) {
+        if (response.statusCode < 200 ||
+            response.statusCode > 299 ||
+            response.statusCode == HttpStatus.partialContent) {
           throw PlatformException(
             code: 'download_failed',
             message: 'ダウンロードに失敗しました（HTTP ${response.statusCode}）',

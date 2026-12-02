@@ -380,7 +380,10 @@ Future<AuthenticatedDownloadedFile> receiveWindowsWebViewDownload({
       throw PlatformException(
           code: 'blocked_url', message: '学務情報システム以外へのリダイレクトをブロックしました');
     }
-    if (status < 200 || status > 299 || decoded['ok'] != true) {
+    if (status < 200 ||
+        status > 299 ||
+        status == HttpStatus.partialContent ||
+        decoded['ok'] != true) {
       throw PlatformException(
           code: 'download_failed', message: 'ダウンロードに失敗しました（HTTP $status）');
     }
