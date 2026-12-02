@@ -193,6 +193,29 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
     if (window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE) window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE();
     window.clearInterval(window.__MBG_LOGIN_AUTOFILL_MONITOR);
     var pendingTarget = null;
+    function clearPendingSubmit() {
+      if (!pendingTarget) return;
+      window.clearTimeout(window.__MBG_LOGIN_AUTOFILL_SUBMIT_TIMER);
+      pendingTarget.doc.removeEventListener("input", onFieldEdit, true);
+      pendingTarget.doc.removeEventListener("change", onFieldEdit, true);
+      pendingTarget = null;
+    }
+    function stopForUserEdit() {
+      window.__MBG_LOGIN_AUTOFILL_USER_EDITED = true;
+      clearPendingSubmit();
+    }
+    function onFieldEdit(event) {
+      if (event.isTrusted && pendingTarget && (event.target === pendingTarget.username || event.target === pendingTarget.password)) {
+        stopForUserEdit();
+      }
+    }
+    function valuesStillMatch(target) {
+      if (target.username.value === savedUsername && target.password.value === savedPassword) {
+        return true;
+      }
+      stopForUserEdit();
+      return false;
+    }
     function report(event, detail) {
       var payload = {
         event,
@@ -578,6 +601,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
         report("submit-blocked", "session-limit-or-error");
         return;
       }
+      if (!valuesStillMatch(target)) return;
       markAutoSubmitAttempted();
       var form = target.form;
       var doc = target.doc;
@@ -614,13 +638,14 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
       }));
     }
     function assist() {
-      if (window.__MBG_LOGIN_AUTOFILL_DISABLED) {
+      if (window.__MBG_LOGIN_AUTOFILL_DISABLED || window.__MBG_LOGIN_AUTOFILL_USER_EDITED) {
         return;
       }
+      if (pendingTarget && !valuesStillMatch(pendingTarget)) return;
       var target = findLoginTarget();
-      if (pendingTarget && !sameLoginTarget(pendingTarget, target)) {
-        window.clearTimeout(window.__MBG_LOGIN_AUTOFILL_SUBMIT_TIMER);
-        pendingTarget = null;
+      if (pendingTarget) {
+        if (sameLoginTarget(pendingTarget, target)) return;
+        clearPendingSubmit();
       }
       if (!target) {
         window.__MBG_LOGIN_AUTOFILL_CHALLENGE_VISIBLE = false;
@@ -649,16 +674,24 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
       report("fill", "target-found form=" + (target.form ? target.form.id : "none"));
       setInputValue(target.username, savedUsername);
       setInputValue(target.password, savedPassword);
-      if (pendingTarget) return;
+      if (!valuesStillMatch(target)) return;
       pendingTarget = target;
+      target.doc.addEventListener("input", onFieldEdit, true);
+      target.doc.addEventListener("change", onFieldEdit, true);
       window.__MBG_LOGIN_AUTOFILL_SUBMIT_TIMER = window.setTimeout(function() {
         if (pendingTarget !== target) return;
-        pendingTarget = null;
+        if (!valuesStillMatch(target)) return;
+        clearPendingSubmit();
         submitForm(target);
       }, 250);
     }
     assist();
-    window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE = watchPage(window, assist, { fallbackMs: 5e3, legacyIntervalMs: 1e3 });
+    var disposeWatch = watchPage(window, assist, { fallbackMs: 5e3, legacyIntervalMs: 1e3 });
+    window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE = function() {
+      if (pendingTarget) valuesStillMatch(pendingTarget);
+      clearPendingSubmit();
+      disposeWatch();
+    };
   }
   loginAutofillAssist();
 })();

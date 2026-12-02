@@ -126,6 +126,7 @@ interface Window {
   MoreBetterGakujoDesktopZoom: { postMessage: (message: string) => void };
   __MBG_MESSAGE_FILTER_DISPOSE?: () => void;
   __MBG_LOGIN_AUTOFILL_DISABLED?: boolean;
+  __MBG_LOGIN_AUTOFILL_USER_EDITED?: boolean;
   __MBG_LOGIN_AUTOFILL_TIMER?: number;
   __MBG_LOGIN_AUTOFILL_SUBMIT_TIMER?: number;
   __MBG_LOGIN_AUTOFILL_MONITOR?: number;

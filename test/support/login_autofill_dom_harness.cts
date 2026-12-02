@@ -120,14 +120,23 @@ class FakeElement {
 }
 
 function makeDocument(bodyText = ''): any {
+  const listeners = new Map<string, Set<(event: FakeEvent) => void>>();
   return {
     URL: spec.url || 'https://gakujo.iess.niigata-u.ac.jp/campussmart.do',
     body: {innerText: bodyText, textContent: bodyText},
     documentElement: {},
     currentForm: null,
     frames: [],
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type: string, listener: (event: FakeEvent) => void) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: FakeEvent) => void) {
+      listeners.get(type)?.delete(listener);
+    },
+    dispatchEvent(event: FakeEvent) {
+      for (const listener of listeners.get(event.type) ?? []) listener(event);
+    },
     querySelector() { return null; },
     querySelectorAll(selector: string) {
       if (selector.startsWith('a, button, input, [role="button"], img')) {
@@ -304,6 +313,10 @@ for (const step of spec.steps || []) {
   }
   switch (step) {
     case 'notify': document.documentElement.notify(); break;
+    case 'edit-username': elements[0].value = 'different-user'; break;
+    case 'trusted-username-input':
+      loginDocument.dispatchEvent(new FakeEvent('input', {target: elements[0], isTrusted: true}));
+      break;
     case 'replace-form': installForm(loginDocument, 'current'); break;
     case 'remove-form': loginDocument.currentForm = null; break;
     case 'replace-fields': replaceFields(loginDocument.currentForm); break;

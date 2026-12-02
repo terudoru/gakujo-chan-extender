@@ -730,6 +730,27 @@ window.setTimeout = function(callback) {
       ['', null],
     ];
 
+    for (final watcherRuns in [true, false]) {
+      test(
+        'preserves an edited login ID with watcherRuns=$watcherRuns',
+        () async {
+          final result = await run([
+            125,
+            'edit-username',
+            if (watcherRuns) 'notify',
+            500,
+          ]);
+          expect(_valueOf(result, 'userId'), 'different-user');
+          expect(result['submissions'], isEmpty);
+        },
+      );
+    }
+
+    test('a trusted edit cancels even when the login ID matches', () async {
+      final result = await run([125, 'trusted-username-input', 'notify', 500]);
+      expect(result['submissions'], isEmpty);
+    });
+
     test('selects the sibling of a hidden frame containing a visible frame',
         () async {
       final result = await run([
