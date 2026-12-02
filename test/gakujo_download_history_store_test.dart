@@ -449,6 +449,30 @@ void main() {
     expect(entries.single.errorMessage, 'reordered');
   });
 
+  test('failed download queue distinguishes ambiguous course names', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = GakujoDownloadHistoryStore();
+    for (final ambiguous in [false, true]) {
+      await store.addFailedDownload(
+        request: GakujoDownloadRequest(
+          url: 'https://gakujo.iess.niigata-u.ac.jp/file',
+          method: 'GET',
+          fileName: 'notes.pdf',
+          courseName: 'Course',
+          courseNameAmbiguous: ambiguous,
+          formFields: const {},
+        ),
+        errorMessage: 'failed',
+      );
+    }
+    expect(
+      (await store.loadFailedDownloads()).map(
+        (entry) => entry.request.courseNameAmbiguous,
+      ),
+      unorderedEquals([false, true]),
+    );
+  });
+
   test('failed download queue ignores method case', () async {
     final store = GakujoDownloadHistoryStore();
     const lowerCase = GakujoDownloadRequest(

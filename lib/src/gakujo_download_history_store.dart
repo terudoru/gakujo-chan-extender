@@ -330,6 +330,7 @@ class GakujoDownloadHistoryStore {
       request.url,
       request.fileName,
       DownloadFileNamePolicy.safeFolderName(request.courseName),
+      request.courseNameAmbiguous,
       request.canonicalFormFields,
     ]);
   }
