@@ -1132,24 +1132,41 @@ class GakujoAppSettingsStore {
         return;
       }
 
-      final record = jsonEncode({
-        'version': 1,
-        'loginId': trimmedLoginId,
-        'password': password,
-        'revision': _newLoginCredentialRevision(),
-      });
+      String encodeRecord(String? previousRecord) {
+        final previous = previousRecord == null
+            ? null
+            : _decodeLoginCredentialsRecord(previousRecord);
+        final revision =
+            previous?.loginId == trimmedLoginId &&
+                previous?.password == password
+            ? previous?.revision
+            : null;
+        return jsonEncode({
+          'version': 1,
+          'loginId': trimmedLoginId,
+          'password': password,
+          'revision': revision ?? _newLoginCredentialRevision(),
+        });
+      }
+
       final protection = await protectionState.read();
       if (protection.enabled) {
         await protectionState.updateSecrets(
           (old) => ProtectedSecrets(
-            loginCredentials: record,
+            loginCredentials: encodeRecord(old.loginCredentials),
             twoFactorSecret: old.twoFactorSecret,
           ),
           replaceUnreadable: true,
         );
         return;
       }
-      await _secureStorage.write(key: _loginCredentialsKey, value: record);
+      final previousRecord = await _secureStorage.read(
+        key: _loginCredentialsKey,
+      );
+      await _secureStorage.write(
+        key: _loginCredentialsKey,
+        value: encodeRecord(previousRecord),
+      );
       await _deleteLegacyLoginCredentialsBestEffort();
     });
   }
