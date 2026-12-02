@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morebettergakujo_flutter/src/gakujo_academic_calendar.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_assignment.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_calendar_export.dart';
 import 'package:test/test.dart';
@@ -1711,6 +1712,40 @@ END:VCALENDAR
       clipped,
       contains('RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261109T145959Z'),
     );
+  });
+
+  test('official weekly COUNT includes the final swapped meeting', () {
+    final courses = GakujoCalendarExport.coursesFromOfficialScheduleExportText(
+      '''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+SUMMARY:Seminar
+DTSTART;TZID=Asia/Tokyo:20260713T084500
+RRULE:FREQ=WEEKLY;COUNT=2
+END:VEVENT
+END:VCALENDAR
+''',
+    );
+    final ics = GakujoCalendarExport.buildIcs(
+      courses: courses,
+      rangeStart: DateTime(2026, 7, 13),
+      rangeEnd: DateTime(2026, 7, 31),
+      noClassDates: [DateTime(2026, 7, 20)],
+      classDaySwaps: [
+        GakujoClassDaySwap(
+          date: DateTime(2026, 7, 22),
+          weekday: DateTime.monday,
+        ),
+        GakujoClassDaySwap(
+          date: DateTime(2026, 7, 29),
+          weekday: DateTime.monday,
+        ),
+      ],
+    );
+
+    expect(ics, contains('EXDATE;TZID=Asia/Tokyo:20260720T084500'));
+    expect(ics, contains('DTSTART;TZID=Asia/Tokyo:20260722T084500'));
+    expect(ics, isNot(contains('DTSTART;TZID=Asia/Tokyo:20260729T084500')));
   });
 
   test('official weekly UTC UNTIL is inclusive in Tokyo time', () {

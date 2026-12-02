@@ -1807,7 +1807,13 @@ class GakujoCalendarExport {
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
     );
-    bool inWeeklySeries(GakujoCalendarCourse course, DateTime date) {
+    bool inWeeklySeries(GakujoCalendarCourse course, DateTime actualDate) {
+      // A swap takes the place of the course's regular day in that week.
+      final date = DateTime(
+        actualDate.year,
+        actualDate.month,
+        actualDate.day + course.weekday - actualDate.weekday,
+      );
       final seriesStart = course.sourceDate;
       final seriesEnd = course.weeklySeriesEnd;
       if (seriesEnd != null && date.isAfter(seriesEnd)) {
@@ -1820,7 +1826,6 @@ class GakujoCalendarExport {
       if (date.isBefore(seriesStart)) {
         return false;
       }
-      // A swapped day follows the cadence of its timetable week.
       final days = _calendarDaysBetween(seriesStart, date);
       final weeks = (days + seriesStart.weekday - date.weekday) ~/ 7;
       return weeks % course.weeklyInterval == 0;
