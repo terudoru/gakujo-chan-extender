@@ -384,10 +384,12 @@ class GakujoAcademicCalendarPdfParser {
       }
       final startYear = startMonth <= 3 ? academicYear + 1 : academicYear;
       final endYear = endMonth <= 3 ? academicYear + 1 : academicYear;
-      ranges[term] = (
-        DateTime(startYear, startMonth, startDay),
-        DateTime(endYear, endMonth, endDay),
-      );
+      final start = _validatedDate(startYear, startMonth, startDay);
+      final end = _validatedDate(endYear, endMonth, endDay);
+      if (start == null || end == null || end.isBefore(start)) {
+        continue;
+      }
+      ranges[term] = (start, end);
     }
     return ranges;
   }

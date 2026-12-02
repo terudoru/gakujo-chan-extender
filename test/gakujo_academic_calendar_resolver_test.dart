@@ -332,6 +332,26 @@ void main() {
     expect(terms[0].end, DateTime(2026, 6, 8));
   });
 
+  test('plain-text term ranges reject invalid or inverted dates', () {
+    for (final range in ['9月31日～12月1日', '10月2日～11月31日', '10月23日～10月2日']) {
+      final terms = GakujoAcademicCalendarPdfParser.termsFromExtractedText(
+        GakujoPdfText(
+          text:
+              '''
+第１ターム 4月8日～6月8日
+第２ターム 6月10日～8月5日
+第３ターム $range
+第４ターム 12月3日～2月12日
+''',
+          actualTexts: const [],
+        ),
+        academicYear: 2026,
+        sourceUrl: 'https://example.com/schedule_2026.pdf',
+      );
+      expect(terms, isEmpty, reason: range);
+    }
+  });
+
   test('termsFromExtractedText reads no-class notes from official text', () {
     final terms = GakujoAcademicCalendarPdfParser.termsFromExtractedText(
       const GakujoPdfText(
