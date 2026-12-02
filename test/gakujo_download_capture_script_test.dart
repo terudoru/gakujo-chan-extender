@@ -240,6 +240,12 @@ void main() {
     );
   });
 
+  test('download submit clicks honor form validation and opt-outs', () async {
+    final result = await _evaluateBehavior('submitValidation');
+    expect(result['prevented'], [false, true, true, true]);
+    expect(result['captured'], hasLength(3));
+  });
+
   test('reset buttons do not capture clicks in download forms', () async {
     final result = await _evaluateBehavior('nonSubmitButtons');
     expect(result['prevented'], [false, true, true, true]);

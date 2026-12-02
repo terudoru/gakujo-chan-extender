@@ -16,6 +16,7 @@ function createDocument(baseURI?: any) {
     defaultView: {HTMLFormElement: class {
   [key: string]: any;
       submit() { nativeSubmissions += 1; }
+      checkValidity() { return !this.invalid; }
       requestSubmit(submitter) {
         if (!this.invalid) submitEvent(this, submitter);
       }
@@ -236,6 +237,23 @@ function behavior() {
     childDocument.querySelectorAll = () => [];
     click(anchor('exports/form.pdf', 'notes.pdf', 'notes.pdf'));
     return {captured};
+  }
+  if (scenario === 'submitValidation') {
+    const cases = [
+      {invalid: true},
+      {invalid: true, noValidate: true},
+      {invalid: true, formNoValidate: true},
+      {invalid: false},
+    ];
+    const prevented = cases.map(({invalid, noValidate, formNoValidate}) => {
+      const button = submitterWithForm('Download', 'exports/form.pdf', {},
+        {type: 'submit'});
+      button.form.invalid = invalid;
+      button.form.noValidate = noValidate;
+      button.formNoValidate = formNoValidate;
+      return click(button);
+    });
+    return {prevented, captured};
   }
   if (scenario === 'nonSubmitButtons') {
     const prevented: any = [], stopped: any = [], postCounts: any = [];

@@ -727,7 +727,9 @@ function downloadCapture() {
     if (form) {
       // A reset button never submits; leave plain buttons alone because page
       // scripts may call form.submit(), which fires no submit event.
-      if (submitter.type.toLowerCase() === 'reset') return;
+      var type = submitter.type.toLowerCase();
+      if (type === 'reset') return;
+      if (type === 'submit' && !form.noValidate && !submitter.formNoValidate && !form.checkValidity()) return;
       if (captureForm(form, submitter)) {
         event.preventDefault();
         event.stopPropagation();

@@ -658,7 +658,9 @@ const String gakujoDownloadCaptureJs = r'''
         return;
       }
       if (form) {
-        if (submitter.type.toLowerCase() === "reset") return;
+        var type = submitter.type.toLowerCase();
+        if (type === "reset") return;
+        if (type === "submit" && !form.noValidate && !submitter.formNoValidate && !form.checkValidity()) return;
         if (captureForm(form, submitter)) {
           event.preventDefault();
           event.stopPropagation();

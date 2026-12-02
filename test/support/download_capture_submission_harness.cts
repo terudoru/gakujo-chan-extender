@@ -69,6 +69,7 @@ function submitterWithForm(formaction, formmethod) {
   const form = {
     ownerDocument: document,
     fields: [hiddenField],
+    checkValidity() { return true; },
     querySelectorAll() { return [hiddenField]; },
     getAttribute(name) {
       if (name === 'action') return 'list.do';

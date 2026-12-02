@@ -70,6 +70,7 @@ for (const field of fields) {
 const form = {
   ownerDocument: document,
   fields,
+  checkValidity() { return true; },
   querySelectorAll() { return fields; },
   getAttribute(name) {
     if (name === 'action') return 'download.do';
