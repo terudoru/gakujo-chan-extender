@@ -324,7 +324,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (!ConfirmDeadlineNotificationUrl(url)) {
       return FALSE;
     }
-    ShowWindow(hwnd, SW_RESTORE);
+    if (IsIconic(hwnd)) {
+      ShowWindow(hwnd, SW_RESTORE);
+    }
     SetForegroundWindow(hwnd);
     if (!pending_notification_url_taken_) {
       // A second launch can arrive before Dart takes the startup URL.
@@ -359,7 +361,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
           DeleteDeadlineNotification(hwnd, notification_id);
           return 0;
         }
-        ShowWindow(hwnd, SW_RESTORE);
+        if (IsIconic(hwnd)) {
+          ShowWindow(hwnd, SW_RESTORE);
+        }
         SetForegroundWindow(hwnd);
         if (notification_channel_) {
           notification_channel_->InvokeMethod(
