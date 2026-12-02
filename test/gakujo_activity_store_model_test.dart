@@ -92,6 +92,54 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  test('assignment cache keeps the nearest 200 future deadlines', () async {
+    final now = DateTime.now().toUtc();
+    final assignments = List.generate(
+      201,
+      (index) => GakujoAssignment(
+        kind: 'レポート',
+        title: '課題 $index',
+        status: '未提出',
+        course: '講義',
+        dueAt: now.add(Duration(days: index + 1)),
+        capturedAt: now,
+      ),
+    );
+    final store = GakujoActivityStore();
+    await store.mergeAssignments(assignments);
+
+    final cached = await GakujoActivityStore().loadAssignments();
+    expect(cached, hasLength(200));
+    expect(cached.map((item) => item.id), contains(assignments.first.id));
+    expect(cached.map((item) => item.id), isNot(contains(assignments.last.id)));
+  });
+
+  test(
+    'assignment cache fills spare capacity with the latest past deadline',
+    () async {
+      final now = DateTime.now().toUtc();
+      GakujoAssignment assignmentDueIn(int days) => GakujoAssignment(
+        kind: 'レポート',
+        title: '課題 $days',
+        status: '未提出',
+        course: '講義',
+        dueAt: now.add(Duration(days: days)),
+        capturedAt: now,
+      );
+      final future = List.generate(199, (index) => assignmentDueIn(index + 1));
+      final recent = assignmentDueIn(-1);
+      final older = assignmentDueIn(-2);
+      final store = GakujoActivityStore();
+      await store.mergeAssignments([older, ...future, recent]);
+
+      final cached = await store.loadAssignments();
+      expect(
+        cached.map((item) => item.id),
+        unorderedEquals([...future, recent].map((item) => item.id)),
+      );
+    },
+  );
+
   test('queued deadline union retains concurrently added keys', () async {
     final store = GakujoActivityStore();
     await store.addNotifiedDeadlineKeys(['old']);

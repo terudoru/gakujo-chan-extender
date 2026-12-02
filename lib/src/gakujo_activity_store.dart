@@ -1130,7 +1130,12 @@ class GakujoActivityStore {
 
         await _writeList(_deadlinesKey, deadlines.value.where(keepDeadline));
       }
-      await _writeList(_assignmentsKey, sorted.take(_maxAssignments));
+      final retained = sorted.reversed
+          .where((assignment) => assignment.dueAt.isAfter(now))
+          .followedBy(
+            sorted.where((assignment) => !assignment.dueAt.isAfter(now)),
+          );
+      await _writeList(_assignmentsKey, retained.take(_maxAssignments));
       await _secureStorage.write(
         key: _wholeAssignmentListKey,
         value: isWholeList.toString(),
