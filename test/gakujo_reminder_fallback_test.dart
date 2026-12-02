@@ -51,23 +51,25 @@ void main() {
         .setMockMethodCallHandler(_channel, null);
   });
 
-  GakujoReminder reminder(int id, Duration fromNow) => GakujoReminder(
+  GakujoReminder reminder(int id, Duration fromNow, {DateTime? now}) =>
+      GakujoReminder(
         id: id,
         title: '【あと1時間】レポート $id',
         body: '科目　10/28 16:31まで',
         url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/x',
-        at: DateTime.now().add(fromNow),
+        at: (now ?? DateTime.now()).add(fromNow),
       );
 
   testWidgets('where the OS cannot book ahead, the open app reminds',
       (tester) async {
     answer(booksAhead: false);
-    final service = GakujoNotificationService();
+    final clock = tester.binding.clock;
+    final service = GakujoNotificationService(now: clock.now);
 
     expect(
       await service.scheduleReminders([
-        reminder(1, const Duration(milliseconds: 100)),
-        reminder(2, const Duration(hours: 1)),
+        reminder(1, const Duration(milliseconds: 100), now: clock.now()),
+        reminder(2, const Duration(hours: 1), now: clock.now()),
       ]),
       isFalse,
     );
@@ -83,6 +85,34 @@ void main() {
     await tester.pump(const Duration(hours: 2));
     expect(
         calls.where((call) => call.method == 'notifyDeadline'), hasLength(1));
+  });
+
+  testWidgets('fallback re-arms when the wall clock moves backward', (
+    tester,
+  ) async {
+    answer(booksAhead: false);
+    var now = DateTime(2099, 10, 28, 12);
+    final service = GakujoNotificationService(now: () => now);
+    final at = now.add(const Duration(seconds: 10));
+    final shown = <int>[];
+    await service.scheduleReminders([
+      GakujoReminder(id: 1, title: 'Report', body: '', url: '', at: at),
+    ], onInAppReminder: (reminder) async => shown.add(reminder.id));
+    try {
+      now = now.subtract(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 10));
+      expect(shown, isEmpty);
+
+      now = at.subtract(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 14));
+      expect(shown, isEmpty);
+
+      now = at;
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown, [1]);
+    } finally {
+      await service.scheduleReminders(const []);
+    }
   });
 
   testWidgets('a reminder whose timer runs late still comes on the clock',

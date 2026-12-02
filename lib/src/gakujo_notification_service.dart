@@ -754,19 +754,27 @@ class GakujoNotificationService {
   }
 
   void _remind(int id) {
-    final booked = _inAppReminders.remove(id);
+    final booked = _inAppReminders[id];
     if (booked == null) {
       return;
     }
     booked.timer.cancel();
+    final reminder = booked.reminder;
+    final now = _now();
+    if (reminder.at.isAfter(now)) {
+      _inAppReminders[id] = (
+        reminder: reminder,
+        timer: Timer(reminder.at.difference(now), () => _remind(id)),
+      );
+      return;
+    }
+    _inAppReminders.remove(id);
     if (_inAppReminders.isEmpty) {
       _inAppReminderCheck?.cancel();
       _inAppReminderCheck = null;
     }
-    final reminder = booked.reminder;
     // After sleep several offsets of one assignment are overdue together;
     // only the most urgent one is worth showing.
-    final now = _now();
     final supersededBy = _inAppReminders.values.any(
       (other) =>
           other.reminder.assignmentId != null &&
