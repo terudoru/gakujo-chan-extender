@@ -203,6 +203,7 @@ Future<void> openGakujoSavedDownload(
 Future<bool> recordGakujoDownloadMetadataBestEffort({
   required GakujoDownloadHistoryStore historyStore,
   required GakujoDownloadHistoryEntry historyEntry,
+  GakujoDownloadRequest? request,
   String? retryEntryId,
   void Function(Object error, StackTrace stackTrace)? onError,
 }) async {
@@ -214,13 +215,15 @@ Future<bool> recordGakujoDownloadMetadataBestEffort({
     onError?.call(error, stackTrace);
   }
 
-  if (retryEntryId != null) {
-    try {
+  try {
+    if (retryEntryId != null) {
       await historyStore.removeFailedDownload(retryEntryId);
-    } on Object catch (error, stackTrace) {
-      succeeded = false;
-      onError?.call(error, stackTrace);
+    } else if (request != null) {
+      await historyStore.removeRetryableFailuresForRequest(request);
     }
+  } on Object catch (error, stackTrace) {
+    succeeded = false;
+    onError?.call(error, stackTrace);
   }
   return succeeded;
 }
@@ -949,6 +952,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
           savedAt: DateTime.now(),
           location: _nonEmptyOrNull(result.location),
         ),
+        request: effectiveRequest,
         retryEntryId: retryEntryId,
         onError: (error, stackTrace) {
           developer.log(

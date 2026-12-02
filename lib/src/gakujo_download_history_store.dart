@@ -274,6 +274,22 @@ class GakujoDownloadHistoryStore {
     return _enqueue(() => _removeFailedDownload(id));
   }
 
+  Future<void> removeRetryableFailuresForRequest(
+    GakujoDownloadRequest request,
+  ) {
+    return _enqueue(() async {
+      final requestKey = _failedRequestKey(request);
+      final entries = await _loadFailedDownloads();
+      final remaining = entries.where((entry) {
+        return !entry.canRetry ||
+            _failedRequestKey(entry.request) != requestKey;
+      }).toList();
+      if (remaining.length != entries.length) {
+        await _writeFailedDownloads(remaining);
+      }
+    });
+  }
+
   Future<void> _removeFailedDownload(String id) async {
     final entries = await _loadFailedDownloads();
     await _writeFailedDownloads(
