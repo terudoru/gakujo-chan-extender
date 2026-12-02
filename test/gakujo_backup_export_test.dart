@@ -10,6 +10,43 @@ import 'package:morebettergakujo_flutter/src/gakujo_external_url.dart';
 import 'package:test/test.dart';
 
 void main() {
+  const clean = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/campussquare.do';
+  const withSession = '$clean;JSESSIONID=synthetic-session';
+  const query = '?_flowId=KJW0001100-flow&seqNo=12';
+  const expected = 'message|$clean$query';
+
+  test('new message notification keys drop path sessions', () {
+    expect(gakujoMessageNotificationKey('$withSession$query'), expected);
+    expect(
+      gakujoMessageNotificationKey('$clean%3Bjsessionid%3D%FF$query'),
+      expected,
+    );
+    expect(
+      gakujoLegacyMessageNotificationKey('message|$withSession$query'),
+      expected,
+    );
+  });
+
+  test(
+    'exported message notification keys drop path sessions and deduplicate',
+    () {
+      final payload = buildGakujoBackupPayload(
+        appSettings: const GakujoAppSettings(),
+        downloadHistory: const [],
+        failedDownloads: const [],
+        favorites: const [],
+        deadlines: const [],
+        notifiedDeadlineKeys: const ['message|$withSession$query', expected],
+        reportLists: const [],
+      );
+      expect(payload['notifiedDeadlineKeys'], [expected]);
+      expect(
+        encodeGakujoBackupPayload(payload),
+        isNot(contains('synthetic-session')),
+      );
+    },
+  );
+
   test('local backup rejects oversized supported collections without truncation', () {
     final now = DateTime.now();
     final body = 'あ' * 4000;

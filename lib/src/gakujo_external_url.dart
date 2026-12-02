@@ -111,6 +111,9 @@ Map<String, Object?> sanitizeGakujoExternalEntry(Map<String, Object?> entry) {
 }
 
 String sanitizeGakujoNotificationKey(String key) {
+  if (key.startsWith('message|')) {
+    return stripGakujoMessageNotificationSession(key);
+  }
   final first = key.indexOf('|');
   final second = first < 0 ? -1 : key.indexOf('|', first + 1);
   if (second < 0) return key;
@@ -119,4 +122,17 @@ String sanitizeGakujoNotificationKey(String key) {
   if (uri == null || !uri.hasAuthority) return key;
   return '${key.substring(0, first + 1)}${sanitizeGakujoExternalUrl(url)}'
       '${key.substring(second)}';
+}
+
+String stripGakujoMessageNotificationSession(String key) {
+  const prefix = 'message|';
+  if (!key.startsWith(prefix)) return key;
+  final uri = Uri.tryParse(key.substring(prefix.length));
+  if (uri == null || !uri.hasAuthority) return key;
+  final session = RegExp(
+    r'(?:;|%3b)jsessionid(?:=|%3d)(?:(?!%3b)[^/;])*',
+    caseSensitive: false,
+  );
+  final path = uri.path.replaceAll(session, '');
+  return path == uri.path ? key : '$prefix${uri.replace(path: path)}';
 }

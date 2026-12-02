@@ -99,7 +99,10 @@ Map<String, Object?> buildGakujoBackupPayload({
     'deadlines': deadlines.map((entry) => sanitizeGakujoExternalEntry(
       entry.toJson()..remove('notificationAccount'),
     )).toList(),
-    'notifiedDeadlineKeys': notifiedDeadlineKeys.map(sanitizeGakujoNotificationKey).toList(),
+    'notifiedDeadlineKeys': notifiedDeadlineKeys
+        .map(sanitizeGakujoNotificationKey)
+        .toSet()
+        .toList(),
     'reportLists': reportLists.map((entry) => sanitizeGakujoExternalEntry(entry.toJson())).toList(),
   };
 }

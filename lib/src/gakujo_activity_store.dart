@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'gakujo_activity_classifier.dart';
 import 'gakujo_assignment.dart';
 import 'gakujo_dated_activity.dart';
+import 'gakujo_external_url.dart';
 import 'secure_storage_factory.dart';
 import 'secure_storage_transaction.dart';
 import 'stored_json.dart';
@@ -231,11 +232,15 @@ String? gakujoMessageNotificationKey(String url) {
   if (seqNo == null || seqNo.isEmpty) {
     return null;
   }
-  return 'message|${gakujoMessageLinkFor(url)}';
+  return stripGakujoMessageNotificationSession(
+    'message|${gakujoMessageLinkFor(url)}',
+  );
 }
 
-/// Projects old kind|URL|title|preview history without rewriting stored keys.
+/// Projects older message identities without rewriting stored keys.
 String? gakujoLegacyMessageNotificationKey(String key) {
+  final normalized = stripGakujoMessageNotificationSession(key);
+  if (normalized != key) return normalized;
   final match = RegExp(r'^(?:deadline|notice|schedule)\|([^|]*)\|')
       .firstMatch(key);
   return match == null ? null : gakujoMessageNotificationKey(match.group(1)!);
