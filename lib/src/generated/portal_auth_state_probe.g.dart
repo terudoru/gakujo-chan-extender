@@ -105,12 +105,13 @@ const String gakujoPortalAuthStateProbeJs = r'''
         hasLoginFields = true;
       }
       var controls = Array.prototype.slice.call(
-        doc.querySelectorAll('a, button, input, [role="button"], img, #logout')
+        doc.querySelectorAll('a, button, input, [role="button"], [role="link"], img, #logout')
       );
       for (var c = 0; c < controls.length; c += 1) {
         var control = controls[c];
         var tag = control.localName;
-        var actionable = tag === "input" ? /^(button|submit|image|reset)$/.test((control.getAttribute("type") || "").toLowerCase()) : tag === "a" || tag === "button" || control.getAttribute("id") === "logout";
+        var role = control.getAttribute("role");
+        var actionable = tag === "input" ? /^(button|submit|image|reset)$/.test((control.getAttribute("type") || "").toLowerCase()) : tag === "a" || tag === "button" || role === "button" || role === "link" || control.getAttribute("id") === "logout";
         if (!actionable || !visible(control)) {
           continue;
         }

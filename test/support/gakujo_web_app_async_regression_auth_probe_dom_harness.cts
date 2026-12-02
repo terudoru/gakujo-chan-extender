@@ -24,12 +24,13 @@ function createWindow(specs, frameElement = null) {
       if (selector === 'input') {
         return elements.filter((element) => element.getAttribute('tag')?.toLowerCase() === 'input');
       }
-      if (selector === 'a, button, input, [role="button"], img, #logout') {
+      if (selector.startsWith('a, button, input, [role="button"]')) {
         return elements.filter((element) =>
           ['a', 'button', 'input', 'img'].includes(
             (element.getAttribute('tag') || '').toLowerCase()
           ) ||
           element.getAttribute('role') === 'button' ||
+          (element.getAttribute('role') === 'link' && selector.includes('[role="link"]')) ||
           element.getAttribute('id') === 'logout'
         );
       }

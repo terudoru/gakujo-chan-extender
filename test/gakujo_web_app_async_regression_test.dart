@@ -935,6 +935,15 @@ void main() {
       expect(result['hasAuthenticatedMarker'], isFalse);
     });
 
+    for (final role in ['button', 'link']) {
+      test('recognizes a logout control with role=$role', () async {
+        final result = await _evaluateAuthProbe([
+          {'tag': 'div', 'role': role, 'tabindex': '0', 'text': 'ログアウト'},
+        ]);
+        expect(result['hasAuthenticatedMarker'], isTrue);
+      });
+    }
+
     test('ignores hidden authenticated controls', () async {
       final hiddenLogout = await _evaluateAuthProbe([
         {'tag': 'button', 'text': 'ログアウト', 'display': 'none'},
