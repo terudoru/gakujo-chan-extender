@@ -1,4 +1,4 @@
-import { calendarControls, findInCalendarFrames, monthInDocument, textOf } from '../shared/calendar_schedule_dom.js';
+import { calendarControls, findInCalendarFrames, monthInDocument } from '../shared/calendar_schedule_dom.js';
 
 declare const __mbgConfig: { targetDate: string };
 
@@ -16,43 +16,26 @@ function calendarScheduleDaySelection() {
     var controls = calendarControls(doc);
     for (var i = 0; i < controls.length; i += 1) {
       var control = controls[i];
-      var label = textOf(control);
-      var compact = label.replace(/\s+/g, '');
+      var label = (control.innerText || control.textContent ||
+        (control as HTMLInputElement).value || '').trim();
       var onclick = String(
         control.getAttribute && control.getAttribute('onclick') || ''
       );
       var href = String(
         control.getAttribute && control.getAttribute('href') || ''
       );
-      var datePattern = new RegExp(
-        targetYear + '[^0-9]+' + targetMonth + '[^0-9]+' + targetDay + '(?![0-9])'
-      );
-      if (compact === String(targetDay)) {
+      var datePattern = /(?:^|[^0-9])([0-9]{4})[^0-9]+([0-9]{1,2})[^0-9]+([0-9]{1,2})(?![0-9])/;
+      var date = onclick.match(datePattern) || href.match(datePattern);
+      var matchesDay = date
+        ? Number(date[1]) === targetYear &&
+          Number(date[2]) === targetMonth &&
+          Number(date[3]) === targetDay
+        : /^[0-9]{1,2}$/.test(label) && Number(label) === targetDay;
+      if (matchesDay) {
         control.click();
         return {
           status: 'clicked',
           label: label,
-          date: targetDate
-        };
-      }
-      if (datePattern.test(onclick) || datePattern.test(href)) {
-        control.click();
-        return {
-          status: 'clicked',
-          label: label || onclick || href,
-          date: targetDate
-        };
-      }
-      var dayOnlyPattern = new RegExp(
-        '(?:^|[^0-9])' + targetDay + '(?:[^0-9]|\$)'
-      );
-      if (onclick.toLowerCase().indexOf('myschlistreload') >= 0 &&
-          dayOnlyPattern.test(onclick + ' ' + href) &&
-          compact.indexOf(String(targetDay)) >= 0) {
-        control.click();
-        return {
-          status: 'clicked',
-          label: label || onclick || href,
           date: targetDate
         };
       }
