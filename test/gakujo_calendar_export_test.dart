@@ -1612,6 +1612,81 @@ END:VCALENDAR
     expect(standaloneBlock, isNot(contains('RRULE:')));
   });
 
+  test('official weekly COUNT stays within the series and export range', () {
+    final courses = GakujoCalendarExport.coursesFromOfficialScheduleExportText(
+      '''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:bounded@example.edu
+SUMMARY:Weekly seminar
+DTSTART;TZID=Asia/Tokyo:20261019T084500
+DTEND;TZID=Asia/Tokyo:20261019T101500
+RRULE:FREQ=WEEKLY;COUNT=3
+END:VEVENT
+END:VCALENDAR
+''',
+    );
+
+    String export(DateTime start, DateTime end) =>
+        GakujoCalendarExport.buildIcs(
+          courses: GakujoCalendarExport.filterCoursesForTerm(
+            courses: courses,
+            termRange: GakujoCalendarTermRange(
+              start: start,
+              end: end,
+              sourceText: '',
+            ),
+          ),
+          rangeStart: start,
+          rangeEnd: end,
+        );
+
+    final full = export(DateTime(2026, 10, 12), DateTime(2026, 11, 30));
+    expect(full, contains('DTSTART;TZID=Asia/Tokyo:20261019T084500'));
+    expect(full, contains('RRULE:FREQ=WEEKLY;UNTIL=20261102T145959Z'));
+
+    final clipped = export(DateTime(2026, 10, 26), DateTime(2026, 10, 30));
+    expect(clipped, contains('DTSTART;TZID=Asia/Tokyo:20261026T084500'));
+    expect(clipped, contains('RRULE:FREQ=WEEKLY;UNTIL=20261030T145959Z'));
+
+    final outside = export(DateTime(2026, 11, 3), DateTime(2026, 11, 30));
+    expect(outside, isNot(contains('BEGIN:VEVENT')));
+  });
+
+  test('official weekly UTC UNTIL is inclusive in Tokyo time', () {
+    String export(String rule) {
+      final courses =
+          GakujoCalendarExport.coursesFromOfficialScheduleExportText('''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+SUMMARY:Weekly seminar
+DTSTART;TZID=Asia/Tokyo:20261019T084500
+RRULE:FREQ=WEEKLY$rule
+END:VEVENT
+END:VCALENDAR
+''');
+      return GakujoCalendarExport.buildIcs(
+        courses: courses,
+        rangeStart: DateTime(2026, 10, 12),
+        rangeEnd: DateTime(2026, 11, 30),
+      );
+    }
+
+    final inclusive = export(';UNTIL=20261101T234500Z');
+    expect(inclusive, contains('DTSTART;TZID=Asia/Tokyo:20261019T084500'));
+    expect(inclusive, contains('RRULE:FREQ=WEEKLY;UNTIL=20261102T145959Z'));
+
+    final beforeOccurrence = export(';UNTIL=20261101T234459Z');
+    expect(
+      beforeOccurrence,
+      contains('RRULE:FREQ=WEEKLY;UNTIL=20261101T145959Z'),
+    );
+
+    final unbounded = export('');
+    expect(unbounded, contains('DTSTART;TZID=Asia/Tokyo:20261012T084500'));
+    expect(unbounded, contains('RRULE:FREQ=WEEKLY;UNTIL=20261130T145959Z'));
+  });
+
   test(
       'official iCalendar keeps EXDATE and a moved recurrence exception distinct',
       () {
