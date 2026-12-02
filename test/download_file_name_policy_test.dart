@@ -325,14 +325,31 @@ void main() {
     expect(name, '資料.pdf');
   });
 
-  test('decodes non-UTF-8 RFC 5987 filenames instead of leaving them encoded',
-      () {
+  test('leaves filename resolution to the caller without a plain fallback', () {
     final name = DownloadFileNamePolicy.fileNameFromContentDisposition(
       "attachment; filename*=iso-8859-1''%E9tude.pdf",
     );
 
-    expect(name, 'étude.pdf');
+    expect(name, isNull);
   });
+
+  for (final extended in [
+    "Shift_JIS''%82%A0.pdf",
+    "UTF-8''%E7%ZZ.pdf",
+    "UTF-8''%82%A0.pdf",
+  ]) {
+    test(
+      'uses the plain filename when filename* cannot be decoded: $extended',
+      () {
+        expect(
+          DownloadFileNamePolicy.fileNameFromContentDisposition(
+            'attachment; filename="lecture.pdf"; filename*=$extended',
+          ),
+          'lecture.pdf',
+        );
+      },
+    );
+  }
 
   test('reads quoted content disposition filenames', () {
     final name = DownloadFileNamePolicy.fileNameFromContentDisposition(
@@ -417,7 +434,7 @@ void main() {
     expect(name, '100%.pdf');
   });
 
-  test('does not fail on malformed encoded filename hints', () {
+  test('uses the URL filename when the only header hint is malformed', () {
     final dispositionName =
         DownloadFileNamePolicy.fileNameFromContentDisposition(
       "attachment; filename*=UTF-8''%E7%ZZ.pdf",
@@ -425,11 +442,12 @@ void main() {
     final fileName = DownloadFileNamePolicy.safeFileName(
       preferredName: '',
       contentDispositionName: dispositionName,
-      url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/%E7%ZZ',
+      url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/lecture.pdf',
       mimeType: 'application/pdf',
     );
 
-    expect(fileName, '%E7%ZZ.pdf');
+    expect(dispositionName, isNull);
+    expect(fileName, 'lecture.pdf');
   });
 
   test('sanitizes folder names and falls back to unclassified', () {

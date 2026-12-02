@@ -164,11 +164,15 @@ class DownloadFileNamePolicy {
     final encodedMatch = extended == null
         ? null
         : RegExp(r"^([^']*)'[^']*'(.+)$").firstMatch(extended);
-    if (encodedMatch != null) {
-      return _decodeExtendedFilename(
-        encodedMatch.group(2)!,
-        encodedMatch.group(1)!.trim().toLowerCase(),
-      );
+    if (encodedMatch != null &&
+        encodedMatch.group(1)!.trim().toLowerCase() == 'utf-8') {
+      try {
+        return Uri.decodeComponent(encodedMatch.group(2)!);
+      } on FormatException {
+        return parameters['filename'];
+      } on ArgumentError {
+        return parameters['filename'];
+      }
     }
     return parameters['filename'];
   }
@@ -287,34 +291,6 @@ class DownloadFileNamePolicy {
       return value;
     } on ArgumentError {
       return value;
-    }
-  }
-
-  // Decodes an RFC 5987 filename* value (percent-encoded, charset-prefixed).
-  // UTF-8 (the common case) goes through Uri.decodeComponent; other charsets
-  // are percent-decoded to raw bytes and decoded with the declared charset so
-  // the result is a real name rather than a literal "%E9%80..." string.
-  static String? _decodeExtendedFilename(String value, String? charset) {
-    if (charset == null || charset.isEmpty || charset == 'utf-8') {
-      return _tryDecodeComponent(value);
-    }
-    try {
-      final bytes = <int>[];
-      for (var i = 0; i < value.length; i += 1) {
-        final char = value[i];
-        if (char == '%' && i + 2 < value.length) {
-          bytes.add(int.parse(value.substring(i + 1, i + 3), radix: 16));
-          i += 2;
-        } else {
-          bytes.add(char.codeUnitAt(0));
-        }
-      }
-      if (charset == 'iso-8859-1' || charset == 'latin1') {
-        return latin1.decode(bytes);
-      }
-      return utf8.decode(bytes, allowMalformed: true);
-    } on FormatException {
-      return _tryDecodeComponent(value);
     }
   }
 
