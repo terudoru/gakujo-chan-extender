@@ -4965,6 +4965,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                     developer.log(
                                       'Planner sharing setting could not be saved',
                                     );
+                                    _showSnackBar('保存できませんでした');
                                   }
                                 },
                         ),
