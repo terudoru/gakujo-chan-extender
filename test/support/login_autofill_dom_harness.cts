@@ -316,6 +316,7 @@ for (const step of spec.steps || []) {
   switch (step) {
     case 'notify': document.documentElement.notify(); break;
     case 'edit-username': elements[0].value = 'different-user'; break;
+    case 'restore-username': elements[0].value = 'saved-user'; break;
     case 'trusted-username-input':
       loginDocument.dispatchEvent(new FakeEvent('input', {target: elements[0], isTrusted: true}));
       break;

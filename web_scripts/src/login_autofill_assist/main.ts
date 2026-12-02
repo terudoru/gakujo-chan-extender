@@ -42,7 +42,7 @@ function loginAutofillAssist() {
   function onFieldEdit(event: Event) {
     if (event.isTrusted && pendingTarget &&
         (event.target === pendingTarget.username || event.target === pendingTarget.password)) {
-      stopForUserEdit();
+      valuesStillMatch(pendingTarget);
     }
   }
 

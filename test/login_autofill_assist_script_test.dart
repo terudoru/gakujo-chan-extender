@@ -776,10 +776,32 @@ window.setTimeout = function(callback) {
       );
     }
 
-    test('a trusted edit cancels even when the login ID matches', () async {
-      final result = await run([125, 'trusted-username-input', 'notify', 500]);
-      expect(result['submissions'], isEmpty);
-    });
+    test(
+      'a trusted input with the saved login ID keeps the pending submit',
+      () async {
+        final result = await run([
+          125,
+          'trusted-username-input',
+          'notify',
+          500,
+        ]);
+        expectSingleSubmit(result, 'login-form', 250);
+      },
+    );
+
+    test(
+      'a trusted edit cancels even if the saved login ID is restored',
+      () async {
+        final result = await run([
+          125,
+          'edit-username',
+          'trusted-username-input',
+          'restore-username',
+          500,
+        ]);
+        expect(result['submissions'], isEmpty);
+      },
+    );
 
     test('selects the sibling of a hidden frame containing a visible frame',
         () async {

@@ -207,7 +207,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
     }
     function onFieldEdit(event) {
       if (event.isTrusted && pendingTarget && (event.target === pendingTarget.username || event.target === pendingTarget.password)) {
-        stopForUserEdit();
+        valuesStillMatch(pendingTarget);
       }
     }
     function valuesStillMatch(target) {
