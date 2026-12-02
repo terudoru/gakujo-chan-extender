@@ -2091,6 +2091,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _backupOperations = StorageOperationQueue();
   final _settingsOperations = StorageOperationQueue();
   int _pageModeChangeRevision = 0;
+  int _appliedPageModeChangeRevision = 0;
   bool _appSettingsLoaded = false;
   bool _secureStorageAccessAllowed = !Platform.isMacOS;
   final _linuxSessionSettings = LinuxSessionSettings();
@@ -4533,6 +4534,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               if (!mounted) {
                                 return false;
                               }
+                              _appliedPageModeChangeRevision = revision;
                               setState(() {
                                 _appSettings = _appSettings.copyWith(
                                   pageMode: mode,
@@ -4541,9 +4543,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               return true;
                             },
                           );
-                          if (!saved ||
-                              !mounted ||
-                              revision != _pageModeChangeRevision) {
+                          if (!saved) return;
+                          // Let already queued choices finish before navigating.
+                          await _settingsOperations.run(() async {});
+                          if (!mounted ||
+                              revision != _appliedPageModeChangeRevision) {
                             return;
                           }
                           if (dialogContext.mounted) setDialogState(() {});
