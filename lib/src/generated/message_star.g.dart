@@ -515,19 +515,24 @@ const String _gakujoMessageStarJsPrefix = r'''(function(__mbgConfig) {
       } catch (e) {
       }
     }
-    function identity(href, doc) {
+    function messageUrl(href, doc) {
+      if (!href) return null;
       try {
-        var url = new URL(href, doc.baseURI || "https://gakujo.iess.niigata-u.ac.jp/campusweb/");
-        var result = {};
-        for (var key of ["keijitype", "genrecd", "seqNo"]) {
-          var value = url.searchParams.get(key) || "";
-          if (!/^[0-9]+$/.test(value)) return null;
-          result[key] = value;
-        }
-        return result;
+        return new URL(href, doc.baseURI || "https://gakujo.iess.niigata-u.ac.jp/campusweb/");
       } catch (e) {
         return null;
       }
+    }
+    function identity(href, doc) {
+      var url = messageUrl(href, doc);
+      if (!url) return null;
+      var result = {};
+      for (var key of ["keijitype", "genrecd", "seqNo"]) {
+        var value = url.searchParams.get(key) || "";
+        if (!/^[0-9]+$/.test(value)) return null;
+        result[key] = value;
+      }
+      return result;
     }
     function id(data) {
       return data.keijitype + "|" + data.genrecd + "|" + data.seqNo;
@@ -613,15 +618,15 @@ const String _gakujoMessageStarJsPrefix = r'''(function(__mbgConfig) {
       return data;
     }
     function rememberClickedMessage(event) {
+      var _a;
       var link = event.target && event.target.closest && event.target.closest('a[href*="seqNo="]');
       var mobile = !link && event.target && event.target.closest && event.target.closest('div.button[onclick*="seqNo="]');
       if (mobile) link = mobile;
       if (!link) return;
       var doc = link.ownerDocument;
       var href = mobile ? messageOnclickUrl(link) : link.getAttribute("href");
-      if (!href) return;
-      var params = new URL(href, doc.baseURI).searchParams;
-      if (params.get("_eventId") !== "displayMidoku" && params.get("_eventId") !== "confirm") return;
+      var eventId = (_a = messageUrl(href, doc)) == null ? void 0 : _a.searchParams.get("_eventId");
+      if (eventId !== "displayMidoku" && eventId !== "confirm") return;
       var data = identity(href, doc);
       if (data) {
         data.title = title(mobile ? link.querySelector("p") : link);
@@ -702,11 +707,12 @@ const String _gakujoMessageStarJsPrefix = r'''(function(__mbgConfig) {
       return data;
     }
     function updateDocument(doc) {
+      var _a, _b;
       var links = doc.querySelectorAll('a[href*="seqNo="]');
       var headersByTable = /* @__PURE__ */ new Map();
       for (var i = 0; i < links.length; i += 1) {
         if (buttonTargets.has(links[i])) continue;
-        var event = new URL(links[i].getAttribute("href"), doc.baseURI).searchParams.get("_eventId");
+        var event = (_a = messageUrl(links[i].getAttribute("href"), doc)) == null ? void 0 : _a.searchParams.get("_eventId");
         if (event !== "displayMidoku" && event !== "confirm") continue;
         var data = rowData(links[i], doc, headersByTable);
         if (data) {
@@ -720,9 +726,7 @@ const String _gakujoMessageStarJsPrefix = r'''(function(__mbgConfig) {
       var mobile = doc.querySelectorAll('div.button[onclick*="seqNo="]');
       for (var m = 0; m < mobile.length; m += 1) {
         if (buttonTargets.has(mobile[m])) continue;
-        var href = messageOnclickUrl(mobile[m]);
-        if (!href) continue;
-        var event = new URL(href, doc.baseURI).searchParams.get("_eventId");
+        var event = (_b = messageUrl(messageOnclickUrl(mobile[m]), doc)) == null ? void 0 : _b.searchParams.get("_eventId");
         if (event !== "displayMidoku" && event !== "confirm") continue;
         var data = smartphoneRowData(mobile[m], doc);
         if (data) {

@@ -106,6 +106,10 @@ function list(genre?: any, allGenre: any = false, missingHeaders: any = false) {
     return link;
   };
   for (let i = 0; i < (scenario === 'largeList' ? 160 : 1); i += 1) d.addRow(507762 + i);
+  if (scenario === 'malformedLink') {
+    d.heading.setAttribute('href', 'https://[invalid/?seqNo=507762');
+    d.heading = d.addRow(507763);
+  }
   return d;
 }
 function detail(attachment?: any, longBody?: any, noIds: any = false) {

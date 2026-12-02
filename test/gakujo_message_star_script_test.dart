@@ -5,6 +5,16 @@ import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('skips a malformed message link and stars the next row', () async {
+    final result = await _evaluate(
+      'test/support/gakujo_message_star_script_star_dom_harness.cts',
+      [GakujoMessageStarScript.build()],
+      'malformedLink',
+    );
+    expect(result['counts'], [1]);
+    expect(result['beforeTitle'], isTrue);
+  });
+
   for (final scenario in [
     'unread',
     'genre',
