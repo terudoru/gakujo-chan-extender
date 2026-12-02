@@ -2090,6 +2090,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _isImportingSettings = false;
   final _backupOperations = StorageOperationQueue();
   final _settingsOperations = StorageOperationQueue();
+  int _pageModeChangeRevision = 0;
   bool _appSettingsLoaded = false;
   bool _secureStorageAccessAllowed = !Platform.isMacOS;
   final _linuxSessionSettings = LinuxSessionSettings();
@@ -4515,6 +4516,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           if (mode == null) {
                             return;
                           }
+                          final revision = ++_pageModeChangeRevision;
                           final saved = await _settingsOperations.runExclusive(
                             () async {
                               if (!await _trySaveSettings(
@@ -4539,11 +4541,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               return true;
                             },
                           );
-                          if (!saved) return;
-                          if (!dialogContext.mounted) {
+                          if (!saved ||
+                              !mounted ||
+                              revision != _pageModeChangeRevision) {
                             return;
                           }
-                          setDialogState(() {});
+                          if (dialogContext.mounted) setDialogState(() {});
                           await _loadAllowedPageUrl(mode.startUrl);
                         },
                       ),
