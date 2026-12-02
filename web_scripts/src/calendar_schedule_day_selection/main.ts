@@ -26,11 +26,14 @@ function calendarScheduleDaySelection() {
       );
       var datePattern = /(?:^|[^0-9])([0-9]{4})[^0-9]+([0-9]{1,2})[^0-9]+([0-9]{1,2})(?![0-9])/;
       var date = onclick.match(datePattern) || href.match(datePattern);
+      var reloadDay = onclick.match(/\bMySchListReload\(\s*([0-9]{1,2})\s*\)/i);
+      var labelDay = label.match(/^[0-9]{1,2}(?![0-9])/);
       var matchesDay = date
         ? Number(date[1]) === targetYear &&
           Number(date[2]) === targetMonth &&
           Number(date[3]) === targetDay
-        : /^[0-9]{1,2}$/.test(label) && Number(label) === targetDay;
+        : Number(labelDay?.[0]) === targetDay &&
+          (label === labelDay?.[0] || Number(reloadDay?.[1]) === targetDay);
       if (matchesDay) {
         control.click();
         return {
