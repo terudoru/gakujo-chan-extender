@@ -14,6 +14,11 @@ import 'gakujo_assignment.dart';
 import 'gakujo_calendar_service.dart';
 import 'gakujo_dated_activity.dart';
 
+int _parseWeeklyInterval(String? value) {
+  final interval = int.tryParse(value ?? '');
+  return interval != null && interval > 1 ? interval : 1;
+}
+
 class GakujoCalendarCourse {
   const GakujoCalendarCourse({
     required this.title,
@@ -26,6 +31,7 @@ class GakujoCalendarCourse {
     this.officialDescription = '',
     this.sourceDate,
     this.recursWeekly = true,
+    this.weeklyInterval = 1,
     this.weeklySeriesEnd,
     this.excludedDates = const [],
     this.termHint = '',
@@ -42,6 +48,7 @@ class GakujoCalendarCourse {
   final String officialDescription;
   final DateTime? sourceDate;
   final bool recursWeekly;
+  final int weeklyInterval;
   // Inclusive Tokyo date, computed before clipping or applying exclusions.
   final DateTime? weeklySeriesEnd;
   final List<DateTime> excludedDates;
@@ -59,6 +66,7 @@ class GakujoCalendarCourse {
     String? officialDescription,
     Object? sourceDate = _unchanged,
     bool? recursWeekly,
+    int? weeklyInterval,
     DateTime? weeklySeriesEnd,
     List<DateTime>? excludedDates,
     String? termHint,
@@ -76,6 +84,7 @@ class GakujoCalendarCourse {
       sourceDate:
           sourceDate == _unchanged ? this.sourceDate : sourceDate as DateTime?,
       recursWeekly: recursWeekly ?? this.recursWeekly,
+      weeklyInterval: weeklyInterval ?? this.weeklyInterval,
       weeklySeriesEnd: weeklySeriesEnd ?? this.weeklySeriesEnd,
       excludedDates: excludedDates ?? this.excludedDates,
       termHint: termHint ?? this.termHint,
@@ -95,6 +104,7 @@ class GakujoCalendarCourse {
       'officialDescription': officialDescription,
       if (sourceDate != null) 'sourceDate': _dateOnly(sourceDate!),
       if (!recursWeekly) 'recursWeekly': false,
+      if (weeklyInterval > 1) 'weeklyInterval': weeklyInterval,
       if (weeklySeriesEnd != null)
         'weeklySeriesEnd': _dateOnly(weeklySeriesEnd!),
       if (excludedDates.isNotEmpty)
@@ -125,6 +135,7 @@ class GakujoCalendarCourse {
       officialDescription: json['officialDescription']?.toString() ?? '',
       sourceDate: sourceDate,
       recursWeekly: json['recursWeekly'] != false,
+      weeklyInterval: _parseWeeklyInterval(json['weeklyInterval']?.toString()),
       weeklySeriesEnd: DateTime.tryParse(
         json['weeklySeriesEnd']?.toString() ?? '',
       ),
@@ -521,7 +532,8 @@ class GakujoCalendarExport {
       for (final course in courses)
         if (course.recursWeekly &&
             course.sourceDate != null &&
-            course.weeklySeriesEnd == null)
+            course.weeklySeriesEnd == null &&
+            course.weeklyInterval == 1)
           _placeDatedMeeting(
             course,
             swapWeekday: weekdayByDate[_dateOnly(course.sourceDate!)],
@@ -973,6 +985,14 @@ class GakujoCalendarExport {
     if (start == null || period == 0) {
       return null;
     }
+    final rule = event.first('RRULE');
+    final interval = recursWeekly && _isWeeklyRule(rule)
+        ? _parseWeeklyInterval(
+            RegExp(r'(?:^|;)INTERVAL=([0-9]+)(?:;|$)')
+                .firstMatch(rule.trim().toUpperCase())
+                ?.group(1),
+          )
+        : 1;
     return GakujoCalendarCourse(
       title: title,
       weekday: start.weekday,
@@ -983,8 +1003,9 @@ class GakujoCalendarExport {
       officialDescription: description,
       sourceDate: DateTime(start.year, start.month, start.day),
       recursWeekly: recursWeekly,
+      weeklyInterval: interval,
       weeklySeriesEnd: recursWeekly
-          ? _weeklySeriesEnd(event.first('RRULE'), start)
+          ? _weeklySeriesEnd(rule, start, interval)
           : null,
       excludedDates: _normalizedDateList(excludedDates),
       courseCode: courseCodeFromText('$title $location $description'),
@@ -994,7 +1015,7 @@ class GakujoCalendarExport {
   static bool _isWeeklyRule(String rule) =>
       rule.trim().toUpperCase().split(';').contains('FREQ=WEEKLY');
 
-  static DateTime? _weeklySeriesEnd(String rule, DateTime start) {
+  static DateTime? _weeklySeriesEnd(String rule, DateTime start, int interval) {
     if (!_isWeeklyRule(rule)) {
       return null;
     }
@@ -1006,9 +1027,13 @@ class GakujoCalendarExport {
           final lastIcsDate = DateTime.utc(9999, 12, 31);
           final maxWeeks = lastIcsDate.difference(date).inDays ~/ 7;
           final weeks = count - 1;
-          return weeks > maxWeeks
+          return weeks > maxWeeks ~/ interval
               ? _dateOnly(lastIcsDate)
-              : DateTime(start.year, start.month, start.day + weeks * 7);
+              : DateTime(
+                  start.year,
+                  start.month,
+                  start.day + weeks * interval * 7,
+                );
         }
       }
       if (part.startsWith('UNTIL=')) {
@@ -1172,8 +1197,11 @@ class GakujoCalendarExport {
     }
     final sourceDate = course.sourceDate;
     final seriesEnd = course.recursWeekly ? course.weeklySeriesEnd : null;
-    if (sourceDate != null && seriesEnd != null) {
-      return !_dateOnly(seriesEnd).isBefore(_dateOnly(termRange.start)) &&
+    if (sourceDate != null &&
+        (seriesEnd != null ||
+            (course.recursWeekly && course.weeklyInterval > 1))) {
+      return (seriesEnd == null ||
+              !_dateOnly(seriesEnd).isBefore(_dateOnly(termRange.start))) &&
           !_dateOnly(sourceDate).isAfter(_dateOnly(termRange.end));
     }
     if (sourceDate != null &&
@@ -1213,6 +1241,12 @@ class GakujoCalendarExport {
   static DateTime _dateOnly(DateTime value) {
     return DateTime(value.year, value.month, value.day);
   }
+
+  static int _calendarDaysBetween(DateTime start, DateTime end) => DateTime.utc(
+    end.year,
+    end.month,
+    end.day,
+  ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
 
   static List<_IcalendarEvent> _icalendarEvents(String text) {
     final lines = _unfoldIcalendarLines(text);
@@ -1352,6 +1386,11 @@ class GakujoCalendarExport {
       return current.trim().isNotEmpty ? current : next;
     }
 
+    final existingHasSeries =
+        existing.weeklySeriesEnd != null || existing.weeklyInterval > 1;
+    final incomingHasSeries =
+        incoming.weeklySeriesEnd != null || incoming.weeklyInterval > 1;
+    final series = existingHasSeries ? existing : incoming;
     return existing.copyWith(
       location: choose(existing.location, incoming.location),
       teacher: choose(existing.teacher, incoming.teacher),
@@ -1364,12 +1403,12 @@ class GakujoCalendarExport {
         existing.officialDescription,
         incoming.officialDescription,
       ),
-      sourceDate:
-          existing.weeklySeriesEnd == null && incoming.weeklySeriesEnd != null
+      sourceDate: !existingHasSeries && incomingHasSeries
           ? incoming.sourceDate
           : existing.sourceDate ?? incoming.sourceDate,
       recursWeekly: existing.recursWeekly && incoming.recursWeekly,
-      weeklySeriesEnd: existing.weeklySeriesEnd ?? incoming.weeklySeriesEnd,
+      weeklyInterval: series.weeklyInterval,
+      weeklySeriesEnd: series.weeklySeriesEnd,
       excludedDates: _normalizedDateList([
         ...existing.excludedDates,
         ...incoming.excludedDates,
@@ -1771,9 +1810,20 @@ class GakujoCalendarExport {
     bool inWeeklySeries(GakujoCalendarCourse course, DateTime date) {
       final seriesStart = course.sourceDate;
       final seriesEnd = course.weeklySeriesEnd;
-      return seriesEnd == null ||
-          (!date.isAfter(seriesEnd) &&
-              (seriesStart == null || !date.isBefore(seriesStart)));
+      if (seriesEnd != null && date.isAfter(seriesEnd)) {
+        return false;
+      }
+      if (seriesStart == null ||
+          (seriesEnd == null && course.weeklyInterval == 1)) {
+        return true;
+      }
+      if (date.isBefore(seriesStart)) {
+        return false;
+      }
+      // A swapped day follows the cadence of its timetable week.
+      final days = _calendarDaysBetween(seriesStart, date);
+      final weeks = (days + seriesStart.weekday - date.weekday) ~/ 7;
+      return weeks % course.weeklyInterval == 0;
     }
 
     // A 授業振替日 holds another weekday's timetable, so each weekly course
@@ -1842,14 +1892,29 @@ class GakujoCalendarExport {
       var lastDate = rangeEnd;
       if (course.recursWeekly) {
         final seriesEnd = course.weeklySeriesEnd;
-        final seriesStart = seriesEnd == null ? null : course.sourceDate;
+        final seriesStart = seriesEnd != null || course.weeklyInterval > 1
+            ? course.sourceDate
+            : null;
         final start = seriesStart != null && seriesStart.isAfter(rangeStart)
             ? seriesStart
             : rangeStart;
-        firstDate = _firstDateOnOrAfter(start, course.weekday);
         if (seriesEnd != null && seriesEnd.isBefore(lastDate)) {
           lastDate = seriesEnd;
         }
+        final firstWeekday = _firstDateOnOrAfter(start, course.weekday);
+        var weeksToSkip = 0;
+        if (seriesStart != null && course.weeklyInterval > 1) {
+          final weeks = _calendarDaysBetween(seriesStart, firstWeekday) ~/ 7;
+          weeksToSkip = (-weeks) % course.weeklyInterval;
+          if (weeksToSkip > _calendarDaysBetween(firstWeekday, lastDate) ~/ 7) {
+            continue;
+          }
+        }
+        firstDate = DateTime(
+          firstWeekday.year,
+          firstWeekday.month,
+          firstWeekday.day + weeksToSkip * 7,
+        );
       } else {
         final sourceDate = course.sourceDate;
         if (sourceDate == null) {
@@ -1893,7 +1958,9 @@ class GakujoCalendarExport {
       final exDates = _exDatesForCourse(
         course: course,
         periodTime: time,
-        rangeStart: course.recursWeekly && course.weeklySeriesEnd != null
+        rangeStart:
+            course.recursWeekly &&
+                (course.weeklySeriesEnd != null || course.weeklyInterval > 1)
             ? firstDate
             : rangeStart,
         rangeEnd: lastDate,
@@ -1912,6 +1979,9 @@ class GakujoCalendarExport {
       final until = _utcTimestamp(
         DateTime.utc(lastDate.year, lastDate.month, lastDate.day, 14, 59, 59),
       );
+      final interval = course.weeklyInterval > 1
+          ? ';INTERVAL=${course.weeklyInterval}'
+          : '';
       lines.addAll([
         'BEGIN:VEVENT',
         'UID:$uid',
@@ -1921,7 +1991,7 @@ class GakujoCalendarExport {
         'SUMMARY:${_escape(displayTitleForCourse(course))}',
         'DTSTART;TZID=Asia/Tokyo:${_localTimestamp(start)}',
         'DTEND;TZID=Asia/Tokyo:${_localTimestamp(end)}',
-        if (course.recursWeekly) 'RRULE:FREQ=WEEKLY;UNTIL=$until',
+        if (course.recursWeekly) 'RRULE:FREQ=WEEKLY$interval;UNTIL=$until',
         if (course.recursWeekly && exDates.isNotEmpty)
           'EXDATE;TZID=Asia/Tokyo:${exDates.map(_localTimestamp).join(',')}',
         if (displayLocationForCourse(course).isNotEmpty)

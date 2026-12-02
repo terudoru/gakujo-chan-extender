@@ -1677,6 +1677,42 @@ END:VCALENDAR
     expect(outside, isNot(contains('BEGIN:VEVENT')));
   });
 
+  test('official biweekly COUNT keeps its cadence after clipping', () {
+    final courses = GakujoCalendarExport.coursesFromOfficialScheduleExportText(
+      '''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:biweekly@example.edu
+SUMMARY:Biweekly seminar
+DTSTART;TZID=Asia/Tokyo:20261012T084500
+DTEND;TZID=Asia/Tokyo:20261012T101500
+RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3
+END:VEVENT
+END:VCALENDAR
+''',
+    );
+    final course = GakujoCalendarCourse.fromJson(courses.single.toJson());
+    String export(DateTime start) => GakujoCalendarExport.buildIcs(
+      courses: [course],
+      rangeStart: start,
+      rangeEnd: DateTime(2026, 11, 30),
+    );
+
+    final full = export(DateTime(2026, 10, 1));
+    expect(full, contains('DTSTART;TZID=Asia/Tokyo:20261012T084500'));
+    expect(
+      full,
+      contains('RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261109T145959Z'),
+    );
+
+    final clipped = export(DateTime(2026, 10, 19));
+    expect(clipped, contains('DTSTART;TZID=Asia/Tokyo:20261026T084500'));
+    expect(
+      clipped,
+      contains('RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261109T145959Z'),
+    );
+  });
+
   test('official weekly UTC UNTIL is inclusive in Tokyo time', () {
     String export(String rule) {
       final courses =
