@@ -200,4 +200,42 @@ void main() {
     variant: windows,
     skip: !Platform.isWindows || !const StarSyncGoogleAuthConfig().isAvailable,
   );
+
+  for (final barrier in [false, true]) {
+    testWidgets(
+      'pending setup cannot be dismissed (barrier=$barrier)',
+      (tester) async {
+        final fixture = _Fixture(tester, setupComplete: false);
+        await fixture.start();
+        final wizard = find.text('初回セットアップ');
+        final route = ModalRoute.of(tester.element(wizard))!;
+        final started = Completer<void>();
+        final release = Completer<void>();
+        fixture.beforeWrite = (key) async {
+          if (key != _pageMode) return;
+          started.complete();
+          await release.future;
+        };
+        try {
+          await fixture.tap(find.text('完了'));
+          expect(started.isCompleted, isTrue);
+          if (barrier) {
+            await tester.tapAt(const Offset(10, 10));
+            await tester.pumpAndSettle();
+          } else {
+            await fixture.tap(find.text('あとで'));
+          }
+          expect(route.isCurrent, isTrue);
+        } finally {
+          release.complete();
+          await tester.pumpAndSettle();
+        }
+        expect(wizard, findsNothing);
+        expect(find.byType(GakujoWebApp), findsOneWidget);
+        expect(fixture.data[_setup], 'true');
+      },
+      variant: windows,
+      skip: !Platform.isWindows,
+    );
+  }
 }

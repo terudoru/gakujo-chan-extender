@@ -5490,7 +5490,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   // Startup may already have booked reminders before setup; turning
                   // notifications off here must cancel them.
                   unawaited(_syncReminders());
-                  if (!dialogContext.mounted) {
+                  if (!dialogContext.mounted ||
+                      dialogRoute?.isCurrent != true) {
                     return;
                   }
                   Navigator.of(dialogContext).pop();
@@ -5522,7 +5523,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 }
               }
 
-              return GakujoAlertDialog(
+              final dialog = GakujoAlertDialog(
                 title: const Text('初回セットアップ'),
                 content: SingleChildScrollView(
                   child: Column(
@@ -5646,7 +5647,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    onPressed: isCompleting
+                        ? null
+                        : () => Navigator.of(dialogContext).pop(),
                     child: const Text('あとで'),
                   ),
                   FilledButton(
@@ -5656,6 +5659,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   ),
                 ],
               );
+              return PopScope<void>(canPop: !isCompleting, child: dialog);
             },
           );
         },
