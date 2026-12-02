@@ -5442,26 +5442,33 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     placeholderFeatureFlags: placeholderFeatureFlags,
                     changedFeatureFlags: changedFeatureFlags,
                   );
-                  _startupPlaceholderFeatureFlags
-                      .removeAll(changedFeatureFlags);
-                  Object? saveError;
-                  StackTrace? saveStackTrace;
                   try {
                     await Future.wait([
                       _appSettingsStore.saveDownloadSaveMode(
-                        selectedDownloadSaveMode,
+                        completedWizardSettings.downloadSaveMode,
                       ),
-                      _appSettingsStore.savePageMode(selectedPageMode),
+                      _appSettingsStore.savePageMode(
+                        completedWizardSettings.pageMode,
+                      ),
                       _appSettingsStore.saveDisabledFeatureFlags(
                         settingsToSave.disabledFeatureFlags,
                       ),
-                      _appSettingsStore.saveSetupCompleted(true),
                     ]);
-                    await _syncLocalSettingsMirror(settingsToSave);
+                    await _appSettingsStore.saveSetupCompleted(true);
                   } on Object catch (error, stackTrace) {
-                    saveError = error;
-                    saveStackTrace = stackTrace;
+                    developer.log(
+                      'Failed to persist initial setup settings',
+                      name: 'MoreBetterGakujo',
+                      error: error,
+                      stackTrace: stackTrace,
+                    );
+                    _showSnackBar('保存できませんでした');
+                    return;
                   }
+                  _startupPlaceholderFeatureFlags.removeAll(
+                    changedFeatureFlags,
+                  );
+                  await _syncLocalSettingsMirror(settingsToSave);
                   if (!mounted) {
                     return;
                   }
@@ -5477,7 +5484,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   setState(() {
                     _appSettings = nextSettings;
                   });
-                  if (saveError == null && !portableSyncSettingsMatch(
+                  if (!portableSyncSettingsMatch(
                     previousSettings, exportStarSyncPortableSettings(nextSettings),
                   )) {
                     _scheduleStarSync();
@@ -5495,24 +5502,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     return;
                   }
                   Navigator.of(dialogContext).pop();
-                  if (saveError != null) {
-                    developer.log(
-                      'Failed to persist initial setup settings',
-                      name: 'MoreBetterGakujo',
-                      error: saveError,
-                      stackTrace: saveStackTrace,
-                    );
-                    if (defaultTargetPlatform == TargetPlatform.linux) {
-                      _secureStorageAccessAllowed = false;
-                      _linuxSessionSettings.showNotice(_showSnackBar);
-                    } else {
-                      _showSnackBar(
-                        '初回セットアップを保存できませんでした。キーチェーン設定を確認してください。',
-                      );
-                    }
-                  }
                   _deferLoginAutofillDuringSetup = false;
-                  await _loadAllowedPageUrl(selectedPageMode.startUrl);
+                  await _loadAllowedPageUrl(
+                    completedWizardSettings.pageMode.startUrl,
+                  );
                 } finally {
                   _deferLoginAutofillDuringSetup = false;
                   if (dialogContext.mounted) {

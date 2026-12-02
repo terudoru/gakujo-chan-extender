@@ -238,4 +238,34 @@ void main() {
       skip: !Platform.isWindows,
     );
   }
+
+  testWidgets(
+    'failed setup preference leaves setup open for retry',
+    (tester) async {
+      final fixture = _Fixture(tester, setupComplete: false);
+      await fixture.start();
+      await fixture.tap(find.text('モバイル版'));
+      fixture.beforeWrite = (key) async {
+        if (key == _pageMode) throw PlatformException(code: 'write_failed');
+      };
+      await fixture.tap(find.text('完了'));
+      expect(fixture.data[_pageMode], 'desktop');
+      expect(fixture.data[_setup], isNull);
+      expect(find.text('初回セットアップ'), findsOneWidget);
+      expect(find.text('保存できませんでした'), findsOneWidget);
+      expect(
+        tester
+            .widget<GakujoPageModeSection>(find.byType(GakujoPageModeSection))
+            .pageMode,
+        GakujoPageMode.mobile,
+      );
+      fixture.beforeWrite = null;
+      await fixture.tap(find.text('完了'));
+      expect(fixture.data[_pageMode], 'mobile');
+      expect(fixture.data[_setup], 'true');
+      expect(find.text('初回セットアップ'), findsNothing);
+    },
+    variant: windows,
+    skip: !Platform.isWindows,
+  );
 }
