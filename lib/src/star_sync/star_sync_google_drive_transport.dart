@@ -310,10 +310,12 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
       if (planner) _plannerReads.remove(path);
       return;
     }
+    final id = await _generateFileId(beforeSend);
     final random = Random.secure();
     final boundary =
         'star_sync_${List.generate(24, (_) => random.nextInt(16).toRadixString(16)).join()}';
     final metadata = jsonEncode({
+      'id': id,
       'name': path,
       'parents': ['appDataFolder'],
       if (isPlannerInquiryName(path)) 'mimeType': 'application/json',
@@ -329,34 +331,39 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
       ...bytes,
       ...utf8.encode('\r\n--$boundary--\r\n'),
     ];
-    final response = await _request(
+    const fields = 'id,name,version,md5Checksum,modifiedTime,size,createdTime';
+    var response = await _request(
       'POST',
       _uri('/upload/drive/v3/files', {
         'uploadType': 'multipart',
-        'fields': 'id,name,version,md5Checksum,modifiedTime,size,createdTime',
+        'fields': fields,
       }),
       headers: {'content-type': 'multipart/related; boundary=$boundary'},
       body: body,
       beforeSend: beforeSend,
-      beforeAttempt: planner && createOnly ? () async {
-        await _refresh(plannerName: path);
-        if (_files[path]!.isNotEmpty) throw const PlannerDriveConflict();
-      } : null,
+      beforeAttempt: planner && createOnly
+          ? () async {
+              await _refresh(plannerName: path);
+              // An earlier attempt may already have created this file.
+              if (_files[path]!.any((file) => file.id != id)) {
+                throw const PlannerDriveConflict();
+              }
+            }
+          : null,
     );
-    checkStarSyncStatus(response.statusCode);
-    String id;
-    try {
-      id =
-          (jsonDecode(utf8.decode(response.bytes))
-                  as Map<String, dynamic>)['id']
-              as String;
-      if (id.isEmpty) throw const FormatException();
-    } on FormatException {
-      throw const StarSyncTransportException(
-        StarSyncTransportErrorKind.invalidResponse,
-        'Invalid Google Drive response',
+    if (response.statusCode == 409) {
+      response = await _request(
+        'GET',
+        _uri('/drive/v3/files/${Uri.encodeComponent(id)}', {'fields': fields}),
       );
-    } on TypeError {
+    }
+    checkStarSyncStatus(response.statusCode);
+    try {
+      final data = jsonDecode(utf8.decode(response.bytes));
+      if (data is! Map || data['id'] != id || data['name'] != path) {
+        throw const FormatException();
+      }
+    } on FormatException {
       throw const StarSyncTransportException(
         StarSyncTransportErrorKind.invalidResponse,
         'Invalid Google Drive response',
@@ -382,6 +389,30 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
         );
       }
     }
+  }
+
+  Future<String> _generateFileId(void Function()? beforeSend) async {
+    final response = await _request(
+      'GET',
+      _uri('/drive/v3/files/generateIds', {
+        'count': '1',
+        'space': 'appDataFolder',
+      }),
+      beforeSend: beforeSend,
+    );
+    checkStarSyncStatus(response.statusCode);
+    try {
+      if (jsonDecode(utf8.decode(response.bytes))
+          case {'ids': [final String id]} when id.isNotEmpty) {
+        return id;
+      }
+    } on FormatException {
+      // Report malformed JSON and missing IDs the same way.
+    }
+    throw const StarSyncTransportException(
+      StarSyncTransportErrorKind.invalidResponse,
+      'Invalid Google Drive response',
+    );
   }
 
   _DriveFile _updatedFile(

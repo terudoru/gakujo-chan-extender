@@ -50,14 +50,20 @@ class FakeGoogleDrive {
   String failureBody = '{}';
   bool rejectOldToken = false;
   bool insertRace = false;
+  int? committedCreateFailure;
   void Function(FakeGoogleDriveFile)? beforeReadResponse;
   Future<void> Function()? afterUpload;
 
   Uri get base => Uri.parse('http://127.0.0.1:${server.port}');
 
-  FakeGoogleDriveFile add(String name, List<int> bytes, {DateTime? created}) {
+  FakeGoogleDriveFile add(
+    String name,
+    List<int> bytes, {
+    DateTime? created,
+    String? id,
+  }) {
     final file = FakeGoogleDriveFile._(
-      '${++serial}',
+      id ?? '${++serial}',
       name,
       bytes,
       created ?? DateTime.utc(2026),
@@ -93,6 +99,18 @@ class FakeGoogleDrive {
           if (end < files.length) 'nextPageToken': '$end',
         }),
       );
+    } else if (request.method == 'GET' &&
+        request.uri.path == '/drive/v3/files/generateIds') {
+      if (request.uri.queryParameters['space'] != 'appDataFolder' ||
+          request.uri.queryParameters['count'] != '1') {
+        response.statusCode = 400;
+      } else {
+        response.write(
+          jsonEncode({
+            'ids': ['${++serial}'],
+          }),
+        );
+      }
     } else if (request.method == 'POST' &&
         request.uri.path == '/upload/drive/v3/files') {
       final contentType = request.headers.contentType!;
@@ -104,25 +122,42 @@ class FakeGoogleDrive {
       if ((metadata['parents'] as List).single != 'appDataFolder') {
         throw StateError('Wrong parent');
       }
+      final id = metadata['id'] as String?;
+      if (id != null && files.any((file) => file.id == id)) {
+        response.statusCode = 409;
+        await response.close();
+        return;
+      }
       final payload = parts[2].split('\r\n\r\n')[1];
       final file = add(
         metadata['name'] as String,
         latin1.encode(payload.substring(0, payload.length - 2)),
+        id: id,
       );
       if (insertRace) {
         insertRace = false;
         add(file.name, [99], created: DateTime.utc(2020));
       }
       if (_awaitUploadHook) await afterUpload?.call();
-      response.write(jsonEncode(file.json));
+      final failure = committedCreateFailure;
+      committedCreateFailure = null;
+      if (failure == null) {
+        response.write(jsonEncode(file.json));
+      } else {
+        response.statusCode = failure;
+      }
     } else {
       final id = request.uri.pathSegments.last;
       final matches = files.where((file) => file.id == id).toList();
       if (matches.isEmpty) {
         response.statusCode = 404;
       } else if (request.method == 'GET') {
-        beforeReadResponse?.call(matches.first);
-        response.add(matches.first.bytes);
+        if (request.uri.queryParameters['alt'] == 'media') {
+          beforeReadResponse?.call(matches.first);
+          response.add(matches.first.bytes);
+        } else {
+          response.write(jsonEncode(matches.first.json));
+        }
       } else if (request.method == 'PATCH') {
         matches.first.bytes = body;
         matches.first.version++;

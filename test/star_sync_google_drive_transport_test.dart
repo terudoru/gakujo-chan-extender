@@ -376,6 +376,31 @@ void main() {
     );
   });
 
+  for (final (path, status, createOnly) in [
+    ('stars/devices/a', 502, false),
+    (drivePlannerTimetableName, 504, true),
+  ]) {
+    test('committed create survives HTTP $status without duplicates', () async {
+      drive.committedCreateFailure = status;
+      await transport.put(path, [1], createOnly: createOnly);
+      final files = drive.files.where((file) => file.name == path);
+      expect(files, hasLength(1));
+      expect(drive.counts['GET /drive/v3/files/generateIds'], 1);
+      expect(drive.counts['POST /upload/drive/v3/files'], 2);
+      expect(drive.counts['GET /drive/v3/files/${files.single.id}'], 1);
+      expect((await transport.get(path))!.bytes, [1]);
+      await transport.put(path, [2]);
+
+      final peer = StarSyncGoogleDriveTransport(
+        quotaMeter: meter,
+        apiBase: drive.base,
+        accessToken: ({bool forceRefresh = false}) async => 'token',
+      );
+      addTearDown(peer.close);
+      expect((await peer.get(path))!.bytes, [2]);
+    });
+  }
+
   test('create, update, get and delete', () async {
     await transport.ensureDirectory('stars/devices');
     await transport.put('stars/devices/a', [0, 255, 1]);
