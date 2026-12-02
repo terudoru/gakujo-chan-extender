@@ -325,18 +325,29 @@ void main() {
     expect(name, '資料.pdf');
   });
 
-  test('leaves filename resolution to the caller without a plain fallback', () {
+  test('decodes ISO-8859-1 filenames without a plain fallback', () {
     final name = DownloadFileNamePolicy.fileNameFromContentDisposition(
       "attachment; filename*=iso-8859-1''%E9tude.pdf",
     );
 
-    expect(name, isNull);
+    expect(name, 'étude.pdf');
+  });
+
+  test('decodes latin1 filenames and preserves a literal plus', () {
+    expect(
+      DownloadFileNamePolicy.fileNameFromContentDisposition(
+        "attachment; filename*=latin1''%E9tude+notes.pdf",
+      ),
+      'étude+notes.pdf',
+    );
   });
 
   for (final extended in [
     "Shift_JIS''%82%A0.pdf",
     "UTF-8''%E7%ZZ.pdf",
     "UTF-8''%82%A0.pdf",
+    "iso-8859-1''%E9%ZZ.pdf",
+    "latin1''%E",
   ]) {
     test(
       'uses the plain filename when filename* cannot be decoded: $extended',

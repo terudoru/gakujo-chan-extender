@@ -164,10 +164,17 @@ class DownloadFileNamePolicy {
     final encodedMatch = extended == null
         ? null
         : RegExp(r"^([^']*)'[^']*'(.+)$").firstMatch(extended);
-    if (encodedMatch != null &&
-        encodedMatch.group(1)!.trim().toLowerCase() == 'utf-8') {
+    if (encodedMatch != null) {
+      final charset = encodedMatch.group(1)!.trim().toLowerCase();
+      final value = encodedMatch.group(2)!;
       try {
-        return Uri.decodeComponent(encodedMatch.group(2)!);
+        if (charset == 'utf-8') return Uri.decodeComponent(value);
+        if (charset == 'iso-8859-1' || charset == 'latin1') {
+          return Uri.decodeQueryComponent(
+            value.replaceAll('+', '%2B'),
+            encoding: latin1,
+          );
+        }
       } on FormatException {
         return parameters['filename'];
       } on ArgumentError {
