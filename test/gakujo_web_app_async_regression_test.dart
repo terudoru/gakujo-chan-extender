@@ -928,6 +928,13 @@ void main() {
       );
     });
 
+    test('ignores logout text in a text input', () async {
+      final result = await _evaluateAuthProbe([
+        {'tag': 'input', 'type': 'text', 'value': 'ログアウト'},
+      ]);
+      expect(result['hasAuthenticatedMarker'], isFalse);
+    });
+
     test('ignores hidden authenticated controls', () async {
       final hiddenLogout = await _evaluateAuthProbe([
         {'tag': 'button', 'text': 'ログアウト', 'display': 'none'},

@@ -108,10 +108,13 @@ const String gakujoPortalAuthStateProbeJs = r'''
         doc.querySelectorAll('a, button, input, [role="button"], img, #logout')
       );
       for (var c = 0; c < controls.length; c += 1) {
-        if (!visible(controls[c])) {
+        var control = controls[c];
+        var tag = control.localName;
+        var actionable = tag === "input" ? /^(button|submit|image|reset)$/.test((control.getAttribute("type") || "").toLowerCase()) : tag === "a" || tag === "button" || control.getAttribute("id") === "logout";
+        if (!actionable || !visible(control)) {
           continue;
         }
-        if (/ログアウト|ログオフ|sign\s*out|log\s*out/.test(controlText(controls[c]))) {
+        if (/ログアウト|ログオフ|sign\s*out|log\s*out/.test(controlText(control))) {
           hasAuthenticatedMarker = true;
           break;
         }
