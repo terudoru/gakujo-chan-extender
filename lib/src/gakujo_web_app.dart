@@ -5445,6 +5445,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     placeholderFeatureFlags: placeholderFeatureFlags,
                     changedFeatureFlags: changedFeatureFlags,
                   );
+                  var settingsSaved = false;
                   try {
                     await Future.wait([
                       _appSettingsStore.saveDownloadSaveMode(
@@ -5458,6 +5459,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                     ]);
                     await _appSettingsStore.saveSetupCompleted(true);
+                    settingsSaved = true;
                   } on Object catch (error, stackTrace) {
                     developer.log(
                       'Failed to persist initial setup settings',
@@ -5465,8 +5467,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       error: error,
                       stackTrace: stackTrace,
                     );
-                    _showSnackBar('保存できませんでした');
-                    return;
+                    if (defaultTargetPlatform != TargetPlatform.linux) {
+                      _showSnackBar('保存できませんでした');
+                      return;
+                    }
+                    _secureStorageAccessAllowed = false;
                   }
                   _startupPlaceholderFeatureFlags.removeAll(
                     changedFeatureFlags,
@@ -5487,9 +5492,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   setState(() {
                     _appSettings = nextSettings;
                   });
-                  if (!portableSyncSettingsMatch(
-                    previousSettings, exportStarSyncPortableSettings(nextSettings),
-                  )) {
+                  if (settingsSaved &&
+                      !portableSyncSettingsMatch(
+                        previousSettings,
+                        exportStarSyncPortableSettings(nextSettings),
+                      )) {
                     _scheduleStarSync();
                   }
                   _scheduleAutoBackup();
@@ -5505,6 +5512,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     return;
                   }
                   Navigator.of(dialogContext).pop();
+                  if (!settingsSaved) {
+                    _linuxSessionSettings.showNotice(_showSnackBar);
+                  }
                   _deferLoginAutofillDuringSetup = false;
                   await _loadAllowedPageUrl(
                     completedWizardSettings.pageMode.startUrl,

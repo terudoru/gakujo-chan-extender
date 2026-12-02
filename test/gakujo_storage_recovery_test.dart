@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/linux_session_settings.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
@@ -87,6 +88,9 @@ void main() {
   var retrying = false;
   var setupCompleted = false;
   var twoFactorFixture = false;
+  var failSetupWrites = false;
+  final failedSetupWrites = <String>[];
+  final loadedUrls = <String>[];
   Completer<void>? popupPause;
 
   setUp(() {
@@ -100,9 +104,16 @@ void main() {
     retrying = false;
     setupCompleted = false;
     twoFactorFixture = false;
+    failSetupWrites = false;
+    failedSetupWrites.clear();
+    loadedUrls.clear();
     popupPause = null;
     messenger.setMockMethodCallHandler(storage, (call) async {
       methodCalls.add('storage.${call.method}');
+      if (failSetupWrites && call.method == 'write') {
+        failedSetupWrites.add(call.arguments['key'] as String);
+        throw PlatformException(code: 'KeyringLocked');
+      }
       if (call.method == 'containsKey') return false;
       if (twoFactorFixture &&
           call.method == 'read' &&
@@ -159,6 +170,9 @@ void main() {
     });
     messenger.setMockMethodCallHandler(windowsView, (call) async {
       methodCalls.add('windowsView.${call.method}');
+      if (call.method == 'loadUrl') {
+        loadedUrls.add(call.arguments as String);
+      }
       if (call.method == 'executeScript' && popupPause != null) {
         final script = call.arguments as String;
         if (script == gakujoPortalAuthStateProbeScript) {
@@ -201,6 +215,9 @@ void main() {
     });
     messenger.setMockMethodCallHandler(linuxView, (call) async {
       methodCalls.add('linuxView.${call.method}');
+      if (call.method == 'loadRequest') {
+        loadedUrls.add(call.arguments['url'] as String);
+      }
       if (call.method == 'runJavaScript' &&
           ((call.arguments as Map)['script'] as String).contains(
             '// web_scripts/src/channel_guard/main.ts',
@@ -364,6 +381,63 @@ void main() {
       skip: !Platform.isWindows,
     );
   }
+
+  testWidgets(
+    'Linux setup applies its choices for the session when secure writes fail',
+    (tester) async {
+      retrying = true;
+      failSetupWrites = true;
+      unlock.complete();
+      for (final channel in [windowsEvents, linuxEvents]) {
+        messenger.setMockStreamHandler(
+          channel,
+          MockStreamHandler.inline(onListen: (_, _) {}),
+        );
+      }
+      final observations = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GakujoWebApp(
+            localPrefsStore: _StartupLocalPrefsStore(
+              onObservation: observations.add,
+            ),
+            gakujoReachable: () async => false,
+          ),
+        ),
+      );
+      try {
+        await tester.pumpAndSettle();
+        expect(find.text('初回セットアップ'), findsOneWidget);
+        final mobileMode = find.text('モバイル版');
+        await tester.ensureVisible(mobileMode);
+        await tester.tap(mobileMode);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('完了'));
+        await tester.pumpAndSettle();
+
+        expect(failedSetupWrites, contains('more_better_gakujo_page_mode'));
+        expect(
+          failedSetupWrites,
+          isNot(contains('more_better_gakujo_setup_completed')),
+        );
+        expect(find.text('初回セットアップ'), findsNothing);
+        expect(find.text(LinuxSessionSettings.message), findsOneWidget);
+        expect(loadedUrls, isNotEmpty);
+        expect(loadedUrls.last, GakujoPageMode.mobile.startUrl);
+        expect(
+          observations,
+          isNot(
+            contains('localPrefs.saveAppSettings.called:setupCompleted=true'),
+          ),
+        );
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
+    skip: Platform.isMacOS,
+  );
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
     for (final completed in [false, true]) {
