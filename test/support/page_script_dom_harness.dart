@@ -59,6 +59,7 @@ Future<Map<String, dynamic>> evaluateMessageReaderScript({
   String? replaceListDocumentAt,
   List<String>? messageUrls,
   List<Map<String, String>> messageRows = const [],
+  List<Map<String, String>>? messageRowsAfterArming,
   Map<String, Object?> owningDocument = const {},
 }) async {
   final scenario = jsonEncode({
@@ -75,6 +76,7 @@ Future<Map<String, dynamic>> evaluateMessageReaderScript({
     'replaceListDocumentAt': replaceListDocumentAt,
     'messageUrls': messageUrls,
     'messageRows': messageRows,
+    'messageRowsAfterArming': messageRowsAfterArming,
     'owningDocument': owningDocument,
   });
   final result = await Process.run(

@@ -269,12 +269,12 @@ function messageReader() {
   }
 
   var confirmTimer: number | null = null;
-  var confirmCount: number | null = null;
+  var confirmUrls: string[] | null = null;
 
   function disarm(button: HTMLElement | null) {
     window.clearTimeout(confirmTimer!);
     confirmTimer = null;
-    confirmCount = null;
+    confirmUrls = null;
     if (button) {
       button.textContent = '既読にする';
     }
@@ -291,9 +291,10 @@ function messageReader() {
     var confirmButton = controlsDocument.getElementById('mbg-read-button');
     // Gakujo cannot mark a message unread again, so a stray tap must not
     // read messages the student has not seen: the first tap only asks.
-    if (!confirmTimer || confirmCount !== urls.length) {
+    if (!confirmTimer || !confirmUrls || confirmUrls.length !== urls.length ||
+        confirmUrls.some(function(url, index) { return url !== urls[index]; })) {
       disarm(confirmButton);
-      confirmCount = urls.length;
+      confirmUrls = urls;
       if (confirmButton) {
         confirmButton.textContent =
           urls.length + '件を既読（もう一度押す）';

@@ -175,7 +175,7 @@ function createPage() {
   target.id = 'tabmenutable';
   const body: any = new FakeElement('body');
   const reportTable: any = createReportTable();
-  const messageTable: any = createMessageTable(fetchStatuses.length);
+  const messageTable: any = createMessageTable(scenario?.messageUrls?.length ?? fetchStatuses.length);
   const mainFrame: any = feature === 'message' ? {contentWindow: {document: null}} : null;
   const timeoutTimer: any = {textContent: '20'};
   const extendButton: any = {click() {}};
@@ -357,6 +357,14 @@ async function main() {
     // The first tap only asks for confirmation.
     await button.click();
     const afterArming: any = injectedPage.snapshot();
+    let afterFilterChange;
+    if (scenario.messageRowsAfterArming) {
+      scenario.messageRowsAfterArming.forEach((state, index) => {
+        Object.assign(scenario.messageRows[index], state);
+      });
+      await button.click();
+      afterFilterChange = injectedPage.snapshot();
+    }
     let afterCountChange;
     if (scenario.inputValueAfterArming != null) {
       input.value = scenario.inputValueAfterArming;
@@ -377,7 +385,7 @@ async function main() {
     if (scenario.teardownAfterRead) run(teardownScript, injectedPage);
     injectedPage.flushTimeouts();
     process.stdout.write(JSON.stringify({
-      ...injectedPage.snapshot(), afterArming, afterCountChange, beforeTimeout
+      ...injectedPage.snapshot(), afterArming, afterCountChange, afterFilterChange, beforeTimeout
     }));
     return;
   }

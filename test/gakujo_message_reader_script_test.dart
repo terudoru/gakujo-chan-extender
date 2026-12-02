@@ -59,6 +59,26 @@ void main() {
     }
   });
 
+  test('re-arms when filtering replaces all five selected messages', () async {
+    final result = await evaluateMessageReaderScript(
+      buildScript: GakujoMessageReaderScript.build(),
+      fetchStatuses: List.filled(5, 200),
+      messageUrls: List.generate(10, (i) => '/campusweb/message/$i'),
+      messageRows: List.generate(10, (i) => {'filtered': '${i >= 5}'}),
+      messageRowsAfterArming: List.generate(
+        10,
+        (i) => {'filtered': '${i < 5}'},
+      ),
+    );
+
+    expect(result['afterArming']['fetchCallCount'], 0);
+    expect(result['afterFilterChange']['fetchCallCount'], 0);
+    expect(result['fetchUrls'], [
+      for (var i = 5; i < 10; i++)
+        'https://gakujo.iess.niigata-u.ac.jp/campusweb/message/$i',
+    ]);
+  });
+
   test('reloads after all requested messages are marked read', () async {
     final result = await evaluateMessageReaderScript(
       buildScript: GakujoMessageReaderScript.build(),
