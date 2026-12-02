@@ -1682,10 +1682,11 @@ class StarSyncEngine {
               bytes: object.bytes,
               expectedDeviceId: deviceId,
             );
-            document = StarSyncDocument.fromBytes(plain);
-            if (document.deviceId != deviceId) {
+            final parsed = StarSyncDocument.fromBytes(plain);
+            if (parsed.deviceId != deviceId) {
               throw const StarSyncFormatException();
             }
+            document = parsed;
           } on StarSyncDecryptException {
             skipped++;
           } on StarSyncFormatException {

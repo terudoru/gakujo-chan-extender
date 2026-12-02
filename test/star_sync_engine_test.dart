@@ -4890,6 +4890,82 @@ void main() {
     expect(storage.values[starSyncStateKey], isNotNull);
   });
 
+  for (final cached in [false, true]) {
+    test('mismatched plaintext device ID is skipped, cached=$cached', () async {
+      final remote = _Transport();
+      final storage = _Storage();
+      final activity = GakujoActivityStore(secureStorage: storage);
+      final engine = StarSyncEngine(
+        loginId: () => 'student',
+        activityStore: activity,
+        secureStorage: storage,
+        transportFactory: (_) => remote,
+      );
+      addTearDown(engine.dispose);
+      final now = DateTime.now().toUtc();
+      const id = '1|2|3';
+      await activity.upsertStarredMessage(
+        GakujoStarredMessage(
+          keijitype: '1',
+          genrecd: '2',
+          seqNo: '3',
+          title: 'Starred',
+          body: '',
+          starredAt: now,
+        ),
+      );
+      await engine.setUpWithDrive(config);
+      final state = StarSyncState.fromJson(_readSyncState(storage));
+      const path = 'stars/devices/peer';
+
+      Future<void> writeDocument(
+        String deviceId,
+        int clock,
+        Map<String, StarSyncRecord> records,
+      ) async {
+        remote.files[path] = await encryptStarSyncFile(
+          dataKey: starSyncKeyFromBytes(base64Decode(state.dataKey)),
+          keyId: state.keyId,
+          deviceId: 'peer',
+          plaintext: StarSyncDocument(
+            deviceId: deviceId,
+            writtenAt: now,
+            clock: clock,
+            records: records,
+            account: state.boundAccount,
+          ).toBytes(),
+        );
+      }
+
+      if (cached) {
+        await writeDocument('peer', 0, {});
+        expect((await engine.syncNow()).skippedFiles, 0);
+      }
+      final previous = StarSyncState.fromJson(_readSyncState(storage))
+          .remoteCache['peer'];
+      expect(previous, cached ? isNotNull : isNull);
+      final clock = state.clock + 100;
+      await writeDocument('different-peer', clock, {
+        id: StarSyncRecord(
+          id: id,
+          title: '',
+          starred: false,
+          starredAt: now,
+          clock: clock,
+          deviceId: 'different-peer',
+          updatedAt: now,
+        ),
+      });
+
+      expect((await engine.syncNow()).skippedFiles, 1);
+      expect(await activity.loadStarredMessages(), hasLength(1));
+      expect(
+        StarSyncState.fromJson(_readSyncState(storage)).remoteCache['peer'],
+        previous,
+      );
+    });
+  }
+
   test('corrupt remote files are skipped', () async {
     final remote = _Transport();
     final storage = _Storage();
