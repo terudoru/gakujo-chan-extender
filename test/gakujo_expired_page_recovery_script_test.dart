@@ -9,6 +9,20 @@ const _flowStart = '$_origin/campusweb/campussquare.do?_flowId=KJW0001100-flow';
 const _portal = '$_origin/campusweb/campusportal.do?page=main';
 
 void main() {
+  test('preserves a selected assignment attachment on expiry', () async {
+    final result = await _evaluate(
+      'iframeExpired',
+      field: {
+        'tagName': 'INPUT',
+        'type': 'file',
+        'files': [
+          {'name': 'assignment.pdf'},
+        ],
+      },
+    );
+    expect(result['frameReplacements'], isEmpty);
+  });
+
   test('expired iframe replaces its location with the absolute flow start',
       () async {
     final result = await _evaluate('iframeExpired');
@@ -236,7 +250,7 @@ Map<String, dynamic> _recovery(String target, List<int> attempts) => {
 
 Future<Map<String, dynamic>> _evaluate(String scenario,
     {int injections = 1,
-    Map<String, String>? field,
+    Map<String, Object>? field,
     String? storageMode}) async {
   final directory =
       Directory.systemTemp.createTempSync('gakujo_expired_page_recovery_');

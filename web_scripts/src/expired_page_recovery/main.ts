@@ -8,6 +8,10 @@ function expiredPageRecovery() {
     for (var i = 0; i < fields.length; i++) {
       var field = fields[i] as HTMLInputElement | HTMLTextAreaElement;
       var tag = field.tagName.toLowerCase();
+      if (tag === 'input' && field.type === 'file' &&
+          (field as HTMLInputElement).files?.length) {
+        return false;
+      }
       if (tag === 'input' &&
           !/^(text|search|email|url|tel|password|number)$/.test(field.type || 'text')) {
         continue;

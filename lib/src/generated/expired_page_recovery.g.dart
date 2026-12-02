@@ -8,6 +8,7 @@ const String gakujoExpiredPageRecoveryJs = r'''
   // web_scripts/src/expired_page_recovery/main.ts
   function expiredPageRecovery() {
     function isExpired(doc) {
+      var _a;
       if (!doc) {
         return false;
       }
@@ -15,6 +16,9 @@ const String gakujoExpiredPageRecoveryJs = r'''
       for (var i = 0; i < fields.length; i++) {
         var field = fields[i];
         var tag = field.tagName.toLowerCase();
+        if (tag === "input" && field.type === "file" && ((_a = field.files) == null ? void 0 : _a.length)) {
+          return false;
+        }
         if (tag === "input" && !/^(text|search|email|url|tel|password|number)$/.test(field.type || "text")) {
           continue;
         }
