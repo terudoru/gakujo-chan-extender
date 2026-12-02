@@ -4,7 +4,7 @@ import { allDocuments, sessionValue, setSessionValue } from '../shared/autofill_
 type LoginTarget = { doc: Document; form: HTMLFormElement | null; username: HTMLInputElement; password: HTMLInputElement };
 type LogWindow = Window & typeof globalThis & Record<string, { postMessage?: (message: string) => void }>;
 
-declare const __mbgConfig: { debugLogging: boolean; savedUsername: string | null; savedPassword: string | null; savedCredentialKey: string | null; logChannelName: string };
+declare const __mbgConfig: { debugLogging: boolean; savedUsername: string | null; savedPassword: string | null; savedCredentialRevision: string | null; logChannelName: string };
 
 function loginAutofillAssist() {
   if (location.protocol !== 'https:' ||
@@ -15,7 +15,7 @@ function loginAutofillAssist() {
   var debugLogging = __mbgConfig.debugLogging;
   var savedUsername = __mbgConfig.savedUsername;
   var savedPassword = __mbgConfig.savedPassword;
-  var savedCredentialKey = __mbgConfig.savedCredentialKey;
+  var savedCredentialRevision = __mbgConfig.savedCredentialRevision;
   var logChannelName = __mbgConfig.logChannelName;
   window.__MBG_LOGIN_AUTOFILL_ASSIST_VERSION = assistVersion;
   window.__MBG_LOGIN_AUTOFILL_DISABLED = false;
@@ -23,6 +23,7 @@ function loginAutofillAssist() {
   window.clearTimeout(window.__MBG_LOGIN_AUTOFILL_SUBMIT_TIMER);
   if (window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE) window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE();
   window.clearInterval(window.__MBG_LOGIN_AUTOFILL_MONITOR);
+  removeLegacyCredentialDigests();
   var pendingTarget: LoginTarget | null = null;
 
   function clearPendingSubmit() {
@@ -92,7 +93,7 @@ function loginAutofillAssist() {
 
   function sessionKey(suffix: string) {
     return pageSessionKey(suffix) + ':' +
-      (savedCredentialKey || 'no-credentials');
+      (savedCredentialRevision || 'no-credentials');
   }
 
   function removeSessionValue(key: string) {
@@ -102,6 +103,26 @@ function loginAutofillAssist() {
       }
     } catch (_) {
     }
+  }
+
+  function removeLegacyCredentialDigests() {
+    var digest = /^[a-f0-9]{64}$/;
+    if (digest.test(window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY || '')) {
+      delete window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY;
+    }
+    try {
+      var storage = window.sessionStorage;
+      for (var i = storage.length - 1; i >= 0; i -= 1) {
+        var key = storage.key(i);
+        if (key && (
+          /^MBG_LOGIN_AUTOFILL_(SUBMIT_COUNT|ERROR):.*:[a-f0-9]{64}$/.test(key) ||
+          (key.indexOf('MBG_LOGIN_AUTOFILL_LAST_CREDENTIAL:') === 0 &&
+            digest.test(storage.getItem(key) || ''))
+        )) {
+          removeSessionValue(key);
+        }
+      }
+    } catch (_) {}
   }
 
   function hasLoginMessage(pattern: RegExp) {
@@ -135,7 +156,7 @@ function loginAutofillAssist() {
 
   function shouldBlockAutoSubmit() {
     if (window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY ===
-        (savedCredentialKey || 'no-credentials')) {
+        (savedCredentialRevision || 'no-credentials')) {
       return true;
     }
     if (sessionValue(sessionKey('ERROR')) === '1') {
@@ -148,7 +169,7 @@ function loginAutofillAssist() {
       }
       return true;
     }
-    var currentCredentialKey = savedCredentialKey || 'no-credentials';
+    var currentCredentialKey = savedCredentialRevision || 'no-credentials';
     var previousCredentialKey = sessionValue(pageSessionKey('LAST_CREDENTIAL'));
     var credentialsChanged = previousCredentialKey &&
       previousCredentialKey !== currentCredentialKey;
@@ -161,10 +182,10 @@ function loginAutofillAssist() {
 
   function markAutoSubmitAttempted() {
     window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY =
-      savedCredentialKey || 'no-credentials';
+      savedCredentialRevision || 'no-credentials';
     setSessionValue(
       pageSessionKey('LAST_CREDENTIAL'),
-      savedCredentialKey || 'no-credentials'
+      savedCredentialRevision || 'no-credentials'
     );
     var key = sessionKey('SUBMIT_COUNT');
     var attempts = parseInt(sessionValue(key) || '0', 10);

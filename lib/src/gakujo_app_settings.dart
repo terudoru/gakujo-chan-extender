@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -802,10 +803,12 @@ class GakujoLoginCredentials {
   const GakujoLoginCredentials({
     required this.loginId,
     required this.password,
+    this.revision,
   });
 
   final String loginId;
   final String password;
+  final String? revision;
 
   bool get isComplete => loginId.trim().isNotEmpty && password.isNotEmpty;
 }
@@ -1133,6 +1136,7 @@ class GakujoAppSettingsStore {
         'version': 1,
         'loginId': trimmedLoginId,
         'password': password,
+        'revision': _newLoginCredentialRevision(),
       });
       final protection = await protectionState.read();
       if (protection.enabled) {
@@ -1155,10 +1159,18 @@ class GakujoAppSettingsStore {
   }
 
   Future<void> _clearLoginCredentials() async {
+    final tombstone = jsonEncode({
+      'version': 1,
+      'cleared': true,
+      'revision': _newLoginCredentialRevision(),
+    });
     final protection = await protectionState.read();
     if (protection.enabled) {
       await protectionState.updateSecrets(
-        (old) => ProtectedSecrets(twoFactorSecret: old.twoFactorSecret),
+        (old) => ProtectedSecrets(
+          loginCredentials: tombstone,
+          twoFactorSecret: old.twoFactorSecret,
+        ),
       );
       return;
     }
@@ -1167,10 +1179,7 @@ class GakujoAppSettingsStore {
     // or previously deleted credential pair from the remaining old key.
     await _secureStorage.write(
       key: _loginCredentialsKey,
-      value: jsonEncode(const {
-        'version': 1,
-        'cleared': true,
-      }),
+      value: tombstone,
     );
     Object? failure;
     StackTrace? failureStack;
@@ -1256,7 +1265,18 @@ class GakujoAppSettingsStore {
     if (loginId.isEmpty || password.isEmpty) {
       return null;
     }
-    return GakujoLoginCredentials(loginId: loginId, password: password);
+    return GakujoLoginCredentials(
+      loginId: loginId,
+      password: password,
+      revision:
+          decoded['revision'] is String ? decoded['revision'] as String : null,
+    );
+  }
+
+  String _newLoginCredentialRevision() {
+    final random = Random.secure();
+    final bytes = List.generate(18, (_) => random.nextInt(256));
+    return 'r1-${base64UrlEncode(bytes)}';
   }
 
   Future<void> _deleteLegacyLoginCredentialsBestEffort() async {

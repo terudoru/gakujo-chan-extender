@@ -43,11 +43,13 @@ void main() {
       credentials: const GakujoLoginAutofillCredentials(
         loginId: 'student"123',
         password: r'p@ss\word',
+        revision: 'r1-test-revision',
       ),
     );
 
     expect(script, contains('"student\\"123"'));
     expect(script, contains(r'"p@ss\\word"'));
+    expect(script, contains('"savedCredentialRevision":"r1-test-revision"'));
     expect(script, contains('setInputValue(target.username, savedUsername)'));
     expect(script, contains('submitForm(target)'));
     expect(script, contains('window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY'));
@@ -85,6 +87,30 @@ void main() {
     expect(result['clickCount'], 1);
     expect(_hasReport(result, 'fill', 'target-found'), isTrue);
     expect(result['consoleLogs'], isEmpty);
+  });
+
+  test('removes legacy credential digests from the session guard', () async {
+    const digest = '0123456789abcdef0123456789abcdef'
+        '0123456789abcdef0123456789abcdef';
+    const scope = 'https://gakujo.iess.niigata-u.ac.jp/campussmart.do';
+    final result = await _evaluateLoginAssist(
+      [
+        {'tag': 'input', 'name': 'userId'},
+        {'tag': 'input', 'type': 'password', 'name': 'password'},
+        {'tag': 'button', 'type': 'submit'},
+      ],
+      setupScript: '''
+        window.sessionStorage.setItem('MBG_LOGIN_AUTOFILL_ERROR:$scope:$digest', '1');
+        window.sessionStorage.setItem('MBG_LOGIN_AUTOFILL_SUBMIT_COUNT:$scope/other:$digest', '1');
+        window.sessionStorage.setItem('MBG_LOGIN_AUTOFILL_LAST_CREDENTIAL:$scope', '$digest');
+      ''',
+    );
+    final session = result['sessionValues'] as Map<String, dynamic>;
+    expect(session.keys.any((key) => key.contains(digest)), isFalse);
+    expect(
+      session.values.any((value) => RegExp(r'^[a-f0-9]{64}$').hasMatch('$value')),
+      isFalse,
+    );
   });
 
   test('denied session storage still allows just one login attempt', () async {
@@ -551,12 +577,14 @@ window.setTimeout = function(callback) {
       credentials: const GakujoLoginAutofillCredentials(
         loginId: 'saved-user',
         password: 'old-password',
+        revision: 'r1-before',
       ),
     );
     final corrected = LoginAutofillAssistScript.build(
       credentials: const GakujoLoginAutofillCredentials(
         loginId: 'saved-user',
         password: 'corrected-password',
+        revision: 'r1-after',
       ),
     );
     final result = await _evaluateGeneratedLoginAssist(
@@ -631,12 +659,14 @@ window.setTimeout = function(callback) {
       credentials: const GakujoLoginAutofillCredentials(
         loginId: 'saved-user',
         password: 'old-password',
+        revision: 'r1-before',
       ),
     );
     final corrected = LoginAutofillAssistScript.build(
       credentials: const GakujoLoginAutofillCredentials(
         loginId: 'saved-user',
         password: 'corrected-password',
+        revision: 'r1-after',
       ),
     );
     final result = await _evaluateGeneratedLoginAssist(

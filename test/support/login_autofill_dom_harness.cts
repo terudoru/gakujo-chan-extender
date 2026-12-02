@@ -188,6 +188,8 @@ const window: any = {
   Event: FakeEvent,
   KeyboardEvent: FakeEvent,
   sessionStorage: {
+    get length() { return sessionValues.size; },
+    key(index: number) { return [...sessionValues.keys()][index] ?? null; },
     getItem(key: any) { return sessionValues.get(key) || null; },
     setItem(key: any, value: any) { sessionValues.set(key, String(value)); },
     removeItem(key: any) { sessionValues.delete(key); }

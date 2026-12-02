@@ -119,8 +119,11 @@ void main() {
 
     vault.clearCache();
     final saved = await vault.read();
-    expect(saved?.loginCredentials, record);
-    expect(saved?.twoFactorSecret, secret);
+    expect(jsonDecode(saved!.loginCredentials!), {
+      ...jsonDecode(record) as Map<String, dynamic>,
+      'revision': (await settings.loadLoginCredentials())!.revision,
+    });
+    expect(saved.twoFactorSecret, secret);
   });
 
   test('saving with protection enabled creates a missing vault', () async {
@@ -137,7 +140,19 @@ void main() {
 
     expect(protected.values.containsKey(protectedSecretsKey), isTrue);
     vault.clearCache();
-    expect((await vault.read())?.loginCredentials, record);
+    final revision = (await settings.loadLoginCredentials())!.revision;
+    expect(jsonDecode((await vault.read())!.loginCredentials!), {
+      ...jsonDecode(record) as Map<String, dynamic>,
+      'revision': revision,
+    });
+
+    await settings.clearLoginCredentials();
+    vault.clearCache();
+    final cleared = jsonDecode((await vault.read())!.loginCredentials!);
+    expect(cleared['cleared'], isTrue);
+    expect(cleared['revision'], isA<String>());
+    expect(cleared['revision'], isNot(revision));
+    expect(await settings.loadLoginCredentials(), isNull);
   });
 
   test('saving login replaces unreadable data and clears lost 2FA metadata', () async {
@@ -150,7 +165,10 @@ void main() {
     await settings.saveLoginCredentials(loginId: 'student', password: 'test-password');
 
     vault.clearCache();
-    expect((await vault.read())?.loginCredentials, record);
+    expect(jsonDecode((await vault.read())!.loginCredentials!), {
+      ...jsonDecode(record) as Map<String, dynamic>,
+      'revision': (await settings.loadLoginCredentials())!.revision,
+    });
     expect((await vault.read())?.twoFactorSecret, isNull);
     expect((await state.read()).hasTwoFactorSecret, isFalse);
   });

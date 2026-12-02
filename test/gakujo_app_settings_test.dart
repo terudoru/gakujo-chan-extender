@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
@@ -229,6 +230,27 @@ void main() {
     expect(legacy?.loginId, 'legacy');
     expect(legacy?.password, 'legacy-secret');
     expect(storage.values, isNot(contains('more_better_gakujo_login_credentials_v2')));
+  });
+
+  test('saving or clearing login creates a new credential revision', () async {
+    const key = 'more_better_gakujo_login_credentials_v2';
+    final storage = _TrackingSecureStorage({});
+    final store = GakujoAppSettingsStore(secureStorage: storage);
+    final revisions = <Object?>{};
+
+    for (var i = 0; i < 2; i++) {
+      await store.saveLoginCredentials(loginId: 'student', password: 'secret');
+      final record = jsonDecode(storage.values[key]!) as Map<String, dynamic>;
+      revisions.add(record['revision']);
+      expect((await store.loadLoginCredentials())?.revision, record['revision']);
+    }
+    await store.clearLoginCredentials();
+    final cleared = jsonDecode(storage.values[key]!) as Map<String, dynamic>;
+    revisions.add(cleared['revision']);
+
+    expect(revisions, hasLength(3));
+    expect(revisions, everyElement(matches(RegExp(r'^r1-[A-Za-z0-9_-]{24}$'))));
+    expect(await store.loadLoginCredentials(), isNull);
   });
 
   test('load migrates a complete legacy login pair into one record', () async {

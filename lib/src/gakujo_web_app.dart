@@ -9287,6 +9287,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             : GakujoLoginAutofillCredentials(
                 loginId: credentials.loginId,
                 password: credentials.password,
+                revision: credentials.revision,
               ),
         debugLogging: kDebugMode,
       );

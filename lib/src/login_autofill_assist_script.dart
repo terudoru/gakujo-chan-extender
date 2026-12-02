@@ -1,7 +1,3 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-
 import 'generated/login_autofill_assist.g.dart';
 import 'generated/login_autofill_assist_teardown.g.dart';
 
@@ -18,20 +14,13 @@ class LoginAutofillAssistScript {
     GakujoLoginAutofillCredentials? credentials,
     bool debugLogging = false,
   }) {
-    final credentialKey = credentials == null
-        ? null
-        : sha256
-              .convert(
-                utf8.encode(
-                  '${credentials.loginId}\u0000${credentials.password}',
-                ),
-              )
-              .toString();
     return gakujoLoginAutofillAssistJs({
       'debugLogging': debugLogging,
       'savedUsername': credentials?.loginId,
       'savedPassword': credentials?.password,
-      'savedCredentialKey': credentialKey,
+      'savedCredentialRevision': credentials == null
+          ? null
+          : credentials.revision ?? 'legacy-credentials',
       'logChannelName': channelName,
     });
   }
@@ -41,8 +30,10 @@ class GakujoLoginAutofillCredentials {
   const GakujoLoginAutofillCredentials({
     required this.loginId,
     required this.password,
+    this.revision,
   });
 
   final String loginId;
   final String password;
+  final String? revision;
 }

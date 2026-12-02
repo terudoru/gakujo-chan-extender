@@ -184,7 +184,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
     var debugLogging = __mbgConfig.debugLogging;
     var savedUsername = __mbgConfig.savedUsername;
     var savedPassword = __mbgConfig.savedPassword;
-    var savedCredentialKey = __mbgConfig.savedCredentialKey;
+    var savedCredentialRevision = __mbgConfig.savedCredentialRevision;
     var logChannelName = __mbgConfig.logChannelName;
     window.__MBG_LOGIN_AUTOFILL_ASSIST_VERSION = assistVersion;
     window.__MBG_LOGIN_AUTOFILL_DISABLED = false;
@@ -192,6 +192,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
     window.clearTimeout(window.__MBG_LOGIN_AUTOFILL_SUBMIT_TIMER);
     if (window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE) window.__MBG_LOGIN_AUTOFILL_WATCH_DISPOSE();
     window.clearInterval(window.__MBG_LOGIN_AUTOFILL_MONITOR);
+    removeLegacyCredentialDigests();
     var pendingTarget = null;
     function clearPendingSubmit() {
       if (!pendingTarget) return;
@@ -250,12 +251,28 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
       return "MBG_LOGIN_AUTOFILL_" + suffix + ":" + normalizedUrl;
     }
     function sessionKey(suffix) {
-      return pageSessionKey(suffix) + ":" + (savedCredentialKey || "no-credentials");
+      return pageSessionKey(suffix) + ":" + (savedCredentialRevision || "no-credentials");
     }
     function removeSessionValue(key) {
       try {
         if (window.sessionStorage) {
           window.sessionStorage.removeItem(key);
+        }
+      } catch (_) {
+      }
+    }
+    function removeLegacyCredentialDigests() {
+      var digest = /^[a-f0-9]{64}$/;
+      if (digest.test(window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY || "")) {
+        delete window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY;
+      }
+      try {
+        var storage = window.sessionStorage;
+        for (var i = storage.length - 1; i >= 0; i -= 1) {
+          var key = storage.key(i);
+          if (key && (/^MBG_LOGIN_AUTOFILL_(SUBMIT_COUNT|ERROR):.*:[a-f0-9]{64}$/.test(key) || key.indexOf("MBG_LOGIN_AUTOFILL_LAST_CREDENTIAL:") === 0 && digest.test(storage.getItem(key) || ""))) {
+            removeSessionValue(key);
+          }
         }
       } catch (_) {
       }
@@ -282,7 +299,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
       return hasLoginMessage(/(アカウント|ユーザー?id|ユーザ|ログインid|ログイン|id).{0,20}(ロックされ|ロック中)|ロックされています|パスワード.{0,20}(有効期限が切れ|期限切れ|期限が過ぎ)|パスワードを変更してください|パスワード.{0,10}変更が必要/);
     }
     function shouldBlockAutoSubmit() {
-      if (window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY === (savedCredentialKey || "no-credentials")) {
+      if (window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY === (savedCredentialRevision || "no-credentials")) {
         return true;
       }
       if (sessionValue(sessionKey("ERROR")) === "1") {
@@ -295,7 +312,7 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
         }
         return true;
       }
-      var currentCredentialKey = savedCredentialKey || "no-credentials";
+      var currentCredentialKey = savedCredentialRevision || "no-credentials";
       var previousCredentialKey = sessionValue(pageSessionKey("LAST_CREDENTIAL"));
       var credentialsChanged = previousCredentialKey && previousCredentialKey !== currentCredentialKey;
       if (hasLoginLockout() || hasLoginError() && !credentialsChanged) {
@@ -305,10 +322,10 @@ const String _gakujoLoginAutofillAssistJsPrefix = r'''(function(__mbgConfig) {
       return false;
     }
     function markAutoSubmitAttempted() {
-      window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY = savedCredentialKey || "no-credentials";
+      window.__MBG_LOGIN_AUTOFILL_SUBMITTED_KEY = savedCredentialRevision || "no-credentials";
       setSessionValue(
         pageSessionKey("LAST_CREDENTIAL"),
-        savedCredentialKey || "no-credentials"
+        savedCredentialRevision || "no-credentials"
       );
       var key = sessionKey("SUBMIT_COUNT");
       var attempts = parseInt(sessionValue(key) || "0", 10);
