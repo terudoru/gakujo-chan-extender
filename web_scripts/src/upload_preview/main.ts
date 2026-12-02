@@ -636,7 +636,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var signature: string | null = null;
       if (String(anchor.tagName || '').toLowerCase() === 'a') {
         signature = (anchor.getAttribute('href') || '') + '\n' +
-          (anchor.getAttribute('onclick') || '') + '\n' + anchor.ownerDocument.location.href;
+          (anchor.getAttribute('onclick') || '') + '\n' + anchor.ownerDocument.location.href + '\n' + anchor.ownerDocument.baseURI;
         if (mbgRejectedPreviewAnchors.get(anchor) === signature) continue;
       }
       const remote = mbgRemoteFileRequest(anchor);
@@ -679,12 +679,12 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         var enctype = (anchor.getAttribute('formenctype') || form.getAttribute('enctype') || 'application/x-www-form-urlencoded').toLowerCase();
         var target = anchor.getAttribute('formtarget') || form.getAttribute('target') || '_self';
         if (!/^(GET|POST)$/.test(method) || (method === 'POST' && enctype !== 'application/x-www-form-urlencoded') || !/^_self$/i.test(target)) return null;
-        var action = anchor.getAttribute('formaction') || form.getAttribute('action') || page.href;
+        var action = anchor.getAttribute('formaction') ?? form.getAttribute('action');
         var fields: Record<string, string> = {}, unsafe = false, data = new FormData(form);
         if (anchor.name) data.set(anchor.name, anchor.value || '');
         data.forEach(function(value, key) { if (typeof value !== 'string' || /^(?:__proto__|constructor|prototype)$/.test(key) || Object.prototype.hasOwnProperty.call(fields, key)) unsafe = true; else fields[key] = value; });
         if (unsafe) return null;
-        var formRequest = {url: new URL(action, page.href).href, method: method,
+        var formRequest = {url: action ? new URL(action, anchor.ownerDocument.baseURI).href : page.href, method: method,
           fileName: String(anchor.textContent || anchor.value || '').trim().slice(0, 240), formFields: fields};
         return mbgValidateRemotePreviewRequest(formRequest) ? formRequest : null;
       }
@@ -692,7 +692,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       if (submitted) return submitted;
       var href = (anchor.getAttribute('href') || '').trim();
       if (!href || /^javascript:/i.test(href) || href.charAt(0) === '#') return null;
-      var request = {url: new URL(href, page.href).href, method: 'GET',
+      var request = {url: new URL(href, anchor.ownerDocument.baseURI).href, method: 'GET',
         fileName: String(anchor.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 240), formFields: {}};
       return mbgValidateRemotePreviewRequest(request) ? request : null;
     } catch (_) { return null; }

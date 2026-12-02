@@ -1504,7 +1504,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         if (!anchor.parentNode) continue;
         var signature = null;
         if (String(anchor.tagName || "").toLowerCase() === "a") {
-          signature = (anchor.getAttribute("href") || "") + "\n" + (anchor.getAttribute("onclick") || "") + "\n" + anchor.ownerDocument.location.href;
+          signature = (anchor.getAttribute("href") || "") + "\n" + (anchor.getAttribute("onclick") || "") + "\n" + anchor.ownerDocument.location.href + "\n" + anchor.ownerDocument.baseURI;
           if (mbgRejectedPreviewAnchors.get(anchor) === signature) continue;
         }
         const remote = mbgRemoteFileRequest(anchor);
@@ -1533,6 +1533,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       }
     }
     function mbgRemoteFileRequest(anchor) {
+      var _a;
       try {
         if ((anchor.getAttribute("id") || "").startsWith("mbg-") || anchor.getAttributeNames().some(function(name) {
           return name.startsWith("data-mbg-");
@@ -1547,7 +1548,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           var enctype = (anchor.getAttribute("formenctype") || form.getAttribute("enctype") || "application/x-www-form-urlencoded").toLowerCase();
           var target = anchor.getAttribute("formtarget") || form.getAttribute("target") || "_self";
           if (!/^(GET|POST)$/.test(method) || method === "POST" && enctype !== "application/x-www-form-urlencoded" || !/^_self$/i.test(target)) return null;
-          var action = anchor.getAttribute("formaction") || form.getAttribute("action") || page.href;
+          var action = (_a = anchor.getAttribute("formaction")) != null ? _a : form.getAttribute("action");
           var fields = {}, unsafe = false, data = new FormData(form);
           if (anchor.name) data.set(anchor.name, anchor.value || "");
           data.forEach(function(value, key) {
@@ -1556,7 +1557,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           });
           if (unsafe) return null;
           var formRequest = {
-            url: new URL(action, page.href).href,
+            url: action ? new URL(action, anchor.ownerDocument.baseURI).href : page.href,
             method,
             fileName: String(anchor.textContent || anchor.value || "").trim().slice(0, 240),
             formFields: fields
@@ -1568,7 +1569,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         var href = (anchor.getAttribute("href") || "").trim();
         if (!href || /^javascript:/i.test(href) || href.charAt(0) === "#") return null;
         var request = {
-          url: new URL(href, page.href).href,
+          url: new URL(href, anchor.ownerDocument.baseURI).href,
           method: "GET",
           fileName: String(anchor.textContent || "").replace(/\s+/g, " ").trim().slice(0, 240),
           formFields: {}

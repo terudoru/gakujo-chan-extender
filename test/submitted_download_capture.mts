@@ -17,7 +17,7 @@ class Element {
  remove(){this.isConnected=false;if(this.parentNode)this.parentNode.children=this.parentNode.children.filter((x: any) =>x!==this);}
  focus(){}
 }
-function makeDoc(href: any){const d: any={location:{href},createElement:(tag: any) =>new Element(tag,d)};d.body=new Element('body',d);d.inputs=[];d.anchors=[];d.frames=[];d.querySelectorAll=(selector: any) =>selector==='input[type="file"]'?d.inputs:selector.startsWith('a[href]')?d.anchors:selector==='iframe,frame'?d.frames:[];return d;}
+function makeDoc(href: any){const d: any={location:{href},baseURI:href,createElement:(tag: any) =>new Element(tag,d)};d.body=new Element('body',d);d.inputs=[];d.anchors=[];d.frames=[];d.querySelectorAll=(selector: any) =>selector==='input[type="file"]'?d.inputs:selector.startsWith('a[href]')?d.anchors:selector==='iframe,frame'?d.frames:[];return d;}
 const top: any=makeDoc('https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do');
 const child: any=makeDoc('https://gakujo.iess.niigata-u.ac.jp/campusweb/campussquare.do?_flowExecutionKey=synthetic');
 const anchor: any=new Element('a',child);anchor.textContent='synthetic.pdf';anchor.attributes.href='javascript:void(0);';anchor.attributes.onclick="return callFileDownLoad('answerDownLoad', 1, 2, '')";child.body.appendChild(anchor);child.anchors.push(anchor);
@@ -34,6 +34,7 @@ const ownStar: any=new Element('button',child);ownStar.form=download.form;ownSta
 const ownId: any=new Element('button',child);ownId.form=download.form;ownId.attributes.id='mbg-control';child.body.appendChild(ownId);child.anchors.push(ownId);
 const frame: any={contentWindow:{document:child}};top.frames.push(frame);
 const grandchild: any=makeDoc('https://gakujo.iess.niigata-u.ac.jp/campusweb/campussquare.do?_flowExecutionKey=nested');
+child.baseURI = new URL('resources/attachments/', child.location.href).href;
 const nested: any=new Element('a',grandchild);nested.textContent='nested.pdf';nested.attributes.href='campussquare.do?_eventId=download&fileId=3';grandchild.body.appendChild(nested);grandchild.anchors.push(nested);
 child.frames.push({contentWindow:{document:grandchild}});
 const window: any={document:top,location:{origin:'https://gakujo.iess.niigata-u.ac.jp',href:top.location.href},setInterval(fn: any){this.attach=fn;return 1;},clearInterval(){},addEventListener(){},removeEventListener(){}};
@@ -78,8 +79,18 @@ assert.equal(anchor.getAttribute('href'),'javascript:void(0);');assert.equal(anc
 message.__mbgSubmittedPreviewButton.fire('click');
 assert.equal(new URL(requested.url).searchParams.get('_eventId'),'download');
 assert.equal(requested.fileName,'通知の資料.pdf');
+direct.__mbgSubmittedPreviewButton.fire('click');
+assert.equal(new URL(requested.url).pathname, '/campusweb/resources/files/lecture.pdf');
 download.__mbgSubmittedPreviewButton.fire('click');
 assert.equal(requested.method,'POST');assert.equal(requested.formFields.fileId,'42');
+assert.equal(new URL(requested.url).pathname, '/campusweb/resources/attachments/campussquare.do');
+download.form.getAttribute = (key: string) => key === 'method' ? 'POST' : '';
+download.__mbgSubmittedPreviewButton.fire('click');
+assert.equal(requested.url, child.location.href);
 window.attach();assert.equal(child.body.children.filter((x: any) =>x.textContent==='プレビューを見る').length,6,'repeated attachment does not duplicate controls');
+child.baseURI = 'https://example.invalid/';
+requested = undefined;
+direct.__mbgSubmittedPreviewButton.fire('click');
+assert.equal(requested, undefined, 'cross-origin base cannot issue an attachment request');
 child.location.href='https://evil.invalid/campusweb/campussquare.do?_flowExecutionKey=synthetic';requested=undefined;button.fire('click');assert.equal(requested,undefined,'navigated frames cannot issue a request');
 console.log('Submitted preview button opens only the matching safe request.');
