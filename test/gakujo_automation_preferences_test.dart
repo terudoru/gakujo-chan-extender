@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
@@ -14,7 +16,30 @@ import 'package:morebettergakujo_flutter/src/gakujo_auto_backup_schedule.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 
+import 'support/desktop_settings_fixture.dart';
 import 'support/preference_backup_fixture.dart';
+
+class _InterruptedBackupFile extends Fake implements File {
+  _InterruptedBackupFile(this.file, this.onWrite);
+
+  final File file;
+  final void Function() onWrite;
+
+  @override
+  String get path => file.path;
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) async {
+    file.writeAsStringSync('{"version":');
+    onWrite();
+    throw const FileSystemException('Simulated interrupted backup write');
+  }
+}
 
 void main() {
   test(
@@ -227,6 +252,88 @@ void main() {
       expect(writes, 6);
     },
   );
+
+  testWidgets('interrupted automatic backup does not consume a generation', (
+    tester,
+  ) async {
+    final documents = Directory.systemTemp.createTempSync('auto-backup-test-');
+    addTearDown(() => documents.deleteSync(recursive: true));
+    final directory = Directory.fromUri(
+      documents.uri.resolve('MoreBetterGakujoBackups/'),
+    )..createSync();
+    for (var i = 0; i < 10; i++) {
+      File.fromUri(directory.uri.resolve('auto-backup-$i.json'))
+        ..writeAsStringSync('{"version":2}')
+        ..setLastModifiedSync(DateTime(2026, 1, 1, 0, i));
+    }
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(paths, (_) async => documents.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+
+    final fixture = DesktopSettingsFixture(tester);
+    fixture.data['more_better_gakujo_auto_backup_settings'] =
+        '{"intervalHours":1,"generations":10}';
+    final createFile = Zone.current.bindUnaryCallback(File.new);
+    File? interrupted;
+    await IOOverrides.runZoned(
+      () async {
+        await fixture.start();
+        for (var i = 0; i < 100 && interrupted == null; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(
+          interrupted,
+          isNotNull,
+          reason: 'startup backup reached the write',
+        );
+        await tester.pump(const Duration(hours: 1));
+        final oldest = File.fromUri(
+          directory.uri.resolve('auto-backup-0.json'),
+        );
+        for (var i = 0; i < 100 && oldest.existsSync(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(
+          oldest.existsSync(),
+          isFalse,
+          reason: 'next backup pruned a generation',
+        );
+        final generations = directory.listSync().whereType<File>().where(
+          (file) => file.path.endsWith('.json'),
+        );
+        expect(generations, hasLength(10));
+        for (final file in generations) {
+          expect(
+            jsonDecode(file.readAsStringSync()),
+            containsPair('version', 2),
+          );
+        }
+        expect(
+          File.fromUri(directory.uri.resolve('auto-backup-1.json'))
+              .existsSync(),
+          isTrue,
+        );
+      },
+      createFile: (path) {
+        final file = createFile(path);
+        if (interrupted != null ||
+            !path
+                .split(Platform.pathSeparator)
+                .last
+                .startsWith('auto-backup-')) {
+          return file;
+        }
+        return _InterruptedBackupFile(file, () => interrupted = file);
+      },
+    );
+  });
 
   for (final count in GakujoAutoBackupSettings.generationCounts) {
     test(

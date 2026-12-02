@@ -6312,6 +6312,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       fileName: '$prefix-backup-${DateTime.now().microsecondsSinceEpoch}.json',
       payload: await _backupPayload(includeStarredMessages: prefix != 'auto'),
       pruneAfterWrite: false,
+      atomicWrite: prefix == 'auto',
     );
     if (prefix == 'auto') {
       await pruneAutomaticBackupFiles(
@@ -6329,16 +6330,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     required Map<String, Object?> payload,
     bool pruneAfterWrite = true,
     String? pruneFileNamePrefix,
+    bool atomicWrite = false,
   }) async {
     final text = encodeGakujoBackupPayload(payload);
     final documents = await getApplicationDocumentsDirectory();
     final directory = Directory(p.join(documents.path, directoryName));
     await directory.create(recursive: true);
     final file = File(p.join(directory.path, fileName));
-    await file.writeAsString(
-      text,
-      flush: true,
-    );
+    final output = atomicWrite ? File('${file.path}.tmp') : file;
+    await output.writeAsString(text, flush: true);
+    if (atomicWrite) {
+      await output.rename(file.path);
+    }
     if (pruneAfterWrite) {
       await pruneJsonFilesForRetention(
         directory,
