@@ -1875,10 +1875,10 @@ class GakujoCalendarExport {
             course.period == meeting.period &&
             course.weekday == weekday &&
             inWeeklySeries(course, date) &&
-            (course.courseCode.isNotEmpty && meeting.courseCode.isNotEmpty
-                ? course.courseCode == meeting.courseCode
-                : displayTitleForCourse(course) ==
-                      displayTitleForCourse(meeting)) &&
+            displayTitleForCourse(course) == displayTitleForCourse(meeting) &&
+            (course.courseCode == meeting.courseCode ||
+                course.courseCode.isEmpty ||
+                meeting.courseCode.isEmpty) &&
             !course.excludedDates.any((d) => _dateOnly(d) == date),
       );
     }

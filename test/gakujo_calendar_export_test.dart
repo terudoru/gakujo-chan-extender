@@ -1748,6 +1748,31 @@ END:VCALENDAR
     expect(ics, isNot(contains('DTSTART;TZID=Asia/Tokyo:20260729T084500')));
   });
 
+  test('different-title one-off survives when its course code matches', () {
+    final date = DateTime(2026, 7, 6);
+    const weekly = GakujoCalendarCourse(
+      title: 'Seminar',
+      weekday: DateTime.monday,
+      period: 1,
+      courseCode: '262G5001',
+    );
+    final ics = GakujoCalendarExport.buildIcs(
+      courses: [
+        weekly,
+        weekly.copyWith(
+          title: 'Seminar midterm',
+          recursWeekly: false,
+          sourceDate: date,
+        ),
+      ],
+      rangeStart: date,
+      rangeEnd: date,
+    );
+
+    expect(_uidsFromIcs(ics), hasLength(2));
+    expect(ics, contains('SUMMARY:Seminar midterm'));
+  });
+
   test('official weekly UTC UNTIL is inclusive in Tokyo time', () {
     String export(String rule) {
       final courses =
