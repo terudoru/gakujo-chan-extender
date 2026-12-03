@@ -27,6 +27,7 @@ for (const attribute of process.argv[3] === 'day-only' ? [] : ['onclick', 'href'
 }
 
 if (process.argv[3] === 'day-only') {
+  const targetLabel = process.argv[4] ?? '5 (3件)';
   for (const day of ['5', '05', "'05'", '"05"']) {
     const clicks: string[] = [];
     function link(label: string, handler: string) {
@@ -44,14 +45,15 @@ if (process.argv[3] === 'day-only') {
           link('5 (1件)', 'MySchListReload(15)'),
           link('5 (2件)', "MySchListReload('2026/08/05')"),
           link('5 (4件)', `MySchListReload('05")`),
-          link('5 (3件)', `MySchListReload(${day})`),
+          link('7月15日 (3件)', 'MySchListReload(5)'),
+          link(targetLabel, `MySchListReload(${day})`),
         ];
       },
     };
     const result = JSON.parse(vm.runInNewContext(process.argv[2], {
       window: { document, frames: [] },
     }));
-    assert.deepEqual(clicks, ['5 (3件)']);
-    assert.deepEqual(result, { status: 'clicked', label: '5 (3件)', date: '2026/07/05' });
+    assert.deepEqual(clicks, [targetLabel]);
+    assert.deepEqual(result, { status: 'clicked', label: targetLabel, date: '2026/07/05' });
   }
 }

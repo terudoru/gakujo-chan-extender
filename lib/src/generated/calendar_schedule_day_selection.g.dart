@@ -79,8 +79,9 @@ const String _gakujoCalendarScheduleDaySelectionJsPrefix =
         var datePattern = /(?:^|[^0-9])([0-9]{4})[^0-9]+([0-9]{1,2})[^0-9]+([0-9]{1,2})(?![0-9])/;
         var date = onclick.match(datePattern) || href.match(datePattern);
         var reloadDay = onclick.match(/\bMySchListReload\(\s*(['"]?)([0-9]{1,2})\1\s*\)/i);
-        var labelDay = label.match(/^[0-9]{1,2}(?![0-9])/);
-        var matchesDay = date ? Number(date[1]) === targetYear && Number(date[2]) === targetMonth && Number(date[3]) === targetDay : Number(labelDay == null ? void 0 : labelDay[0]) === targetDay && (label === (labelDay == null ? void 0 : labelDay[0]) || Number(reloadDay == null ? void 0 : reloadDay[2]) === targetDay);
+        var dayLabel = label.replace(/\s+/g, "").replace(/\([0-9]+件\)$/, "");
+        var dayToken = new RegExp("(?:^|[^0-9])0?" + targetDay + "(?![0-9])");
+        var matchesDay = date ? Number(date[1]) === targetYear && Number(date[2]) === targetMonth && Number(date[3]) === targetDay : /^[0-9]{1,2}$/.test(label) && Number(label) === targetDay || Number(reloadDay == null ? void 0 : reloadDay[2]) === targetDay && dayToken.test(dayLabel);
         if (matchesDay) {
           control.click();
           return {

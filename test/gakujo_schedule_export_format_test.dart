@@ -136,6 +136,23 @@ void main() {
     expect(result.exitCode, 0, reason: result.stderr as String);
   });
 
+  test('day selection clicks a July date label with an event count', () async {
+    final result = await Process.run(
+      'node',
+      [
+        'test/support/gakujo_schedule_day_selection_harness.cts',
+        GakujoCalendarExport.scheduleDaySelectionScript(
+          date: DateTime(2026, 7, 5),
+        ),
+        'day-only',
+        '7月5日 (3件)',
+      ],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
+    expect(result.exitCode, 0, reason: result.stderr as String);
+  });
+
   test('a month-view calendar is read day by day', () async {
     final result = await Process.run(
       'node',
