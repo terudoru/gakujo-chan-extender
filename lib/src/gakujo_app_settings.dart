@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'gakujo_dated_activity.dart';
@@ -1160,9 +1161,16 @@ class GakujoAppSettingsStore {
         );
         return;
       }
-      final previousRecord = await _secureStorage.read(
-        key: _loginCredentialsKey,
-      );
+      String? previousRecord;
+      try {
+        previousRecord = await _secureStorage.read(key: _loginCredentialsKey);
+      } on Object catch (error) {
+        if (isAuthenticationCancellation(error) ||
+            (error is PlatformException && error.code == 'KeyringLocked')) {
+          rethrow;
+        }
+        // The previous record is only needed to preserve its revision.
+      }
       await _secureStorage.write(
         key: _loginCredentialsKey,
         value: encodeRecord(previousRecord),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/migrating_secure_storage.dart';
@@ -279,6 +280,60 @@ void main() {
     expect((await store.loadLoginCredentials())!.revision, isNot(revision));
   });
 
+  test('saving login credentials replaces a record whose read fails', () async {
+    const key = 'more_better_gakujo_login_credentials_v2';
+    final storage = _TrackingSecureStorage({});
+    final store = GakujoAppSettingsStore(secureStorage: storage);
+    await store.saveLoginCredentials(
+      loginId: 'student',
+      password: 'old-secret',
+    );
+    final oldRevision = (await store.loadLoginCredentials())!.revision;
+
+    storage.credentialReadError = StateError('read failed');
+    await store.saveLoginCredentials(
+      loginId: 'student',
+      password: 'new-secret',
+    );
+    storage.credentialReadError = null;
+
+    final credentials = (await store.loadLoginCredentials())!;
+    expect(credentials.password, 'new-secret');
+    expect(credentials.revision, startsWith('r1-'));
+    expect(credentials.revision, isNot(oldRevision));
+    expect(storage.values[key], contains('new-secret'));
+  });
+
+  test('saving login credentials replaces malformed JSON', () async {
+    final storage = _TrackingSecureStorage({
+      'more_better_gakujo_login_credentials_v2': '{',
+    });
+    final store = GakujoAppSettingsStore(secureStorage: storage);
+
+    await store.saveLoginCredentials(
+      loginId: 'student',
+      password: 'new-secret',
+    );
+
+    final credentials = (await store.loadLoginCredentials())!;
+    expect(credentials.password, 'new-secret');
+    expect(credentials.revision, startsWith('r1-'));
+  });
+
+  test('saving login credentials propagates a cancelled read', () async {
+    const key = 'more_better_gakujo_login_credentials_v2';
+    final cancellation = PlatformException(code: 'KeyringLocked');
+    final storage = _TrackingSecureStorage({key: 'previous record'})
+      ..credentialReadError = cancellation;
+    final store = GakujoAppSettingsStore(secureStorage: storage);
+
+    await expectLater(
+      store.saveLoginCredentials(loginId: 'student', password: 'new-secret'),
+      throwsA(same(cancellation)),
+    );
+    expect(storage.values[key], 'previous record');
+  });
+
   test('load migrates a complete legacy login pair into one record', () async {
     final storage = _TrackingSecureStorage({
       'more_better_gakujo_login_id': ' student ',
@@ -457,6 +512,7 @@ class _TrackingSecureStorage extends FlutterSecureStorage {
 
   final Map<String, String> values;
   Object? readAllError;
+  Object? credentialReadError;
   Future<void> Function()? beforeReadAll;
   String? writeErrorKey;
   String? deleteErrorKey;
@@ -501,6 +557,10 @@ class _TrackingSecureStorage extends FlutterSecureStorage {
       await Future<void>.delayed(readDelay);
     }
     readKeys.add(key);
+    final error = credentialReadError;
+    if (key == 'more_better_gakujo_login_credentials_v2' && error != null) {
+      throw error;
+    }
     return values[key];
   }
 
