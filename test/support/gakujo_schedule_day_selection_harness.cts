@@ -27,7 +27,7 @@ for (const attribute of process.argv[3] === 'day-only' ? [] : ['onclick', 'href'
 }
 
 if (process.argv[3] === 'day-only') {
-  for (const day of ['5', '05']) {
+  for (const day of ['5', '05', "'05'", '"05"']) {
     const clicks: string[] = [];
     function link(label: string, handler: string) {
       return {
@@ -43,6 +43,7 @@ if (process.argv[3] === 'day-only') {
           link('15 (5件)', 'MySchListReload(5)'),
           link('5 (1件)', 'MySchListReload(15)'),
           link('5 (2件)', "MySchListReload('2026/08/05')"),
+          link('5 (4件)', `MySchListReload('05")`),
           link('5 (3件)', `MySchListReload(${day})`),
         ];
       },
