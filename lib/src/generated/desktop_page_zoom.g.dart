@@ -301,7 +301,7 @@ const String _gakujoDesktopPageZoomJsPrefix = r'''(function(__mbgConfig) {
       window.__MBG_SET_PAGE_ZOOM = setZoom;
     }
     attachNativeZoomBlockers();
-    setZoom(initialZoom);
+    setZoom(initialZoom, __mbgConfig.pageFinished ? "load" : "user");
   }
   desktopPageZoom();
 })();

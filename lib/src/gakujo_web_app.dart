@@ -3739,7 +3739,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<void> _applyDesktopZoomIfAllowed() async {
+  Future<void> _applyDesktopZoomIfAllowed({bool pageFinished = false}) async {
     final revision = ++_desktopZoomApplyRevision;
     _desktopZoomApplyQueue = _desktopZoomApplyQueue.catchError((_) {}).then(
       (_) async {
@@ -3756,6 +3756,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               _desktopZoom,
               originX: _desktopZoomOrigin?.dx,
               originY: _desktopZoomOrigin?.dy,
+              pageFinished: pageFinished,
             ),
           );
         } catch (error, stackTrace) {
@@ -9769,7 +9770,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               await _injectOriginalExtensionFeaturesIfAllowed();
               await _injectMessageFilterIfAllowed();
               await _injectReportDraftIfAllowed();
-              await _applyDesktopZoomIfAllowed();
+              await _applyDesktopZoomIfAllowed(pageFinished: true);
               return;
             }
             if (!stillCurrent()) {
@@ -9848,7 +9849,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               // draft syncs are scheduled only by real draft writes.
               _collectionSyncScheduler.pageLoaded();
             }
-            await _applyDesktopZoomIfAllowed();
+            await _applyDesktopZoomIfAllowed(pageFinished: true);
             if (!stillCurrent()) {
               return;
             }

@@ -53,10 +53,16 @@ class DesktopPageZoomScript {
   // The TypeScript source hard-codes this channel name.
   static const channelName = 'MoreBetterGakujoDesktopZoom';
 
-  static String build(double zoom, {double? originX, double? originY}) {
+  static String build(
+    double zoom, {
+    double? originX,
+    double? originY,
+    bool pageFinished = false,
+  }) {
     return gakujoDesktopPageZoomJs({
       'zoom': double.parse(zoom.clamp(0.5, 2.0).toStringAsFixed(2)),
       'shortcuts': GakujoKeyboardAction.pageBindings,
+      if (pageFinished) 'pageFinished': true,
       'originX': originX == null
           ? null
           : double.parse(originX.toStringAsFixed(1)),

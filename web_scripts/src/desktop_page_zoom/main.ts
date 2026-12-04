@@ -4,6 +4,7 @@ declare const __mbgConfig: {
   zoom: number;
   originX: number | null;
   originY: number | null;
+  pageFinished?: boolean;
   shortcuts?: {
     key: string;
     ctrl: boolean;
@@ -51,7 +52,7 @@ function forwardShortcut(event: KeyboardEvent) {
 
 function desktopPageZoom() {
   var version = 7;
-  type ZoomCause = 'user' | 'shape' | 'resize';
+  type ZoomCause = 'user' | 'shape' | 'resize' | 'load';
   var currentCause: ZoomCause = 'user';
   var initialZoom = __mbgConfig.zoom;
   var initialOrigin = {
@@ -228,7 +229,7 @@ function desktopPageZoom() {
   }
 
   // Events from any watched frame remeasure the same top document.
-  function scheduleReapply(cause: Exclude<ZoomCause, 'user'>) {
+  function scheduleReapply(cause: 'shape' | 'resize') {
     try {
       if (cause === 'resize') window.__MBG_PAGE_ZOOM_REAPPLY_RESIZE = true;
       window.clearTimeout(window.__MBG_PAGE_ZOOM_REAPPLY_TIMER);
@@ -316,7 +317,7 @@ function desktopPageZoom() {
   }
 
   attachNativeZoomBlockers();
-  setZoom(initialZoom);
+  setZoom(initialZoom, __mbgConfig.pageFinished ? 'load' : 'user');
 }
 
 desktopPageZoom();

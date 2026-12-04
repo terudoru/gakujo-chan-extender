@@ -288,6 +288,24 @@ void main() {
     }
   });
 
+  test(
+    'saved zoom on a fresh page leaves its scroll position at the top',
+    () async {
+      final result = await Process.run('node', [
+        'test/support/desktop_page_zoom_script_scroll_clamp_harness.cts',
+        DesktopPageZoomScript.build(
+          1.5,
+          originX: 400,
+          originY: 400,
+          pageFinished: true,
+        ),
+        'fresh',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(jsonDecode(result.stdout as String), 0);
+    },
+  );
+
   test('preserves the visible position on first zoom application', () async {
     final result = await Process.run('node', [
       'test/support/desktop_page_zoom_script_scroll_clamp_harness.cts',

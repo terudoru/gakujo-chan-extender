@@ -4,6 +4,10 @@ const win: any = {frames: [], innerWidth: 900, innerHeight: 700,
   addEventListener() {}, clearTimeout() {}, setTimeout() {},
   scrollTo(x,y) { this.scrollX=x; this.scrollY=y; }};
 if (process.argv[3] === 'first') delete win.__MBG_PAGE_EFFECTIVE_ZOOM;
+if (process.argv[3] === 'fresh') {
+  delete win.__MBG_PAGE_EFFECTIVE_ZOOM;
+  win.scrollY = 0;
+}
 const style: any = new Proxy({}, {set(target,key,value) {
   if (key === 'transform' && value === 'none') win.scrollY=Math.min(win.scrollY,2900);
   target[key]=value; return true;
