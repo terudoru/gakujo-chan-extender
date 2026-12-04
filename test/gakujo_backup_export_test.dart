@@ -70,6 +70,35 @@ void main() {
     );
   });
 
+  test('favorite backups remove Zoom passcodes and other credentials', () {
+    final payload = buildGakujoBackupPayload(
+      appSettings: const GakujoAppSettings(),
+      downloadHistory: const [],
+      failedDownloads: const [],
+      favorites: [
+        GakujoFavoritePage(
+          title: 'Meeting',
+          url:
+              'https://zoom.us/j/123?pwd=fixture&PassCode=fixture'
+              '&password=fixture&auth=fixture&KEY=fixture&sig=fixture'
+              '&signature=fixture&session=fixture&sessionid=fixture'
+              '&JSESSIONID=fixture&code=fixture&access_token=fixture'
+              '&token=fixture&lang=ja',
+          addedAt: DateTime.utc(2026, 1, 1),
+        ),
+      ],
+      deadlines: const [],
+      notifiedDeadlineKeys: const [],
+      reportLists: const [],
+    );
+    final exported = encodeGakujoBackupPayload(payload);
+    expect(exported, isNot(contains('fixture')));
+    expect(
+      parseGakujoBackup(exported).favorites?.single.url,
+      'https://zoom.us/j/123?lang=ja',
+    );
+  });
+
   test('local backup rejects oversized supported collections without truncation', () {
     final now = DateTime.now();
     final body = 'あ' * 4000;

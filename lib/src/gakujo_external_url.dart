@@ -16,6 +16,12 @@ Uri? parseExternalHttpUrl(String value) {
 }
 
 const _authenticationQueryParameters = {
+  'pwd',
+  'passcode',
+  'password',
+  'auth',
+  'key',
+  'sig',
   'state',
   'code',
   'login_hint',
