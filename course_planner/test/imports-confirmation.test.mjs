@@ -480,6 +480,27 @@ test("an explicit registration cancellation removes the offering from the active
   assert.deepEqual(state.lists[0].codes, [code]);
 });
 
+test("an explicit registration cancellation preserves a manual timetable choice", () => {
+  const code = "261G7011";
+  const course = catalog.courses.find((item) => item.code === code);
+  const byCode = new Map([[code, course]]);
+  const state = newState();
+  state.plan.push(code);
+  const before = structuredClone(state);
+  const review = reviewPlannerImport(
+    {
+      v: 1,
+      kind: "registration",
+      tables: [{ heading: "", rows: [["開講番号", "登録状況"], [code, "履修取消"]] }],
+    },
+    { byCode, catalogYear: catalog.year },
+  );
+
+  assert.equal(review.rows[0].value.status, "履修取消");
+  applyPlannerImport(state, review, choose(review));
+  assert.deepEqual(state, before);
+});
+
 test("registration and balances never invoke grade preparation", async () => {
   for (const [kind, rows] of [
     [

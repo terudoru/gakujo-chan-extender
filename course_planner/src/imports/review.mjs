@@ -373,6 +373,7 @@ export function applyPlannerImport(state, review, selections, reconcileMatch) {
       },
     } of selected) {
       if (status === "履修取消") {
+        if (!Object.hasOwn(state.status, code)) continue;
         delete state.status[code];
         state.plan = state.plan.filter((plannedCode) => plannedCode !== code);
         continue;
