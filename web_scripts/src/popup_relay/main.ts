@@ -26,6 +26,9 @@ if (window.opener && window.parent === window) {
                typeof event.data === 'object' && event.data.type === 'mbg-preview-title' &&
                typeof event.data.name === 'string') {
       window.postMessage({type: 'mbg-preview-title', name: event.data.name}, '*');
+    } else if (fromOpener(event.source) && event.data?.type === 'mbg-preview-zoom' &&
+               Number.isFinite(event.data.factor) && event.data.factor > 0) {
+      window.postMessage({type: 'mbg-preview-zoom', factor: event.data.factor}, '*');
     } else if (fromOpener(event.source) && event.data && event.data.type === 'mbg-preview-image' &&
                event.data.data instanceof ArrayBuffer && event.data.data.byteLength > 0 &&
                event.data.data.byteLength <= 64 * 1024 * 1024 &&

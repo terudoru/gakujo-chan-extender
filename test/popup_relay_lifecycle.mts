@@ -74,4 +74,23 @@ window.listener({source: window, data: page});
 assert.equal(opener.messages[1][0].type, page.type);
 assert.equal(opener.messages[1][0].page, 5);
 assert.equal(opener.messages[1][0].extra, undefined);
-console.log('Popup relay restricts titles and PDF bytes to the opener and its top window.');
+
+const zoom = {type: 'mbg-preview-zoom', factor: 1.25, extra: true};
+window.listener({source: {}, data: zoom});
+window.listener({source: window, data: zoom});
+for (const factor of [undefined, '1.25', 0, -1, NaN, Infinity]) {
+  window.listener({source: opener, data: {...zoom, factor}});
+}
+assert.equal(window.messages.length, 7);
+assert.equal(opener.messages.length, 2);
+window.listener({source: opener, data: zoom});
+window.listener({source: top, data: {...zoom, factor: 0.8}});
+assert.equal(window.messages.length, 9);
+assert.equal(window.messages[7][0].type, zoom.type);
+assert.equal(window.messages[7][0].factor, 1.25);
+assert.equal(window.messages[7][0].extra, undefined);
+assert.equal(window.messages[8][0].factor, 0.8);
+window.listener({source: window, data: window.messages[7][0]});
+assert.equal(window.messages.length, 9);
+assert.equal(opener.messages.length, 2);
+console.log('Popup relay restricts preview payloads and zoom to the opener and its top window.');
