@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { build } from '../web_scripts/node_modules/esbuild/lib/main.js';
 
 const require = createRequire(new URL('../web_scripts/package.json', import.meta.url));
-const { parseHTML } = require('linkedom') as {
+const { parseHTML, Event: DomEvent } = require('linkedom') as {
   parseHTML(html: string): { document: Document };
+  Event: typeof Event;
 };
 const { PNG } = require('pngjs') as {
   PNG: { sync: { read(bytes: Buffer): { width: number; height: number; data: Buffer } } };
@@ -62,7 +63,9 @@ const view = {
   setInterval: () => 1,
 } as unknown as Window;
 Object.defineProperty(document, 'defaultView', { value: view });
-const { document: editor } = parseHTML('<html><body><p>https://example.com/typed</p><img></body></html>');
+const { document: editor } = parseHTML(`<html><body><p>https://example.com/typed</p><img>
+  <a target="_blank" href="https://example.org/editor-link">Editor link</a>
+</body></html>`);
 const frame = document.createElement('iframe');
 frame.id = 'main-frame-if';
 Object.defineProperty(frame, 'contentWindow', { value: { document: editor } });
@@ -71,6 +74,8 @@ editor.designMode = 'on';
 const observed: Element[] = [];
 Object.defineProperty(editor, 'defaultView', {
   value: {
+    navigator: view.navigator,
+    open: view.open,
     IntersectionObserver: class {
       observe(target: Element) { observed.push(target); }
     },
@@ -94,6 +99,14 @@ view.open('https://example.org/lesson', '_blank');
 view.open(previewUrl, '_blank');
 view.open('https://gakujo.example/dialog', '_blank');
 assert.deepEqual(opened, ['https://example.org/lesson']);
+assert.deepEqual(nativePopups, [previewUrl, 'https://gakujo.example/dialog']);
+
+const editorClick = new DomEvent('click', { bubbles: true, cancelable: true });
+Object.defineProperty(editorClick, 'isTrusted', { value: true });
+editor.querySelector('a')!.dispatchEvent(editorClick);
+editor.defaultView!.open('https://example.org/editor-popup', '_blank');
+assert.equal(editorClick.defaultPrevented, true);
+assert.deepEqual(opened.slice(1), ['https://example.org/editor-link', 'https://example.org/editor-popup']);
 assert.deepEqual(nativePopups, [previewUrl, 'https://gakujo.example/dialog']);
 
 const fixture = PNG.sync.read(readFileSync(new URL('./fixtures/auto_links/url.png', import.meta.url)));

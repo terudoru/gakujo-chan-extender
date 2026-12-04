@@ -120,6 +120,7 @@ export function installAutoLinks(win: Window) {
         observer?.disconnect();
         return;
       }
+      if (doc.designMode === 'on') return;
       linkifyDocument(doc);
       if (!observer) return;
       for (const [image, scan] of scans) {
@@ -139,7 +140,7 @@ export function installAutoLinks(win: Window) {
   }
 
   function update() {
-    const docs = mainFrameFirstDocuments().filter(doc => doc.body && doc.designMode !== 'on');
+    const docs = mainFrameFirstDocuments().filter(doc => doc.body);
     for (const [doc, scan] of documents) {
       if (docs.includes(doc)) continue;
       scan(true);
