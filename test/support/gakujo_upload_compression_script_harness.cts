@@ -215,7 +215,7 @@ const context: any = {
   [key: string]: any;
     constructor() { workerCreated++; }
     postMessage() {
-      if (scenario.pdf && scenario.pdf.hold) return;
+      if (scenario.pdf && (scenario.pdf.hold || scenario.pdf.holdFirst && workerCreated === 1)) return;
       setImmediate(() => {
         if (scenario.pdf && scenario.pdf.error) {
           this.onmessage({data: {type: 'error', message: scenario.pdf.error}});
@@ -478,7 +478,7 @@ async function settle() {
   }
   finishImage();
   await settle();
-  if (scenario.timeoutLibrary) await settle();
+  if (scenario.timeoutLibrary || scenario.pdf?.holdFirst) await settle();
   let outputPages;
   let officeContent;
   if (scenario.realOffice && input.files[0] !== originalFiles[0]) {

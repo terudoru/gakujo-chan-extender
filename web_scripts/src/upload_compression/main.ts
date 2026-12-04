@@ -315,7 +315,11 @@ function uploadCompression() {
     }
     function cancelWorker() {
       cancelled = true;
-      if (worker) { worker.terminate(); worker = null; }
+      if (worker) {
+        worker.terminate();
+        worker = null;
+        releaseLock();
+      }
       if (rejectPending) { rejectPending(new Error('圧縮を中止しました')); rejectPending = null; }
     }
     input.__mbgPdfCompressionCancel = cancelWorker;

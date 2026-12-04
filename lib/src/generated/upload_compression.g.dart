@@ -783,6 +783,7 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
         if (worker) {
           worker.terminate();
           worker = null;
+          releaseLock();
         }
         if (rejectPending) {
           rejectPending(new Error("圧縮を中止しました"));

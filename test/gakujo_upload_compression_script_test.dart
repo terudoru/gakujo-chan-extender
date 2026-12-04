@@ -93,6 +93,20 @@ void main() {
     expect(result['status'], contains('別のPDFを圧縮中'));
   });
 
+  test('reselecting a PDF replaces an active worker', () async {
+    final result = await _run({
+      'files': [_pdf],
+      'nextFiles': [
+        {..._pdf, 'name': 'replacement.pdf'},
+      ],
+      'pdf': {'holdFirst': true},
+    });
+    expect(result['workerCreated'], 2);
+    expect(result['workerTerminated'], 2);
+    expect(result['files'].single['name'], 'replacement.pdf');
+    expect(result['files'].single['size'], 1000);
+  });
+
   test('cancelled PDF reads do not overlap a reselected file', () async {
     final result = await _run({
       'files': [_pdf],
