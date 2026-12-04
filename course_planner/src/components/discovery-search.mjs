@@ -411,13 +411,16 @@ export function filterAndRankCourses({
     .filter(Boolean);
   const deptMap = departmentNames ?? catalog?.departments;
   const catalogFields = catalog?.fields ?? {};
-  const catalogYear = catalog?.year ?? 2026;
+  const catalogYear = Number(catalog?.year ?? 2026);
   const preparedActive = prepareActiveIndex(state, byCode);
 
   const filtered = (catalog?.courses ?? []).filter((course) => {
-    if (urlQuery?.valid) {
-      if (syllabusURL(course, catalogYear) !== urlQuery.canonical) return false;
-    }
+    if (
+      urlQuery?.valid &&
+      (urlQuery.year !== catalogYear ||
+        course.department !== urlQuery.department ||
+        course.code !== urlQuery.code)
+    ) return false;
     if (term !== "all" && !termsFor(course).includes(Number(term))) {
       return false;
     }

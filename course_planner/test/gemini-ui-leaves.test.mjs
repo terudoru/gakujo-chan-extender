@@ -29,6 +29,19 @@ const byCode = new Map(catalog.courses.map((c) => [c.code, c]));
 const dataCourse = byCode.get("261G3008");
 const englishCourse = byCode.get("261G7011");
 
+test("the English syllabus URL matches an offering with a Japanese catalog URL", () => {
+  const japaneseUrl = syllabusURL(englishCourse, catalog.year);
+  assert.match(japaneseUrl, /_ja_JP\.html$/);
+  const query = japaneseUrl.replace("_ja_JP.html", "_en_US.html");
+  const state = initialState();
+  const search = (query) => filterAndRankCourses({
+    catalog, state, byCode, filters: { query },
+  }).courses.map((course) => course.code);
+
+  assert.deepEqual(search(query), [englishCourse.code]);
+  assert.deepEqual(search(query.replace("/84/84_", "/83/83_")), []);
+});
+
 test("exact official syllabus URL matches only that course and rejects wrong year or non-official URLs", () => {
   const officialUrl = syllabusURL(englishCourse, catalog.year);
   assert.ok(officialUrl);
