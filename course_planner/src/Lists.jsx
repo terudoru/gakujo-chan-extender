@@ -26,6 +26,7 @@ export function Lists({
 }) {
   const [editing, setEditing] = useState(""),
     [name, setName] = useState(""),
+    [deleteTarget, setDeleteTarget] = useState(null),
     [link, setLink] = useState(""),
     [copied, setCopied] = useState(false);
 
@@ -101,7 +102,7 @@ export function Lists({
               名前を変更
             </ActionLink>
             {state.lists.length > 1 && (
-              <ActionLink onClick={() => setEditing("delete")}>
+              <ActionLink onClick={() => setDeleteTarget({ id: list.id, name: list.name })}>
                 リストを削除
               </ActionLink>
             )}
@@ -165,10 +166,10 @@ export function Lists({
           />
         </Modal>
       )}
-      {editing === "delete" && (
-        <Modal title="リストを削除" close={() => setEditing("")}>
+      {deleteTarget && (
+        <Modal title="リストを削除" close={() => setDeleteTarget(null)}>
           <p>
-            「{list.name}
+            「{deleteTarget.name}
             」を削除します。時間割に選んだ授業は引き続き表示されます。
           </p>
           <Button
@@ -177,12 +178,13 @@ export function Lists({
             onClick={async () => {
               if (
                 await mutate((s) => {
+                  if (!s.lists.some((l) => l.id === deleteTarget.id)) return;
                   if (s.lists.length < 2)
                     throw Error("候補リストは1件以上必要です。");
-                  s.lists = s.lists.filter((l) => l.id !== list.id);
+                  s.lists = s.lists.filter((l) => l.id !== deleteTarget.id);
                 })
               )
-                setEditing("");
+                setDeleteTarget(null);
             }}
           />
         </Modal>
