@@ -93,7 +93,10 @@ Map<String, Object?> buildGakujoBackupPayload({
     'downloadHistory': downloadHistory.map((entry) => entry.toJson()).toList(),
     'failedDownloads':
         failedDownloads.map((entry) => entry.toExternalJson()).toList(),
-    'favorites': favorites.map((entry) => sanitizeGakujoExternalEntry(entry.toJson())).toList(),
+    'favorites': [
+      for (final entry in favorites)
+        {...entry.toJson(), 'url': sanitizeGakujoCopyUrl(entry.durableUrl)},
+    ],
     if (includeStarredMessages)
       'starredMessages': starredMessages.map((entry) => entry.toJson()).toList(),
     'deadlines': deadlines.map((entry) => sanitizeGakujoExternalEntry(

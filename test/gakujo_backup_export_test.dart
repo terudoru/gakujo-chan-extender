@@ -47,6 +47,29 @@ void main() {
     },
   );
 
+  test('favorite backup round trip keeps navigation and removes sessions', () {
+    final payload = buildGakujoBackupPayload(
+      appSettings: const GakujoAppSettings(),
+      downloadHistory: const [],
+      failedDownloads: const [],
+      favorites: [
+        GakujoFavoritePage(
+          title: 'Video',
+          url: 'https://www.youtube.com/watch?v=video123&token=synthetic-session',
+          addedAt: DateTime.utc(2026, 1, 1),
+        ),
+      ],
+      deadlines: const [],
+      notifiedDeadlineKeys: const [],
+      reportLists: const [],
+    );
+    final imported = parseGakujoBackup(encodeGakujoBackupPayload(payload));
+    expect(
+      imported.favorites?.single.url,
+      'https://www.youtube.com/watch?v=video123',
+    );
+  });
+
   test('local backup rejects oversized supported collections without truncation', () {
     final now = DateTime.now();
     final body = 'あ' * 4000;
