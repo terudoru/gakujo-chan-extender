@@ -62,8 +62,34 @@ const view = {
   setInterval: () => 1,
 } as unknown as Window;
 Object.defineProperty(document, 'defaultView', { value: view });
+const { document: editor } = parseHTML('<html><body><p>https://example.com/typed</p><img></body></html>');
+const frame = document.createElement('iframe');
+frame.id = 'main-frame-if';
+Object.defineProperty(frame, 'contentWindow', { value: { document: editor } });
+document.body.append(frame);
+editor.designMode = 'on';
+const observed: Element[] = [];
+Object.defineProperty(editor, 'defaultView', {
+  value: {
+    IntersectionObserver: class {
+      observe(target: Element) { observed.push(target); }
+    },
+  },
+});
+const editorImage = editor.querySelector('img')!;
+for (const [key, value] of Object.entries({
+  complete: true, currentSrc: 'https://gakujo.example/qr.png',
+  width: 128, height: 128, naturalWidth: 128, naturalHeight: 128,
+})) {
+  Object.defineProperty(editorImage, key, { value });
+}
+Object.defineProperty(editor, 'images', { value: [editorImage] });
 Object.defineProperty(globalThis, 'document', { value: document });
 installAutoLinks(view);
+assert.deepEqual(
+  { typed: editor.querySelector('p')!.innerHTML, observed: observed.length },
+  { typed: 'https://example.com/typed', observed: 0 },
+);
 view.open('https://example.org/lesson', '_blank');
 view.open(previewUrl, '_blank');
 view.open('https://gakujo.example/dialog', '_blank');

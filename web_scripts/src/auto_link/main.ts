@@ -12,6 +12,7 @@ const scanned = new WeakMap<Text, string>();
 const generated = new WeakSet<Element>();
 
 export function linkifyDocument(doc: Document) {
+  if (doc.designMode === 'on') return;
   const walker = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */);
   const pending: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -86,6 +87,7 @@ export function installAutoLinks(win: Window) {
     const scans = new Map<HTMLImageElement, { src: string; button?: HTMLButtonElement }>();
     const Observer = view.IntersectionObserver;
     const observer = typeof Observer === 'function' ? new Observer(entries => {
+      if (doc.designMode === 'on') return;
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         const image = target as HTMLImageElement;
@@ -137,7 +139,7 @@ export function installAutoLinks(win: Window) {
   }
 
   function update() {
-    const docs = mainFrameFirstDocuments().filter(doc => doc.body);
+    const docs = mainFrameFirstDocuments().filter(doc => doc.body && doc.designMode !== 'on');
     for (const [doc, scan] of documents) {
       if (docs.includes(doc)) continue;
       scan(true);
