@@ -35,6 +35,7 @@ function uploadCompression() {
   var compressionTimeoutMs = 120000;
   var replaying = typeof WeakSet === 'function' ? new WeakSet() : null;
   var libraryWaiters: Record<string, (() => void)[]> = {};
+  var activePdfInput: HTMLInputElement | null = null;
 
   var imageTypes: Record<string, string> = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp'
@@ -305,12 +306,14 @@ function uploadCompression() {
     }
     var lock = {};
     lockHost.__MBG_ACTIVE_PDF_COMPRESSION = lock;
+    activePdfInput = input;
     var worker: Worker | null = null;
     var cancelled = false;
     var rejectPending: ((reason: Error) => void) | null = null;
     function releaseLock() {
       if (lockHost.__MBG_ACTIVE_PDF_COMPRESSION === lock) {
         delete lockHost.__MBG_ACTIVE_PDF_COMPRESSION;
+        activePdfInput = null;
       }
     }
     function cancelWorker() {
@@ -776,6 +779,12 @@ function uploadCompression() {
 
   function attach() {
     var docs = directFrameDocuments();
+    var input = activePdfInput;
+    if (input && (!input.isConnected || docs.indexOf(input.ownerDocument) < 0)) {
+      input.__mbgUploadCompressionSelection = (input.__mbgUploadCompressionSelection || 0) + 1;
+      delete input.__mbgUploadCompressionPending;
+      input.__mbgPdfCompressionCancel?.();
+    }
     for (var i = 0; i < docs.length; i += 1) {
       var doc = docs[i];
       wrapFormSubmits(doc);

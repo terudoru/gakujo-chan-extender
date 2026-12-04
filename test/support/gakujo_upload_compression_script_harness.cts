@@ -50,9 +50,10 @@ function filesFor(files?: any) {
     slice: () => ({arrayBuffer: async () => header.buffer.slice(0)}),
   }, f));
 }
-const input: any = {
+let input: any = {
   tagName: 'INPUT',
   type: 'file',
+  isConnected: true,
   files: filesFor(scenario.files),
   getAttribute: (name) => name === 'accept' ? (scenario.accept || null) : null,
   dispatchEvent: (event) => {
@@ -308,6 +309,17 @@ if (scenario.channel) {
 context.window = context;
 if (scenario.pdfAlreadyRunning) context.__MBG_ACTIVE_PDF_COMPRESSION = {};
 document.defaultView = context;
+const assignmentFrame: any = {contentWindow: {document: {...document}}};
+if (scenario.replacePdfOwner) {
+  const querySelectorAll = document.querySelectorAll;
+  document.addEventListener = () => {};
+  document.querySelectorAll = selector => selector === 'iframe,frame'
+    ? [assignmentFrame] : querySelectorAll(selector);
+  assignmentFrame.contentWindow.document.addEventListener = (type, listener) => {
+    if (type === 'change') listeners.push(listener);
+  };
+  input.ownerDocument = assignmentFrame.contentWindow.document;
+}
 vm.createContext(context);
 vm.runInContext(build, context);
 if (scenario.teardownFirst) vm.runInContext(teardown, context);
@@ -451,7 +463,26 @@ async function settle() {
     vm.runInContext(build, context);
     blockedAfterReenable = submissionTargets.map(args => attemptSubmission(...args));
   }
-  if (scenario.nextFiles || scenario.reselectSameFiles) {
+  if (scenario.replacePdfOwner) {
+    const previous = input;
+    if (scenario.replacePdfOwner === 'iframe') {
+      assignmentFrame.contentWindow.document = {
+        ...previous.ownerDocument, __mbgUploadCompressionAttached: false,
+      };
+      listeners.length = 0;
+    } else {
+      previous.isConnected = false;
+    }
+    input = {
+      tagName: 'INPUT', type: 'file', isConnected: true,
+      files: filesFor(scenario.nextFiles),
+      ownerDocument: assignmentFrame.contentWindow.document,
+      parentNode, getAttribute: previous.getAttribute, dispatchEvent: previous.dispatchEvent,
+    };
+    event.target = input;
+    context.__MBG_UPLOAD_COMPRESSION_UPDATE();
+    for (const listener of listeners) listener(event);
+  } else if (scenario.nextFiles || scenario.reselectSameFiles) {
     if (scenario.teardownBeforeReselect) vm.runInContext(teardown, context);
     if (scenario.nextFiles) input.files = filesFor(scenario.nextFiles);
     if (!scenario.replaceWithoutChange) {

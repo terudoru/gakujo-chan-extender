@@ -520,6 +520,7 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
     var compressionTimeoutMs = 12e4;
     var replaying = typeof WeakSet === "function" ? /* @__PURE__ */ new WeakSet() : null;
     var libraryWaiters = {};
+    var activePdfInput = null;
     var imageTypes = {
       jpg: "image/jpeg",
       jpeg: "image/jpeg",
@@ -770,12 +771,14 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
       }
       var lock = {};
       lockHost.__MBG_ACTIVE_PDF_COMPRESSION = lock;
+      activePdfInput = input;
       var worker = null;
       var cancelled = false;
       var rejectPending = null;
       function releaseLock() {
         if (lockHost.__MBG_ACTIVE_PDF_COMPRESSION === lock) {
           delete lockHost.__MBG_ACTIVE_PDF_COMPRESSION;
+          activePdfInput = null;
         }
       }
       function cancelWorker() {
@@ -1226,7 +1229,14 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
       });
     }
     function attach() {
+      var _a;
       var docs = directFrameDocuments();
+      var input = activePdfInput;
+      if (input && (!input.isConnected || docs.indexOf(input.ownerDocument) < 0)) {
+        input.__mbgUploadCompressionSelection = (input.__mbgUploadCompressionSelection || 0) + 1;
+        delete input.__mbgUploadCompressionPending;
+        (_a = input.__mbgPdfCompressionCancel) == null ? void 0 : _a.call(input);
+      }
       for (var i = 0; i < docs.length; i += 1) {
         var doc = docs[i];
         wrapFormSubmits(doc);

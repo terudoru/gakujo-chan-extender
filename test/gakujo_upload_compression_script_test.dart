@@ -120,6 +120,26 @@ void main() {
     expect(result['files'].single['size'], 8000000);
   });
 
+  for (final replacement in ['iframe', 'input']) {
+    test(
+      'releases the active PDF worker after replacing its $replacement',
+      () async {
+        final result = await _run({
+          'files': [_pdf],
+          'nextFiles': [
+            {..._pdf, 'name': 'replacement.pdf'},
+          ],
+          'pdf': {'holdFirst': true},
+          'replacePdfOwner': replacement,
+        });
+        expect(result['workerCreated'], 2);
+        expect(result['workerTerminated'], 2);
+        expect(result['files'].single['size'], 1000);
+        expect(result['replayed'], ['input', 'change']);
+      },
+    );
+  }
+
   test('requests JSZip for Word files', () async {
     final result = await _run({
       'channel': true,
