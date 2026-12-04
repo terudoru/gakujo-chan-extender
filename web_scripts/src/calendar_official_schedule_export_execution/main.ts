@@ -1,4 +1,4 @@
-import { configureInputs, diagnosticsFor, isExportForm, normalize, textOf } from '../shared/calendar_export_form.js';
+import { configureInputs, diagnosticsFor, isExportForm, isScheduleExportAction, textOf } from '../shared/calendar_export_form.js';
 import { findInCalendarFrames } from '../shared/calendar_schedule_dom.js';
 
 declare const __mbgConfig: { shouldActivate: boolean; startDate: string; endDate: string };
@@ -13,22 +13,10 @@ function calendarOfficialScheduleExportExecution() {
     );
     for (var i = 0; i < controls.length; i += 1) {
       var control = controls[i];
-      var label = normalize(textOf(control));
-      var type = String(control.getAttribute && control.getAttribute('type') || '').toLowerCase();
-      if (type === 'hidden') {
+      if (!isScheduleExportAction(control)) {
         continue;
       }
-      if (label.indexOf('クリア') >= 0 ||
-          label.indexOf('戻る') >= 0 ||
-          label.indexOf('back') >= 0 ||
-          label.indexOf('clear') >= 0) {
-        continue;
-      }
-      if (label.indexOf('エクスポート実行') >= 0 ||
-          label.indexOf('executeexport') >= 0 ||
-          label.indexOf('エクスポート') >= 0) {
-        return control;
-      }
+      return control;
     }
     return null;
   }

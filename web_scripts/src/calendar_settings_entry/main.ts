@@ -1,4 +1,4 @@
-import { isExportForm } from '../shared/calendar_export_form.js';
+import { isExportForm, isScheduleExportAction } from '../shared/calendar_export_form.js';
 import {
   actionableFor, isGoogleScheduleExportControl,
   textOf, type CalendarNode,
@@ -21,14 +21,13 @@ function isOfficialClick(target: CalendarNode, doc: Document, win: Window) {
   const control = actionableFor(target);
   if (!control) return false;
   const form = control.closest('form');
-  const exportForm = form !== null && isExportForm(form);
+  if (form !== null && isExportForm(form)) return isScheduleExportAction(control);
   const label = control.innerText?.trim() || control.textContent?.trim() || control.value ||
     control.getAttribute('aria-label') || control.alt || control.title || '';
   const exportControl = isGoogleScheduleExportControl(control) ||
     /^(エクスポート(?:実行)?|executeexport)$/i.test(
       (control.value || control.textContent || '').replace(/\s+/g, ''),
     );
-  if (exportForm && exportControl) return true;
 
   // The portal can render the schedule in a child document without tabId.
   const schedule = isScheduleTab(doc.location) || isScheduleTab(win.location) ||

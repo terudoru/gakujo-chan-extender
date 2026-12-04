@@ -16,6 +16,15 @@ export function normalize(text: string) {
   return String(text || '').replace(/\s+/g, '').toLowerCase();
 }
 
+export function isScheduleExportAction(control: HTMLElement) {
+  var label = normalize(textOf(control));
+  var type = String(control.getAttribute && control.getAttribute('type') || '').toLowerCase();
+  return type !== 'hidden' && !/クリア|戻る|back|clear/.test(label) &&
+    (label.indexOf('エクスポート実行') >= 0 ||
+     label.indexOf('executeexport') >= 0 ||
+     label.indexOf('エクスポート') >= 0);
+}
+
 export function isExportForm(form: HTMLFormElement) {
   var value = normalize(textOf(form));
   return value.indexOf('scheduleexportform') >= 0 ||

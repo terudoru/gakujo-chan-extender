@@ -32,7 +32,12 @@ const frame = page('/campusweb/frame', `
   <button value="integration"><span id="google">Googleスケジュール連携</span></button>
   <form><h2>Googleカレンダー連携</h2><input id="export" type="submit" value="エクスポート"></form>
   <a id="help" href="/help/googleCalendar">Google カレンダー ヘルプ</a>
-  <form id="scheduleExportForm"><button id="execute">エクスポート実行</button></form>
+  <form id="scheduleExportForm">
+    <button id="execute">エクスポート実行</button>
+    <button id="back" onclick="submitBack(scheduleExportForm)">戻る</button>
+    <button id="clear" onclick="resetDates(scheduleExportForm)">クリア</button>
+    <button id="dates" onclick="setDates(scheduleExportForm)">対象期間</button>
+  </form>
 `);
 let refresh: () => void;
 let pageHide: (event: { persisted: boolean }) => void;
@@ -72,6 +77,9 @@ click(frame.document, 'google', true, true);
 click(frame.document, 'export', true, true);
 click(frame.document, 'execute', true, true);
 if (process.argv[3] === 'help') click(frame.document, 'help', true, false);
+if (process.argv[3] === 'export-form') {
+  for (const id of ['back', 'clear', 'dates']) click(frame.document, id, true, false);
+}
 click(frame.document, 'google', false, false);
 click(frame.document, 'export', false, false);
 click(frame.document, 'execute', false, false);

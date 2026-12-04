@@ -22,6 +22,11 @@ const String gakujoCalendarSettingsEntryJs = r'''
   function normalize(text) {
     return String(text || "").replace(/\s+/g, "").toLowerCase();
   }
+  function isScheduleExportAction(control) {
+    var label = normalize(textOf(control));
+    var type = String(control.getAttribute && control.getAttribute("type") || "").toLowerCase();
+    return type !== "hidden" && !/クリア|戻る|back|clear/.test(label) && (label.indexOf("エクスポート実行") >= 0 || label.indexOf("executeexport") >= 0 || label.indexOf("エクスポート") >= 0);
+  }
   function isExportForm(form) {
     var value = normalize(textOf(form));
     return value.indexOf("scheduleexportform") >= 0 || value.indexOf("カテゴリ") >= 0 && value.indexOf("対象期間") >= 0 && value.indexOf("時間割コマ情報") >= 0;
@@ -234,12 +239,11 @@ const String gakujoCalendarSettingsEntryJs = r'''
     const control = actionableFor(target);
     if (!control) return false;
     const form = control.closest("form");
-    const exportForm = form !== null && isExportForm(form);
+    if (form !== null && isExportForm(form)) return isScheduleExportAction(control);
     const label = ((_a = control.innerText) == null ? void 0 : _a.trim()) || ((_b = control.textContent) == null ? void 0 : _b.trim()) || control.value || control.getAttribute("aria-label") || control.alt || control.title || "";
     const exportControl = isGoogleScheduleExportControl(control) || /^(エクスポート(?:実行)?|executeexport)$/i.test(
       (control.value || control.textContent || "").replace(/\s+/g, "")
     );
-    if (exportForm && exportControl) return true;
     const schedule = isScheduleTab(doc.location) || isScheduleTab(win.location) || doc.querySelector('[onclick*="changeCalUnit" i], [onclick*="loadNextMonth" i], [onclick*="loadBeforeMonth" i]') !== null;
     if (!schedule) return false;
     if (/^google(?:スケジュール|カレンダー)連携$/i.test(label.replace(/\s+/g, ""))) return true;

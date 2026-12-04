@@ -25,6 +25,15 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
   });
 
+  test('calendar export form captures only the export action', () async {
+    final result = await Process.run('node', [
+      'test/support/gakujo_calendar_settings_entry_harness.cts',
+      gakujoCalendarSettingsEntryJs,
+      'export-form',
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  });
+
   testWidgets(
     'calendar page message reveals the calendar in both Settings layouts',
     (tester) async {
