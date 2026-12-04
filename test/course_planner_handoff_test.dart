@@ -461,7 +461,7 @@ void main() {
     ]);
   });
 
-  test('grade refresh accepts a binary pass with no evaluation', () {
+  group('grade refresh with no evaluation', () {
     const kind = CoursePlannerImportKind.grades;
     String token(List<String> headers, List<String> values) =>
         encodeCoursePlannerHandoff({
@@ -477,15 +477,28 @@ void main() {
             },
           ],
         }, kind)!;
-    final stored = token(['評価'], ['不可']);
-    for (final (headers, values) in [
-      (['評価', '合否'], ['', '合']),
-      (['合否'], ['合']),
-    ]) {
-      final captured = token(headers, values);
-      final merged = mergeCoursePlannerGrades(captured, stored);
-      expect(merged, (token: captured, pending: false), reason: '$headers');
-    }
+    test('accepts a binary pass', () {
+      final stored = token(['評価'], ['不可']);
+      for (final (headers, values) in [
+        (['評価', '合否'], ['', '合']),
+        (['合否'], ['合']),
+      ]) {
+        final captured = token(headers, values);
+        final merged = mergeCoursePlannerGrades(captured, stored);
+        expect(merged, (token: captured, pending: false), reason: '$headers');
+      }
+    });
+
+    test('keeps a saved pass pending review for a non-pass result', () {
+      final stored = token(['評価'], ['優']);
+      for (final result in ['不可', '不合格', '否', '未確定']) {
+        final captured = token(['評価', '合否'], ['', result]);
+        expect(mergeCoursePlannerGrades(captured, stored), (
+          token: stored,
+          pending: true,
+        ), reason: result);
+      }
+    });
   });
 
   test('grade packets retain zero and separate credit columns', () async {
