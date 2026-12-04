@@ -94,6 +94,18 @@ void main() {
     expect(grades['controlCount'], 3);
   });
 
+  test(
+    'grade rows hidden with display none do not contribute to GPA',
+    () async {
+      final result = await _evaluateGpaDisplayLifecycle(
+        buildScript: GakujoGpaDisplayScript.build(),
+        teardownScript: '',
+      );
+      final grades = result['gradeUpdates'] as Map<String, dynamic>;
+      expect(grades['afterHiddenGradeRowAdded'], 'GPA:2.0000');
+    },
+  );
+
   test('reports no GPA until a course is graded', () async {
     final result = await _evaluateGpaDisplayLifecycle(
       buildScript: GakujoGpaDisplayScript.build(),

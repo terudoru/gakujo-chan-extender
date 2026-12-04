@@ -404,6 +404,19 @@ function gpaDisplay() {
     return false;
   }
 
+  function isRendered(row: Element) {
+    if (!row.getClientRects().length ||
+        row.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    const view = row.ownerDocument.defaultView;
+    if (!view) return false;
+    for (let element: Element | null = row; element; element = element.parentElement) {
+      const style = view.getComputedStyle(element);
+      if (style.display === 'none' || style.visibility !== 'visible' ||
+          style.opacity === '0') return false;
+    }
+    return true;
+  }
+
   function updateDocument(documentRef: Document) {
     var gradeTable = findGradeTable(documentRef);
     if (!gradeTable) {
@@ -416,9 +429,9 @@ function gpaDisplay() {
     for (var rowIndex = gradeTable.headerRowIndex + 1;
         rowIndex < rows.length;
         rowIndex += 1) {
-      var cells = gradeTable.useDirectCells
-        ? rows[rowIndex].cells
-        : expandedCells(rows[rowIndex]);
+      var row = rows[rowIndex];
+      if (!isRendered(row)) continue;
+      var cells = gradeTable.useDirectCells ? row.cells : expandedCells(row);
       var unitCell = cells[gradeTable.unitIndex];
       var gpCell = cells[gradeTable.gpIndex];
       var credits = numberFromCell(unitCell);

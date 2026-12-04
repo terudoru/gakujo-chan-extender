@@ -767,6 +767,16 @@ const String gakujoGpaDisplayJs = r'''
       }
       return false;
     }
+    function isRendered(row) {
+      if (!row.getClientRects().length || row.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+      const view = row.ownerDocument.defaultView;
+      if (!view) return false;
+      for (let element = row; element; element = element.parentElement) {
+        const style = view.getComputedStyle(element);
+        if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") return false;
+      }
+      return true;
+    }
     function updateDocument(documentRef) {
       var gradeTable = findGradeTable(documentRef);
       if (!gradeTable) {
@@ -776,7 +786,9 @@ const String gakujoGpaDisplayJs = r'''
       var totalCredits = 0;
       var rows = gradeTable.table.querySelectorAll("tr");
       for (var rowIndex = gradeTable.headerRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
-        var cells = gradeTable.useDirectCells ? rows[rowIndex].cells : expandedCells(rows[rowIndex]);
+        var row = rows[rowIndex];
+        if (!isRendered(row)) continue;
+        var cells = gradeTable.useDirectCells ? row.cells : expandedCells(row);
         var unitCell = cells[gradeTable.unitIndex];
         var gpCell = cells[gradeTable.gpIndex];
         var credits = numberFromCell(unitCell);
