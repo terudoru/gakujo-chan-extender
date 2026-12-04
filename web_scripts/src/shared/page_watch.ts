@@ -4,7 +4,7 @@ declare global {
   }
 }
 
-function collectPageDocuments(win: Window): Document[] {
+export function collectPageDocuments(win: Window): Document[] {
   var docs: Document[] = [];
   function collect(current: Window) {
     try {

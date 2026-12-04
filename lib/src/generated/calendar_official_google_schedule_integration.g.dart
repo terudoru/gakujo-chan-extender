@@ -36,79 +36,81 @@ const String _gakujoCalendarOfficialGoogleScheduleIntegrationJsPrefix =
     return null;
   }
 
+  // web_scripts/src/shared/calendar_google_controls.ts
+  function textOf(node) {
+    if (!node) {
+      return "";
+    }
+    return [
+      node.innerText || node.textContent || "",
+      node.value || "",
+      node.name || "",
+      node.id || "",
+      node.className || "",
+      node.title || "",
+      node.alt || "",
+      node.getAttribute && node.getAttribute("aria-label") || "",
+      node.getAttribute && node.getAttribute("href") || "",
+      node.getAttribute && node.getAttribute("onclick") || "",
+      node.getAttribute && node.getAttribute("src") || "",
+      node.getAttribute && node.getAttribute("data-url") || "",
+      node.getAttribute && node.getAttribute("data-href") || "",
+      node.getAttribute && node.getAttribute("formaction") || "",
+      node.getAttribute && node.getAttribute("action") || ""
+    ].join(" ").replace(/\s+/g, " ").trim();
+  }
+  function normalize(text) {
+    return String(text || "").replace(/\s+/g, "").toLowerCase();
+  }
+  function isGoogleScheduleLabel(text) {
+    var value = normalize(text);
+    return value.indexOf("googleスケジュール連携") >= 0 || value.indexOf("googleカレンダー連携") >= 0 || value.indexOf("googlecalendar") >= 0 || value.indexOf("googleカレンダー") >= 0;
+  }
+  function isGoogleScheduleExportControl(node) {
+    var value = normalize([
+      node && node.value || "",
+      node && node.name || "",
+      node && node.id || "",
+      node && node.className || "",
+      node && node.getAttribute && node.getAttribute("onclick") || "",
+      node && node.getAttribute && node.getAttribute("aria-label") || "",
+      node && node.getAttribute && node.getAttribute("title") || ""
+    ].join(" "));
+    if (value.indexOf("インポート") >= 0 || value.indexOf("import") >= 0 || value.indexOf("自分のスケジュール") >= 0 || value.indexOf("教職員") >= 0) {
+      return false;
+    }
+    return value.indexOf("エクスポート") >= 0 || value.indexOf("export") >= 0 || value.indexOf("doexport") >= 0;
+  }
+  function actionableFor(node) {
+    if (!node) {
+      return null;
+    }
+    function isActionable(candidate2) {
+      if (!candidate2 || !candidate2.tagName) {
+        return false;
+      }
+      var tag = String(candidate2.tagName || "").toLowerCase();
+      if (tag === "a" || tag === "button") {
+        return true;
+      }
+      if (tag === "input") {
+        var type = String(candidate2.getAttribute("type") || "").toLowerCase();
+        return !type || type === "button" || type === "submit" || type === "image";
+      }
+      return !!(candidate2.getAttribute && (candidate2.getAttribute("onclick") || candidate2.getAttribute("data-url") || candidate2.getAttribute("data-href") || candidate2.getAttribute("formaction")));
+    }
+    if (node.closest) {
+      var candidate = node.closest(
+        "a,button,input,[onclick],[data-url],[data-href],[formaction]"
+      );
+      return isActionable(candidate) ? candidate : null;
+    }
+    return isActionable(node) ? node : null;
+  }
+
   // web_scripts/src/calendar_official_google_schedule_integration/main.ts
   function calendarOfficialGoogleScheduleIntegration() {
     var shouldActivate = __mbgConfig.shouldActivate;
-    function textOf(node) {
-      if (!node) {
-        return "";
-      }
-      return [
-        node.innerText || node.textContent || "",
-        node.value || "",
-        node.name || "",
-        node.id || "",
-        node.className || "",
-        node.title || "",
-        node.alt || "",
-        node.getAttribute && node.getAttribute("aria-label") || "",
-        node.getAttribute && node.getAttribute("href") || "",
-        node.getAttribute && node.getAttribute("onclick") || "",
-        node.getAttribute && node.getAttribute("src") || "",
-        node.getAttribute && node.getAttribute("data-url") || "",
-        node.getAttribute && node.getAttribute("data-href") || "",
-        node.getAttribute && node.getAttribute("formaction") || "",
-        node.getAttribute && node.getAttribute("action") || ""
-      ].join(" ").replace(/\s+/g, " ").trim();
-    }
-    function normalize(text) {
-      return String(text || "").replace(/\s+/g, "").toLowerCase();
-    }
-    function isGoogleScheduleLabel(text) {
-      var value = normalize(text);
-      return value.indexOf("googleスケジュール連携") >= 0 || value.indexOf("googleカレンダー連携") >= 0 || value.indexOf("googlecalendar") >= 0 || value.indexOf("googleカレンダー") >= 0;
-    }
-    function isGoogleScheduleExportControl(node) {
-      var value = normalize([
-        node && node.value || "",
-        node && node.name || "",
-        node && node.id || "",
-        node && node.className || "",
-        node && node.getAttribute && node.getAttribute("onclick") || "",
-        node && node.getAttribute && node.getAttribute("aria-label") || "",
-        node && node.getAttribute && node.getAttribute("title") || ""
-      ].join(" "));
-      if (value.indexOf("インポート") >= 0 || value.indexOf("import") >= 0 || value.indexOf("自分のスケジュール") >= 0 || value.indexOf("教職員") >= 0) {
-        return false;
-      }
-      return value.indexOf("エクスポート") >= 0 || value.indexOf("export") >= 0 || value.indexOf("doexport") >= 0;
-    }
-    function actionableFor(node) {
-      if (!node) {
-        return null;
-      }
-      function isActionable(candidate2) {
-        if (!candidate2 || !candidate2.tagName) {
-          return false;
-        }
-        var tag = String(candidate2.tagName || "").toLowerCase();
-        if (tag === "a" || tag === "button") {
-          return true;
-        }
-        if (tag === "input") {
-          var type = String(candidate2.getAttribute("type") || "").toLowerCase();
-          return !type || type === "button" || type === "submit" || type === "image";
-        }
-        return !!(candidate2.getAttribute && (candidate2.getAttribute("onclick") || candidate2.getAttribute("data-url") || candidate2.getAttribute("data-href") || candidate2.getAttribute("formaction")));
-      }
-      if (node.closest) {
-        var candidate = node.closest(
-          "a,button,input,[onclick],[data-url],[data-href],[formaction]"
-        );
-        return isActionable(candidate) ? candidate : null;
-      }
-      return isActionable(node) ? node : null;
-    }
     function hrefOf(doc, node) {
       var href = node && node.getAttribute && node.getAttribute("href");
       if (!href || /^javascript:/i.test(href)) {

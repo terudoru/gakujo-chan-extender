@@ -1,0 +1,295 @@
+// GENERATED FILE - DO NOT EDIT.
+// Source: web_scripts/src/calendar_settings_entry/main.ts
+// Regenerate with: npm --prefix web_scripts run build
+
+const String gakujoCalendarSettingsEntryJs = r'''
+"use strict";
+(() => {
+  // web_scripts/src/shared/calendar_export_form.ts
+  function textOf(node) {
+    if (!node) return "";
+    return [
+      node.innerText || node.textContent || "",
+      node.value || "",
+      node.name || "",
+      node.id || "",
+      node.className || "",
+      node.getAttribute && node.getAttribute("onclick") || "",
+      node.getAttribute && node.getAttribute("href") || "",
+      node.getAttribute && node.getAttribute("title") || ""
+    ].join(" ").replace(/\s+/g, " ").trim();
+  }
+  function normalize(text) {
+    return String(text || "").replace(/\s+/g, "").toLowerCase();
+  }
+  function isExportForm(form) {
+    var value = normalize(textOf(form));
+    return value.indexOf("scheduleexportform") >= 0 || value.indexOf("カテゴリ") >= 0 && value.indexOf("対象期間") >= 0 && value.indexOf("時間割コマ情報") >= 0;
+  }
+
+  // web_scripts/src/shared/calendar_google_controls.ts
+  function textOf2(node) {
+    if (!node) {
+      return "";
+    }
+    return [
+      node.innerText || node.textContent || "",
+      node.value || "",
+      node.name || "",
+      node.id || "",
+      node.className || "",
+      node.title || "",
+      node.alt || "",
+      node.getAttribute && node.getAttribute("aria-label") || "",
+      node.getAttribute && node.getAttribute("href") || "",
+      node.getAttribute && node.getAttribute("onclick") || "",
+      node.getAttribute && node.getAttribute("src") || "",
+      node.getAttribute && node.getAttribute("data-url") || "",
+      node.getAttribute && node.getAttribute("data-href") || "",
+      node.getAttribute && node.getAttribute("formaction") || "",
+      node.getAttribute && node.getAttribute("action") || ""
+    ].join(" ").replace(/\s+/g, " ").trim();
+  }
+  function normalize2(text) {
+    return String(text || "").replace(/\s+/g, "").toLowerCase();
+  }
+  function isGoogleScheduleLabel(text) {
+    var value = normalize2(text);
+    return value.indexOf("googleスケジュール連携") >= 0 || value.indexOf("googleカレンダー連携") >= 0 || value.indexOf("googlecalendar") >= 0 || value.indexOf("googleカレンダー") >= 0;
+  }
+  function isGoogleScheduleExportControl(node) {
+    var value = normalize2([
+      node && node.value || "",
+      node && node.name || "",
+      node && node.id || "",
+      node && node.className || "",
+      node && node.getAttribute && node.getAttribute("onclick") || "",
+      node && node.getAttribute && node.getAttribute("aria-label") || "",
+      node && node.getAttribute && node.getAttribute("title") || ""
+    ].join(" "));
+    if (value.indexOf("インポート") >= 0 || value.indexOf("import") >= 0 || value.indexOf("自分のスケジュール") >= 0 || value.indexOf("教職員") >= 0) {
+      return false;
+    }
+    return value.indexOf("エクスポート") >= 0 || value.indexOf("export") >= 0 || value.indexOf("doexport") >= 0;
+  }
+  function actionableFor(node) {
+    if (!node) {
+      return null;
+    }
+    function isActionable(candidate2) {
+      if (!candidate2 || !candidate2.tagName) {
+        return false;
+      }
+      var tag = String(candidate2.tagName || "").toLowerCase();
+      if (tag === "a" || tag === "button") {
+        return true;
+      }
+      if (tag === "input") {
+        var type = String(candidate2.getAttribute("type") || "").toLowerCase();
+        return !type || type === "button" || type === "submit" || type === "image";
+      }
+      return !!(candidate2.getAttribute && (candidate2.getAttribute("onclick") || candidate2.getAttribute("data-url") || candidate2.getAttribute("data-href") || candidate2.getAttribute("formaction")));
+    }
+    if (node.closest) {
+      var candidate = node.closest(
+        "a,button,input,[onclick],[data-url],[data-href],[formaction]"
+      );
+      return isActionable(candidate) ? candidate : null;
+    }
+    return isActionable(node) ? node : null;
+  }
+
+  // web_scripts/src/shared/page_watch.ts
+  function collectPageDocuments(win) {
+    var docs = [];
+    function collect(current) {
+      try {
+        var doc = current.document;
+        if (!doc || docs.indexOf(doc) >= 0 || doc.defaultView === null) return;
+        docs.push(doc);
+        for (var i = 0; i < current.frames.length; i += 1) {
+          try {
+            collect(current.frames[i]);
+          } catch (_) {
+          }
+        }
+      } catch (_) {
+      }
+    }
+    collect(win);
+    return docs;
+  }
+  function watchPage(win, callback, options) {
+    var Observer = win.MutationObserver;
+    if (typeof Observer !== "function") {
+      var legacyTimer = win.setInterval(callback, options.legacyIntervalMs);
+      return function() {
+        win.clearInterval(legacyTimer);
+      };
+    }
+    var entries = [];
+    var state = win.__MBG_PAGE_WATCH_STATE || { running: 0, observers: [] };
+    win.__MBG_PAGE_WATCH_STATE = state;
+    var fallbacks = state.fallbacks || (state.fallbacks = {});
+    var timer;
+    var disposed = false;
+    var running = false;
+    function schedule() {
+      if (disposed || running || state.running || timer !== void 0) return;
+      timer = win.setTimeout(function() {
+        timer = void 0;
+        run();
+      }, 100);
+    }
+    function sync(docs) {
+      for (var i = entries.length - 1; i >= 0; i -= 1) {
+        if (docs.indexOf(entries[i].doc) < 0) {
+          remove(entries[i]);
+          entries.splice(i, 1);
+        }
+      }
+      docs.forEach(function(doc) {
+        if (!doc.documentElement || entries.some(function(entry) {
+          return entry.doc === doc;
+        })) return;
+        try {
+          var observer = new Observer(function() {
+            if (options.onMutation) options.onMutation(doc);
+            schedule();
+          });
+          observer.observe(doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true });
+          doc.addEventListener("load", schedule, true);
+          doc.addEventListener("input", schedule, true);
+          doc.addEventListener("change", schedule, true);
+          entries.push({ doc, observer });
+          state.observers.push(observer);
+        } catch (_) {
+        }
+      });
+    }
+    function remove(entry) {
+      entry.observer.disconnect();
+      var index = state.observers.indexOf(entry.observer);
+      if (index >= 0) state.observers.splice(index, 1);
+      entry.doc.removeEventListener("load", schedule, true);
+      entry.doc.removeEventListener("input", schedule, true);
+      entry.doc.removeEventListener("change", schedule, true);
+    }
+    function run(docs) {
+      if (disposed) return false;
+      if (timer !== void 0) {
+        win.clearTimeout(timer);
+        timer = void 0;
+      }
+      sync(docs || collectPageDocuments(win));
+      running = true;
+      state.running += 1;
+      var changed = false;
+      try {
+        callback();
+      } catch (_) {
+      } finally {
+        state.observers.forEach(function(observer) {
+          if (observer.takeRecords().length) changed = true;
+        });
+        state.running -= 1;
+        running = false;
+      }
+      return changed;
+    }
+    sync(collectPageDocuments(win));
+    var fallbackKey = String(options.fallbackMs);
+    var fallback = fallbacks[fallbackKey];
+    if (!fallback) {
+      fallback = { timer: win.setInterval(function() {
+        var docs;
+        fallback.runs.slice().forEach(function(registeredRun) {
+          if (!docs) docs = collectPageDocuments(win);
+          if (registeredRun(docs)) docs = void 0;
+        });
+      }, options.fallbackMs), runs: [] };
+      fallbacks[fallbackKey] = fallback;
+    }
+    fallback.runs.push(run);
+    return function() {
+      if (disposed) return;
+      disposed = true;
+      if (timer !== void 0) win.clearTimeout(timer);
+      var index = fallback.runs.indexOf(run);
+      if (index >= 0) fallback.runs.splice(index, 1);
+      if (!fallback.runs.length) {
+        win.clearInterval(fallback.timer);
+        delete fallbacks[fallbackKey];
+      }
+      entries.forEach(remove);
+      entries = [];
+      if (!state.observers.length && !Object.keys(fallbacks).length) delete win.__MBG_PAGE_WATCH_STATE;
+    };
+  }
+
+  // web_scripts/src/calendar_settings_entry/main.ts
+  var gakujoOrigin = "https://gakujo.iess.niigata-u.ac.jp";
+  var installed = Symbol.for("mbg.calendar-settings-entry");
+  function isScheduleTab(location) {
+    return new URL(location.href).searchParams.get("tabId") === "sch";
+  }
+  function isOfficialClick(target, doc, win) {
+    const control = actionableFor(target);
+    if (!control) return false;
+    const form = control.closest("form");
+    const exportForm = form !== null && isExportForm(form);
+    const label = textOf2(control);
+    const exportControl = isGoogleScheduleExportControl(control) || /^(エクスポート(?:実行)?|executeexport)$/i.test(
+      (control.value || control.textContent || "").replace(/\s+/g, "")
+    );
+    if (exportForm && exportControl) return true;
+    const schedule = isScheduleTab(doc.location) || isScheduleTab(win.location) || doc.querySelector('[onclick*="changeCalUnit" i], [onclick*="loadNextMonth" i], [onclick*="loadBeforeMonth" i]') !== null;
+    if (!schedule) return false;
+    if (isGoogleScheduleLabel(label) || isGoogleScheduleLabel(textOf2(target))) return true;
+    const group = control.closest("form,table,div");
+    return exportControl && group !== null && isGoogleScheduleLabel(textOf2(group));
+  }
+  function installCalendarSettingsEntry(win) {
+    const channel = win.MbgCalendarSettings;
+    if (win[installed] || win !== win.top || win.location.origin !== gakujoOrigin || !channel) return;
+    const documents = /* @__PURE__ */ new Map();
+    function update() {
+      const current = collectPageDocuments(win).filter((doc) => {
+        var _a;
+        return ((_a = doc.location) == null ? void 0 : _a.origin) === gakujoOrigin;
+      });
+      for (const [doc, click] of documents) {
+        if (current.includes(doc)) continue;
+        doc.removeEventListener("click", click, true);
+        documents.delete(doc);
+      }
+      for (const doc of current) {
+        if (documents.has(doc)) continue;
+        const click = (event) => {
+          if (!event.isTrusted || !event.cancelable) return;
+          const target = event.target;
+          if (!(target == null ? void 0 : target.closest) || !isOfficialClick(target, doc, win)) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          channel.postMessage("open");
+        };
+        documents.set(doc, click);
+        doc.addEventListener("click", click, true);
+      }
+    }
+    const disposeWatch = watchPage(win, update, { fallbackMs: 3e3, legacyIntervalMs: 3e3 });
+    const dispose = () => {
+      disposeWatch();
+      for (const [doc, click] of documents) doc.removeEventListener("click", click, true);
+      documents.clear();
+      delete win[installed];
+    };
+    win[installed] = dispose;
+    win.addEventListener("pagehide", (event) => {
+      if (!event.persisted) dispose();
+    });
+    update();
+  }
+  if (typeof window !== "undefined") installCalendarSettingsEntry(window);
+})();
+''';

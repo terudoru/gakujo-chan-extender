@@ -50,6 +50,7 @@ class DesktopSettingsFixture {
   final Map<String, String> data;
   final loads = <String>[];
   Future<void> Function(String)? beforeWrite;
+  late MockStreamHandlerEventSink _sink;
 
   Future<void> start() async {
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -107,12 +108,11 @@ class DesktopSettingsFixture {
       }
       return null;
     });
-    late MockStreamHandlerEventSink sink;
     messenger.setMockStreamHandler(
       events,
       MockStreamHandler.inline(
         onListen: (_, value) {
-          sink = value;
+          _sink = value;
         },
       ),
     );
@@ -152,9 +152,17 @@ class DesktopSettingsFixture {
     );
     await tester.pumpAndSettle();
     final portal = GakujoPageMode.desktop.startUrl;
-    sink.success({'type': 'navigationStarting', 'value': portal});
+    _sink.success({'type': 'navigationStarting', 'value': portal});
     await tester.idle();
-    sink.success({'type': 'urlChanged', 'value': portal});
+    _sink.success({'type': 'urlChanged', 'value': portal});
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> postPageMessage(String channel, String message) async {
+    _sink.success({
+      'type': 'webMessageReceived',
+      'value': jsonEncode({'channel': channel, 'message': message}),
+    });
     await tester.pumpAndSettle();
   }
 

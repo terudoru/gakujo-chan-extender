@@ -30,6 +30,7 @@ import 'generated/navigator_user_agent.g.dart';
 import 'generated/page_text_activity.g.dart';
 import 'generated/pdf_preview_ready.g.dart';
 import 'generated/auto_link.g.dart';
+import 'generated/calendar_settings_entry.g.dart';
 import 'generated/preview_navigate.g.dart';
 import 'generated/portal_auth_state_probe.g.dart';
 import 'generated/authenticated_session_reset.g.dart';
@@ -2078,6 +2079,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _loginRestoreAttempted = false;
   bool _isSettingsDialogOpen = false;
   SettingsSectionId? _lastSettingsSection;
+  bool _openingCalendarSettings = false;
   final _linuxOverlayGuardKey = GlobalKey<LinuxOverlayGuardState>();
   final _linuxOverlayNavigation = ValueNotifier<int>(0);
   // The setup wizard can open before macOS reads the saved download folder.
@@ -4061,7 +4063,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<void> _showSettingsDialog() async {
+  Future<void> _handleCalendarSettingsMessage(String message) async {
+    if (message != 'open' ||
+        !mounted ||
+        _openingCalendarSettings ||
+        _isSettingsDialogOpen ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    _openingCalendarSettings = true;
+    try {
+      await _showSettingsDialog(openCalendar: true);
+    } finally {
+      _openingCalendarSettings = false;
+    }
+  }
+
+  Future<void> _showSettingsDialog({bool openCalendar = false}) async {
     unawaited(_notificationService.checkPermission());
     final mobileSettings = gakujoTouchToolbar(context);
     bool? hasSavedTwoFactorSecret;
@@ -4104,6 +4122,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final messageNotificationKeywordController = TextEditingController();
     final googleAvailable = const StarSyncGoogleAuthConfig().isAvailable;
     final workspace = GlobalKey<SettingsWorkspaceState>();
+    final calendarSettingsKey = GlobalKey();
     final syncSettingsKey = GlobalKey();
     final driveDownloadsKey = GlobalKey();
     var googleChoiceOpen = false;
@@ -4147,6 +4166,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             KeyEventResult.ignored,
         builder: (dialogContext) {
           final settingsRoute = ModalRoute.of<void>(dialogContext)!;
+          if (openCalendar && dialogRoute == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final state = workspace.currentState;
+              if (state == null) return;
+              unawaited(
+                state.reveal(
+                  SettingsSectionId.integrations,
+                  calendarSettingsKey,
+                ),
+              );
+            });
+          }
           dialogRoute = settingsRoute;
           final content = StatefulBuilder(
             builder: (context, setDialogState) {
@@ -4929,6 +4960,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppIntegrationSection(
+                        key: calendarSettingsKey,
                         onScheduleIntegration: _showScheduleIntegrationDialog,
                       ),
                       settingsGroupDivider,
@@ -5321,7 +5353,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     child: SettingsWorkspace(
                       key: workspace,
                       sections: sections,
-                      initialSection: _lastSettingsSection,
+                      initialSection: openCalendar
+                          ? SettingsSectionId.integrations
+                          : _lastSettingsSection,
                       onSelected: (section) => _lastSettingsSection = section,
                     ),
                   ),
@@ -9062,6 +9096,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     unawaited(_injectMessageStars());
     final builders = gakujoPageScriptBuilders(_appSettings);
     for (final builder in [
+      () => gakujoCalendarSettingsEntryJs,
       () => gakujoAutoLinkJs,
       builders['report']!,
       builders['reader']!,
@@ -9619,6 +9654,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _addGakujoJavaScriptChannel(
       DesktopPageZoomScript.channelName,
       onMessageReceived: _handleDesktopShortcutMessage,
+    );
+    await _addGakujoJavaScriptChannel(
+      'MbgCalendarSettings',
+      onMessageReceived: _handleCalendarSettingsMessage,
     );
     await _addGakujoJavaScriptChannel(
       'MbgPreviewNavigation',
