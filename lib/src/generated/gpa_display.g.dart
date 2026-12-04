@@ -769,7 +769,9 @@ const String gakujoGpaDisplayJs = r'''
     }
     function isHiddenRow(row) {
       var _a;
-      return row.hasAttribute("hidden") || ((_a = row.ownerDocument.defaultView) == null ? void 0 : _a.getComputedStyle(row).display) === "none";
+      if (row.hasAttribute("hidden")) return true;
+      var style = (_a = row.ownerDocument.defaultView) == null ? void 0 : _a.getComputedStyle(row);
+      return (style == null ? void 0 : style.display) === "none" || (style == null ? void 0 : style.visibility) === "hidden" || (style == null ? void 0 : style.visibility) === "collapse";
     }
     function updateDocument(documentRef) {
       var gradeTable = findGradeTable(documentRef);

@@ -135,10 +135,10 @@ function createPage({hasGradeTable = true, tableContainerDisplay = ''} = {}) {
   gradeCells[12].innerText = '4';
   gradeCells[12].textContent = '4';
   const rows: any = [];
-  function makeRow(cells: any, display = '') {
+  function makeRow(cells: any, display = '', visibility = 'visible') {
     return {
       cells, children: cells, ownerDocument: document, parentElement: table,
-      style: {display, visibility: 'visible', opacity: '1'},
+      style: {display, visibility, opacity: '1'},
       getClientRects: () => display === 'none' || tableContainer.style.display === 'none'
         ? [] : [{}],
       hasAttribute: () => false,
@@ -277,7 +277,7 @@ function createPage({hasGradeTable = true, tableContainerDisplay = ''} = {}) {
     for (const callback of callbacks) callback();
   }
 
-  function addRow(credits: any = '2', gp: any = '1', evaluation: any = '', display = '') {
+  function addRow(credits: any = '2', gp: any = '1', evaluation: any = '', display = '', visibility = 'visible') {
     const cells: any = Array.from({length: 13}, () => cell(''));
     cells[10].innerText = cells[10].textContent = evaluation;
     cells[8].innerText = cells[8].textContent = credits;
@@ -286,7 +286,7 @@ function createPage({hasGradeTable = true, tableContainerDisplay = ''} = {}) {
       cells[8].innerText = '';
       cells[12].innerText = '';
     }
-    rows.push(makeRow(cells, display));
+    rows.push(makeRow(cells, display, visibility));
   }
 
   function addTable() {
@@ -363,6 +363,12 @@ const afterGradeRowAdded: any = gradePage.gpaText();
 gradePage.addRow('2', '0', '', 'none');
 gradePage.tickInterval();
 const afterHiddenGradeRowAdded: any = gradePage.gpaText();
+const afterInvisibleRowsAdded = ['hidden', 'collapse'].map(visibility => {
+  const page = createPage();
+  page.addRow('2', '0', '', '', visibility);
+  run(buildScript, page);
+  return page.gpaText();
+});
 
 const hiddenTablePage = createPage({tableContainerDisplay: 'none'});
 run(buildScript, hiddenTablePage);
@@ -563,6 +569,7 @@ process.stdout.write(JSON.stringify({
   gradeUpdates: {
     initialText, afterGpChange, afterAddingRow: afterGradeRowAdded,
     afterHiddenGradeRowAdded,
+    afterInvisibleRowsAdded,
     withRecognisedCourse,
     gpaDisplayCount: gradePage.snapshot().gpaDisplayCount,
     controlCount: gradePage.snapshot().controlIds.length

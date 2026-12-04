@@ -106,6 +106,15 @@ void main() {
     },
   );
 
+  test('excludes grade rows with hidden or collapsed visibility', () async {
+    final result = await _evaluateGpaDisplayLifecycle(
+      buildScript: GakujoGpaDisplayScript.build(),
+      teardownScript: '',
+    );
+    final grades = result['gradeUpdates'] as Map<String, dynamic>;
+    expect(grades['afterInvisibleRowsAdded'], ['GPA:4.0000', 'GPA:4.0000']);
+  });
+
   test('still computes GPA when the table container is hidden', () async {
     final result = await _evaluateGpaDisplayLifecycle(
       buildScript: GakujoGpaDisplayScript.build(),

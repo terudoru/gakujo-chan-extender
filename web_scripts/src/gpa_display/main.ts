@@ -405,8 +405,10 @@ function gpaDisplay() {
   }
 
   function isHiddenRow(row: Element) {
-    return row.hasAttribute('hidden') ||
-      row.ownerDocument.defaultView?.getComputedStyle(row).display === 'none';
+    if (row.hasAttribute('hidden')) return true;
+    var style = row.ownerDocument.defaultView?.getComputedStyle(row);
+    return style?.display === 'none' ||
+      style?.visibility === 'hidden' || style?.visibility === 'collapse';
   }
 
   function updateDocument(documentRef: Document) {
