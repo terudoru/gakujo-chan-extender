@@ -5,7 +5,7 @@ import {
   confirmPlannerImport,
   reviewPlannerImport,
 } from "../src/imports/review.mjs";
-import { initialState } from "../src/study.mjs";
+import { activeCourses, initialState } from "../src/study.mjs";
 import catalog from "../src/catalog-2026.json" with { type: "json" };
 
 const table = (rows, heading = "成績確認表") => ({
@@ -443,6 +443,41 @@ test("a canceled lookup and a canceled queued transaction cannot write, and a re
   lock.resolve();
   assert.equal(await queued, false);
   assert.deepEqual(state, before);
+});
+
+test("an explicit registration cancellation removes the offering from the active timetable", () => {
+  const code = "261G7011";
+  const course = catalog.courses.find((item) => item.code === code);
+  const byCode = new Map([[code, course]]);
+  const state = newState();
+  state.plan.push(code);
+  state.lists[0].codes.push(code);
+  const apply = (status) => {
+    const review = reviewPlannerImport(
+      {
+        v: 1,
+        kind: "registration",
+        tables: [{ heading: "", rows: [["開講番号", "登録状況"], [code, status]] }],
+      },
+      { byCode, catalogYear: catalog.year },
+    );
+    applyPlannerImport(state, review, choose(review));
+    return review.rows[0].value.status;
+  };
+
+  apply("許可");
+  assert.equal(state.status[code], "許可");
+  for (const ambiguous of ["", "許可・履修取消"]) {
+    assert.equal(apply(ambiguous), "要確認");
+    assert.equal(state.status[code], "許可");
+  }
+  assert.deepEqual(activeCourses(state, byCode).map((item) => item.code), [code]);
+
+  apply("履修取消");
+  assert.deepEqual(activeCourses(state, byCode), []);
+  assert.equal(state.status[code], undefined);
+  assert.deepEqual(state.plan, []);
+  assert.deepEqual(state.lists[0].codes, [code]);
 });
 
 test("registration and balances never invoke grade preparation", async () => {

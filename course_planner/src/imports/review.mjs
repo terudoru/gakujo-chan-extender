@@ -372,6 +372,11 @@ export function applyPlannerImport(state, review, selections, reconcileMatch) {
         value: { code, status },
       },
     } of selected) {
+      if (status === "履修取消") {
+        delete state.status[code];
+        state.plan = state.plan.filter((plannedCode) => plannedCode !== code);
+        continue;
+      }
       // An unlabelled re-export cannot reverse an explicit result.
       if (
         status === "要確認" &&

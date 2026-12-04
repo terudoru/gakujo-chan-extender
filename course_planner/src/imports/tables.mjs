@@ -133,6 +133,7 @@ const outcomes = {
   ],
   許可: ["許可", "許可済", "許可済み", "履修許可"],
   不許可: ["不許可", "履修不許可"],
+  履修取消: ["履修取消"],
 };
 export function rowStatus(text) {
   return Object.keys(outcomes).find((key) =>
