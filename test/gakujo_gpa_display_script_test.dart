@@ -106,6 +106,14 @@ void main() {
     },
   );
 
+  test('still computes GPA when the table container is hidden', () async {
+    final result = await _evaluateGpaDisplayLifecycle(
+      buildScript: GakujoGpaDisplayScript.build(),
+      teardownScript: '',
+    );
+    expect(result['gpaInHiddenTable'], 'GPA:4.0000');
+  });
+
   test('reports no GPA until a course is graded', () async {
     final result = await _evaluateGpaDisplayLifecycle(
       buildScript: GakujoGpaDisplayScript.build(),

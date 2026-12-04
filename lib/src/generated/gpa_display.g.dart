@@ -767,15 +767,9 @@ const String gakujoGpaDisplayJs = r'''
       }
       return false;
     }
-    function isRendered(row) {
-      if (!row.getClientRects().length || row.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-      const view = row.ownerDocument.defaultView;
-      if (!view) return false;
-      for (let element = row; element; element = element.parentElement) {
-        const style = view.getComputedStyle(element);
-        if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") return false;
-      }
-      return true;
+    function isHiddenRow(row) {
+      var _a;
+      return row.hasAttribute("hidden") || ((_a = row.ownerDocument.defaultView) == null ? void 0 : _a.getComputedStyle(row).display) === "none";
     }
     function updateDocument(documentRef) {
       var gradeTable = findGradeTable(documentRef);
@@ -787,7 +781,7 @@ const String gakujoGpaDisplayJs = r'''
       var rows = gradeTable.table.querySelectorAll("tr");
       for (var rowIndex = gradeTable.headerRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
         var row = rows[rowIndex];
-        if (!isRendered(row)) continue;
+        if (isHiddenRow(row)) continue;
         var cells = gradeTable.useDirectCells ? row.cells : expandedCells(row);
         var unitCell = cells[gradeTable.unitIndex];
         var gpCell = cells[gradeTable.gpIndex];

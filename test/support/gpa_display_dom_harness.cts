@@ -102,7 +102,7 @@ function findById(root: any, id: any) {
   return null;
 }
 
-function createPage({hasGradeTable = true} = {}) {
+function createPage({hasGradeTable = true, tableContainerDisplay = ''} = {}) {
   let nextIntervalId: any = 1;
   let nextTimeoutId: any = 1;
   const activeIntervals: any = new Map();
@@ -116,6 +116,9 @@ function createPage({hasGradeTable = true} = {}) {
   target.id = 'tabmenutable';
   documentElement.appendChild(body);
   body.appendChild(target);
+  const tableContainer: any = new FakeElement('div', document);
+  tableContainer.style.display = tableContainerDisplay;
+  body.appendChild(tableContainer);
 
   function cell(text: any) {
     const element: any = new FakeElement('td', document);
@@ -131,25 +134,27 @@ function createPage({hasGradeTable = true} = {}) {
   gradeCells[8].textContent = '2';
   gradeCells[12].innerText = '4';
   gradeCells[12].textContent = '4';
-  const rows: any = [
-    makeRow(headerCells),
-    makeRow(gradeCells)
-  ];
+  const rows: any = [];
   function makeRow(cells: any, display = '') {
     return {
-      cells, children: cells, ownerDocument: document, parentElement: null,
+      cells, children: cells, ownerDocument: document, parentElement: table,
       style: {display, visibility: 'visible', opacity: '1'},
-      getClientRects: () => display === 'none' ? [] : [{}],
+      getClientRects: () => display === 'none' || tableContainer.style.display === 'none'
+        ? [] : [{}],
+      hasAttribute: () => false,
       closest: () => null
     };
   }
   const table: any = {
     rows,
+    parentElement: tableContainer,
+    style: {display: 'table', visibility: 'visible', opacity: '1'},
     tBodies: [{appendChild() {}}],
     querySelectorAll(selector: any) {
       return selector === 'tr' ? rows : [];
     }
   };
+  rows.push(makeRow(headerCells), makeRow(gradeCells));
   const tables: any = [table];
 
   function allRoots() {
@@ -359,6 +364,9 @@ gradePage.addRow('2', '0', '', 'none');
 gradePage.tickInterval();
 const afterHiddenGradeRowAdded: any = gradePage.gpaText();
 
+const hiddenTablePage = createPage({tableContainerDisplay: 'none'});
+run(buildScript, hiddenTablePage);
+
 const reportingPage: any = createPage();
 const reportedMessages: any = [];
 reportingPage.context.window.GakujoGpaReport = {
@@ -560,6 +568,7 @@ process.stdout.write(JSON.stringify({
     controlCount: gradePage.snapshot().controlIds.length
   },
   gpaReport,
+  gpaInHiddenTable: hiddenTablePage.gpaText(),
   gpaAfterHeaderMutation: mutatedPage.gpaText(),
   gpaInNewFrame: newFrame.gpaText(),
   namedFrameReports: [reportsWithNamedFrame(true), reportsWithNamedFrame(false)],

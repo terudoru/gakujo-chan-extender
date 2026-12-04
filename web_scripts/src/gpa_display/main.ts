@@ -404,17 +404,9 @@ function gpaDisplay() {
     return false;
   }
 
-  function isRendered(row: Element) {
-    if (!row.getClientRects().length ||
-        row.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-    const view = row.ownerDocument.defaultView;
-    if (!view) return false;
-    for (let element: Element | null = row; element; element = element.parentElement) {
-      const style = view.getComputedStyle(element);
-      if (style.display === 'none' || style.visibility !== 'visible' ||
-          style.opacity === '0') return false;
-    }
-    return true;
+  function isHiddenRow(row: Element) {
+    return row.hasAttribute('hidden') ||
+      row.ownerDocument.defaultView?.getComputedStyle(row).display === 'none';
   }
 
   function updateDocument(documentRef: Document) {
@@ -430,7 +422,7 @@ function gpaDisplay() {
         rowIndex < rows.length;
         rowIndex += 1) {
       var row = rows[rowIndex];
-      if (!isRendered(row)) continue;
+      if (isHiddenRow(row)) continue;
       var cells = gradeTable.useDirectCells ? row.cells : expandedCells(row);
       var unitCell = cells[gradeTable.unitIndex];
       var gpCell = cells[gradeTable.gpIndex];
