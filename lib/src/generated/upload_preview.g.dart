@@ -1454,17 +1454,20 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
                 return;
               }
               var doc2 = target.ownerDocument;
-              list = doc2.createElement("div");
+              var chooser = list = doc2.createElement("div");
               Array.prototype.forEach.call(files, function(file) {
                 var choice = doc2.createElement("button");
                 choice.type = "button";
                 choice.textContent = file.name;
                 choice.setAttribute("data-mbg-upload-preview", "true");
                 choice.addEventListener("click", function() {
-                  list.remove();
+                  if (list !== chooser) return;
+                  chooser.remove();
+                  list = null;
+                  if (target.__mbgUploadCompressionPending || !Array.prototype.includes.call(target.files || [], file)) return;
                   show(target, file);
                 });
-                list.appendChild(choice);
+                chooser.appendChild(choice);
               });
               control.after(list);
             });

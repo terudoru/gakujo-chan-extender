@@ -88,6 +88,21 @@ const controls: any=parent.children.filter((node: any) =>node.attributes['data-m
 assert.equal(controls.length,2);
 const editControls=parent.children.filter((node: any) =>Object.hasOwn(node.attributes,'data-mbg-worksheet'));
 assert.equal(editControls.length,0,'file inputs only offer preview controls');
+const secondFile = {...file, name: 'second.pdf'};
+for (const pending of [false, true]) {
+  inputs[0].files = [file, secondFile];
+  controls[0].fire('click');
+  const chooser = parent.children.at(-1);
+  assert.equal(chooser.children.length, 2);
+  if (pending) inputs[0].__mbgUploadCompressionPending = 1;
+  else inputs[0].files = [{...file}, secondFile]; // Same metadata, new File objects.
+  chooser.children[0].fire('click');
+  await ticks();
+  assert.equal(chooser.isConnected, false);
+  assert.equal(readers, 0, pending ? 'compression is pending' : 'the chosen File was replaced');
+  delete inputs[0].__mbgUploadCompressionPending;
+}
+inputs[0].files = [file];
 controls[0].fire('click');await ticks();assert.equal(readers,1);
 controls[1].fire('click');await ticks();assert.equal(aborted,1);assert.equal(readers,1);
 assert.equal(doc.body.children.filter((x: any) =>x.attributes.role==='dialog').length,1);

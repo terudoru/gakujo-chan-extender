@@ -585,12 +585,19 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
             // Multiple selection: provide a separate button for each file.
             if (files.length === 1) { show(target, files[0]); return; }
             var doc = target.ownerDocument;
-            list = doc.createElement('div');
+            var chooser = list = doc.createElement('div');
             Array.prototype.forEach.call(files, function(file: File) {
               var choice = doc.createElement('button'); choice.type = 'button'; choice.textContent = file.name;
               choice.setAttribute('data-mbg-upload-preview', 'true');
-              choice.addEventListener('click', function() { list!.remove(); show(target, file); });
-              list!.appendChild(choice);
+              choice.addEventListener('click', function() {
+                if (list !== chooser) return;
+                chooser.remove();
+                list = null;
+                if (target.__mbgUploadCompressionPending ||
+                    !Array.prototype.includes.call(target.files || [], file)) return;
+                show(target, file);
+              });
+              chooser.appendChild(choice);
             });
             control.after(list);
           });
