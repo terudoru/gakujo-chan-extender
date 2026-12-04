@@ -29,8 +29,9 @@ function page(path: string, html: string) {
 
 const portal = page('/campusweb/campusportal.do?tabId=sch', '<button id="other">その他</button>');
 const frame = page('/campusweb/frame', `
-  <button><span id="google">Googleスケジュール連携</span></button>
+  <button value="integration"><span id="google">Googleスケジュール連携</span></button>
   <form><h2>Googleカレンダー連携</h2><input id="export" type="submit" value="エクスポート"></form>
+  <a id="help" href="/help/googleCalendar">Google カレンダー ヘルプ</a>
   <form id="scheduleExportForm"><button id="execute">エクスポート実行</button></form>
 `);
 let refresh: () => void;
@@ -62,7 +63,7 @@ function click(doc: Document, id: string, isTrusted: boolean, intercepted: boole
     preventDefault() { prevented = true; },
     stopImmediatePropagation() { stopped = true; },
   });
-  assert.equal(prevented, intercepted);
+  assert.equal(prevented, intercepted, id);
   assert.equal(stopped, intercepted);
   assert.deepEqual(messages.slice(previous), intercepted ? ['open'] : []);
 }
@@ -70,6 +71,7 @@ function click(doc: Document, id: string, isTrusted: boolean, intercepted: boole
 click(frame.document, 'google', true, true);
 click(frame.document, 'export', true, true);
 click(frame.document, 'execute', true, true);
+if (process.argv[3] === 'help') click(frame.document, 'help', true, false);
 click(frame.document, 'google', false, false);
 click(frame.document, 'export', false, false);
 click(frame.document, 'execute', false, false);

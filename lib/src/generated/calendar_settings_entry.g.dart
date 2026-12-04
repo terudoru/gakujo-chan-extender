@@ -53,10 +53,6 @@ const String gakujoCalendarSettingsEntryJs = r'''
   function normalize2(text) {
     return String(text || "").replace(/\s+/g, "").toLowerCase();
   }
-  function isGoogleScheduleLabel(text) {
-    var value = normalize2(text);
-    return value.indexOf("googleスケジュール連携") >= 0 || value.indexOf("googleカレンダー連携") >= 0 || value.indexOf("googlecalendar") >= 0 || value.indexOf("googleカレンダー") >= 0;
-  }
   function isGoogleScheduleExportControl(node) {
     var value = normalize2([
       node && node.value || "",
@@ -234,20 +230,21 @@ const String gakujoCalendarSettingsEntryJs = r'''
     return new URL(location.href).searchParams.get("tabId") === "sch";
   }
   function isOfficialClick(target, doc, win) {
+    var _a, _b;
     const control = actionableFor(target);
     if (!control) return false;
     const form = control.closest("form");
     const exportForm = form !== null && isExportForm(form);
-    const label = textOf2(control);
+    const label = ((_a = control.innerText) == null ? void 0 : _a.trim()) || ((_b = control.textContent) == null ? void 0 : _b.trim()) || control.value || control.getAttribute("aria-label") || control.alt || control.title || "";
     const exportControl = isGoogleScheduleExportControl(control) || /^(エクスポート(?:実行)?|executeexport)$/i.test(
       (control.value || control.textContent || "").replace(/\s+/g, "")
     );
     if (exportForm && exportControl) return true;
     const schedule = isScheduleTab(doc.location) || isScheduleTab(win.location) || doc.querySelector('[onclick*="changeCalUnit" i], [onclick*="loadNextMonth" i], [onclick*="loadBeforeMonth" i]') !== null;
     if (!schedule) return false;
-    if (isGoogleScheduleLabel(label) || isGoogleScheduleLabel(textOf2(target))) return true;
+    if (/^google(?:スケジュール|カレンダー)連携$/i.test(label.replace(/\s+/g, ""))) return true;
     const group = control.closest("form,table,div");
-    return exportControl && group !== null && isGoogleScheduleLabel(textOf2(group));
+    return exportControl && group !== null && /google(?:スケジュール|カレンダー)連携/i.test(textOf2(group).replace(/\s+/g, ""));
   }
   function installCalendarSettingsEntry(win) {
     const channel = win.MbgCalendarSettings;

@@ -1,6 +1,6 @@
 import { isExportForm } from '../shared/calendar_export_form.js';
 import {
-  actionableFor, isGoogleScheduleExportControl, isGoogleScheduleLabel,
+  actionableFor, isGoogleScheduleExportControl,
   textOf, type CalendarNode,
 } from '../shared/calendar_google_controls.js';
 import { collectPageDocuments, watchPage } from '../shared/page_watch.js';
@@ -22,7 +22,8 @@ function isOfficialClick(target: CalendarNode, doc: Document, win: Window) {
   if (!control) return false;
   const form = control.closest('form');
   const exportForm = form !== null && isExportForm(form);
-  const label = textOf(control);
+  const label = control.innerText?.trim() || control.textContent?.trim() || control.value ||
+    control.getAttribute('aria-label') || control.alt || control.title || '';
   const exportControl = isGoogleScheduleExportControl(control) ||
     /^(エクスポート(?:実行)?|executeexport)$/i.test(
       (control.value || control.textContent || '').replace(/\s+/g, ''),
@@ -33,9 +34,10 @@ function isOfficialClick(target: CalendarNode, doc: Document, win: Window) {
   const schedule = isScheduleTab(doc.location) || isScheduleTab(win.location) ||
     doc.querySelector('[onclick*="changeCalUnit" i], [onclick*="loadNextMonth" i], [onclick*="loadBeforeMonth" i]') !== null;
   if (!schedule) return false;
-  if (isGoogleScheduleLabel(label) || isGoogleScheduleLabel(textOf(target))) return true;
+  if (/^google(?:スケジュール|カレンダー)連携$/i.test(label.replace(/\s+/g, ''))) return true;
   const group = control.closest<CalendarNode>('form,table,div');
-  return exportControl && group !== null && isGoogleScheduleLabel(textOf(group));
+  return exportControl && group !== null &&
+    /google(?:スケジュール|カレンダー)連携/i.test(textOf(group).replace(/\s+/g, ''));
 }
 
 export function installCalendarSettingsEntry(win: CalendarSettingsWindow) {
