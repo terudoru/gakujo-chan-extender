@@ -49,6 +49,17 @@ const save = (s) => (update) => {
   return true;
 };
 
+test("binary passes earn credits when the grade is blank or missing", () => {
+  for (const [gradeHeaders, gradeValues] of [[["評価"], [""]], [[], []]]) {
+    const result = review([
+      ["科目名", "単位数", "合否", ...gradeHeaders],
+      [course.title, "2", "合", ...gradeValues],
+    ]);
+    assert.equal(result.rows[0].value?.grade, "合格");
+    assert.equal(result.rows[0].value?.credits, 2);
+  }
+});
+
 test("code-only grade imports recover a title and validate allocated credits from the same offering", async () => {
   const pack = JSON.parse(await readFile(new URL("../src/archive/packs/2025.json", import.meta.url), "utf8"));
   const past = unpackYear("2025", pack);

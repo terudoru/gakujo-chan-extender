@@ -619,8 +619,11 @@ bool _sameGradeCells(_GradeRow a, _GradeRow b) =>
     a.cells.entries.every((cell) => b.cells[cell.key] == cell.value);
 
 bool _clearGradeResult(_GradeRow row) {
-  final grade = (row.cells['評価'] ?? row.cells['合否'] ?? '').trim();
   final result = row.cells['合否']?.trim() ?? '';
+  final evaluation = row.cells['評価']?.trim() ?? '';
+  final grade = evaluation.isEmpty
+      ? (result == '合' ? '合格' : result)
+      : evaluation;
   final failed = const {'不可', '不合格'}.contains(grade);
   if (!failed && !RegExp(r'^(秀|優|良|可|合格|修得|S|A\+?|B\+?|C\+?|P)$', caseSensitive: false).hasMatch(grade)) {
     return false;

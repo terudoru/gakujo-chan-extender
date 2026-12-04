@@ -153,7 +153,7 @@ export function reviewGrades(
       const lookup = year && byCode.get(code);
       const offering =
         lookup && String(lookup.year ?? catalogYear) === year ? lookup : null;
-      const evaluation = v.grade || v.result;
+      const evaluation = v.grade || (v.result === "合" ? "合格" : v.result);
       const final = failedFinal.test(evaluation);
       const conflictingResult =
         v.grade &&

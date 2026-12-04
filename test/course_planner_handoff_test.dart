@@ -461,6 +461,33 @@ void main() {
     ]);
   });
 
+  test('grade refresh accepts a binary pass with no evaluation', () {
+    const kind = CoursePlannerImportKind.grades;
+    String token(List<String> headers, List<String> values) =>
+        encodeCoursePlannerHandoff({
+          'v': 1,
+          'kind': kind.name,
+          'tables': [
+            {
+              'heading': '単位修得状況照会',
+              'rows': [
+                ['年度', '開講番号', '科目名', '単位数', ...headers],
+                ['2026', '260K0363', '情報通信技術教育論I', '2', ...values],
+              ],
+            },
+          ],
+        }, kind)!;
+    final stored = token(['評価'], ['不可']);
+    for (final (headers, values) in [
+      (['評価', '合否'], ['', '合']),
+      (['合否'], ['合']),
+    ]) {
+      final captured = token(headers, values);
+      final merged = mergeCoursePlannerGrades(captured, stored);
+      expect(merged, (token: captured, pending: false), reason: '$headers');
+    }
+  });
+
   test('grade packets retain zero and separate credit columns', () async {
     final portal = _View();
     final source = CoursePlannerSource(portal, () => true);
