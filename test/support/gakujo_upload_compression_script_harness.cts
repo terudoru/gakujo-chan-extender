@@ -338,6 +338,18 @@ async function settle() {
     context.JSZip = require(require('node:path').resolve('assets/js/upload_compression/jszip.min.js'));
     const zip: any = new context.JSZip();
     zip.file('word/document.xml', scenario.officeBomb ? new Uint8Array(33 * 1024 * 1024) : 'normal office content');
+    if (scenario.officeSignature) {
+      context.DOMParser = require('../../web_scripts/node_modules/linkedom').DOMParser;
+      zip.file('word/media/photo.jpg', jpeg);
+      if (scenario.officeSignature === 'part') {
+        zip.file('_xmlsignatures/sig1.xml', '<Signature/>');
+      } else {
+        zip.file('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/origin" Target="signatures/origin.sigs"/>' +
+          '</Relationships>');
+        zip.file('signatures/origin.sigs', 'synthetic origin');
+      }
+    }
     const bytes = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
     if (scenario.officeZip64) {
       bytes[bytes.length - 12] = 255;

@@ -200,6 +200,25 @@ void main() {
     },
   );
 
+  for (final signature in ['part', 'relationship']) {
+    test(
+      'keeps the original Office file with a signature $signature',
+      () async {
+        final result = await _run({
+          'files': [
+            {'name': 'report.docx', 'type': '', 'size': 8000000},
+          ],
+          'realOffice': true,
+          'officeSignature': signature,
+          'width': 10,
+          'height': 10,
+        });
+        expect(result['originalsKept'], isTrue);
+        expect(result['bitmapCalls'], 0);
+      },
+    );
+  }
+
   test('rejects ZIP64 directory metadata before invoking JSZip', () async {
     final result = await _run({
       'files': [

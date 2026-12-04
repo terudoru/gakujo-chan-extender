@@ -889,6 +889,11 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
       return window.JSZip.loadAsync(buffer).then(function(zip) {
         if (cancelled()) throw new Error("圧縮を中止しました");
         var entries = Object.keys(zip.files);
+        if (entries.some(function(name) {
+          return /^_xmlsignatures\//i.test(name);
+        })) {
+          throw new Error("電子署名付きの文書は圧縮できません");
+        }
         if (entries.length > 5e3) throw new Error("文書内のファイルが多すぎます");
         var declaredTotal = 0;
         entries.forEach(function(name) {
@@ -917,6 +922,9 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
             actualTotal += bytes.length;
             if (actualTotal > maxOfficeExpandedBytes) {
               throw new Error("文書の展開サイズが大きすぎます");
+            }
+            if (name.toLowerCase() === "_rels/.rels" && hasOfficeSignatureOrigin(bytes)) {
+              throw new Error("電子署名付きの文書は圧縮できません");
             }
             zip.file(name, bytes, {
               binary: true,
@@ -977,6 +985,17 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
           });
         }
         return checkNextEntry();
+      });
+    }
+    function hasOfficeSignatureOrigin(bytes) {
+      var encoding = "utf-8";
+      if (bytes[0] === 255 && bytes[1] === 254) encoding = "utf-16le";
+      if (bytes[0] === 254 && bytes[1] === 255) encoding = "utf-16be";
+      var xml = new DOMParser().parseFromString(new TextDecoder(encoding).decode(bytes), "application/xml");
+      var namespace = "http://schemas.openxmlformats.org/package/2006/relationships";
+      var relationships = xml.getElementsByTagNameNS(namespace, "Relationship");
+      return Array.prototype.some.call(relationships, function(relationship) {
+        return relationship.getAttribute("Type") === namespace + "/digital-signature/origin";
       });
     }
     function readBoundedOfficeEntry(entry, cancelled) {
