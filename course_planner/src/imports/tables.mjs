@@ -290,7 +290,13 @@ export function scanTables(packet, visit, issue) {
           return [[key, value]];
         }),
       );
-      visit(values, { id, status, year: scopedYear, heading });
+      visit(values, {
+        id,
+        // A cancellation section can mark a boundary but cannot supply a row result.
+        status: status === "履修取消" ? undefined : status,
+        year: scopedYear,
+        heading,
+      });
     }
   }
 }

@@ -501,6 +501,34 @@ test("an explicit registration cancellation preserves a manual timetable choice"
   assert.deepEqual(state, before);
 });
 
+test("a cancellation heading leaves registration outcomes to the row status", () => {
+  const codes = ["261G7011", "261G7012", "261G7013"];
+  const byCode = new Map(
+    catalog.courses
+      .filter((course) => codes.includes(course.code))
+      .map((course) => [course.code, course]),
+  );
+  const rows = [
+    ["開講番号", "登録結果"],
+    [codes[0], ""],
+    [codes[1], "許可"],
+    [codes[2], "履修取消"],
+  ];
+
+  for (const table of [
+    { heading: "履修取消", rows },
+    { heading: "許可", rows: [rows[0], ["履修取消"], ...rows.slice(1)] },
+  ]) {
+    const review = reviewPlannerImport(
+      { v: 1, kind: "registration", tables: [table] },
+      { byCode, catalogYear: catalog.year },
+    );
+    assert.deepEqual(review.rows.map(({ value }) => value?.status), [
+      "要確認", "許可", "履修取消",
+    ]);
+  }
+});
+
 test("registration and balances never invoke grade preparation", async () => {
   for (const [kind, rows] of [
     [
