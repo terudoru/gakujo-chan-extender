@@ -1693,10 +1693,6 @@ function closeDocument(params) {
  * @return {OutlineNode[]}
  */
 function loadOutline(params) {
-  return _readPdfNavigation(params.docHandle, () => _loadOutline(params));
-}
-
-function _loadOutline(params) {
   // Shared across all descendants, before posting data to the main isolate.
   const budget = { nodes: 0, titleBytes: 0, seen: new Set() };
   return {
@@ -2993,7 +2989,7 @@ const functions = {
   loadPagesProgressively,
   reloadPages,
   closeDocument,
-  loadOutline,
+  loadOutline: (params) => _readPdfNavigation(params.docHandle, () => loadOutline(params)),
   loadPage,
   closePage,
   renderPage,

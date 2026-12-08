@@ -154,14 +154,10 @@
    if (params.formHandle) {
      try {
        Pdfium.wasmExports.FPDFDOC_ExitFormFillEnvironment(params.formHandle);
-@@ -1642,32 +1693,49 @@ function closeDocument(params) {
+@@ -1642,32 +1693,45 @@ function closeDocument(params) {
   * @return {OutlineNode[]}
   */
  function loadOutline(params) {
-+  return _readPdfNavigation(params.docHandle, () => _loadOutline(params));
-+}
-+
-+function _loadOutline(params) {
 +  // Shared across all descendants, before posting data to the main isolate.
 +  const budget = { nodes: 0, titleBytes: 0, seen: new Set() };
    return {
@@ -217,7 +213,7 @@
      });
      bookmark = Pdfium.wasmExports.FPDFBookmark_GetNextSibling(docHandle, bookmark);
    }
-@@ -1736,6 +1804,13 @@ async function renderPage(params) {
+@@ -1736,6 +1800,13 @@ async function renderPage(params) {
      formHandle,
    } = params;
  
@@ -231,7 +227,7 @@
    let pageHandle = 0;
    let bufferPtr = 0;
    let bitmap = 0;
-@@ -1828,39 +1903,47 @@ function _memset(ptr, value, num) {
+@@ -1828,39 +1899,47 @@ function _memset(ptr, value, num) {
   * @param {{pageIndex: number, docHandle: number}} params
   * @returns {{fullText: string, charRects: number[][], missingFonts: FontQueries}}
   */
@@ -306,7 +302,7 @@
  }
 
  /**
-@@ -1874,10 +1957,9 @@ async function loadText(params) {
+@@ -1874,10 +1953,9 @@ async function loadText(params) {
   */
  async function loadLinks(params) {
    await _ensurePageAvailable(params.docHandle, params.pageIndex);
@@ -320,7 +316,7 @@
  }
  
  /**
-@@ -2108,9 +2190,7 @@ async function _installFontMapper() {
+@@ -2108,9 +2186,7 @@ async function _installFontMapper() {
  }
  
  async function _reloadFontCache() {
@@ -331,7 +327,7 @@
  }
  
  /**
-@@ -2275,11 +2355,12 @@ class PdfFontMapper {
+@@ -2275,11 +2351,12 @@ class PdfFontMapper {
  
    mapFont(_pThis, weight, bItalic, charset, pitchFamily, face, bExact) {
      const faceName = StringUtils.utf8BytesToString(new Uint8Array(Pdfium.memory.buffer, face));
@@ -348,7 +344,7 @@
      }
      if (!fontNamesToIgnore[faceName] && !this.missingFonts[faceName]) {
        this.missingFonts[faceName] = {
-@@ -2377,14 +2458,14 @@ async function addFontData(params) {
+@@ -2377,14 +2454,14 @@ async function addFontData(params) {
    console.log(`Adding font data for face: ${params.face}`);
    const { face, data, resolvedFace } = params;
    pdfFontMapper?.addFontData({ face, data, resolvedFace });
@@ -365,3 +361,12 @@
    return { message: 'All font data cleared' };
  }
  
+@@ -2912,7 +2989,7 @@ const functions = {
+   loadPagesProgressively,
+   reloadPages,
+   closeDocument,
+-  loadOutline,
++  loadOutline: (params) => _readPdfNavigation(params.docHandle, () => loadOutline(params)),
+   loadPage,
+   closePage,
+   renderPage,
