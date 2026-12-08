@@ -101,6 +101,8 @@ function installAssignmentAttachment() {
           group.appendChild(button('共有したファイルを添付', 'share'));
           if (__mbgConfig.scan) group.appendChild(button('撮ってPDFにする', 'scan'));
           if (__mbgConfig.drop) {
+            group.setAttribute('data-mbg-attachment-drop-group', '');
+            group.style.display = 'block';
             group.appendChild(createAttachmentDropZone(input));
             input.style.display = 'none';
           }
@@ -113,7 +115,7 @@ function installAssignmentAttachment() {
         if (drop) {
           const hidden = input.hidden || input.matches(':disabled');
           drop.hidden = hidden;
-          drop.style.display = hidden ? 'none' : 'block';
+          drop.style.display = hidden ? 'none' : 'grid';
         }
         if (group.previousSibling !== input) input.after(group);
         function button(label: string, kind: 'scan' | 'share') {

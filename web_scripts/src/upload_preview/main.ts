@@ -569,7 +569,9 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         button.textContent = '選択したファイルをプレビュー';
         button.setAttribute('data-mbg-upload-preview', 'true');
         button.style.cssText = 'margin:4px 8px;padding:6px 10px';
-        input.parentNode.insertBefore(button, input.nextSibling);
+        var dropGroup = input.nextElementSibling;
+        var anchor = dropGroup?.hasAttribute('data-mbg-attachment-drop-group') ? dropGroup : input;
+        input.parentNode.insertBefore(button, anchor.nextSibling);
         input.__mbgPreviewButton = button;
         (function(target: HTMLInputElement, control: HTMLButtonElement) {
           var list: HTMLDivElement | null = null;

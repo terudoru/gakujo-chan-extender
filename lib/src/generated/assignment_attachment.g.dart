@@ -463,14 +463,14 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     const zone = doc.createElement("span");
     const info = doc.createElement("span");
     const caption = doc.createElement("span");
-    caption.textContent = "ファイルを選択またはドロップ";
+    caption.textContent = "ファイルをドロップ、またはクリックして選択";
     caption.prepend(lucideIcon(Upload, 18));
-    caption.style.cssText = "display:flex;align-items:center;gap:8px";
+    caption.style.cssText = "display:flex;align-items:center;justify-content:center;gap:8px";
     info.setAttribute("aria-live", "polite");
     info.style.cssText = "display:block";
     zone.setAttribute("data-mbg-attachment-drop", "");
     styleInjected(zone, doc, "glass");
-    zone.style.cssText = "display:block;width:fit-content;max-width:100%;margin:6px 0;padding:8px 12px;outline:1px dashed #777;outline-offset:-2px";
+    zone.style.cssText = "display:grid;align-content:center;gap:4px;width:100%;min-height:112px;box-sizing:border-box;margin:6px 0 16px;padding:16px;text-align:center;overflow-wrap:anywhere;outline:1px dashed #777;outline-offset:-2px";
     zone.append(caption, info);
     zone.setAttribute("role", "button");
     zone.tabIndex = 0;
@@ -615,6 +615,8 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
             group.appendChild(button2("共有したファイルを添付", "share"));
             if (__mbgConfig.scan) group.appendChild(button2("撮ってPDFにする", "scan"));
             if (__mbgConfig.drop) {
+              group.setAttribute("data-mbg-attachment-drop-group", "");
+              group.style.display = "block";
               group.appendChild(createAttachmentDropZone(input));
               input.style.display = "none";
             }
@@ -627,7 +629,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
           if (drop) {
             const hidden = input.hidden || input.matches(":disabled");
             drop.hidden = hidden;
-            drop.style.display = hidden ? "none" : "block";
+            drop.style.display = hidden ? "none" : "grid";
           }
           if (group.previousSibling !== input) input.after(group);
         }
