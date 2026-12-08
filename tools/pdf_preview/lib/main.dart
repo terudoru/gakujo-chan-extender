@@ -26,6 +26,7 @@ import 'viewer_actions_web.dart';
 import 'preview_app.dart';
 import 'preview_links.dart';
 import 'preview_qr.dart';
+import 'preview_scroll.dart';
 
 const _maxPdfBytes = 512 * 1024 * 1024;
 const _maxPdfPages = 2000;
@@ -688,6 +689,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                             // trackpad scroll move only one fifth of its delta.
                             scrollByMouseWheel: 1.0,
                             scrollHorizontallyByMouseWheel: isHorizontalLayout,
+                            interactionDelegateProvider:
+                                MediaQuery.disableAnimationsOf(context)
+                                ? const PdfViewerScrollInteractionDelegateProviderInstant()
+                                : const PreviewScrollInteractionProvider(),
                             zoomStepsDelegateProvider:
                                 const PdfViewerZoomStepsDelegateProviderSmart(
                                   zoomStep: 1.2,
