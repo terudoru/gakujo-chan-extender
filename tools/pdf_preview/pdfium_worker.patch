@@ -1,6 +1,6 @@
 --- a/assets/packages/pdfrx/assets/pdfium_worker.js
 +++ b/assets/packages/pdfrx/assets/pdfium_worker.js
-@@ -567,6 +567,8 @@
+@@ -567,6 +567,8 @@ function _notImplemented(name) {
  const fileSystem = new FileSystemEmulator();
  
  const emEnv = {
@@ -9,7 +9,7 @@
    __assert_fail: function (condition, filename, line, func) {
      throw new Error(`Assertion failed: ${condition} at ${filename}:${line} (${func})`);
    },
-@@ -646,18 +648,13 @@
+@@ -646,18 +648,13 @@ const emEnv = {
      _notImplemented('emscripten_errn');
    },
    emscripten_resize_heap: function (requestedSizeInBytes) {
@@ -31,7 +31,51 @@
      try {
        Pdfium.memory.grow(newPageCount - oldPageCount);
        console.log(`emscripten_resize_heap: ${oldPageCount} => ${newPageCount}`);
-@@ -1198,7 +1195,7 @@
+@@ -825,6 +822,7 @@ class PdfRangeCache {
+     /** @type {{offset: number, data: Uint8Array}[]} */
+     this.chunks = [];
+     this.bytesCached = 0;
++    this.missingReads = null;
+     this.nextUnhintedBlockOffset = 0;
+   }
+
+@@ -975,7 +973,10 @@ class PdfRangeCache {
+    * @returns {number}
+    */
+   read(offset, pBuf, size) {
+-    if (!this.isDataAvailable(offset, size)) return 0;
++    if (!this.isDataAvailable(offset, size)) {
++      this.noteMissingRead(offset, size);
++      return 0;
++    }
+
+     const dst = new Uint8Array(Pdfium.memory.buffer, pBuf, size);
+     let copied = 0;
+@@ -996,6 +997,12 @@ class PdfRangeCache {
+     return 1;
+   }
+
++  noteMissingRead(offset, size) {
++    if (this.missingReads && offset >= 0 && size > 0 && offset + size <= this.fileSize) {
++      this.missingReads.push({ offset, end: offset + size });
++    }
++  }
++
+   /**
+    * @param {number} offset
+    * @param {number} size
+@@ -1113,7 +1120,9 @@ async function loadDocumentFromUrlWithRangeAccess(params) {
+     }
+
+     isDataAvailCallback = Pdfium.addFunction((_pThis, offset, size) => {
+-      return cache.isDataAvailable(offset, size) ? 1 : 0;
++      if (cache.isDataAvailable(offset, size)) return 1;
++      cache.noteMissingRead(offset, size);
++      return 0;
+     }, 'iiii');
+     addSegmentCallback = Pdfium.addFunction((_pThis, offset, size) => {
+       pendingSegments.push({ offset, end: offset + size });
+@@ -1198,7 +1207,7 @@ async function loadDocumentFromUrlWithRangeAccess(params) {
  
      return _loadDocument(docHandle, params.useProgressiveLoading, dispose);
    } catch (e) {
@@ -40,7 +84,51 @@
        try {
          Pdfium.wasmExports.FPDF_CloseDocument(docHandle);
        } catch (_) {}
-@@ -1390,6 +1387,9 @@
+@@ -1226,6 +1235,43 @@ async function _ensurePageAvailable(docHandle, pageIndex) {
+   }
+ }
+
++async function _readPdfNavigation(docHandle, read) {
++  const availability = rangeDocumentAvailabilities[docHandle];
++  if (!availability) return read();
++  const { cache } = availability;
++
++  // PDFium's availability checks only cover document, form and page loading.
++  // Outline and link lookups can request additional objects synchronously.
++  for (let attempt = 0; attempt < 128; attempt++) {
++    if (rangeDocumentAvailabilities[docHandle] !== availability) {
++      throw new Error('PDF document closed while reading navigation data');
++    }
++    const missing = [];
++    cache.missingReads = missing;
++    let result;
++    try {
++      result = read();
++    } catch (error) {
++      if (missing.length === 0) throw error;
++    } finally {
++      cache.missingReads = null;
++    }
++    if (missing.length === 0) return result;
++
++    for (const segment of _mergeDownloadSegments(missing)) {
++      const end = Math.min(segment.end, cache.fileSize);
++      for (const range of cache.missingRanges(segment.offset, end - segment.offset)) {
++        const size = range.end - range.offset;
++        await cache.download(range.offset, size);
++        if (!cache.isDataAvailable(range.offset, size)) {
++          throw new Error('Failed to read PDF navigation data');
++        }
++      }
++    }
++  }
++  throw new Error('Timed out while reading PDF navigation data');
++}
++
+ /**
+  * @param {PdfRangeCache} cache
+  * @param {function():number} check
+@@ -1390,6 +1436,9 @@ function _loadDocument(docHandle, useProgressiveLoading, onDispose) {
      lastMissingFonts = {};
  
      const pageCount = Pdfium.wasmExports.FPDF_GetPageCount(docHandle);
@@ -50,7 +138,7 @@
      const permissions = Pdfium.wasmExports.FPDF_GetDocPermissions(docHandle);
      const securityHandlerRevision = Pdfium.wasmExports.FPDF_GetSecurityHandlerRevision(docHandle);
  
-@@ -1432,6 +1432,7 @@
+@@ -1432,6 +1481,7 @@ function _loadDocument(docHandle, useProgressiveLoading, onDispose) {
      } catch (e) {}
      Pdfium.wasmExports.free(formInfo);
      delete disposers[docHandle];
@@ -58,7 +146,7 @@
      onDispose();
      throw e;
    }
-@@ -1619,6 +1620,7 @@
+@@ -1619,6 +1669,7 @@ function _loadPageMetadata(docHandle, pageIndex) {
   * @param {{formHandle: number, formInfo: number, docHandle: number}} params
   */
  function closeDocument(params) {
@@ -66,10 +154,14 @@
    if (params.formHandle) {
      try {
        Pdfium.wasmExports.FPDFDOC_ExitFormFillEnvironment(params.formHandle);
-@@ -1642,32 +1644,45 @@
+@@ -1642,32 +1693,49 @@ function closeDocument(params) {
   * @return {OutlineNode[]}
   */
  function loadOutline(params) {
++  return _readPdfNavigation(params.docHandle, () => _loadOutline(params));
++}
++
++function _loadOutline(params) {
 +  // Shared across all descendants, before posting data to the main isolate.
 +  const budget = { nodes: 0, titleBytes: 0, seen: new Set() };
    return {
@@ -125,7 +217,7 @@
      });
      bookmark = Pdfium.wasmExports.FPDFBookmark_GetNextSibling(docHandle, bookmark);
    }
-@@ -1736,6 +1751,13 @@
+@@ -1736,6 +1804,13 @@ async function renderPage(params) {
      formHandle,
    } = params;
  
@@ -139,7 +231,7 @@
    let pageHandle = 0;
    let bufferPtr = 0;
    let bitmap = 0;
-@@ -1828,39 +1850,47 @@
+@@ -1828,39 +1903,47 @@ function _memset(ptr, value, num) {
   * @param {{pageIndex: number, docHandle: number}} params
   * @returns {{fullText: string, charRects: number[][], missingFonts: FontQueries}}
   */
@@ -170,14 +262,6 @@
 -      rectBuffer + 8 // T
 -    );
 -    charRects.push(Array.from(rect));
--  }
--  Pdfium.wasmExports.free(rectBuffer);
--
--  Pdfium.wasmExports.FPDFText_ClosePage(textPage);
--  Pdfium.wasmExports.FPDF_ClosePage(pageHandle);
--
--  _updateMissingFonts(docHandle);
--  return { fullText, charRects, missingFonts: missingFonts[docHandle] };
 +  if (!pageHandle) throw new Error('PDF page unavailable');
 +  let textPage = 0;
 +  let rectBuffer = 0;
@@ -211,11 +295,32 @@
 +    if (rectBuffer) Pdfium.wasmExports.free(rectBuffer);
 +    if (textPage) Pdfium.wasmExports.FPDFText_ClosePage(textPage);
 +    Pdfium.wasmExports.FPDF_ClosePage(pageHandle);
-+  }
+   }
+-  Pdfium.wasmExports.free(rectBuffer);
+-
+-  Pdfium.wasmExports.FPDFText_ClosePage(textPage);
+-  Pdfium.wasmExports.FPDF_ClosePage(pageHandle);
+-
+-  _updateMissingFonts(docHandle);
+-  return { fullText, charRects, missingFonts: missingFonts[docHandle] };
+ }
+
+ /**
+@@ -1874,10 +1957,9 @@ async function loadText(params) {
+  */
+ async function loadLinks(params) {
+   await _ensurePageAvailable(params.docHandle, params.pageIndex);
+-  const links = [..._loadAnnotLinks(params), ...(params.enableAutoLinkDetection ? _loadWebLinks(params) : [])];
+-  return {
+-    links: links,
+-  };
++  return _readPdfNavigation(params.docHandle, () => ({
++    links: [..._loadAnnotLinks(params), ...(params.enableAutoLinkDetection ? _loadWebLinks(params) : [])],
++  }));
  }
  
  /**
-@@ -2108,9 +2138,7 @@
+@@ -2108,9 +2190,7 @@ async function _installFontMapper() {
  }
  
  async function _reloadFontCache() {
@@ -226,7 +331,7 @@
  }
  
  /**
-@@ -2275,11 +2303,12 @@
+@@ -2275,11 +2355,12 @@ class PdfFontMapper {
  
    mapFont(_pThis, weight, bItalic, charset, pitchFamily, face, bExact) {
      const faceName = StringUtils.utf8BytesToString(new Uint8Array(Pdfium.memory.buffer, face));
@@ -243,7 +348,7 @@
      }
      if (!fontNamesToIgnore[faceName] && !this.missingFonts[faceName]) {
        this.missingFonts[faceName] = {
-@@ -2377,14 +2406,14 @@
+@@ -2377,14 +2458,14 @@ async function addFontData(params) {
    console.log(`Adding font data for face: ${params.face}`);
    const { face, data, resolvedFace } = params;
    pdfFontMapper?.addFontData({ face, data, resolvedFace });

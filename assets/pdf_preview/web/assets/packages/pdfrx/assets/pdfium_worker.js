@@ -822,6 +822,7 @@ class PdfRangeCache {
     /** @type {{offset: number, data: Uint8Array}[]} */
     this.chunks = [];
     this.bytesCached = 0;
+    this.missingReads = null;
     this.nextUnhintedBlockOffset = 0;
   }
 
@@ -972,7 +973,10 @@ class PdfRangeCache {
    * @returns {number}
    */
   read(offset, pBuf, size) {
-    if (!this.isDataAvailable(offset, size)) return 0;
+    if (!this.isDataAvailable(offset, size)) {
+      this.noteMissingRead(offset, size);
+      return 0;
+    }
 
     const dst = new Uint8Array(Pdfium.memory.buffer, pBuf, size);
     let copied = 0;
@@ -991,6 +995,12 @@ class PdfRangeCache {
       position += bytesToCopy;
     }
     return 1;
+  }
+
+  noteMissingRead(offset, size) {
+    if (this.missingReads && offset >= 0 && size > 0 && offset + size <= this.fileSize) {
+      this.missingReads.push({ offset, end: offset + size });
+    }
   }
 
   /**
@@ -1110,7 +1120,9 @@ async function loadDocumentFromUrlWithRangeAccess(params) {
     }
 
     isDataAvailCallback = Pdfium.addFunction((_pThis, offset, size) => {
-      return cache.isDataAvailable(offset, size) ? 1 : 0;
+      if (cache.isDataAvailable(offset, size)) return 1;
+      cache.noteMissingRead(offset, size);
+      return 0;
     }, 'iiii');
     addSegmentCallback = Pdfium.addFunction((_pThis, offset, size) => {
       pendingSegments.push({ offset, end: offset + size });
@@ -1221,6 +1233,43 @@ async function _ensurePageAvailable(docHandle, pageIndex) {
   if (result === PDF_DATA_ERROR) {
     throw new Error(`Failed to make PDF page ${pageIndex} data available`);
   }
+}
+
+async function _readPdfNavigation(docHandle, read) {
+  const availability = rangeDocumentAvailabilities[docHandle];
+  if (!availability) return read();
+  const { cache } = availability;
+
+  // PDFium's availability checks only cover document, form and page loading.
+  // Outline and link lookups can request additional objects synchronously.
+  for (let attempt = 0; attempt < 128; attempt++) {
+    if (rangeDocumentAvailabilities[docHandle] !== availability) {
+      throw new Error('PDF document closed while reading navigation data');
+    }
+    const missing = [];
+    cache.missingReads = missing;
+    let result;
+    try {
+      result = read();
+    } catch (error) {
+      if (missing.length === 0) throw error;
+    } finally {
+      cache.missingReads = null;
+    }
+    if (missing.length === 0) return result;
+
+    for (const segment of _mergeDownloadSegments(missing)) {
+      const end = Math.min(segment.end, cache.fileSize);
+      for (const range of cache.missingRanges(segment.offset, end - segment.offset)) {
+        const size = range.end - range.offset;
+        await cache.download(range.offset, size);
+        if (!cache.isDataAvailable(range.offset, size)) {
+          throw new Error('Failed to read PDF navigation data');
+        }
+      }
+    }
+  }
+  throw new Error('Timed out while reading PDF navigation data');
 }
 
 /**
@@ -1644,6 +1693,10 @@ function closeDocument(params) {
  * @return {OutlineNode[]}
  */
 function loadOutline(params) {
+  return _readPdfNavigation(params.docHandle, () => _loadOutline(params));
+}
+
+function _loadOutline(params) {
   // Shared across all descendants, before posting data to the main isolate.
   const budget = { nodes: 0, titleBytes: 0, seen: new Set() };
   return {
@@ -1904,10 +1957,9 @@ async function loadText(params) {
  */
 async function loadLinks(params) {
   await _ensurePageAvailable(params.docHandle, params.pageIndex);
-  const links = [..._loadAnnotLinks(params), ...(params.enableAutoLinkDetection ? _loadWebLinks(params) : [])];
-  return {
-    links: links,
-  };
+  return _readPdfNavigation(params.docHandle, () => ({
+    links: [..._loadAnnotLinks(params), ...(params.enableAutoLinkDetection ? _loadWebLinks(params) : [])],
+  }));
 }
 
 /**
