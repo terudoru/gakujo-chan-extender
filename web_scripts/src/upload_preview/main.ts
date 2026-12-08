@@ -794,7 +794,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       options.body = body.toString();
       options.headers = {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'};
     }
-    fetch(url.href, options).then(function(response) {
+    fetch(url.href, options).then(async function(response) {
       if (!response.ok || !response.url || new URL(response.url).origin !== window.location.origin) {
         throw new Error('ファイルを取得できません');
       }
@@ -808,35 +808,46 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]*)"|([^;]*))/i.exec(disposition);
       var suggested = plain ? (plain[1] || plain[2] || '').trim() : '';
       if (extended) { try { suggested = decodeURIComponent(extended[1].trim()); } catch (_) {} }
-      var reader = response.body.getReader(), parts: Uint8Array<ArrayBuffer>[] = [], size = 0;
-      function next(): Promise<{parts: Uint8Array<ArrayBuffer>[]; type: string; name: string} | null> {
-        return reader.read().then(function(item) {
-          if (closed) return null;
-          if (item.done) return {parts: parts, type: type, name: suggested};
-          size += item.value.byteLength;
+      var reader = response.body.getReader(), size = 0;
+      var parts: Blob[] = [], batch: Uint8Array<ArrayBuffer>[] = [], batchSize = 0;
+      var header = new Uint8Array(1024), headerSize = 0;
+      try {
+        while (!closed) {
+          var item = await reader.read();
+          if (closed || item.done) break;
+          var chunk = item.value;
+          size += chunk.byteLength;
           if (size > MAX_PDF_PREVIEW_BYTES) { controller.abort(); throw new Error('ファイルが大きすぎます'); }
-          parts.push(item.value); return next();
-        });
+          if (!chunk.length) continue;
+          if (headerSize < header.length) {
+            var prefixChunk = chunk.subarray(0, header.length - headerSize);
+            header.set(prefixChunk, headerSize);
+            headerSize += prefixChunk.length;
+          }
+          batch.push(chunk);
+          batchSize += chunk.byteLength;
+          if (batchSize >= 1024 * 1024 || batch.length >= 64) {
+            // File can reference immutable Blob data without copying the full
+            // response from JavaScript byte arrays at the end of the fetch.
+            parts.push(new Blob(batch));
+            batch = [];
+            batchSize = 0;
+          }
+        }
+      } finally {
+        reader.releaseLock();
       }
-      return next();
-    }).then(function(result) {
-      if (closed || !result) return;
-      var name = String(result.name || request.fileName || '').trim() || 'ファイル';
-      var header: number[] = [], remaining = 1024;
-      result.parts.some(function(part) {
-        var take = Math.min(remaining, part.length);
-        for (var i = 0; i < take; i++) header.push(part[i]);
-        remaining -= take; return remaining === 0;
-      });
-      var first = new Uint8Array(header);
+      if (closed) return;
+      if (batch.length) parts.push(new Blob(batch));
+      var name = String(suggested || request.fileName || '').trim() || 'ファイル';
+      var first = header.subarray(0, headerSize);
       var prefix = String.fromCharCode.apply(null, first as never);
       if (/^(?:\xEF\xBB\xBF)?\s*(?:<!doctype\s+html|<html)(?:\s|>)/i.test(prefix)) throw new Error('ファイルではなくページが返されました');
-      var type = result.type;
       if (prefix.indexOf('%PDF-') === 0) type = 'application/pdf';
       else if (first.length >= 3 && first[0] === 255 && first[1] === 216 && first[2] === 255) type = 'image/jpeg';
       else if (first.length >= 8 && first[0] === 137 && prefix.slice(1, 4) === 'PNG') type = 'image/png';
       else if (prefix.slice(0, 4) === 'RIFF' && prefix.slice(8, 12) === 'WEBP') type = 'image/webp';
-      var file = new File(result.parts, name, {type: type});
+      var file = new File(parts, name, {type: type});
       var extension = (name.split('.').pop() || '').toLowerCase();
       var isImage = type.indexOf('image/') === 0 || /^(jpg|jpeg|png|webp)$/.test(extension);
       if (file.size > 64 * 1024 * 1024 && (isImage || (type !== 'application/pdf' && extension !== 'pdf'))) {

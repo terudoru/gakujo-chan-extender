@@ -44,6 +44,10 @@ class DOMParser {
 }
 let previewFileSize: number | undefined;
 class PreviewFile extends File {
+  constructor(parts: BlobPart[], name: string, options?: FilePropertyBag) {
+    assert.ok(parts.every(part => part instanceof Blob), 'compose the file from bounded Blob batches');
+    super(parts, name, options);
+  }
   get size() { return previewFileSize ?? super.size; }
 }
 let calls: any = [], body: any = [], type: any = 'text/plain', disposition: any = '', declaredLength: any = null, stall: any = false;
@@ -53,7 +57,7 @@ function fetch(url: any, options: any) {
   const chunks: any = [...body];
   return Promise.resolve({ok: true, url,
     headers: {get(name: any) { return ({'content-type': type, 'content-disposition': disposition, 'content-length': declaredLength})[name] || null; }},
-    body: {getReader: () => ({read: async () => chunks.length ? {done: false, value: chunks.shift()} : {done: true}})}});
+    body: {getReader: () => ({read: async () => chunks.length ? {done: false, value: chunks.shift()} : {done: true}, releaseLock() {}})}});
 }
 vm.runInNewContext(source, {window, document: doc, FileReader, fetch, URL, URLSearchParams,
   AbortController, File: PreviewFile, Blob, Uint8Array, DataView, ArrayBuffer, Promise, Math, Number, Error,
@@ -84,6 +88,15 @@ assert.equal(pre.textContent, 'safe content');
 window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
 assert.equal(doc.body.children.length, 0);
 assert.equal(timers.size, 0);
+
+const splitText = 'a'.repeat(1024 * 1024) + '残り';
+const splitBytes = new TextEncoder().encode(splitText);
+body = [splitBytes.subarray(0, 1024 * 1024 + 1), splitBytes.subarray(1024 * 1024 + 1)];
+window.__MBG_OPEN_REMOTE_PREVIEW(request);
+await flush();
+const splitPreview = doc.body.children.find((e: any) => e.attributes.role === 'dialog');
+assert.equal(splitPreview.children[1].children.find((e: any) => e.tagName === 'pre').textContent, splitText);
+window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
 
 body = [...new TextEncoder().encode('<html>login</html>')].map((c: any) => Uint8Array.of(c));
 type = 'application/octet-stream';

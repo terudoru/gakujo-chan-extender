@@ -188,6 +188,7 @@ class Webview {
   // and for dialogs and popups to stay anchored while they are open, because
   // WebView2 caches the parent window's screen position.
   void NotifyParentWindowMoved();
+  void SetLowMemoryUsage(bool low_memory);
   void SetCursorPos(double x, double y);
   void SetPointerUpdate(int32_t pointer, WebviewPointerEventKind eventKind,
                         double x, double y, double size, double pressure);

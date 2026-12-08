@@ -605,6 +605,17 @@ void Webview::NotifyParentWindowMoved() {
   webview_controller_->NotifyParentWindowPositionChanged();
 }
 
+void Webview::SetLowMemoryUsage(bool low_memory) {
+  if (!IsValid()) {
+    return;
+  }
+  if (auto webview = webview_.try_query<ICoreWebView2_19>()) {
+    webview->put_MemoryUsageTargetLevel(
+        low_memory ? COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                   : COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+  }
+}
+
 bool Webview::OpenDevTools() {
   if (!IsValid()) {
     return false;

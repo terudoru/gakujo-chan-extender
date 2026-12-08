@@ -28,6 +28,9 @@ class WebviewBridge {
   // Forwarded from the plugin when a top-level window moves, so WebView2 can
   // re-anchor open dialogs and popups. See Webview::NotifyParentWindowMoved.
   void NotifyParentWindowMoved() { webview_->NotifyParentWindowMoved(); }
+  void SetLowMemoryUsage(bool low_memory) {
+    webview_->SetLowMemoryUsage(low_memory);
+  }
 
  private:
   std::unique_ptr<flutter::TextureVariant> flutter_texture_;

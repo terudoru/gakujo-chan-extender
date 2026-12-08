@@ -80,6 +80,7 @@ class WebviewWindowsPlugin : public flutter::Plugin {
   // Registration id of the top-level window proc delegate that forwards
   // window moves to the live webviews.
   int window_proc_id_ = -1;
+  bool minimized_ = false;
   flutter::PluginRegistrarWindows* registrar_;
   flutter::TextureRegistrar* textures_;
   flutter::BinaryMessenger* messenger_;
@@ -129,10 +130,22 @@ WebviewWindowsPlugin::WebviewWindowsPlugin(
   // popup stays where the window was when it opened until it is told the
   // window moved.
   window_proc_id_ = registrar_->RegisterTopLevelWindowProcDelegate(
-      [this](HWND, UINT message, WPARAM, LPARAM) -> std::optional<LRESULT> {
+      [this](HWND, UINT message, WPARAM wparam, LPARAM) -> std::optional<LRESULT> {
         if (message == WM_MOVE || message == WM_MOVING) {
           for (const auto& [id, instance] : instances_) {
             instance->NotifyParentWindowMoved();
+          }
+        }
+        if (message == WM_SIZE && (wparam == SIZE_MINIMIZED ||
+                                   wparam == SIZE_RESTORED ||
+                                   wparam == SIZE_MAXIMIZED)) {
+          const bool minimized = wparam == SIZE_MINIMIZED;
+          if (minimized != minimized_) {
+            minimized_ = minimized;
+            // Keep background scripts and network activity running.
+            for (const auto& [id, instance] : instances_) {
+              instance->SetLowMemoryUsage(minimized_);
+            }
           }
         }
         // Never consume the message: other delegates and the default handler
@@ -324,6 +337,7 @@ void WebviewWindowsPlugin::CreateWebviewInstance(
                                       "Creating the webview failed.");
         }
 
+        if (minimized_) webview->SetLowMemoryUsage(true);
         auto bridge = std::make_unique<WebviewBridge>(
             messenger_, textures_, platform_->graphics_context(),
             std::move(webview));
