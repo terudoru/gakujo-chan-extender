@@ -149,25 +149,37 @@ void main() {
       title: 'wide.png', bytes: bytes!, onMessage: (_) {},
     )));
 
-    int? width() => tester.widget<RawImage>(find.byType(RawImage)).image?.width;
+    ui.Image? displayedImage() =>
+        tester.widget<RawImage>(find.byType(RawImage)).image;
     Future<void> waitForWidth(int expected) async {
-      for (var i = 0; i < 20 && width() != expected; i++) {
+      for (var i = 0; i < 20 && displayedImage()?.width != expected; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump();
       }
-      expect(width(), expected);
-      expect(tester.widget<RawImage>(find.byType(RawImage)).image?.height, 1);
+      expect(displayedImage()?.width, expected);
+      expect(displayedImage()?.height, 1);
     }
 
-    await waitForWidth(1200);
+    await waitForWidth(1280);
+    final fitImage = displayedImage();
+    tester.view.physicalSize = const Size(807, 600);
+    await tester.pump();
+    expect(displayedImage(), same(fitImage));
+    await tester.tap(find.byTooltip('右に回転'));
+    await tester.pump();
+    expect(displayedImage(), same(fitImage));
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byTooltip('拡大'));
       await tester.pump();
     }
     await waitForWidth(1600);
+    final fullImage = displayedImage();
+    await tester.tap(find.byTooltip('縮小'));
+    await tester.pump();
+    expect(displayedImage(), same(fullImage));
     await tester.tap(find.byTooltip('全体を表示'));
     await tester.pump();
-    await waitForWidth(1200);
+    await waitForWidth(1280);
   });
 
   testWidgets('the actual app shell supplies localized text selection and copy failure feedback', (tester) async {

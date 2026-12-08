@@ -38,12 +38,14 @@ class ImagePreview extends StatefulWidget {
 
 class _ImagePreviewState extends State<ImagePreview> {
   static const _fullResolutionZoom = 1.5;
+  static const _fitResolutionStep = 256;
   final _transform = TransformationController();
   final _viewerKey = GlobalKey();
   int _rotation = 0;
   bool _reported = false;
   Future<Uri?>? _qr;
   double _scale = 1;
+  bool _showFullResolution = false;
   _PreviewMemoryImage? _image;
 
   @override
@@ -100,7 +102,14 @@ class _ImagePreviewState extends State<ImagePreview> {
 
   void _updateScale() {
     final scale = _transform.value.getMaxScaleOnAxis();
-    if (mounted && (scale - _scale).abs() > .001) setState(() => _scale = scale);
+    if (mounted && (scale - _scale).abs() > .001) {
+      setState(() {
+        _scale = scale;
+        _showFullResolution = _showFullResolution
+            ? scale > 1.0
+            : scale >= _fullResolutionZoom;
+      });
+    }
   }
 
   void _zoom(double factor) {
@@ -117,12 +126,26 @@ class _ImagePreviewState extends State<ImagePreview> {
   }
 
   ImageProvider<MemoryImage> _displayImage(BoxConstraints bounds) {
-    final pixelScale = math.max(1.0, MediaQuery.devicePixelRatioOf(context));
-    final fitSize = _scale < _fullResolutionZoom &&
-            bounds.hasBoundedWidth && bounds.hasBoundedHeight
-        ? bounds.biggest * (pixelScale * _fullResolutionZoom)
-        : null;
-    final next = _PreviewMemoryImage(widget.bytes, fitSize);
+    int? fitExtent;
+    if (!_showFullResolution &&
+        bounds.hasBoundedWidth &&
+        bounds.hasBoundedHeight) {
+      final pixelScale = math.max(1.0, MediaQuery.devicePixelRatioOf(context));
+      final needed =
+          bounds.biggest.longestSide * pixelScale * _fullResolutionZoom;
+      final previous = _image;
+      final previousExtent = previous?.fitExtent;
+      if (previous?.bytes == widget.bytes &&
+          previousExtent != null &&
+          previousExtent >= needed &&
+          previousExtent <= 2 * needed) {
+        return previous!;
+      }
+      // Use the same decode key after rotation and across small resizes.
+      fitExtent =
+          math.max(1, (needed / _fitResolutionStep).ceil()) * _fitResolutionStep;
+    }
+    final next = _PreviewMemoryImage(widget.bytes, fitExtent);
     if (_image != next) {
       _evictPreviewImage();
       _image = next;
@@ -281,20 +304,17 @@ class _ImagePreviewState extends State<ImagePreview> {
 
 
 class _PreviewMemoryImage extends MemoryImage {
-  const _PreviewMemoryImage(super.bytes, this.fitSize);
+  const _PreviewMemoryImage(super.bytes, this.fitExtent);
 
-  final Size? fitSize;
+  final int? fitExtent;
 
   @override
   ImageStreamCompleter loadImage(MemoryImage key, ImageDecoderCallback decode) {
-    final size = fitSize;
-    if (size == null) return super.loadImage(key, decode);
+    final extent = fitExtent;
+    if (extent == null) return super.loadImage(key, decode);
     return super.loadImage(key, (buffer, {getTargetSize}) {
       return decode(buffer, getTargetSize: (width, height) {
-        final factor = math.min(
-          1.0,
-          math.min(size.width / width, size.height / height),
-        );
+        final factor = math.min(1.0, extent / math.max(width, height));
         return ui.TargetImageSize(
           width: math.max(1, (width * factor).round()),
           height: math.max(1, (height * factor).round()),
@@ -305,8 +325,10 @@ class _PreviewMemoryImage extends MemoryImage {
 
   @override
   bool operator ==(Object other) =>
-      other is _PreviewMemoryImage && super == other && fitSize == other.fitSize;
+      other is _PreviewMemoryImage &&
+      super == other &&
+      fitExtent == other.fitExtent;
 
   @override
-  int get hashCode => Object.hash(super.hashCode, fitSize);
+  int get hashCode => Object.hash(super.hashCode, fitExtent);
 }
