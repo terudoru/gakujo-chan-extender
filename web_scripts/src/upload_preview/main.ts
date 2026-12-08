@@ -415,13 +415,13 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       }).catch(fail);
     } else if (file.type === 'application/pdf' || extension === 'pdf') {
       if (file.size > MAX_PDF_PREVIEW_BYTES) { fail(new Error('PDFが大きすぎます')); return; }
+      const useRange = file.size >= MIN_PDF_RANGE_BYTES;
       armWatchdog();
       pdfLibrary(function(cancel) { cancelLibrary = cancel; }).then(function() {
         if (closed || pdfStopped) return null;
         if (window.__MBG_PDF_PREVIEW_URL) {
           flutterViewerActive = true; resizeToolbar();
-          if (file.size >= MIN_PDF_RANGE_BYTES &&
-              (!remote || !canLoadPdfReadingProgress(file.size))) return null;
+          if (useRange && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
         }
         return new Promise<ArrayBuffer | null>(function(resolve, reject) {
           reader = new FileReader();
@@ -435,6 +435,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         if (remote && bytes) progress = await loadPdfReadingProgress(bytes);
         if (closed || pdfStopped) return null;
         if (window.__MBG_PDF_PREVIEW_URL) {
+          // The buffered copy is only needed for the reading position lookup.
+          if (useRange) bytes = null;
           openFlutterViewer(function(viewer) {
             if (bytes) {
               const payload = progress
@@ -443,7 +445,9 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
               viewer.postMessage(payload, '*', [bytes]);
               bytes = null;
             } else {
-              viewer.postMessage({type: 'mbg-preview-pdf', data: file}, '*');
+              viewer.postMessage({
+                type: 'mbg-preview-pdf', data: file, initialPage: progress?.initialPage,
+              }, '*');
             }
           },
             function() { fail(new Error('PDFを開けません')); }, function() {

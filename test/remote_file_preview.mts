@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, webcrypto } from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import vm from 'node:vm';
@@ -7,7 +8,13 @@ const source: any = await readFile(process.argv[2], 'utf8');
 const flush: any = async () => { for (let i: any = 0; i < 20; i++) await new Promise((r: any) => setImmediate(r)); };
 class Element {
   [key: string]: any;
-  constructor(tag: any, doc: any) { this.tagName = tag; this.ownerDocument = doc; this.children = []; this.style = {}; this.listeners = {}; this.attributes = {}; this.isConnected = true; }
+  constructor(tag: any, doc: any) {
+    this.tagName = tag; this.ownerDocument = doc; this.children = [];
+    this.style = {}; this.listeners = {}; this.attributes = {}; this.isConnected = true;
+    if (tag === 'iframe') {
+      this.contentWindow = { messages: [], postMessage(...args: any[]) { this.messages.push(args); } };
+    }
+  }
   append(...nodes: any[]) { nodes.forEach((node: any) => this.appendChild(node)); }
   appendChild(node: any) { this.children.push(node); node.parentNode = this; return node; }
   remove() { this.isConnected = false; if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((n: any) => n !== this); }
@@ -21,9 +28,12 @@ const doc: any = {createElement: (tag: any) => new Element(tag, doc),
   createElementNS: (_namespace: string, tag: string) => new Element(tag, doc), querySelectorAll: () => []};
 doc.body = new Element('body', doc);
 const timers: any = new Map(); let timerId: any = 0;
+const messageListeners = new Set<(event: {source: unknown, data: unknown}) => void>();
 const window: any = {document: doc, location: {origin: 'https://gakujo.iess.niigata-u.ac.jp', href: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/page'},
   setTimeout(fn: any) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id: any) { timers.delete(id); },
-  setInterval() { return ++timerId; }, clearInterval() {}, addEventListener() {}, removeEventListener() {}};
+  setInterval() { return ++timerId; }, clearInterval() {},
+  addEventListener(name: string, listener: any) { if (name === 'message') messageListeners.add(listener); },
+  removeEventListener(name: string, listener: any) { if (name === 'message') messageListeners.delete(listener); }};
 window.top = window; doc.defaultView = window;
 class FileReader {
   [key: string]: any;
@@ -61,7 +71,7 @@ function fetch(url: any, options: any) {
 }
 vm.runInNewContext(source, {window, document: doc, FileReader, fetch, URL, URLSearchParams,
   AbortController, File: PreviewFile, Blob, Uint8Array, DataView, ArrayBuffer, Promise, Math, Number, Error,
-  DOMParser, TextDecoder});
+  DOMParser, TextDecoder, crypto: webcrypto});
 const request: any = {url:'https://gakujo.iess.niigata-u.ac.jp/campusweb/file.txt', method:'GET', fileName:'sample.txt', formFields:{}};
 assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW({...request, url:'https://evil.invalid/file.txt'}), false);
 assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW({...request, method:'DELETE'}), false);
@@ -161,6 +171,55 @@ for (const [name, mime, limit] of [
 }
 previewFileSize = undefined;
 assert.equal(timers.size, 0);
+
+const rangeThreshold = 16 * 1024 * 1024;
+const largePdf = new Uint8Array(rangeThreshold);
+largePdf.set(new TextEncoder().encode('%PDF-1.7\n'));
+window.__MBG_PDF_PREVIEW_URL = 'http://127.0.0.1:1234/fixture/index.html';
+type = 'application/pdf';
+for (const size of [rangeThreshold - 1, rangeThreshold]) {
+  const pdf = largePdf.subarray(0, size);
+  const key = createHash('sha256').update(pdf).digest('hex');
+  body = [pdf];
+  const saved: {key: string, page: number}[] = [];
+  await new Promise<void>(resolve => {
+    window.MbgPdfReadingProgress = {postMessage(message: string) {
+      const data = JSON.parse(message);
+      if ('request' in data) {
+        assert.equal(data.key, key);
+        window.__MBG_PDF_READING_PROGRESS(data.request, 5);
+        resolve();
+      } else saved.push(data);
+    }};
+    assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW(pdfRequest), true);
+  });
+  await flush();
+  const overlay = doc.body.children.find((element: any) => element.attributes.role === 'dialog');
+  const viewer = overlay.children[1].children.find((element: any) => element.tagName === 'iframe').contentWindow;
+  const receive = (data: unknown) => {
+    for (const listener of messageListeners) listener({source: viewer, data});
+  };
+  receive('mbg-preview-ready');
+  const [payload, , transfer] = viewer.messages.at(-1);
+  assert.equal(payload.type, 'mbg-preview-pdf');
+  assert.equal(payload.initialPage, 5);
+  if (size >= rangeThreshold) {
+    assert.ok(payload.data instanceof Blob, 'large remote PDF uses range access after reading progress lookup');
+    assert.equal(payload.data.size, size);
+    assert.equal(transfer, undefined, 'Blob is sent without a buffer transfer');
+  } else {
+    assert.ok(payload.data instanceof ArrayBuffer);
+    assert.equal(transfer[0], payload.data);
+  }
+  receive('mbg-preview-loaded');
+  receive({type: 'mbg-preview-page', page: 8});
+  window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
+  assert.deepEqual(saved, [{key, page: 8}]);
+  assert.equal(timers.size, 0);
+  assert.equal(messageListeners.size, 0);
+}
+delete window.__MBG_PDF_PREVIEW_URL;
+delete window.MbgPdfReadingProgress;
 
 type = 'text/plain'; disposition = 'attachment; filename="sample.txt"';
 body = [new TextEncoder().encode('POST attachment')];
