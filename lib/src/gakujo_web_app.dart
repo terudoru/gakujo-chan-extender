@@ -2031,6 +2031,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _status = ValueNotifier<
     ({_StatusKind kind, String message, _StatusKind? mainFrameError})
   >((kind: _StatusKind.hidden, message: '', mainFrameError: null));
+  final _downloadNotices = <_DownloadNotice>[];
+  Timer? _downloadNoticeTimer;
   SnackBar? _linuxSnackBar;
   final _linuxDownloads = <String, LinuxDownloadProgress>{};
   bool _linuxFindOpen = false;
@@ -2267,7 +2269,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           });
         };
         controller.onDownloadSaved = (url, path) {
-          _showWebKitDownloadSavedSnackBar(path);
+          _showWebKitDownloadSavedNotice(path);
         };
         controller.onDownloadFailed = (url, description) {
           _showWebKitDownloadFailedSnackBar(url);
@@ -2357,6 +2359,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   @override
   void dispose() {
     _desktopZoomSaveTimer?.cancel();
+    _downloadNoticeTimer?.cancel();
     _notificationConsumer.dispose();
     _plannerShareRetry?.cancel();
     _notificationHistoryAccount.dispose();
@@ -2872,7 +2875,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 child: _isSettingsDialogOpen &&
                         defaultTargetPlatform != TargetPlatform.linux
                     ? const SizedBox.expand()
-                    : _buildWebViewArea(),
+                    : _withDownloadNotices(_buildWebViewArea()),
               ),
             ),
             ?_buildRegistrationPanel(),

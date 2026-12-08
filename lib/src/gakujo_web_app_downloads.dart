@@ -2,6 +2,14 @@
 
 part of 'gakujo_web_app.dart';
 
+class _DownloadNotice {
+  const _DownloadNotice(this.fileName, this.message, this.location);
+
+  final String fileName;
+  final String message;
+  final String? location;
+}
+
 @visibleForTesting
 String gakujoNativeDownloadSuggestedName(
   String resultFilePath, {
@@ -972,7 +980,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       )) {
         uploadSnapshot = null;
       }
-      _showDownloadSavedSnackBar(
+      _showDownloadSavedNotice(
         result,
         historyRecorded: historyRecorded,
       );
@@ -1294,30 +1302,137 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     return true;
   }
 
-  void _showDownloadSavedSnackBar(
+  void _showDownloadSavedNotice(
     GakujoDownloadResult result, {
     required bool historyRecorded,
   }) {
-    if (!mounted) {
-      return;
-    }
-
-    final location = _nonEmptyOrNull(result.location);
-    final savedPath = result.courseName.isEmpty
-        ? result.fileName
-        : '${result.courseName}/${result.fileName}';
-    _showSnackBar(
+    _addDownloadNotice(_DownloadNotice(
+      result.fileName,
       result.alreadySaved
-          ? '同じ内容のファイルが保存済み: $savedPath'
+          ? '同じ内容のファイルが保存済みです'
           : historyRecorded
-              ? '保存しました: ${result.fileName}'
-              : '保存しました: ${result.fileName}（履歴の更新のみ失敗しました）',
-      action: location == null
+              ? '保存しました'
+              : '保存しました（履歴を更新できませんでした）',
+      _nonEmptyOrNull(result.location),
+    ));
+  }
+
+  void _addDownloadNotice(_DownloadNotice notice) {
+    if (!mounted) return;
+    setState(() => _downloadNotices.insert(0, notice));
+
+    // Keep the batch visible long enough to read after the last file finishes.
+    _downloadNoticeTimer?.cancel();
+    _downloadNoticeTimer = Timer(const Duration(seconds: 12), () {
+      setState(_downloadNotices.clear);
+    });
+  }
+
+  Widget _withDownloadNotices(Widget page) => LayoutBuilder(
+    builder: (context, constraints) {
+      final notices = _downloadNotices.isEmpty
           ? null
-          : SnackBarAction(
-              label: '開く',
-              onPressed: () => unawaited(_openSavedDownload(location)),
-            ),
+          : _buildDownloadNotices(constraints.maxHeight * 0.45);
+      if (defaultTargetPlatform == TargetPlatform.linux) {
+        // WebKitGTK draws its native surface above Flutter overlays.
+        return Column(
+          children: [
+            ?notices,
+            Expanded(child: page),
+          ],
+        );
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+          if (notices != null)
+            Positioned(left: 0, right: 0, top: 0, child: notices),
+        ],
+      );
+    },
+  );
+
+  Widget _buildDownloadNotices(double maxHeight) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Align(
+      alignment: Alignment.topRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 384, maxHeight: maxHeight),
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final notice in _downloadNotices)
+                Padding(
+                  key: ObjectKey(notice),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Material(
+                    color: colors.inverseSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 3,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: DefaultTextStyle(
+                                style: theme.textTheme.bodySmall!.copyWith(
+                                  color: colors.onInverseSurface,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(notice.message),
+                                    Tooltip(
+                                      message: notice.fileName,
+                                      excludeFromSemantics: true,
+                                      child: Text(
+                                        notice.fileName,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (notice.location case final location?)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.inversePrimary,
+                              ),
+                              onPressed: () {
+                                setState(() => _downloadNotices.remove(notice));
+                                unawaited(_openSavedDownload(location));
+                              },
+                              child: const Text('開く'),
+                            ),
+                          IconButton(
+                            tooltip: '通知を閉じる',
+                            color: colors.onInverseSurface,
+                            onPressed: () =>
+                                setState(() => _downloadNotices.remove(notice)),
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1336,17 +1451,12 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
   /// Linux: WebKitGTK saved a download the app did not capture into the
   /// default download directory. It has no download UI of its own, unlike
   /// WebView2 on Windows, so tell the user where the file went.
-  void _showWebKitDownloadSavedSnackBar(String path) {
-    if (!mounted) {
-      return;
-    }
-    _showSnackBar(
-      'ダウンロードフォルダに保存しました: ${path.split('/').last}',
-      action: SnackBarAction(
-        label: '開く',
-        onPressed: () => unawaited(_openSavedDownload(path)),
-      ),
-    );
+  void _showWebKitDownloadSavedNotice(String path) {
+    _addDownloadNotice(_DownloadNotice(
+      path.split('/').last,
+      'ダウンロードフォルダに保存しました',
+      path,
+    ));
   }
 
   void _showWebKitDownloadFailedSnackBar(String url) {

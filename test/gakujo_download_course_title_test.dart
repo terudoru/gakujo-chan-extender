@@ -335,11 +335,11 @@ class _Portal {
     await begin(next);
   }
 
-  Future<void> native() => event('downloadEvent', {
+  Future<void> native({String fileName = _file}) => event('downloadEvent', {
     'kind': windows.WebviewDownloadEventKind.downloadStarted.index,
     'url': _url,
-    'resultFilePath': _file,
-    'contentDisposition': 'attachment; filename="001.pdf"',
+    'resultFilePath': fileName,
+    'contentDisposition': 'attachment; filename="$fileName"',
     'mimeType': 'application/pdf',
     'bytesReceived': 0,
     'totalBytesToReceive': _body.length,
@@ -538,6 +538,52 @@ void main() {
     p.release.complete();
     await p.expectFile(_unknown);
   });
+
+  journey(
+    'rapid download completions remain visible together at the right edge',
+    (portal) async {
+      final tester = portal.tester;
+      for (final (index, name) in [_file, '002.pdf'].indexed) {
+        await portal.native(fileName: name);
+        await portal.wait(
+          'download ${index + 1} saved',
+          () async => (await portal.store.load()).length == index + 1,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      expect(find.text('開く'), findsNWidgets(2));
+      final first = find.text(_file);
+      final second = find.text('002.pdf');
+      expect(first.hitTestable(), findsOneWidget);
+      expect(second.hitTestable(), findsOneWidget);
+      final firstPosition = tester.getTopLeft(first);
+      final secondPosition = tester.getTopLeft(second);
+      expect(firstPosition.dx, greaterThan(800));
+      expect(firstPosition.dy, lessThan(250));
+      expect(secondPosition.dx, firstPosition.dx);
+      expect(secondPosition.dy, lessThan(firstPosition.dy));
+
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      await tester.pump();
+      ScaffoldMessenger.of(tester.element(find.byType(GakujoWebApp))).showSnackBar(
+        const SnackBar(content: Text('Google ドライブに保存しました')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Google ドライブに保存しました').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(first.hitTestable(), findsOneWidget);
+      expect(second.hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byTooltip('通知を閉じる').first);
+      await tester.pump();
+      expect(second, findsNothing);
+      expect(first, findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
+      expect(first, findsNothing);
+    },
+  );
 
   testWidgets(
     'saved attachment course follows renderer title evidence',
