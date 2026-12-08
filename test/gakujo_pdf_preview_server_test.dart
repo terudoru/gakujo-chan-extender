@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show consolidateHttpClientResponseBytes;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_pdf_preview_server.dart';
+import 'package:path/path.dart' as path;
 
 class _ViewerBundle extends CachingAssetBundle {
   @override
@@ -35,6 +38,50 @@ class _FontBundle extends CachingAssetBundle {
       throw StateError('Unexpected asset');
     }
     return ByteData.sublistView(Uint8List.fromList([9, 1, 2, 3, 9]), 1, 4);
+  }
+}
+
+class _PackagedFile extends Fake implements File {
+  _PackagedFile(this.file, {this.resolvedPath, this.handle});
+
+  final File file;
+  final String? resolvedPath;
+  final RandomAccessFile? handle;
+
+  @override
+  String get path => file.path;
+
+  @override
+  Future<FileStat> stat() => file.stat();
+
+  @override
+  Future<String> resolveSymbolicLinks() async =>
+      resolvedPath ?? await file.resolveSymbolicLinks();
+
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) async =>
+      handle ?? await file.open(mode: mode);
+}
+
+class _TruncatedAsset extends Fake implements RandomAccessFile {
+  final allowEof = Completer<void>();
+  final closed = Completer<void>();
+  var reads = 0;
+
+  @override
+  Future<int> length() async => 65536;
+
+  @override
+  Future<Uint8List> read(int count) async {
+    if (reads++ == 0) return Uint8List(32768);
+    await allowEof.future;
+    return Uint8List(0);
+  }
+
+  @override
+  Future<RandomAccessFile> close() async {
+    closed.complete();
+    return this;
   }
 }
 
@@ -247,5 +294,157 @@ void main() {
       expect(error.statusCode, HttpStatus.internalServerError);
       await error.drain<void>();
     }
+  });
+
+  group('packaged preview assets', () {
+    const fontRoute = 'assets/assets/NotoSansCJK-Regular.ttc';
+    final fontBytes = Uint8List.fromList(
+      List<int>.generate(300000, (index) => index % 251),
+    );
+    late Directory scratch;
+    late Directory package;
+    late Directory assets;
+    late File fontFile;
+    late HttpClient client;
+
+    setUp(() async {
+      scratch = await Directory.systemTemp.createTemp('preview-package-');
+      addTearDown(() => scratch.delete(recursive: true));
+      package = Directory(path.join(scratch.path, 'package'));
+      assets = Directory(path.join(package.path, 'data', 'flutter_assets'));
+      fontFile = File(
+        path.join(
+          assets.path,
+          'tools',
+          'pdf_preview',
+          'assets',
+          'NotoSansCJK-Regular.ttc',
+        ),
+      );
+      await fontFile.parent.create(recursive: true);
+      await fontFile.writeAsBytes(fontBytes);
+      client = HttpClient()..findProxy = (_) => 'DIRECT';
+      addTearDown(() => client.close(force: true));
+    });
+
+    GakujoPdfPreviewServer createServer(Directory directory) {
+      final server = GakujoPdfPreviewServer.withPackagedAssetsForTesting(
+        packageDirectory: directory,
+        bundle: _FontBundle(),
+      );
+      addTearDown(server.close);
+      return server;
+    }
+
+    test('serves exact GET and HEAD through a linked package path', () async {
+      final alias = Directory(path.join(scratch.path, 'alias'));
+      final server = createServer(alias);
+      final url = await IOOverrides.runZoned(
+        server.start,
+        createDirectory: (name) => switch (name) {
+          _ when name == alias.path => package,
+          _ when name == path.join(alias.path, 'data', 'flutter_assets') =>
+            assets,
+          _ => Zone.root.run(() => Directory(name)),
+        },
+      );
+      for (final method in ['GET', 'HEAD']) {
+        final request = await client.openUrl(method, url.resolve(fontRoute));
+        final response = await request.close();
+        expect(response.statusCode, HttpStatus.ok);
+        expect(response.contentLength, fontBytes.length);
+        expect(response.headers.contentType?.mimeType, 'font/collection');
+        expect(
+          await consolidateHttpClientResponseBytes(response),
+          method == 'GET' ? orderedEquals(fontBytes) : isEmpty,
+        );
+      }
+      final attachment = File(
+        path.join(assets.path, 'assets', 'pdf_preview', 'web', 'document.pdf'),
+      );
+      await attachment.parent.create(recursive: true);
+      await attachment.writeAsString('synthetic forbidden attachment');
+      final font = url.resolve(fontRoute);
+      for (final (method, target, host) in [
+        ('GET', url.resolve('document.pdf'), null),
+        ('GET', url.resolve('assets/assets/%2e%2e%2fdocument.pdf'), null),
+        ('GET', font.replace(path: '/wrong/$fontRoute'), null),
+        ('GET', font.replace(query: 'extra=1'), null),
+        ('GET', font, 'example.org'),
+        ('POST', font, null),
+      ]) {
+        final request = await client.openUrl(method, target);
+        if (host != null) request.headers.set(HttpHeaders.hostHeader, host);
+        final response = await request.close();
+        expect(
+          response.statusCode,
+          HttpStatus.notFound,
+          reason: '$method $target',
+        );
+        await response.drain<void>();
+      }
+    });
+
+    test(
+      'falls back when the root or asset resolves outside the package',
+      () async {
+        final resolvedFont = await fontFile.resolveSymbolicLinks();
+        final outside = Directory(path.join(scratch.path, 'outside'));
+        final outsideFile = File(
+          path.join(
+            outside.path,
+            path.relative(fontFile.path, from: assets.path),
+          ),
+        );
+        await outsideFile.parent.create(recursive: true);
+        await outsideFile.writeAsBytes([7, 8]);
+        for (final redirectRoot in [true, false]) {
+          final server = createServer(package);
+          final url = await IOOverrides.runZoned(
+            server.start,
+            createDirectory: (name) => redirectRoot && name == assets.path
+                ? outside
+                : Zone.root.run(() => Directory(name)),
+            createFile: (name) => !redirectRoot && path.equals(name, resolvedFont)
+                ? _PackagedFile(fontFile, resolvedPath: outsideFile.path)
+                : Zone.root.run(() => File(name)),
+          );
+          final response = await (await client.getUrl(url.resolve(fontRoute)))
+              .close();
+          expect(response.statusCode, HttpStatus.ok);
+          expect(response.contentLength, 3);
+          expect(await consolidateHttpClientResponseBytes(response), [1, 2, 3]);
+        }
+      },
+    );
+
+    test('closes a packaged file when it ends before Content-Length', () async {
+      final resolvedFont = await fontFile.resolveSymbolicLinks();
+      final shortFile = _TruncatedAsset();
+      final server = createServer(package);
+      final url = await IOOverrides.runZoned(
+        server.start,
+        createFile: (name) => path.equals(name, resolvedFont)
+            ? _PackagedFile(fontFile, handle: shortFile)
+            : Zone.root.run(() => File(name)),
+      );
+      const timeout = Duration(seconds: 5);
+      try {
+        final response = await (await client.getUrl(url.resolve(fontRoute)))
+            .close()
+            .timeout(timeout);
+        expect(response.statusCode, HttpStatus.ok);
+        expect(response.contentLength, 65536);
+        final failure = expectLater(
+          response.drain<void>().timeout(timeout),
+          throwsA(isA<HttpException>()),
+        );
+        shortFile.allowEof.complete();
+        await failure;
+        await shortFile.closed.future.timeout(timeout);
+      } finally {
+        if (!shortFile.allowEof.isCompleted) shortFile.allowEof.complete();
+      }
+    });
   });
 }
