@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -34,12 +37,14 @@ class ImagePreview extends StatefulWidget {
 }
 
 class _ImagePreviewState extends State<ImagePreview> {
+  static const _fullResolutionZoom = 1.5;
   final _transform = TransformationController();
   final _viewerKey = GlobalKey();
   int _rotation = 0;
   bool _reported = false;
   Future<Uri?>? _qr;
   double _scale = 1;
+  _PreviewMemoryImage? _image;
 
   @override
   void initState() {
@@ -111,8 +116,29 @@ class _ImagePreviewState extends State<ImagePreview> {
     });
   }
 
+  ImageProvider<MemoryImage> _displayImage(BoxConstraints bounds) {
+    final pixelScale = math.max(1.0, MediaQuery.devicePixelRatioOf(context));
+    final fitSize = _scale < _fullResolutionZoom &&
+            bounds.hasBoundedWidth && bounds.hasBoundedHeight
+        ? bounds.biggest * (pixelScale * _fullResolutionZoom)
+        : null;
+    final next = _PreviewMemoryImage(widget.bytes, fitSize);
+    if (_image != next) {
+      _evictPreviewImage();
+      _image = next;
+    }
+    return _image!;
+  }
+
+  void _evictPreviewImage() {
+    if (_image case final image?) {
+      PaintingBinding.instance.imageCache.evict(image, includeLive: false);
+    }
+  }
+
   @override
   void dispose() {
+    _evictPreviewImage();
     widget.zoomController?.removeListener(_nativeZoom);
     _transform.removeListener(_updateScale);
     _transform.dispose();
@@ -224,21 +250,24 @@ class _ImagePreviewState extends State<ImagePreview> {
               child: Center(
                 child: RotatedBox(
                   quarterTurns: _rotation,
-                  child: Image.memory(
-                    widget.bytes,
-                    fit: BoxFit.contain,
-                    frameBuilder: (context, child, frame, synchronous) {
-                      if (frame != null || synchronous) {
-                        _report('mbg-preview-loaded');
-                      }
-                      return child;
-                    },
-                    errorBuilder: (context, error, stack) {
-                      _report('mbg-preview-failed');
-                      return const Center(
-                        child: Text('画像を開けません', style: previewTitleStyle),
-                      );
-                    },
+                  child: LayoutBuilder(
+                    builder: (context, bounds) => Image(
+                      image: _displayImage(bounds),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      frameBuilder: (context, child, frame, synchronous) {
+                        if (frame != null || synchronous) {
+                          _report('mbg-preview-loaded');
+                        }
+                        return child;
+                      },
+                      errorBuilder: (context, error, stack) {
+                        _report('mbg-preview-failed');
+                        return const Center(
+                          child: Text('画像を開けません', style: previewTitleStyle),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -248,4 +277,36 @@ class _ImagePreviewState extends State<ImagePreview> {
       ),
     );
   }
+}
+
+
+class _PreviewMemoryImage extends MemoryImage {
+  const _PreviewMemoryImage(super.bytes, this.fitSize);
+
+  final Size? fitSize;
+
+  @override
+  ImageStreamCompleter loadImage(MemoryImage key, ImageDecoderCallback decode) {
+    final size = fitSize;
+    if (size == null) return super.loadImage(key, decode);
+    return super.loadImage(key, (buffer, {getTargetSize}) {
+      return decode(buffer, getTargetSize: (width, height) {
+        final factor = math.min(
+          1.0,
+          math.min(size.width / width, size.height / height),
+        );
+        return ui.TargetImageSize(
+          width: math.max(1, (width * factor).round()),
+          height: math.max(1, (height * factor).round()),
+        );
+      });
+    });
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _PreviewMemoryImage && super == other && fitSize == other.fitSize;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, fitSize);
 }

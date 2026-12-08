@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -127,6 +128,46 @@ void main() {
       await tester.pump();
     }
     expect(messages, contains('mbg-preview-failed'));
+  });
+
+  testWidgets('fit uses less image memory and zoom restores full detail', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final bytes = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder).drawColor(Colors.red, BlendMode.src);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(1600, 1);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      picture.dispose();
+      return Uint8List.sublistView(png!);
+    });
+    await tester.pumpWidget(PreviewApp(home: ImagePreview(
+      title: 'wide.png', bytes: bytes!, onMessage: (_) {},
+    )));
+
+    int? width() => tester.widget<RawImage>(find.byType(RawImage)).image?.width;
+    Future<void> waitForWidth(int expected) async {
+      for (var i = 0; i < 20 && width() != expected; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      expect(width(), expected);
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image?.height, 1);
+    }
+
+    await waitForWidth(1200);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('拡大'));
+      await tester.pump();
+    }
+    await waitForWidth(1600);
+    await tester.tap(find.byTooltip('全体を表示'));
+    await tester.pump();
+    await waitForWidth(1200);
   });
 
   testWidgets('the actual app shell supplies localized text selection and copy failure feedback', (tester) async {
