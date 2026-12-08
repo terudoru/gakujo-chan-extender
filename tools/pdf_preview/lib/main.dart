@@ -73,7 +73,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   String? _textNote;
   final textSearcher = ValueNotifier<BoundedPdfTextSearcher?>(null);
   final _fontManager = SerialPdfFontManager();
-  final _qrLinks = PdfQrLinks();
+  late final _qrLinks = PdfQrLinks(controller);
   VoidCallback? _releaseDocument;
   Future<String?>? _pendingPassword;
   String? _lastPassword;
@@ -296,6 +296,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     outlineError.dispose();
     _lastPassword = null;
     _nativeZoom.dispose();
+    _qrLinks.dispose();
     _releaseDocument?.call();
     documentRef.dispose();
     super.dispose();
@@ -662,12 +663,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                 determineWhetherMobileDeviceOrNot()
                                 ? 16 * 1024 * 1024
                                 : 32 * 1024 * 1024,
-                            horizontalCacheExtent: .25,
-                            verticalCacheExtent: .25,
-                            onePassRenderingSizeThreshold:
-                                determineWhetherMobileDeviceOrNot()
-                                ? 1400
-                                : 2000,
+                            horizontalCacheExtent: isHorizontalLayout ? .5 : .25,
+                            verticalCacheExtent: isHorizontalLayout ? .25 : .5,
                             getPageRenderingScale:
                                 (context, page, controller, estimatedScale) {
                                   final area = page.width * page.height;
@@ -679,7 +676,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                       ? 2500000
                                       : 8000000;
                                   return math.min(
-                                    estimatedScale,
+                                    math.min(
+                                      estimatedScale,
+                                      controller.coverScale *
+                                          MediaQuery.devicePixelRatioOf(context),
+                                    ),
                                     math.sqrt(pixelLimit / area),
                                   );
                                 },
@@ -817,9 +818,17 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                 Positioned(
                                   right: 4,
                                   top: 4,
-                                  child: PreviewQrButton(
-                                    link: _qrLinks.scan(page),
-                                    onOpen: _openExternalLink,
+                                  child: ListenableBuilder(
+                                    listenable: _qrLinks,
+                                    builder: (context, child) {
+                                      final link = _qrLinks.scan(page);
+                                      return link == null
+                                          ? const SizedBox.shrink()
+                                          : PreviewQrButton(
+                                              link: link,
+                                              onOpen: _openExternalLink,
+                                            );
+                                    },
                                   ),
                                 ),
                             ],
@@ -849,6 +858,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                               return const PdfLoadFailure();
                             },
                             onViewerReady: (document, controller) async {
+                              _qrLinks.viewportChanged();
                               _lastPdfPage = controller.pageNumber;
                               final outlineRequest = ++_outlineRequest;
                               outline.value = null;

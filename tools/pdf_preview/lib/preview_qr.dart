@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -5,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:synchronized/synchronized.dart';
 import 'package:zxing2/qrcode.dart';
 
 import 'preview_links.dart';
@@ -72,30 +72,69 @@ Future<Uri?> previewImageQr(Uint8List bytes) async {
   }
 }
 
-class PdfQrLinks {
-  final _scans = Expando<Future<Uri?>>();
-  final _lock = Lock();
+class PdfQrLinks extends ChangeNotifier {
+  PdfQrLinks(this._controller) {
+    _controller.addListener(viewportChanged);
+  }
 
-  Future<Uri?> scan(PdfPage page) =>
-      _scans[page] ??= _lock.synchronized(() async {
-        if (!page.isLoaded || page.width <= 0 || page.height <= 0) return null;
-        final scale = _scanSize / math.max(page.width, page.height);
-        final width = math.max(1, (page.width * scale).round());
-        final height = math.max(1, (page.height * scale).round());
-        final image = await page.render(
-          width: width,
-          height: height,
-          fullWidth: width.toDouble(),
-          fullHeight: height.toDouble(),
-          annotationRenderingMode: PdfAnnotationRenderingMode.none,
-        );
-        if (image == null) return null;
-        try {
-          return _decodeQr(image.width, image.height, image.pixels);
-        } finally {
-          image.dispose();
-        }
-      });
+  final PdfViewerController _controller;
+  final _scans = Expando<Future<Uri?>>();
+  Timer? _settleTimer;
+  bool _settled = false;
+  bool _scanInProgress = false;
+  bool _disposed = false;
+
+  void viewportChanged() {
+    _settled = false;
+    _settleTimer?.cancel();
+    _settleTimer = Timer(const Duration(milliseconds: 250), () {
+      _settled = true;
+      notifyListeners();
+    });
+  }
+
+  Future<Uri?>? scan(PdfPage page) {
+    final cached = _scans[page];
+    if (cached != null) return cached;
+    // PDFium shares a worker with display rendering. Start only one scan at
+    // a time, after movement settles, so pages in transit never queue scans.
+    if (!_settled || _scanInProgress || !_controller.isReady) return null;
+    final rect = _controller.layout.pageLayouts[page.pageNumber - 1];
+    if (!rect.overlaps(_controller.visibleRect)) return null;
+    _scanInProgress = true;
+    return _scans[page] = _scan(page).whenComplete(() {
+      _scanInProgress = false;
+      if (!_disposed && _settled) notifyListeners();
+    });
+  }
+
+  Future<Uri?> _scan(PdfPage page) async {
+    if (!page.isLoaded || page.width <= 0 || page.height <= 0) return null;
+    final scale = _scanSize / math.max(page.width, page.height);
+    final width = math.max(1, (page.width * scale).round());
+    final height = math.max(1, (page.height * scale).round());
+    final image = await page.render(
+      width: width,
+      height: height,
+      fullWidth: width.toDouble(),
+      fullHeight: height.toDouble(),
+      annotationRenderingMode: PdfAnnotationRenderingMode.none,
+    );
+    if (image == null) return null;
+    try {
+      return _disposed ? null : _decodeQr(image.width, image.height, image.pixels);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _settleTimer?.cancel();
+    _controller.removeListener(viewportChanged);
+    super.dispose();
+  }
 }
 
 class PreviewQrButton extends StatelessWidget {
