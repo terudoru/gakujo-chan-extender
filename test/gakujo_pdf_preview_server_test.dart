@@ -28,6 +28,16 @@ class _FileBundle extends CachingAssetBundle {
       ByteData.sublistView(await File(key).readAsBytes());
 }
 
+class _FontBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    if (key != 'tools/pdf_preview/assets/NotoSansCJK-Regular.ttc') {
+      throw StateError('Unexpected asset');
+    }
+    return ByteData.sublistView(Uint8List.fromList([9, 1, 2, 3, 9]), 1, 4);
+  }
+}
+
 void main() {
   test(
     'open-link accepts only absolute HTTP URLs on the protected route',
@@ -211,6 +221,31 @@ void main() {
       expect(response.statusCode, HttpStatus.ok, reason: name);
       expect(response.contentLength, greaterThan(0), reason: name);
       await response.drain<void>();
+    }
+  });
+
+  test('injected bundle keeps exact GET and HEAD lengths', () async {
+    final server = GakujoPdfPreviewServer(bundle: _FontBundle());
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close();
+    });
+    final url = await server.start();
+    final font = url.resolve('assets/assets/NotoSansCJK-Regular.ttc');
+    for (final method in ['GET', 'HEAD']) {
+      final response = await (await client.openUrl(method, font)).close();
+      expect(response.statusCode, HttpStatus.ok);
+      expect(response.contentLength, 3);
+      expect(response.headers.contentType?.mimeType, 'font/collection');
+      expect(
+        await response.expand((chunk) => chunk).toList(),
+        method == 'GET' ? [1, 2, 3] : isEmpty,
+      );
+      final missing = url.resolve('assets/assets/MBGPreviewUI.otf');
+      final error = await (await client.openUrl(method, missing)).close();
+      expect(error.statusCode, HttpStatus.internalServerError);
+      await error.drain<void>();
     }
   });
 }
