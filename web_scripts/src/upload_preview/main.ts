@@ -3,10 +3,11 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, Move
 import { readBoundedOfficeStream, validateOfficeDirectory } from '../shared/office_zip.js';
 import { watchPage } from '../shared/page_watch.js';
 import { mbgValidateImage } from '../shared/image_bounds.js';
-import { loadPdfReadingProgress } from './document_actions.js';
+import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
 
 const MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
+const MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
 
 declare const __mbgConfig: { compactAndroid: boolean };
 
@@ -417,7 +418,11 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       armWatchdog();
       pdfLibrary(function(cancel) { cancelLibrary = cancel; }).then(function() {
         if (closed || pdfStopped) return null;
-        if (window.__MBG_PDF_PREVIEW_URL) { flutterViewerActive = true; resizeToolbar(); }
+        if (window.__MBG_PDF_PREVIEW_URL) {
+          flutterViewerActive = true; resizeToolbar();
+          if (file.size >= MIN_PDF_RANGE_BYTES &&
+              (!remote || !canLoadPdfReadingProgress(file.size))) return null;
+        }
         return new Promise<ArrayBuffer | null>(function(resolve, reject) {
           reader = new FileReader();
           reader.onload = function() { var result = reader && reader.result; reader = null; resolve(result as ArrayBuffer | null); };
@@ -426,16 +431,20 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           reader.readAsArrayBuffer(file);
         });
       }).then(async function(bytes) {
-        if (closed || pdfStopped || !bytes) return null;
-        if (remote) progress = await loadPdfReadingProgress(bytes);
+        if (closed || pdfStopped) return null;
+        if (remote && bytes) progress = await loadPdfReadingProgress(bytes);
         if (closed || pdfStopped) return null;
         if (window.__MBG_PDF_PREVIEW_URL) {
           openFlutterViewer(function(viewer) {
-            const payload = progress
-              ? {type: 'mbg-preview-pdf', data: bytes, initialPage: progress.initialPage}
-              : bytes;
-            viewer.postMessage(payload, '*', [bytes!]);
-            bytes = null;
+            if (bytes) {
+              const payload = progress
+                ? {type: 'mbg-preview-pdf', data: bytes, initialPage: progress.initialPage}
+                : bytes;
+              viewer.postMessage(payload, '*', [bytes]);
+              bytes = null;
+            } else {
+              viewer.postMessage({type: 'mbg-preview-pdf', data: file}, '*');
+            }
           },
             function() { fail(new Error('PDFを開けません')); }, function() {
               stopPdf(); flutterViewerActive = false; resizeToolbar();
@@ -443,6 +452,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
             });
           return null;
         }
+        if (!bytes) return null;
         worker = new Worker(window.__MBG_PDF_WORKER_URL!);
         var pdfWorker = window.pdfjsLib!.PDFWorker.fromPort({port: worker});
         function CMapReaderFactory() {}

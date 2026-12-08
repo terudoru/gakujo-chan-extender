@@ -373,6 +373,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   var MAX_HASH_BYTES = 64 * 1024 * 1024;
   var nextRead = 0;
   var readers = /* @__PURE__ */ new Map();
+  function canLoadPdfReadingProgress(size) {
+    var _a;
+    return size <= MAX_HASH_BYTES && !!window.MbgPdfReadingProgress && !!((_a = globalThis.crypto) == null ? void 0 : _a.subtle);
+  }
   async function loadPdfReadingProgress(bytes) {
     var _a;
     const channel = window.MbgPdfReadingProgress;
@@ -653,6 +657,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/upload_preview/main.ts
   var MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
+  var MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
   function uploadPreview() {
     var mbgCompactAndroid = __mbgConfig.compactAndroid;
     if (window.__MBG_UPLOAD_PREVIEW_INSTALLED) return;
@@ -1185,6 +1190,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           if (window.__MBG_PDF_PREVIEW_URL) {
             flutterViewerActive = true;
             resizeToolbar();
+            if (file.size >= MIN_PDF_RANGE_BYTES && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
           }
           return new Promise(function(resolve, reject) {
             reader = new FileReader();
@@ -1204,15 +1210,19 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             reader.readAsArrayBuffer(file);
           });
         }).then(async function(bytes) {
-          if (closed || pdfStopped || !bytes) return null;
-          if (remote) progress = await loadPdfReadingProgress(bytes);
+          if (closed || pdfStopped) return null;
+          if (remote && bytes) progress = await loadPdfReadingProgress(bytes);
           if (closed || pdfStopped) return null;
           if (window.__MBG_PDF_PREVIEW_URL) {
             openFlutterViewer(
               function(viewer) {
-                const payload = progress ? { type: "mbg-preview-pdf", data: bytes, initialPage: progress.initialPage } : bytes;
-                viewer.postMessage(payload, "*", [bytes]);
-                bytes = null;
+                if (bytes) {
+                  const payload = progress ? { type: "mbg-preview-pdf", data: bytes, initialPage: progress.initialPage } : bytes;
+                  viewer.postMessage(payload, "*", [bytes]);
+                  bytes = null;
+                } else {
+                  viewer.postMessage({ type: "mbg-preview-pdf", data: file }, "*");
+                }
               },
               function() {
                 fail(new Error("PDFを開けません"));
@@ -1226,6 +1236,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             );
             return null;
           }
+          if (!bytes) return null;
           worker = new Worker(window.__MBG_PDF_WORKER_URL);
           var pdfWorker = window.pdfjsLib.PDFWorker.fromPort({ port: worker });
           function CMapReaderFactory() {

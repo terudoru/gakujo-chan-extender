@@ -11,17 +11,17 @@ if (window.opener && window.parent === window) {
     try { return source === opener.top; } catch (_) { return false; }
   };
   window.addEventListener('message', function(event) {
+    const pdf = event.data?.type === 'mbg-preview-pdf' ? event.data.data : null;
+    const pdfSize = pdf instanceof Blob ? pdf.size : pdf instanceof ArrayBuffer ? pdf.byteLength : 0;
     if (fromOpener(event.source) && event.data instanceof ArrayBuffer) {
       window.postMessage(event.data, '*', [event.data]);
-    } else if (fromOpener(event.source) && event.data?.type === 'mbg-preview-pdf' &&
-               event.data.data instanceof ArrayBuffer && event.data.data.byteLength > 0 &&
-               event.data.data.byteLength <= 512 * 1024 * 1024 &&
+    } else if (fromOpener(event.source) && pdfSize > 0 && pdfSize <= 512 * 1024 * 1024 &&
                (event.data.initialPage === undefined ||
                 (Number.isInteger(event.data.initialPage) && event.data.initialPage >= 1 &&
                  event.data.initialPage <= 2000))) {
       window.postMessage({
-        type: 'mbg-preview-pdf', data: event.data.data, initialPage: event.data.initialPage
-      }, '*', [event.data.data]);
+        type: 'mbg-preview-pdf', data: pdf, initialPage: event.data.initialPage
+      }, '*', pdf instanceof ArrayBuffer ? [pdf] : []);
     } else if (fromOpener(event.source) && event.data &&
                typeof event.data === 'object' && event.data.type === 'mbg-preview-title' &&
                typeof event.data.name === 'string') {

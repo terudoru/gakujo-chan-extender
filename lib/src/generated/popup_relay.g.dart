@@ -20,14 +20,16 @@ const String gakujoPopupRelayJs = r'''
       };
       window.addEventListener("message", function(event) {
         var _a, _b, _c, _d;
+        const pdf = ((_a = event.data) == null ? void 0 : _a.type) === "mbg-preview-pdf" ? event.data.data : null;
+        const pdfSize = pdf instanceof Blob ? pdf.size : pdf instanceof ArrayBuffer ? pdf.byteLength : 0;
         if (fromOpener(event.source) && event.data instanceof ArrayBuffer) {
           window.postMessage(event.data, "*", [event.data]);
-        } else if (fromOpener(event.source) && ((_a = event.data) == null ? void 0 : _a.type) === "mbg-preview-pdf" && event.data.data instanceof ArrayBuffer && event.data.data.byteLength > 0 && event.data.data.byteLength <= 512 * 1024 * 1024 && (event.data.initialPage === void 0 || Number.isInteger(event.data.initialPage) && event.data.initialPage >= 1 && event.data.initialPage <= 2e3)) {
+        } else if (fromOpener(event.source) && pdfSize > 0 && pdfSize <= 512 * 1024 * 1024 && (event.data.initialPage === void 0 || Number.isInteger(event.data.initialPage) && event.data.initialPage >= 1 && event.data.initialPage <= 2e3)) {
           window.postMessage({
             type: "mbg-preview-pdf",
-            data: event.data.data,
+            data: pdf,
             initialPage: event.data.initialPage
-          }, "*", [event.data.data]);
+          }, "*", pdf instanceof ArrayBuffer ? [pdf] : []);
         } else if (fromOpener(event.source) && event.data && typeof event.data === "object" && event.data.type === "mbg-preview-title" && typeof event.data.name === "string") {
           window.postMessage({ type: "mbg-preview-title", name: event.data.name }, "*");
         } else if (fromOpener(event.source) && ((_b = event.data) == null ? void 0 : _b.type) === "mbg-preview-zoom" && Number.isFinite(event.data.factor) && event.data.factor > 0) {

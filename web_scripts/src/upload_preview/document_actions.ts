@@ -9,6 +9,10 @@ const MAX_HASH_BYTES = 64 * 1024 * 1024;
 let nextRead = 0;
 const readers = new Map<number, (page: number | null) => void>();
 
+export function canLoadPdfReadingProgress(size: number) {
+  return size <= MAX_HASH_BYTES && !!window.MbgPdfReadingProgress && !!globalThis.crypto?.subtle;
+}
+
 export async function loadPdfReadingProgress(bytes: ArrayBuffer) {
   const channel = window.MbgPdfReadingProgress;
   if (!channel || !globalThis.crypto?.subtle || bytes.byteLength > MAX_HASH_BYTES) return null;

@@ -9,7 +9,7 @@ const opener: any = {top, messages: [], postMessage(...args: any[]) { this.messa
 const window: any = {opener, messages: [], addEventListener(_name: string, fn: any) { this.listener = fn; },
   postMessage(...args: any[]) { this.messages.push(args); }};
 window.parent = window;
-vm.runInNewContext(source, {window, ArrayBuffer});
+vm.runInNewContext(source, {window, ArrayBuffer, Blob});
 const title = {type: 'mbg-preview-title', name: 'sample.pdf', extra: 'ignored'};
 window.listener({source: {}, data: title});
 window.listener({source: opener, data: {...title, name: 3}});
@@ -93,4 +93,12 @@ assert.equal(window.messages[8][0].factor, 0.8);
 window.listener({source: window, data: window.messages[7][0]});
 assert.equal(window.messages.length, 9);
 assert.equal(opener.messages.length, 2);
+const blobPdf = {type: 'mbg-preview-pdf', data: new Blob(['%PDF']), initialPage: 2};
+window.listener({source: {}, data: blobPdf});
+window.listener({source: opener, data: {...blobPdf, data: new Blob()}});
+assert.equal(window.messages.length, 9);
+window.listener({source: top, data: blobPdf});
+assert.equal(window.messages[9][0].data, blobPdf.data);
+assert.equal(window.messages[9][0].initialPage, 2);
+assert.equal(window.messages[9][2].length, 0);
 console.log('Popup relay restricts preview payloads and zoom to the opener and its top window.');

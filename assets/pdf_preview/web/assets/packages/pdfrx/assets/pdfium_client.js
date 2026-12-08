@@ -44,7 +44,8 @@ globalThis.PdfiumWasmCommunicator = (function () {
       const callback = requestCallbacks.get(data.id);
       if (callback) {
         if (data.status === 'success') {
-          if (callback.command === 'loadDocumentFromData' && data.result?.docHandle) {
+          if ((callback.command === 'loadDocumentFromData' ||
+              callback.command === 'loadDocumentFromUrl') && data.result?.docHandle) {
             activeDocument = data.result.docHandle;
           }
           callback.resolve(data.result);

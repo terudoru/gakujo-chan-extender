@@ -76,6 +76,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   final _fontManager = SerialPdfFontManager();
   late final _qrLinks = PdfQrLinks(controller);
   VoidCallback? _releaseDocument;
+  String? _pdfBlobUrl;
   Future<String?>? _pendingPassword;
   String? _lastPassword;
 
@@ -191,12 +192,19 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           final kind = (type as JSString).toDart;
           if (kind == 'mbg-preview-pdf') {
             final raw = object.getProperty<JSAny?>('data'.toJS);
-            if (raw == null || !raw.isA<JSArrayBuffer>()) return;
-            final initialPage = object.getProperty<JSAny?>('initialPage'.toJS);
-            _receivePdf(
-              raw as JSArrayBuffer,
-              initialPage: _parseInitialPdfPage(initialPage),
-            );
+            if (raw == null) return;
+            final rawPage = object.getProperty<JSAny?>('initialPage'.toJS);
+            if (raw.isA<web.Blob>()) {
+              _receivePdfBlob(
+                raw as web.Blob,
+                rawPage == null ? null : _parseInitialPdfPage(rawPage),
+              );
+            } else if (raw.isA<JSArrayBuffer>()) {
+              _receivePdf(
+                raw as JSArrayBuffer,
+                initialPage: _parseInitialPdfPage(rawPage),
+              );
+            }
           } else if (kind == 'mbg-preview-image') {
             final raw = object.getProperty<JSAny?>('data'.toJS);
             final mime = object.getProperty<JSAny?>('mime'.toJS);
@@ -248,17 +256,63 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     if (_receivedDocument) return;
     final bytes = data.toDart.asUint8List();
     if (bytes.isEmpty || bytes.lengthInBytes > _maxPdfBytes) return;
+    _showPdf(
+      PdfDocumentRefData(
+        bytes,
+        sourceName: 'preview.pdf',
+        passwordProvider: _requestPassword,
+        useProgressiveLoading: true,
+      ),
+      initialPage,
+    );
+  }
+
+  void _receivePdfBlob(web.Blob blob, int? initialPage) {
+    if (_receivedDocument || blob.size <= 0 || blob.size > _maxPdfBytes) return;
+    _pdfBlobUrl = web.URL.createObjectURL(blob);
+    _showPdf(
+      PdfDocumentRefByLoader(
+        (_) async {
+          await pdfrxFlutterInitialize();
+          final url = _pdfBlobUrl;
+          if (url != null) {
+            try {
+              return await PdfDocument.openUri(
+                Uri.parse(url),
+                passwordProvider: _requestPassword,
+                useProgressiveLoading: true,
+                preferRangeAccess: true,
+              );
+            } on PdfPasswordException {
+              rethrow;
+            } catch (_) {
+              // A browser may reject Range requests on an opaque Blob URL.
+              // Keep the original Blob available to load the document again.
+              web.URL.revokeObjectURL(url);
+              _pdfBlobUrl = null;
+              if (!mounted) rethrow;
+            }
+          }
+          final data = await blob.arrayBuffer().toDart;
+          return PdfDocument.openData(
+            data.toDart.asUint8List(),
+            sourceName: 'preview.pdf',
+            passwordProvider: _requestPassword,
+            useProgressiveLoading: true,
+          );
+        },
+        key: PdfDocumentRefKey('preview.pdf'),
+      ),
+      initialPage,
+    );
+  }
+
+  void _showPdf(PdfDocumentRef ref, int? initialPage) {
     _receivedDocument = true;
     _reportReadingProgress = initialPage != null;
     _initialPdfPage = initialPage ?? 1;
     if (_textLimitReached) setState(() => _textLimitReached = false);
     _lastPassword = null;
-    final ref = PdfDocumentRefData(
-      bytes,
-      sourceName: 'preview.pdf',
-      passwordProvider: _requestPassword,
-      useProgressiveLoading: true,
-    );
     _releaseDocument?.call();
     // Keep one shared load alive while viewport/keyboard changes rebuild the
     // viewer. Otherwise an in-flight password prompt can be orphaned.
@@ -299,6 +353,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     _nativeZoom.dispose();
     _qrLinks.dispose();
     _releaseDocument?.call();
+    final url = _pdfBlobUrl;
+    if (url != null) web.URL.revokeObjectURL(url);
     documentRef.dispose();
     super.dispose();
   }
