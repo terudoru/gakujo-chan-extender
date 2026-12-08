@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:url_launcher/url_launcher.dart';
@@ -11,15 +12,36 @@ import 'package:url_launcher/url_launcher.dart';
 import 'generated/popup_relay.g.dart';
 import 'gakujo_external_url.dart';
 
+typedef _PackagedAssetLayout = ({String package, String assets});
+
 /// Serves only bundled viewer resources. PDF bytes never pass through HTTP.
 class GakujoPdfPreviewServer {
   GakujoPdfPreviewServer({
     AssetBundle? bundle,
     Future<void> Function(String)? writeClipboard,
     Future<bool> Function(Uri)? openExternalLink,
-  }) : _bundle = bundle ?? rootBundle,
-       _usePackagedAssets = bundle == null,
-       _writeClipboard =
+  }) : this._(
+         bundle ?? rootBundle,
+         bundle == null ? _desktopAssetLayout() : null,
+         writeClipboard: writeClipboard,
+         openExternalLink: openExternalLink,
+       );
+
+  @visibleForTesting
+  GakujoPdfPreviewServer.withPackagedAssetsForTesting({
+    required Directory packageDirectory,
+    required AssetBundle bundle,
+  }) : this._(
+         bundle,
+         _dataAssetLayout(packageDirectory.absolute.path),
+       );
+
+  GakujoPdfPreviewServer._(
+    this._bundle,
+    this._packagedLayout, {
+    Future<void> Function(String)? writeClipboard,
+    Future<bool> Function(Uri)? openExternalLink,
+  }) : _writeClipboard =
            writeClipboard ??
            ((text) => Clipboard.setData(ClipboardData(text: text))),
        _openExternalLink =
@@ -27,7 +49,7 @@ class GakujoPdfPreviewServer {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   final AssetBundle _bundle;
-  final bool _usePackagedAssets;
+  final _PackagedAssetLayout? _packagedLayout;
   final Future<void> Function(String) _writeClipboard;
   final Future<bool> Function(Uri) _openExternalLink;
   HttpServer? _server;
@@ -221,18 +243,19 @@ class GakujoPdfPreviewServer {
     }
   }
 
-  Future<RandomAccessFile?> _openPackagedAsset(String asset) async {
-    if (!_usePackagedAssets) return null;
+  static _PackagedAssetLayout _dataAssetLayout(String package) => (
+    package: package,
+    assets: path.join(package, 'data', 'flutter_assets'),
+  );
+
+  static _PackagedAssetLayout? _desktopAssetLayout() {
     final runner = path.dirname(Platform.resolvedExecutable);
     final contents = path.dirname(runner);
-    final layout = switch (Platform.operatingSystem) {
-      'windows' || 'linux' => (
-        runner,
-        path.join(runner, 'data', 'flutter_assets'),
-      ),
+    return switch (Platform.operatingSystem) {
+      'windows' || 'linux' => _dataAssetLayout(runner),
       'macos' when path.basename(runner) == 'MacOS' => (
-        contents,
-        path.join(
+        package: contents,
+        assets: path.join(
           contents,
           'Frameworks',
           'App.framework',
@@ -242,10 +265,14 @@ class GakujoPdfPreviewServer {
       ),
       _ => null,
     };
+  }
+
+  Future<RandomAccessFile?> _openPackagedAsset(String asset) async {
+    final layout = _packagedLayout;
     if (layout == null) return null;
-    final (package, assetDirectory) = layout;
     try {
-      final root = await Directory(assetDirectory).resolveSymbolicLinks();
+      final package = await Directory(layout.package).resolveSymbolicLinks();
+      final root = await Directory(layout.assets).resolveSymbolicLinks();
       if (!path.isWithin(package, root)) return null;
       final file = File(path.joinAll([root, ...asset.split('/')]));
       // Resolve framework links in the root but reject links within it.
