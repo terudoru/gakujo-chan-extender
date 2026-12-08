@@ -1034,8 +1034,6 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 }
 
 class LocalPdfFontResolver implements PdfFontResolver {
-  final Map<String, Future<Uint8List>> _fonts = {};
-
   @override
   Future<PdfFontResolution?> resolve(
     PdfFontQuery query,
@@ -1053,15 +1051,16 @@ class LocalPdfFontResolver implements PdfFontResolver {
     return PdfFontResolution(
       targetFace: isCjk ? '__mbg_cjk' : '__mbg_default',
       resolvedFace: isCjk ? 'Noto Sans CJK JP' : 'Unifont',
-      loadData: ({onProgress}) async => Uint8List.fromList(
-        await _fonts.putIfAbsent(path, () async {
-          final data = await rootBundle.load(path);
-          return data.buffer.asUint8List(
-            data.offsetInBytes,
-            data.lengthInBytes,
-          );
-        }),
-      ),
+      loadData: ({onProgress}) async {
+        final data = await rootBundle.load(path);
+        final bytes = Uint8List.sublistView(data);
+        // The Web backend transfers the whole backing buffer to its worker.
+        // The font manager already deduplicates successful registrations.
+        return bytes.offsetInBytes == 0 &&
+                bytes.lengthInBytes == bytes.buffer.lengthInBytes
+            ? bytes
+            : Uint8List.fromList(bytes);
+      },
     );
   }
 }
