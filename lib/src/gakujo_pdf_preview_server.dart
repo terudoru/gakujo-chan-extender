@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as path;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'generated/popup_relay.g.dart';
@@ -17,6 +18,7 @@ class GakujoPdfPreviewServer {
     Future<void> Function(String)? writeClipboard,
     Future<bool> Function(Uri)? openExternalLink,
   }) : _bundle = bundle ?? rootBundle,
+       _usePackagedAssets = bundle == null,
        _writeClipboard =
            writeClipboard ??
            ((text) => Clipboard.setData(ClipboardData(text: text))),
@@ -25,6 +27,7 @@ class GakujoPdfPreviewServer {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   final AssetBundle _bundle;
+  final bool _usePackagedAssets;
   final Future<void> Function(String) _writeClipboard;
   final Future<bool> Function(Uri) _openExternalLink;
   HttpServer? _server;
@@ -112,6 +115,10 @@ class GakujoPdfPreviewServer {
 
   Future<void> _serve(HttpRequest request) async {
     final response = request.response;
+    // A disconnected client can fail both addStream and the response sink.
+    response.done.ignore();
+    RandomAccessFile? packagedFile;
+    var bodyStarted = false;
     try {
       final server = _server;
       final segments = request.uri.pathSegments;
@@ -135,21 +142,28 @@ class GakujoPdfPreviewServer {
         response.statusCode = HttpStatus.notFound;
         return;
       }
-      List<int> data;
+      List<int>? data;
       if (name == 'popup_relay.js') {
         data = utf8.encode(_popupRelay);
       } else {
         final asset = name.startsWith('assets/assets/')
             ? 'tools/pdf_preview/${name.substring('assets/'.length)}'
             : 'assets/pdf_preview/web/$name';
-        final bytes = await _bundle.load(asset);
-        data = bytes.buffer.asUint8List(
-          bytes.offsetInBytes,
-          bytes.lengthInBytes,
-        );
+        // The entry point needs rewriting. Other allowlisted resources can be
+        // sent directly from a standard desktop Flutter installation.
+        if (name != 'index.html') {
+          packagedFile = await _openPackagedAsset(asset);
+        }
+        if (packagedFile == null) {
+          final bytes = await _bundle.load(asset);
+          data = bytes.buffer.asUint8List(
+            bytes.offsetInBytes,
+            bytes.lengthInBytes,
+          );
+        }
       }
       if (name == 'index.html') {
-        final html = utf8.decode(data);
+        final html = utf8.decode(data!);
         const base = '<base href="/">';
         const bootstrap = '<script src="flutter_bootstrap.js"';
         if (!html.contains(base) || !html.contains(bootstrap)) {
@@ -164,6 +178,7 @@ class GakujoPdfPreviewServer {
               ),
         );
       }
+      final length = data?.length ?? await packagedFile!.length();
       final origin = 'http://127.0.0.1:${server.port}';
       response.headers
         ..set(HttpHeaders.contentTypeHeader, _contentType(name))
@@ -177,16 +192,82 @@ class GakujoPdfPreviewServer {
               "font-src blob: data: $origin; connect-src blob: $origin; "
               "worker-src blob:; frame-src $origin; form-action 'none'; base-uri $origin",
         );
-      response.contentLength = data.length;
-      if (request.method == 'GET') response.add(data);
+      response.contentLength = length;
+      if (request.method == 'GET') {
+        bodyStarted = true;
+        if (packagedFile != null) {
+          await response.addStream(_readAsset(packagedFile, length));
+        } else {
+          response.add(data!);
+        }
+      }
     } catch (_) {
-      response.statusCode = HttpStatus.internalServerError;
+      if (!bodyStarted && !_closed) {
+        response.statusCode = HttpStatus.internalServerError;
+      }
     } finally {
+      if (packagedFile != null) {
+        try {
+          await packagedFile.close();
+        } on FileSystemException {
+          // The client may have disconnected during an interrupted read.
+        }
+      }
       try {
         await response.close();
       } catch (_) {
         // The viewer may be closed while an asset is still being delivered.
       }
+    }
+  }
+
+  Future<RandomAccessFile?> _openPackagedAsset(String asset) async {
+    if (!_usePackagedAssets) return null;
+    final runner = path.dirname(Platform.resolvedExecutable);
+    final contents = path.dirname(runner);
+    final layout = switch (Platform.operatingSystem) {
+      'windows' || 'linux' => (
+        runner,
+        path.join(runner, 'data', 'flutter_assets'),
+      ),
+      'macos' when path.basename(runner) == 'MacOS' => (
+        contents,
+        path.join(
+          contents,
+          'Frameworks',
+          'App.framework',
+          'Resources',
+          'flutter_assets',
+        ),
+      ),
+      _ => null,
+    };
+    if (layout == null) return null;
+    final (package, assetDirectory) = layout;
+    try {
+      final root = await Directory(assetDirectory).resolveSymbolicLinks();
+      if (!path.isWithin(package, root)) return null;
+      final file = File(path.joinAll([root, ...asset.split('/')]));
+      // Resolve framework links in the root but reject links within it.
+      if ((await file.stat()).type != FileSystemEntityType.file ||
+          !path.equals(file.path, await file.resolveSymbolicLinks())) {
+        return null;
+      }
+      return await file.open();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  static Stream<List<int>> _readAsset(RandomAccessFile file, int length) async* {
+    var remaining = length;
+    while (remaining > 0) {
+      final chunk = await file.read(min(remaining, 256 * 1024));
+      if (chunk.isEmpty) {
+        throw const FileSystemException('Packaged preview asset ended early');
+      }
+      remaining -= chunk.length;
+      yield chunk;
     }
   }
 
