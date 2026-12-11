@@ -16,7 +16,13 @@ const context: any=vm.createContext({
     };}}
   }),btoa:binary=>Buffer.from(binary,'binary').toString('base64')
 });
-readline.createInterface({input:process.stdin}).on('line',command=>{
+const commands = readline.createInterface({input: process.stdin});
+commands.on('line', command => {
+  if (command === 'close') {
+    commands.close();
+    process.stdin.destroy();
+    return;
+  }
   const script={start,poll,cleanup}[command];
   process.stdout.write(String(vm.runInContext(script,context))+'\n');
 });

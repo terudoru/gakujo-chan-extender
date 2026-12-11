@@ -259,8 +259,11 @@ void main() {
       expect(await scratch.list().toList(), isEmpty);
       expect(await bridge.exchange('poll'), 'null');
     } finally {
-      await bridge.close();
-      await root.delete(recursive: true);
+      try {
+        await bridge.close();
+      } finally {
+        await root.delete(recursive: true);
+      }
     }
   });
 
@@ -374,13 +377,20 @@ class _Bridge {
   }
 
   Future<void> close() async {
-    await process.stdin.close();
-    await lines.cancel();
-    final exitCode = await process.exitCode.timeout(const Duration(seconds: 3),
-        onTimeout: () {
+    try {
+      // Stop the fixture explicitly so shutdown does not depend on pipe EOF.
+      process.stdin.writeln('close');
+      await process.stdin.flush();
+      await process.stdin.close();
+      final exitCode = await process.exitCode.timeout(
+        const Duration(seconds: 3),
+      );
+      expect(exitCode, 0, reason: await errors);
+    } on TimeoutException {
       process.kill();
-      return -1;
-    });
-    expect(exitCode, 0, reason: await errors);
+      rethrow;
+    } finally {
+      await lines.cancel();
+    }
   }
 }
