@@ -8,6 +8,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
+import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -144,6 +145,7 @@ class DesktopSettingsFixture {
     await tester.pumpWidget(
       MaterialApp(
         home: GakujoWebApp(
+          webViewService: const WindowsGakujoWebViewService(),
           localPrefsStore: _Prefs(),
           googleAuth: _GoogleAuth(),
           gakujoReachable: () async => false,
