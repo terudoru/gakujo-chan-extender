@@ -282,14 +282,21 @@ void main() {
     PathProviderPlatform.instance = _BackupTestPaths(documents.path);
     addTearDown(() => PathProviderPlatform.instance = pathProvider);
 
+    const backupSettings = GakujoAutoBackupSettings(
+      intervalHours: 1,
+      generations: 10,
+    );
     final fixture = DesktopSettingsFixture(
       tester,
       initialLocalPrefs: const GakujoLocalPrefs(
-        appSettings: GakujoAppSettings(setupCompleted: true),
+        appSettings: GakujoAppSettings(
+          setupCompleted: true,
+          autoBackupSettings: backupSettings,
+        ),
       ),
     );
     fixture.data['more_better_gakujo_auto_backup_settings'] =
-        '{"intervalHours":1,"generations":10}';
+        jsonEncode(backupSettings.toJson());
     final createFile = Zone.current.bindUnaryCallback(File.new);
     File? interrupted;
     await IOOverrides.runZoned(
@@ -309,10 +316,11 @@ void main() {
           isNotNull,
           reason: 'the first scheduled backup reached the write',
         );
-        await tester.pump(const Duration(hours: 1));
         final oldest = File.fromUri(
           directory.uri.resolve('auto-backup-0.json'),
         );
+        expect(oldest.existsSync(), isTrue);
+        await tester.pump(backupSettings.interval);
         for (var i = 0; i < 100 && oldest.existsSync(); i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)),
