@@ -351,6 +351,17 @@ Future<void> main() async {
     });
     final prefs = GakujoLocalPrefsStore(directory: root);
     await prefs.saveUpdateCheck(checkedAt: DateTime.now());
+    final toolbar = GakujoToolbarLinksStore(directory: root);
+    final layout = GakujoToolbarLayout.defaults();
+    final menuItems = [...layout.menu]..insertAll(
+      layout.menu.indexOf('hostedPlanner') + 1,
+      const ['copyCoursePlanner', 'registrationAssist'],
+    );
+    await toolbar.saveLayout(GakujoToolbarLayout(
+      toolbar: layout.toolbar,
+      menu: menuItems,
+      links: layout.links,
+    ));
     final service = _FixtureViewService(fixture);
     runApp(
       MaterialApp(
@@ -358,6 +369,7 @@ Future<void> main() async {
           webViewService: service,
           startUrl: _grid,
           localPrefsStore: prefs,
+          toolbarLinksStore: toolbar,
           gakujoReachable: () async => fail('Unexpected reachability probe'),
         ),
       ),
