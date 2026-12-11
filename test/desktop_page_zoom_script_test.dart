@@ -110,6 +110,16 @@ void main() {
     });
   }
 
+  test('applies zoom above 200 percent and caps direct updates at 800 percent', () async {
+    final result = await Process.run('node', [
+      'test/support/desktop_page_zoom_script_scroll_clamp_harness.cts',
+      DesktopPageZoomScript.build(6),
+      'zoom',
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(jsonDecode(result.stdout as String), ['scale(6)', 'scale(8)']);
+  });
+
   test('uses visual transform zoom without relayout zoom CSS', () {
     final script = DesktopPageZoomScript.build(
       1.25,

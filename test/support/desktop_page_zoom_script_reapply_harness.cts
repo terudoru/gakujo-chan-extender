@@ -72,7 +72,7 @@ function boot() {
   win.frames.push(child);
   const fakeDate = class extends Date { static now() { return now; } };
   const context = vm.createContext({
-    window: win, Date: fakeDate, __mbgConfig: {zoom: 1.5, originX: 400, originY: 300}, exports: {},
+    window: win, Date: fakeDate, __mbgConfig: {zoom: 1.5, maximumZoom: 8, originX: 400, originY: 300}, exports: {},
   });
   function inject(nextScript = script) { vm.runInContext(nextScript, context); }
   inject();

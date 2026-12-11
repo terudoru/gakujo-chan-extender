@@ -56,3 +56,31 @@ class _PreviewScrollInteraction implements PdfViewerScrollInteractionDelegate {
     _zoom.dispose();
   }
 }
+
+const _zoomStep = 1.2;
+
+class PreviewZoomStepsProvider extends PdfViewerZoomStepsDelegateProviderSmart {
+  const PreviewZoomStepsProvider() : super(zoomStep: _zoomStep);
+
+  @override
+  PdfViewerZoomStepsDelegate create() => _PreviewZoomSteps();
+}
+
+class _PreviewZoomSteps extends PdfViewerZoomStepsDelegateSmart {
+  _PreviewZoomSteps() : super(zoomStep: _zoomStep, minZoomStep: _zoomStep);
+
+  @override
+  List<double> generateZoomStops(PdfViewerLayoutMetrics metrics) {
+    final stops = super.generateZoomStops(metrics);
+    // The smart delegate stops at 800%, even when the viewer can zoom farther.
+    for (
+      var next = stops.last * _zoomStep;
+      next < metrics.maxScale;
+      next *= _zoomStep
+    ) {
+      stops.add(next);
+    }
+    if (stops.last < metrics.maxScale) stops.add(metrics.maxScale);
+    return stops;
+  }
+}

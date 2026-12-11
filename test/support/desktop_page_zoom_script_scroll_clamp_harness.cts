@@ -15,5 +15,11 @@ const style: any = new Proxy({}, {set(target,key,value) {
 win.document = {addEventListener() {}, body:{style,scrollWidth:900,offsetWidth:900,scrollHeight:3600,offsetHeight:3600},
   documentElement:{style:{},clientWidth:900,scrollWidth:900,offsetWidth:900,scrollHeight:3600,offsetHeight:3600}};
 vm.runInNewContext(process.argv[2], {window:win});
-process.stdout.write(JSON.stringify(win.scrollY));
+if (process.argv[3] === 'zoom') {
+  const restored = style.transform;
+  win.__MBG_SET_PAGE_ZOOM(99);
+  process.stdout.write(JSON.stringify([restored, style.transform]));
+} else {
+  process.stdout.write(JSON.stringify(win.scrollY));
+}
 

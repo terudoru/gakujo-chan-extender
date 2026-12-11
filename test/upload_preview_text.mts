@@ -64,6 +64,19 @@ for (const bytes of [
     cancelable:true, preventDefault(){prevented=true;}});
   assert.equal(prevented,true);
   assert.ok(parseFloat(pre.style.fontSize)>100,'Ctrl-wheel zooms text');
+  const zoomIn = bar.children.find((node: any) => node.attributes['aria-label'] === '拡大');
+  for (let step = 0; step < 10; step++) zoomIn.fire('click');
+  const beforeWheel = parseFloat(pre.style.fontSize);
+  assert.ok(beforeWheel > 500, 'the zoom button passes the former 500% limit');
+  body.listeners.wheel[0]({ctrlKey:true, deltaY:-10, clientX:40, clientY:40,
+    cancelable:true, preventDefault(){}});
+  assert.ok(parseFloat(pre.style.fontSize) > beforeWheel, 'the gesture can still zoom in');
+  for (let step = 0; step < 16; step++) zoomIn.fire('click');
+  assert.equal(pre.style.fontSize, '1600%');
+  body.listeners.wheel[0]({ctrlKey:true, deltaY:-10, clientX:40, clientY:40,
+    cancelable:true, preventDefault(){}});
+  assert.equal(pre.style.fontSize, '1600%');
+  assert.equal(bar.style.height, '40px');
   assert.match(bar.style.cssText, /flex-wrap:nowrap/);
   const close: any = bar.children.at(-1);
   assert.equal(close.children[0].tagName, 'svg');

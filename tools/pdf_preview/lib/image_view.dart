@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 
 import 'preview_app.dart'
-    show PreviewMenuLabel, PreviewZoomController, previewToolbarIconSize;
+    show PreviewMenuLabel, PreviewZoomController, previewMaxScale, previewToolbarIconSize;
 import 'preview_qr.dart';
 
 /// Titles carry arbitrary file names, so name the bundled fonts explicitly.
@@ -61,7 +61,7 @@ class _ImagePreviewState extends State<ImagePreview> {
   }
 
   void _nativeZoom() {
-    final next = (_scale * widget.zoomController!.factor).clamp(.25, 8.0);
+    final next = (_scale * widget.zoomController!.factor).clamp(.25, previewMaxScale);
     final ratio = next / _scale;
     final viewport = _viewerKey.currentContext?.size ?? Size.zero;
     final centre = viewport.center(Offset.zero);
@@ -113,7 +113,7 @@ class _ImagePreviewState extends State<ImagePreview> {
   }
 
   void _zoom(double factor) {
-    final scale = (_scale * factor).clamp(.25, 8.0);
+    final scale = (_scale * factor).clamp(.25, previewMaxScale);
     _transform.value = Matrix4.identity()..scaleByDouble(scale, scale, 1, 1);
   }
 
@@ -190,7 +190,6 @@ class _ImagePreviewState extends State<ImagePreview> {
         child: Scaffold(
           appBar: AppBar(
             flexibleSpace: gakujoAppBarBackdrop,
-            toolbarHeight: narrow ? 48 : null,
             title: Text(
               widget.title,
               maxLines: 1,
@@ -266,7 +265,7 @@ class _ImagePreviewState extends State<ImagePreview> {
               key: _viewerKey,
               transformationController: _transform,
               minScale: .25,
-              maxScale: 8,
+              maxScale: previewMaxScale,
               trackpadScrollCausesScale: false,
               // PointerScaleEvent and pan/zoom pinches still use their real scale.
               scaleFactor: double.infinity,

@@ -2,6 +2,7 @@ import { visitWindowFrames } from '../shared/visit_window_frames.js';
 
 declare const __mbgConfig: {
   zoom: number;
+  maximumZoom: number;
   originX: number | null;
   originY: number | null;
   pageFinished?: boolean;
@@ -64,7 +65,7 @@ function desktopPageZoom() {
     if (!isFinite(value)) {
       return 1;
     }
-    return Math.max(0.5, Math.min(2, value));
+    return Math.max(0.5, Math.min(__mbgConfig.maximumZoom, value));
   }
 
   function allWindows() {
@@ -134,7 +135,7 @@ function desktopPageZoom() {
       effectiveZoom = 1;
     }
     window.__MBG_PAGE_ZOOM_BASE_SCALE = baseScale;
-    return Math.max(0.25, Math.min(2, effectiveZoom));
+    return Math.max(0.25, effectiveZoom);
   }
 
   function originFor(win: Window & typeof globalThis) {

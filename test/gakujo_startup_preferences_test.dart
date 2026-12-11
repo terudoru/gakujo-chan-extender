@@ -106,9 +106,9 @@ void main() {
         startupPage: GakujoStartupPage.reports,
         desktopZoomSettings: GakujoDesktopZoomSettings(
           startup: GakujoStartupZoom.previous,
-          fixedPercent: 80,
+          fixedPercent: 750,
           stepPercent: 5,
-          lastPercent: 160,
+          lastPercent: 800,
         ),
       );
       final backup = parseGakujoBackup(
@@ -154,13 +154,13 @@ void main() {
       );
       expect(zoom.changeBy(1, 1), 1 + step / 100);
       expect(zoom.changeBy(1, -1), 1 - step / 100);
-      expect(zoom.changeBy(1.99, 1), 2);
+      expect(zoom.changeBy(7.99, 1), 8);
       expect(zoom.changeBy(.51, -1), .5);
       expect(
         GakujoDesktopZoomSettings.clamp(
-          desktopWheelZoom(2, -100, stepPercent: step),
+          desktopWheelZoom(8, -100, stepPercent: step),
         ),
-        2,
+        8,
       );
       expect(GakujoDesktopZoomSettings.clamp(.5 * zoom.pinchFactor(.2)), .5);
     }

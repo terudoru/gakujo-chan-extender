@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'image_view.dart' show previewTitleStyle;
 import 'preview_links.dart';
 import 'preview_app.dart'
-    show PreviewMenuLabel, PreviewZoomController, previewToolbarIconSize;
+    show PreviewMenuLabel, PreviewZoomController, previewMaxScale, previewToolbarIconSize;
 
 class TextPreview extends StatefulWidget {
   const TextPreview({
@@ -50,7 +50,8 @@ class _TextPreviewState extends State<TextPreview> {
   int _current = 0, _generation = 0;
   bool _searchOpen = false, _wrap = true, _mono = false, _limited = false;
   bool _noteDismissed = false;
-  double _fontSize = 16, _width = 0;
+  static const _defaultFontSize = 16.0;
+  double _fontSize = _defaultFontSize, _width = 0;
 
   @override
   void initState() {
@@ -58,10 +59,16 @@ class _TextPreviewState extends State<TextPreview> {
     widget.zoomController?.addListener(_nativeZoom);
   }
 
-  void _nativeZoom() => setState(() {
-    _fontSize = (_fontSize * widget.zoomController!.factor).clamp(10, 32);
-    _heights.clear();
-  });
+  void _nativeZoom() => _setFontSize(_fontSize * widget.zoomController!.factor);
+
+  void _setFontSize(double size) {
+    final next = size.clamp(10.0, _defaultFontSize * previewMaxScale);
+    if (next == _fontSize) return;
+    setState(() {
+      _fontSize = next;
+      _heights.clear();
+    });
+  }
 
   @override
   void didUpdateWidget(TextPreview oldWidget) {
@@ -224,11 +231,6 @@ class _TextPreviewState extends State<TextPreview> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    void resize(double change) => setState(() {
-      _fontSize = (_fontSize + change).clamp(10, 32);
-      _heights.clear();
-    });
     void option(String value) => setState(() {
       if (value == 'wrap') _wrap = !_wrap;
       if (value == 'mono') _mono = !_mono;
@@ -243,7 +245,6 @@ class _TextPreviewState extends State<TextPreview> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            toolbarHeight: narrow ? 48 : null,
             title: Text(
               widget.title,
               maxLines: 1,
@@ -262,7 +263,7 @@ class _TextPreviewState extends State<TextPreview> {
               ),
               GakujoIconButton(
                 tooltip: '縮小',
-                onPressed: () => resize(-2),
+                onPressed: () => _setFontSize(_fontSize - 2),
                 icon: const Icon(
                   LucideIcons.minus,
                   size: previewToolbarIconSize,
@@ -270,7 +271,7 @@ class _TextPreviewState extends State<TextPreview> {
               ),
               GakujoIconButton(
                 tooltip: '拡大',
-                onPressed: () => resize(2),
+                onPressed: () => _setFontSize(_fontSize + 2),
                 icon: const Icon(
                   LucideIcons.plus,
                   size: previewToolbarIconSize,

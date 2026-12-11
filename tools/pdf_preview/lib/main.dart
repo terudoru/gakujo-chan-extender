@@ -182,9 +182,13 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
               if (_imageData != null || _textData != null) {
                 _nativeZoom.zoomBy(factor);
               } else if (controller.isReady) {
-                unawaited(controller.setZoom(controller.centerPosition,
-                    controller.currentZoom * factor.clamp(.75, 1.33),
-                    duration: Duration.zero));
+                final zoom = (controller.currentZoom * factor.clamp(.75, 1.33))
+                    .clamp(controller.minScale, controller.maxScale);
+                unawaited(controller.setZoom(
+                  controller.centerPosition,
+                  zoom,
+                  duration: Duration.zero,
+                ));
               }
             }
           }
@@ -423,7 +427,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
               ? null
               : AppBar(
                   flexibleSpace: gakujoAppBarBackdrop,
-                  toolbarHeight: narrow ? 48 : null,
                   bottom: _textLimitReached
                       ? const PreferredSize(
                           preferredSize: Size.fromHeight(40),
@@ -750,9 +753,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                 ? const PdfViewerScrollInteractionDelegateProviderInstant()
                                 : const PreviewScrollInteractionProvider(),
                             zoomStepsDelegateProvider:
-                                const PdfViewerZoomStepsDelegateProviderSmart(
-                                  zoomStep: 1.2,
-                                ),
+                                const PreviewZoomStepsProvider(),
                             pageAnchor: isHorizontalLayout
                                 ? PdfPageAnchor.left
                                 : PdfPageAnchor.top,
@@ -773,7 +774,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                             sizeDelegateProvider:
                                 PdfViewerSizeDelegateProviderLegacy(
                                   useAlternativeFitScaleAsMinScale: false,
-                                  maxScale: 8,
+                                  maxScale: previewMaxScale,
                                 ),
                             // #547: At least, on Flutter Web on Windows, the default scroll physics
                             // seems to have some issues with zooming and we don't use it here.

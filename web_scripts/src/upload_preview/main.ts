@@ -6,6 +6,7 @@ import { mbgValidateImage } from '../shared/image_bounds.js';
 import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
 
+const MAX_PREVIEW_SCALE = 16;
 const MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
 const MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
 
@@ -109,11 +110,13 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     applyPreviewChrome(overlay);
     var bar = doc.createElement('div');
     bar.className = 'mbg-preview-bar mbg-design-glass';
-    bar.style.cssText = 'display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)';
+    bar.style.cssText = 'display:flex;gap:4px;align-items:center;box-sizing:border-box;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)';
     var flutterViewerActive = false;
     // CampusSquare can use a desktop-sized layout viewport on a phone. Keep
     // controls readable even when the WebView scales that viewport down.
     var sourceWindow = doc.defaultView || window;
+    bar.style.height = bar.style.minHeight =
+      sourceWindow.matchMedia?.('(pointer: coarse)').matches ? '48px' : '40px';
     var viewport = sourceWindow.visualViewport;
     var rootViewport = window.visualViewport;
     var previewFrame: HTMLIFrameElement | null = null;
@@ -280,7 +283,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       resizeToolbar();
       imageZoomLabel.hidden = false; imageZoomLabel.textContent = '100%';
       var gestures = mbgPreviewGestures(body, {
-        min: .25, max: 5, getScale: function() { return zoom / 100; },
+        min: .25, getScale: function() { return zoom / 100; },
         generation: function() { return gestureGeneration; },
         setScale: function(scale) { setZoom(scale * 100); }
       });
@@ -561,7 +564,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     }
     function setZoom(value: number) {
       if (pdf) return;
-      zoom = Math.max(25, Math.min(500, value));
+      zoom = Math.max(25, Math.min(MAX_PREVIEW_SCALE * 100, value));
       if (visual) {
         if (textZoom) visual.style.fontSize = zoom + '%';
         else visual.style.width = zoom + '%';
@@ -1008,7 +1011,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     function applyScale(value: number, point: {x: number; y: number}) {
       var old = callbacks.getScale();
       if (!Number.isFinite(old) || old <= 0 || !Number.isFinite(value)) return;
-      var next = Math.max(callbacks.min, Math.min(callbacks.max, value));
+      var next = Math.max(callbacks.min, Math.min(MAX_PREVIEW_SCALE, value));
       var rect = node.getBoundingClientRect(), x = point.x - rect.left, y = point.y - rect.top;
       var left = node.scrollLeft, top = node.scrollTop;
       callbacks.setScale(next);
@@ -1228,10 +1231,12 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     previous.addEventListener('click', function() { if (viewer.currentPageNumber > 1) viewer.currentPageNumber--; });
     next.addEventListener('click', function() { if (viewer.currentPageNumber < pdf.numPages) viewer.currentPageNumber++; });
     zoomOut.addEventListener('click', function() { viewer.currentScale = Math.max(0.25, viewer.currentScale / 1.25); });
-    zoomIn.addEventListener('click', function() { viewer.currentScale = Math.min(4, viewer.currentScale * 1.25); });
+    zoomIn.addEventListener('click', function() {
+      viewer.currentScale = Math.min(MAX_PREVIEW_SCALE, viewer.currentScale * 1.25);
+    });
     fit.addEventListener('click', function() { viewer.currentScaleValue = 'page-width'; });
     var removeGestures = mbgPreviewGestures(container, {
-      min:0.25, max:4, getScale:function() { return viewer.currentScale; },
+      min:0.25, getScale:function() { return viewer.currentScale; },
       generation:generation,
       setScale:function(value) { viewer.currentScale = value; },
       previous:function() { if (viewer.currentPageNumber > 1) viewer.currentPageNumber--; },

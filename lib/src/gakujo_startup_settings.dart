@@ -23,7 +23,7 @@ class GakujoDesktopZoomSettings {
     this.lastPercent = 100,
   });
   static const minimum = 0.5;
-  static const maximum = 2.0;
+  static const maximum = 8.0;
   static const steps = [5, 10, 25];
   final GakujoStartupZoom startup;
   final int fixedPercent;
@@ -74,12 +74,16 @@ class GakujoDesktopZoomSettings {
         (value) => value.name == values['startup'],
         orElse: () => GakujoStartupZoom.fixed,
       ),
-      fixedPercent: fixed is int && fixed >= 50 && fixed <= 200 ? fixed : 100,
+      fixedPercent:
+          fixed is int && fixed >= minimum * 100 && fixed <= maximum * 100
+          ? fixed
+          : 100,
       stepPercent:
           values['stepPercent'] is int && steps.contains(values['stepPercent'])
           ? values['stepPercent'] as int
           : 10,
-      lastPercent: last is num && last.isFinite && last >= 50 && last <= 200
+      lastPercent:
+          last is num && last >= minimum * 100 && last <= maximum * 100
           ? last.toDouble()
           : 100,
     );

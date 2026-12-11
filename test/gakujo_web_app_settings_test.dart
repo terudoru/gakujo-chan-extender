@@ -30,7 +30,7 @@ void main() {
   testWidgets('fixed zoom increments one percent by button and arrow', (
     tester,
   ) async {
-    var value = 199;
+    var value = 799;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -46,13 +46,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(value, 200);
-    expect(find.text('200%'), findsOneWidget);
+    expect(value, 800);
+    expect(find.text('800%'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    expect(value, 200);
+    expect(value, 800);
     await tester.tap(find.byTooltip('縮小'));
     await tester.pumpAndSettle();
-    expect(value, 199);
+    expect(value, 799);
   });
 
   group('local restore mirror', () {

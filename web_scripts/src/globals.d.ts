@@ -242,7 +242,7 @@ interface Document { __mbgUploadCompressionAttached?: boolean; }
 
 interface MbgPreviewRequest { url: string; method: string; fileName: string; formFields: Record<string, string>; }
 interface MbgPreviewAnchor extends HTMLElement { form: HTMLFormElement | null; name: string; value: string; __mbgSubmittedPreviewButton?: HTMLButtonElement; }
-interface MbgPreviewGestureCallbacks { min: number; max: number; getScale(): number; setScale(scale: number): void; previous?: () => void; next?: () => void; generation?(): number; }
+interface MbgPreviewGestureCallbacks { min: number; getScale(): number; setScale(scale: number): void; previous?: () => void; next?: () => void; generation?(): number; }
 interface MbgPdfDocument { numPages: number; }
 interface MbgPdfTask { promise: Promise<MbgPdfDocument>; destroy(): Promise<void>; }
 interface MbgPdfEvent { scale: number; error: Error; matchesCount: {current: number; total: number}; rawQuery: string; state: number; }

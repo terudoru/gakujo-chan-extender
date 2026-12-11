@@ -3704,9 +3704,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _setDesktopZoomValue(double zoom) async {
-    final clampedZoom = zoom
-        .clamp(_minimumDesktopZoom, _maximumDesktopZoom)
-        .toDouble();
+    if (!zoom.isFinite) return;
+    final clampedZoom = GakujoDesktopZoomSettings.clamp(zoom);
     if ((_desktopZoom - clampedZoom).abs() < 0.001) {
       await _applyDesktopZoomIfAllowed();
       return;

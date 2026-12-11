@@ -656,6 +656,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/upload_preview/main.ts
+  var MAX_PREVIEW_SCALE = 16;
   var MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
   var MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
   function uploadPreview() {
@@ -745,6 +746,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       return result;
     }
     function show(input, file, onClosed, initiallyVisible) {
+      var _a;
       var owner = window;
       try {
         if (window.top && window.top.location.origin === window.location.origin) owner = window.top;
@@ -764,9 +766,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       applyPreviewChrome(overlay);
       var bar = doc.createElement("div");
       bar.className = "mbg-preview-bar mbg-design-glass";
-      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;height:48px;min-height:48px;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)";
+      bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)";
       var flutterViewerActive = false;
       var sourceWindow = doc.defaultView || window;
+      bar.style.height = bar.style.minHeight = ((_a = sourceWindow.matchMedia) == null ? void 0 : _a.call(sourceWindow, "(pointer: coarse)").matches) ? "48px" : "40px";
       var viewport = sourceWindow.visualViewport;
       var rootViewport = window.visualViewport;
       var previewFrame = null;
@@ -978,7 +981,6 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         imageZoomLabel.textContent = "100%";
         var gestures = mbgPreviewGestures(body, {
           min: 0.25,
-          max: 5,
           getScale: function() {
             return zoom / 100;
           },
@@ -1008,7 +1010,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         status.style.cssText = "position:absolute;z-index:1;top:0;left:0;right:0;text-align:center;pointer-events:none";
         zoomOut.hidden = zoomIn.hidden = true;
         function onViewerMessage(event) {
-          var _a;
+          var _a2;
           if (closed || pdfStopped || event.source !== viewer) return;
           if (event.data === "mbg-preview-ready" && !sent) {
             sent = true;
@@ -1030,7 +1032,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
               watchdog = null;
             }
             status.textContent = "";
-          } else if (sent && ((_a = event.data) == null ? void 0 : _a.type) === "mbg-preview-page") {
+          } else if (sent && ((_a2 = event.data) == null ? void 0 : _a2.type) === "mbg-preview-page") {
             progress == null ? void 0 : progress.pageChanged(event.data.page);
           } else if (event.data === "mbg-preview-close") {
             cleanup();
@@ -1283,7 +1285,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           });
           return task.promise;
         }).then(function(result) {
-          var _a;
+          var _a2;
           if (closed || pdfStopped || !result) return;
           if (result.numPages > 2e3) throw new Error("ページ数が安全な上限を超えています");
           pdf = result;
@@ -1310,7 +1312,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             function(zoomBy) {
               preview.zoomBy = zoomBy;
             },
-            (_a = progress == null ? void 0 : progress.initialPage) != null ? _a : 1,
+            (_a2 = progress == null ? void 0 : progress.initialPage) != null ? _a2 : 1,
             (page) => progress == null ? void 0 : progress.pageChanged(page)
           );
         }).catch(fail);
@@ -1414,7 +1416,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       }
       function setZoom(value) {
         if (pdf) return;
-        zoom = Math.max(25, Math.min(500, value));
+        zoom = Math.max(25, Math.min(MAX_PREVIEW_SCALE * 100, value));
         if (visual) {
           if (textZoom) visual.style.fontSize = zoom + "%";
           else visual.style.width = zoom + "%";
@@ -1945,7 +1947,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       function applyScale(value, point) {
         var old = callbacks.getScale();
         if (!Number.isFinite(old) || old <= 0 || !Number.isFinite(value)) return;
-        var next = Math.max(callbacks.min, Math.min(callbacks.max, value));
+        var next = Math.max(callbacks.min, Math.min(MAX_PREVIEW_SCALE, value));
         var rect = node.getBoundingClientRect(), x = point.x - rect.left, y = point.y - rect.top;
         var left = node.scrollLeft, top = node.scrollTop;
         callbacks.setScale(next);
@@ -2275,14 +2277,13 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         viewer.currentScale = Math.max(0.25, viewer.currentScale / 1.25);
       });
       zoomIn.addEventListener("click", function() {
-        viewer.currentScale = Math.min(4, viewer.currentScale * 1.25);
+        viewer.currentScale = Math.min(MAX_PREVIEW_SCALE, viewer.currentScale * 1.25);
       });
       fit.addEventListener("click", function() {
         viewer.currentScaleValue = "page-width";
       });
       var removeGestures = mbgPreviewGestures(container, {
         min: 0.25,
-        max: 4,
         getScale: function() {
           return viewer.currentScale;
         },

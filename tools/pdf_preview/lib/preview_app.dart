@@ -6,6 +6,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' as pdfrx_material;
 
+const previewMaxScale = 16.0;
 const previewToolbarIconSize = 20.0;
 const previewMenuIconSize = 18.0;
 
@@ -73,6 +74,10 @@ class PreviewApp extends StatelessWidget {
       scaffoldBackgroundColor: theme.colorScheme.surfaceContainerLow,
       appBarTheme: theme.appBarTheme.copyWith(
         backgroundColor: theme.colorScheme.surfaceContainerLow,
+        toolbarHeight: switch (defaultTargetPlatform) {
+          TargetPlatform.android || TargetPlatform.iOS => 48,
+          _ => 40,
+        },
       ),
       textTheme: theme.textTheme.apply(
         fontFamilyFallback: const ['MBGPreviewNoto', 'Unifont'],

@@ -72,7 +72,7 @@ const String _gakujoDesktopPageZoomJsPrefix = r'''(function(__mbgConfig) {
       if (!isFinite(value)) {
         return 1;
       }
-      return Math.max(0.5, Math.min(2, value));
+      return Math.max(0.5, Math.min(__mbgConfig.maximumZoom, value));
     }
     function allWindows() {
       var windows = [];
@@ -137,7 +137,7 @@ const String _gakujoDesktopPageZoomJsPrefix = r'''(function(__mbgConfig) {
         effectiveZoom = 1;
       }
       window.__MBG_PAGE_ZOOM_BASE_SCALE = baseScale;
-      return Math.max(0.25, Math.min(2, effectiveZoom));
+      return Math.max(0.25, effectiveZoom);
     }
     function originFor(win) {
       var origin = window.__MBG_PAGE_ZOOM_ORIGIN || initialOrigin || {};

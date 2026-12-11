@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
@@ -19,11 +20,19 @@ void main() {
       title: 'image.png', bytes: png, onMessage: (_) {}, zoomController: nativeZoom,
     )));
     await tester.pump();
-    for (var i = 0; i < 4; i++) { await tester.tap(find.byTooltip('拡大')); await tester.pump(); }
+    expect(
+      tester.getSize(find.byType(AppBar)).height,
+      defaultTargetPlatform == TargetPlatform.android ? 48 : 40,
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byTooltip('拡大'));
+      await tester.pump();
+    }
     final viewer = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
     final transform = viewer.transformationController!;
     final centre = tester.getCenter(find.byType(InteractiveViewer));
     final before = transform.value.clone();
+    expect(before.getMaxScaleOnAxis(), greaterThan(8));
     await tester.sendEventToBinding(PointerScrollEvent(position: centre, scrollDelta: const Offset(30, 40)));
     await tester.pump();
     expect(transform.value.getMaxScaleOnAxis(), before.getMaxScaleOnAxis());
@@ -53,8 +62,16 @@ void main() {
     nativeZoom.zoomBy(double.nan);
     await tester.pump();
     expect(transform.value, afterNative);
+    for (var i = 0; i < 10; i++) {
+      nativeZoom.zoomBy(1.33);
+      await tester.pump();
+    }
+    expect(transform.value.getMaxScaleOnAxis(), closeTo(16, .001));
+    await tester.tap(find.byTooltip('拡大'));
+    await tester.pump();
+    expect(transform.value.getMaxScaleOnAxis(), closeTo(16, .001));
     await tester.pumpWidget(const SizedBox());
-  });
+  }, variant: TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.android}));
 
   testWidgets('host zoom changes text size without losing the current document', (tester) async {
     final nativeZoom = PreviewZoomController();
@@ -64,9 +81,23 @@ void main() {
     )));
     final line = find.byWidgetPredicate((widget) => widget is Text && widget.textSpan != null);
     final before = tester.widget<Text>(line.first).style!.fontSize!;
-    nativeZoom.zoomBy(1.25);
+    var expected = before;
+    for (var i = 0; i < 5; i++) {
+      nativeZoom.zoomBy(1.25);
+      expected *= 1.25;
+      await tester.pump();
+    }
+    final after = tester.widget<Text>(line.first).style!.fontSize!;
+    expect(after, greaterThan(32));
+    expect(after, closeTo(expected, .001));
+    await tester.tap(find.byTooltip('拡大'));
     await tester.pump();
-    expect(tester.widget<Text>(line.first).style!.fontSize, before * 1.25);
+    expect(tester.widget<Text>(line.first).style!.fontSize, after + 2);
+    for (var i = 0; i < 12; i++) {
+      nativeZoom.zoomBy(1.33);
+      await tester.pump();
+    }
+    expect(tester.widget<Text>(line.first).style!.fontSize, 16 * 16);
     expect(find.text('sample.txt'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
