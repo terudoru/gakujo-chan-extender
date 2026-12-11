@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
@@ -15,6 +14,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart'
 import 'package:morebettergakujo_flutter/src/gakujo_auto_backup_schedule.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'support/desktop_settings_fixture.dart';
 import 'support/preference_backup_fixture.dart';
@@ -39,6 +39,18 @@ class _InterruptedBackupFile extends Fake implements File {
     onWrite();
     throw const FileSystemException('Simulated interrupted backup write');
   }
+}
+
+class _BackupTestPaths extends PathProviderPlatform {
+  _BackupTestPaths(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
 }
 
 void main() {
@@ -266,12 +278,16 @@ void main() {
         ..writeAsStringSync('{"version":2}')
         ..setLastModifiedSync(DateTime(2026, 1, 1, 0, i));
     }
-    const paths = MethodChannel('plugins.flutter.io/path_provider');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(paths, (_) async => documents.path);
-    addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    final pathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _BackupTestPaths(documents.path);
+    addTearDown(() => PathProviderPlatform.instance = pathProvider);
 
-    final fixture = DesktopSettingsFixture(tester);
+    final fixture = DesktopSettingsFixture(
+      tester,
+      initialLocalPrefs: const GakujoLocalPrefs(
+        appSettings: GakujoAppSettings(setupCompleted: true),
+      ),
+    );
     fixture.data['more_better_gakujo_auto_backup_settings'] =
         '{"intervalHours":1,"generations":10}';
     final createFile = Zone.current.bindUnaryCallback(File.new);
@@ -279,6 +295,9 @@ void main() {
     await IOOverrides.runZoned(
       () async {
         await fixture.start();
+        // macOS enables automatic backups after the first portal page allows
+        // secure settings to load. The WebView and storage are mocked.
+        await fixture.finishPageLoad();
         for (var i = 0; i < 100 && interrupted == null; i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -288,7 +307,7 @@ void main() {
         expect(
           interrupted,
           isNotNull,
-          reason: 'startup backup reached the write',
+          reason: 'the first scheduled backup reached the write',
         );
         await tester.pump(const Duration(hours: 1));
         final oldest = File.fromUri(

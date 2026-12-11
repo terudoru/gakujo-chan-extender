@@ -11,14 +11,19 @@ import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dar
 import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:webview_flutter_windows/webview_flutter_windows.dart' as windows;
 
 const desktopPageModeKey = 'more_better_gakujo_page_mode';
 const desktopSetupCompletedKey = 'more_better_gakujo_setup_completed';
 const desktopPlannerSharingKey = 'planner_drive_sharing_enabled';
 
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
+  _Prefs(this.initial);
+
+  final GakujoLocalPrefs? initial;
+
   @override
-  Future<GakujoLocalPrefs?> load() async => null;
+  Future<GakujoLocalPrefs?> load() async => initial;
 
   @override
   Future<void> saveAppSettings(GakujoAppSettings settings) async {}
@@ -39,8 +44,11 @@ class _GoogleAuth extends Fake implements StarSyncGoogleAuth {
 }
 
 class DesktopSettingsFixture {
-  DesktopSettingsFixture(this.tester, {bool setupComplete = true})
-    : data = {
+  DesktopSettingsFixture(
+    this.tester, {
+    bool setupComplete = true,
+    this.initialLocalPrefs,
+  }) : data = {
         if (setupComplete) desktopSetupCompletedKey: 'true',
         desktopPageModeKey: 'desktop',
         desktopPlannerSharingKey: 'true',
@@ -48,6 +56,7 @@ class DesktopSettingsFixture {
       };
 
   final WidgetTester tester;
+  final GakujoLocalPrefs? initialLocalPrefs;
   final Map<String, String> data;
   final loads = <String>[];
   Future<void> Function(String)? beforeWrite;
@@ -127,7 +136,12 @@ class DesktopSettingsFixture {
     messenger.setMockMethodCallHandler(view, (call) async {
       if (call.method == 'loadUrl') loads.add(call.arguments as String);
       if (call.method == 'addScriptToExecuteOnDocumentCreated') return 'script';
-      if (call.method == 'executeScript') return jsonEncode('');
+      if (call.method == 'executeScript') {
+        if (call.arguments == gakujoPortalAuthStateProbeScript) {
+          return jsonEncode({'hasLoginFields': true});
+        }
+        return jsonEncode('');
+      }
       return null;
     });
     for (final channel in [notifications, downloads, SystemChannels.platform]) {
@@ -146,7 +160,7 @@ class DesktopSettingsFixture {
       MaterialApp(
         home: GakujoWebApp(
           webViewService: const WindowsGakujoWebViewService(),
-          localPrefsStore: _Prefs(),
+          localPrefsStore: _Prefs(initialLocalPrefs),
           googleAuth: _GoogleAuth(),
           gakujoReachable: () async => false,
         ),
@@ -157,6 +171,14 @@ class DesktopSettingsFixture {
     _sink.success({'type': 'navigationStarting', 'value': portal});
     await tester.idle();
     _sink.success({'type': 'urlChanged', 'value': portal});
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> finishPageLoad() async {
+    _sink.success({
+      'type': 'loadingStateChanged',
+      'value': windows.LoadingState.navigationCompleted.index,
+    });
     await tester.pumpAndSettle();
   }
 
