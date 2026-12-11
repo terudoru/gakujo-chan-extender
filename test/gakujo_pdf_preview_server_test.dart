@@ -405,9 +405,12 @@ void main() {
             createDirectory: (name) => redirectRoot && name == assets.path
                 ? outside
                 : Zone.root.run(() => Directory(name)),
-            createFile: (name) => !redirectRoot && path.equals(name, resolvedFont)
-                ? _PackagedFile(fontFile, resolvedPath: outsideFile.path)
-                : Zone.root.run(() => File(name)),
+            createFile: (name) {
+              final file = Zone.root.run(() => File(name));
+              return !redirectRoot && path.equals(name, resolvedFont)
+                  ? _PackagedFile(file, resolvedPath: outsideFile.path)
+                  : file;
+            },
           );
           final response = await (await client.getUrl(url.resolve(fontRoute)))
               .close();
@@ -424,9 +427,12 @@ void main() {
       final server = createServer(package);
       final url = await IOOverrides.runZoned(
         server.start,
-        createFile: (name) => path.equals(name, resolvedFont)
-            ? _PackagedFile(fontFile, handle: shortFile)
-            : Zone.root.run(() => File(name)),
+        createFile: (name) {
+          final file = Zone.root.run(() => File(name));
+          return path.equals(name, resolvedFont)
+              ? _PackagedFile(file, handle: shortFile)
+              : file;
+        },
       );
       const timeout = Duration(seconds: 5);
       try {

@@ -333,7 +333,7 @@ void main() {
         return _InterruptedBackupFile(file, () => interrupted = file);
       },
     );
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   for (final count in GakujoAutoBackupSettings.generationCounts) {
     test(
