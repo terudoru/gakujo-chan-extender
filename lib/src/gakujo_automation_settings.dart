@@ -2,6 +2,7 @@ import 'dart:convert';
 
 enum GakujoReportInitialSort {
   deadline('期限切れ・提出状態・締切（既定）'),
+  pending('未提出優先'),
   original('学務の元の順'),
   title('タイトル'),
   courseNumber('開講番号');

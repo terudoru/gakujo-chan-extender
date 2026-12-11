@@ -427,9 +427,11 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/report_sorter/main.ts
   function reportSorter() {
-    var version = 7;
+    var version = 8;
+    var pendingButtonId = "mbg-report-pending-button";
+    var mobileButtonId = "mbg-report-mobile-pending-button";
     function normalizeInitialSort(value) {
-      return value === "original" || value === "title" || value === "courseNumber" ? value : "deadline";
+      return value === "original" || value === "title" || value === "courseNumber" || value === "pending" ? value : "deadline";
     }
     var initialSort = normalizeInitialSort(typeof __mbgConfig === "object" && __mbgConfig ? __mbgConfig.initialSort : void 0);
     if (window.__MBG_REPORT_SORTER_VERSION === version) {
@@ -449,27 +451,32 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     function textOf(element) {
       return (element && (element.innerText || element.textContent) || "").replace(/\s+/g, " ").trim();
     }
-    function normalizeDateNumber(text) {
+    function normalizeDateNumber(text, opening = false) {
+      var _a;
       var normalized = (text || "").replace(/[０-９／：　]/g, function(character) {
         return character === "　" ? " " : String.fromCharCode(character.charCodeAt(0) - 65248);
       });
-      var parts = normalized.split(/[～〜~]/);
+      var parts = normalized.split(/[～〜~]|\s+[-–]\s+/);
       var end = parts.pop() || "";
       var pattern = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/;
       var match = end.match(pattern);
       function dateNumber(value, closing = true) {
-        var _a, _b;
+        var _a2, _b;
         var date = new Date(Date.UTC(
           +value[1],
           +value[2] - 1,
           +value[3],
-          +((_a = value[4]) != null ? _a : closing ? 23 : 0),
+          +((_a2 = value[4]) != null ? _a2 : closing ? 23 : 0),
           +((_b = value[5]) != null ? _b : closing ? 59 : 0)
         ));
         function pad(value2) {
           return ("0" + value2).slice(-2);
         }
         return Number(String(date.getUTCFullYear()) + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate()) + pad(date.getUTCHours()) + pad(date.getUTCMinutes()));
+      }
+      if (opening) {
+        var start = (_a = parts[0]) == null ? void 0 : _a.match(pattern);
+        return start ? dateNumber(start, false) : Infinity;
       }
       if (!match && parts.length) {
         var start = parts[0].match(pattern);
@@ -480,8 +487,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         }
       }
       if (match) return dateNumber(match);
-      var digits = end.replace(/[^\d]/g, "");
-      return digits ? Number(digits) : Infinity;
+      return Infinity;
     }
     function statusRank(row) {
       var text = textOf(row.cells[2]);
@@ -499,16 +505,83 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     function deadlineValue(row) {
       return normalizeDateNumber(textOf(row.cells[7]));
     }
-    function isExpired(row) {
-      var deadline = deadlineValue(row);
-      if (!deadline) {
-        return false;
-      }
+    function japanNowValue() {
       var now = new Date(Date.now() + 9 * 60 * 60 * 1e3);
-      var nowValue = Number(
+      return Number(
         String(now.getUTCFullYear()) + String(now.getUTCMonth() + 1).padStart(2, "0") + String(now.getUTCDate()).padStart(2, "0") + String(now.getUTCHours()).padStart(2, "0") + String(now.getUTCMinutes()).padStart(2, "0")
       );
-      return deadline < nowValue;
+    }
+    function isExpired(row) {
+      var deadline = deadlineValue(row);
+      return deadline > 0 && deadline < japanNowValue();
+    }
+    function pendingOrder(status, period, now) {
+      if (!/未提出|未回答|未解答|一時保存|not\s+(?:submitted|answered)|temporarily saved/i.test(status)) {
+        return { rank: 2, time: Infinity, deadline: Infinity };
+      }
+      var deadline = normalizeDateNumber(period);
+      if (deadline < now) return { rank: 3, time: Infinity, deadline: Infinity };
+      var opening = normalizeDateNumber(period, true);
+      if (Number.isFinite(opening) && opening > now) return { rank: 1, time: opening, deadline };
+      return { rank: 0, time: deadline, deadline };
+    }
+    function comparePending(a, b) {
+      return a.rank - b.rank || a.time - b.time || a.deadline - b.deadline || 0;
+    }
+    function sortPendingTable(table) {
+      var rows = bodyRows(table);
+      var now = japanNowValue();
+      var sorted = rows.map((row) => ({
+        row,
+        order: pendingOrder(textOf(row.cells[2]), textOf(row.cells[7]), now)
+      })).sort((a, b) => comparePending(a.order, b.order)).map((entry) => entry.row);
+      if (sorted.some((row, index) => row !== rows[index])) rewriteRows(table, sorted);
+    }
+    function sortPendingMobile(form) {
+      var now = japanNowValue();
+      form.querySelectorAll("ul.campussmart-list").forEach((group) => {
+        var siblings = /* @__PURE__ */ new Map();
+        group.querySelectorAll("span.h3").forEach((title) => {
+          var item = title.closest("li");
+          var node = (item == null ? void 0 : item.querySelectorAll("span.h3").length) === 1 ? item : title.closest("tr");
+          if (!(node == null ? void 0 : node.parentElement) || !group.contains(node) || node.matches("li.header") || node.querySelectorAll("span.h3").length !== 1) return;
+          var text = textOf(title.closest("td") || node);
+          var status = (text.match(/状態[：:]\s*(.+)$/) || [])[1] || "";
+          var period = (text.match(/実施期間[：:]\s*(.+?)(?:\s*状態[：:]|$)/) || [])[1] || "";
+          var entries = siblings.get(node.parentElement) || [];
+          entries.push({ node, order: pendingOrder(status, period, now) });
+          siblings.set(node.parentElement, entries);
+        });
+        siblings.forEach((entries) => {
+          var sorted = entries.slice().sort((a, b) => comparePending(a.order, b.order));
+          if (sorted.every((entry, index) => entry === entries[index])) return;
+          var slots = entries.map(({ node }) => {
+            var slot = form.ownerDocument.createComment("");
+            node.before(slot);
+            return slot;
+          });
+          slots.forEach((slot, index) => slot.replaceWith(sorted[index].node));
+        });
+      });
+    }
+    function updateMobile() {
+      var doc = mainFrameDocument() || document;
+      const form = doc.querySelector("#enqListForm");
+      if (!form) return false;
+      var button = form.querySelector("#" + mobileButtonId);
+      if (!form.querySelector("ul.campussmart-list span.h3")) {
+        button == null ? void 0 : button.remove();
+        return false;
+      }
+      if (!button) {
+        button = injectedButton(doc, "未提出優先");
+        button.id = mobileButtonId;
+        button.setAttribute("data-mbg-report-sorter-owned", "true");
+        button.addEventListener("click", () => sortPendingMobile(form));
+        form.prepend(button);
+      }
+      if (initialSort === "pending") sortPendingMobile(form);
+      return true;
     }
     function bodyRows(table) {
       return Array.prototype.slice.call(table.rows, 1);
@@ -588,17 +661,21 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       if (nextInitialSort !== void 0) initialSort = normalizeInitialSort(nextInitialSort);
       var table = reportTable();
       if (!table) {
-        ["mbg-report-title-button", "mbg-report-number-button", "mbg-report-date-button"].forEach(function(id) {
+        ["mbg-report-title-button", "mbg-report-number-button", "mbg-report-date-button", pendingButtonId].forEach(function(id) {
           var button = document.getElementById(id);
           if (button && button.getAttribute("data-mbg-report-sorter-owned") === "true") {
             button.remove();
           }
         });
-        return false;
+        return updateMobile();
       }
       addButton("mbg-report-title-button", "タイトル順", sortByTitle);
       addButton("mbg-report-number-button", "開講番号順", sortByNumber);
       addButton("mbg-report-date-button", "提出期間順", sortByDate);
+      addButton(pendingButtonId, "未提出優先", () => {
+        var currentTable = reportTable();
+        if (currentTable) sortPendingTable(currentTable);
+      });
       colorTemporarySaved(table);
       var rows = bodyRows(table);
       var previousRows = sortedTables.get(table);
@@ -614,6 +691,9 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
             break;
           case "courseNumber":
             sortByNumber();
+            break;
+          case "pending":
+            sortPendingTable(table);
             break;
           default:
             sortByDate();

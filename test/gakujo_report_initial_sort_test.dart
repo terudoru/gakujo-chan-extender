@@ -9,6 +9,7 @@ import 'package:morebettergakujo_flutter/src/generated/report_sorter.g.dart';
 void main() {
   final orders = <GakujoReportInitialSort, List<String>>{
     GakujoReportInitialSort.deadline: ['b', 'a', 'c'],
+    GakujoReportInitialSort.pending: ['b', 'a', 'c'],
     GakujoReportInitialSort.original: ['c', 'a', 'b'],
     GakujoReportInitialSort.title: ['a', 'b', 'c'],
     GakujoReportInitialSort.courseNumber: ['c', 'b', 'a'],

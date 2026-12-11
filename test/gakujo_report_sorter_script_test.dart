@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:morebettergakujo_flutter/src/gakujo_automation_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_report_sorter_script.dart';
 import 'package:test/test.dart';
 
@@ -270,7 +271,7 @@ void main() {
   function ownCount() {
     return document.querySelectorAll('[data-mbg-report-sorter-owned="true"]').length;
   }
-  const expected = ${foreign ? 2 : 3};
+  const expected = ${foreign ? 3 : 4};
   if (ownCount() !== expected) throw new Error('Missing initial report controls');
   frame.contentWindow.document = {querySelector: () => null};
   tick();
@@ -294,6 +295,49 @@ void main() {
       );
     });
   }
+
+  test('pending button puts actionable work from all kinds in deadline order',
+      () async {
+    await evaluatePageScriptLifecycle(
+      feature: 'report',
+      buildScript: '''
+(function() {
+  Date.now = () => Date.parse('2026-12-11T03:00:00Z');
+  const table = document.querySelector('#enqListForm table:nth-of-type(2)');
+  table.rows = [table.rows[0], ...[
+    ['expired', 'レポート', '未提出', '2026/12/10 23:59'],
+    ['upcoming', '小テスト', '未解答', '2026/12/11 14:00 ～12/11 16:00'],
+    ['done', 'アンケート', '回答済', '2026/12/11 12:30'],
+    ['survey', 'アンケート', '未回答', '2026/12/12 12:00'],
+    ['report', 'レポート', '未提出', '2026/12/11 14:00'],
+    ['quiz', '小テスト', '一時保存', '2026/12/11 12:00'],
+    ['no-deadline', 'レポート', 'Not submitted', '締切未定（第1回）'],
+  ].map(([id, kind, status, deadline]) => ({
+    id, cells: [kind, id, status, '', '', '', '', deadline]
+      .map(text => ({innerText: text, style: {}}))
+  }))];
+  table.tBodies[0].appendChild = function(row) {
+    table.rows.splice(table.rows.indexOf(row), 1);
+    table.rows.push(row);
+  };
+
+  ${GakujoReportSorterScript.build(initialSort: GakujoReportInitialSort.original)}
+
+  const button = document.getElementById('mbg-report-pending-button');
+  for (let click = 0; click < 2; click++) {
+    button.click();
+    window.__MBG_REPORT_SORTER_UPDATE();
+    const order = table.rows.slice(1).map(row => row.id).join(',');
+    if (order !== 'quiz,report,survey,no-deadline,upcoming,done,expired') {
+      throw new Error('Unexpected pending order: ' + order);
+    }
+  }
+})();
+''',
+      teardownScript: '',
+      runOnce: true,
+    );
+  });
 
   test('auto-sorts each new iframe table once after navigation', () async {
     await evaluatePageScriptLifecycle(
