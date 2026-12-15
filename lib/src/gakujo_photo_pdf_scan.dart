@@ -231,6 +231,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
   }
 
   void _addRecoveredPhoto() {
+    if (_busy || !_canAddRecovered || _pages.length >= _maxPages) return;
     final photo = widget.takeRecoveredPhoto?.call();
     setState(() {
       _canAddRecovered = false;
@@ -243,8 +244,12 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
     });
   }
 
-  void _removePhoto(int index) {
-    final photo = _pages[index];
+  // A second tap can arrive before the row is rebuilt after an edit.
+  bool _showsPhoto(int index, String path) =>
+      !_busy && index < _pages.length && _pages[index].path == path;
+
+  void _removePhoto(int index, GakujoScannedPhoto photo) {
+    if (!_showsPhoto(index, photo.path)) return;
     setState(() {
       _pages.removeAt(index);
       _error = null;
@@ -390,17 +395,20 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
             tooltip: '${index + 1}ページを右に回転',
             onPressed: _busy
                 ? null
-                : () => setState(() {
-                    _pages[index] = (
-                      path: photo.path,
-                      turns: (photo.turns + 1) % 4,
-                    );
-                  }),
+                : () {
+                    if (!_showsPhoto(index, photo.path)) return;
+                    setState(() {
+                      _pages[index] = (
+                        path: photo.path,
+                        turns: (_pages[index].turns + 1) % 4,
+                      );
+                    });
+                  },
             icon: const Icon(LucideIcons.rotateCw),
           ),
           GakujoIconButton(
             tooltip: '${index + 1}ページを削除',
-            onPressed: _busy ? null : () => _removePhoto(index),
+            onPressed: _busy ? null : () => _removePhoto(index, photo),
             icon: Icon(
               LucideIcons.trash2,
               color: _busy ? null : Theme.of(context).colorScheme.error,
