@@ -377,9 +377,13 @@ class GakujoStarredMessage {
 }
 
 class _StorageReadResult<T> {
-  const _StorageReadResult.success(this.value) : isSuccessful = true;
+  const _StorageReadResult.success(this.value, {this.raw}) : isSuccessful = true;
 
-  const _StorageReadResult.failure(this.value) : isSuccessful = false;
+  const _StorageReadResult.failure(this.value)
+      : raw = null,
+        isSuccessful = false;
+
+  final String? raw;
 
   final T value;
   final bool isSuccessful;
@@ -518,12 +522,12 @@ class GakujoActivityStore {
     }
     final raw = rawRead.value;
     if (raw == null || raw.trim().isEmpty) {
-      return const _StorageReadResult.success(<String>{});
+      return _StorageReadResult.success(<String>{}, raw: raw);
     }
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List<dynamic>) {
-        return const _StorageReadResult.success(<String>{});
+        return _StorageReadResult.success(<String>{}, raw: raw);
       }
       return _StorageReadResult.success(
         decoded
@@ -535,9 +539,10 @@ class GakujoActivityStore {
                   (match) => '${match[1]}|${stableGakujoUrl(match[2]!)}|',
                 ))
             .toSet(),
+        raw: raw,
       );
     } on Object {
-      return const _StorageReadResult.success(<String>{});
+      return _StorageReadResult.success(<String>{}, raw: raw);
     }
   }
 
@@ -590,13 +595,17 @@ class GakujoActivityStore {
   /// Keeps the newest keys, oldest first. They are not tied to the stored
   /// deadlines: a deadline pushed out of storage and found again on the next
   /// visit must still count as notified, or it is notified once more.
-  Future<void> _writeNotifiedDeadlineKeys(List<String> oldestFirst) {
+  String _encodeNotifiedDeadlineKeys(List<String> oldestFirst) {
     final kept = oldestFirst.length > _maxNotifiedDeadlineKeys
         ? oldestFirst.sublist(oldestFirst.length - _maxNotifiedDeadlineKeys)
         : oldestFirst;
+    return jsonEncode(kept);
+  }
+
+  Future<void> _writeNotifiedDeadlineKeys(List<String> oldestFirst) {
     return _secureStorage.write(
       key: _notifiedDeadlineKeysKey,
-      value: jsonEncode(kept),
+      value: _encodeNotifiedDeadlineKeys(oldestFirst),
     );
   }
 
@@ -926,10 +935,11 @@ class GakujoActivityStore {
 
   Future<void> _compactNotifiedDeadlineKeys() async {
     final notifiedRead = await _readNotifiedDeadlineKeys();
-    if (!notifiedRead.isSuccessful) {
-      return;
+    if (!notifiedRead.isSuccessful || notifiedRead.raw == null) return;
+    final encoded = _encodeNotifiedDeadlineKeys(notifiedRead.value.toList());
+    if (encoded != notifiedRead.raw) {
+      await _secureStorage.write(key: _notifiedDeadlineKeysKey, value: encoded);
     }
-    await _writeNotifiedDeadlineKeys(notifiedRead.value.toList());
   }
 
   Future<List<GakujoDeadlineEntry>> mergeDeadlines(
@@ -1503,7 +1513,10 @@ class GakujoActivityStore {
     final values =
         decodeStoredJsonList(rawRead.value, fromJson).where(retain).toList()
       ..sort(compare);
-    return _StorageReadResult.success(values.take(limit).toList());
+    return _StorageReadResult.success(
+      values.take(limit).toList(),
+      raw: rawRead.value,
+    );
   }
 
   Future<T> _readForBackup<T>(
@@ -1522,19 +1535,15 @@ class GakujoActivityStore {
     Future<_StorageReadResult<List<T>>> Function() read,
   ) async {
     final result = await read();
-    if (!result.isSuccessful) {
-      return;
+    if (!result.isSuccessful || result.raw == null) return;
+    final encoded = jsonEncode(result.value);
+    if (encoded != result.raw) {
+      await _secureStorage.write(key: key, value: encoded);
     }
-    await _writeList(key, result.value);
   }
 
   Future<void> _writeList(String key, Iterable<Object> values) {
-    return _secureStorage.write(
-      key: key,
-      value: jsonEncode(
-        values.map((value) => (value as dynamic).toJson()).toList(),
-      ),
-    );
+    return _secureStorage.write(key: key, value: jsonEncode(values.toList()));
   }
 
   Future<T> _enqueue<T>(Future<T> Function() operation) {

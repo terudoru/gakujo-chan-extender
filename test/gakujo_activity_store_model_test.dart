@@ -357,6 +357,25 @@ void main() {
     expect(storage.values.containsKey(changes), isFalse);
   });
 
+  test('startup only rewrites activity keys that actually change', () async {
+    const favorites = 'more_better_gakujo_favorites';
+    const notified = 'more_better_gakujo_notified_deadline_keys';
+    final storage = _FailingReadSecureStorage(
+      initialValues: {
+        favorites: '[]',
+        notified: '["key","key"," other "]',
+      },
+      failingReadKeys: const {},
+    );
+    final store = GakujoActivityStore(secureStorage: storage);
+    await store.compact();
+    expect(storage.writeKeys, [notified]);
+    expect(storage.values[notified], '["key","other"]');
+    storage.writeKeys.clear();
+    await store.compact();
+    expect(storage.writeKeys, isEmpty);
+  });
+
   test('compact skips failed reads and compacts successful keys', () async {
     const snapshotsKey = 'more_better_gakujo_activity_snapshots';
     const deadlinesKey = 'more_better_gakujo_deadlines';
