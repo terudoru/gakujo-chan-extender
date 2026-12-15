@@ -3,7 +3,7 @@ import { mainFrameDocument } from '../shared/main_frame_document.js';
 import { injectedButton } from '../shared/design.js';
 declare const __mbgConfig: { initialSort?: string };
 function reportSorter() {
-  var version = 8;
+  var version = 9;
   var pendingButtonId = 'mbg-report-pending-button';
   var mobileButtonId = 'mbg-report-mobile-pending-button';
   function normalizeInitialSort(value: unknown) {
@@ -34,41 +34,44 @@ function reportSorter() {
       .trim();
   }
 
-  function normalizeDateNumber(text: string, opening = false) {
-    var normalized = (text || '').replace(/[０-９／：　]/g, function(character) {
+  // Keep the same date, weekday and clock forms as GakujoAssignment.
+  var reportDate = /(?:^|[^\d/.年-])(?:(\d{4})[/.年-])?(\d{1,2})[/.月-](\d{1,2})(?!\d)日?\s*(?:[（(][月火水木金土日][）)]\s*)?/;
+  var reportTime = /^(\d{1,2})(?::(\d{2})(?::(\d{2}))?|時(?:(\d{1,2})分)?)(?![\d:時分])/;
+
+  function reportPeriod(text: string, includeOpening = false) {
+    var normalized = text.replace(/[０-９／：．－　−]/g, function(character) {
+      if (character === '−') return '-';
       return character === '　' ? ' ' :
         String.fromCharCode(character.charCodeAt(0) - 0xFEE0);
     });
-    var parts = normalized.split(/[～〜~]|\s+[-–]\s+/);
+    var parts = normalized.split(/[～〜~–]|から|\s+-\s+|[-\s](?=\s*(?:\d{4}[/.年-]|\d{1,2}[/月]))/);
     var end = parts.pop() || '';
-    // Parse Y/M/D and optional H:M explicitly so the comparable value is always
-    // YYYYMMDDhhmm (12 digits), regardless of separators or trailing seconds.
-    var pattern = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/;
-    var match: (string | number)[] | null = end.match(pattern);
-    function dateNumber(value: (string | number)[], closing = true) {
-      // UTC arithmetic normalizes 24:00 across days, months and years.
-      var date = new Date(Date.UTC(+value[1], +value[2] - 1, +value[3],
-        +(value[4] ?? (closing ? 23 : 0)), +(value[5] ?? (closing ? 59 : 0))));
-      function pad(value: number) {
-        return ('0' + value).slice(-2);
-      }
-      return Number(String(date.getUTCFullYear()) + pad(date.getUTCMonth() + 1) +
-        pad(date.getUTCDate()) + pad(date.getUTCHours()) + pad(date.getUTCMinutes()));
+    var start = parts[0]?.match(reportDate);
+    function timestamp(match: RegExpMatchArray | null | undefined, closing: boolean) {
+      if (!match) return Infinity;
+      var year = +(match[1] || start?.[1] || 0);
+      var month = +match[2], day = +match[3];
+      if (!year || month < 1 || month > 12 || day < 1) return Infinity;
+      if (!match[1] && start && month < +start[2]) year++;
+      var tail = match.input!.slice(match.index! + match[0].length);
+      var time = tail.match(reportTime);
+      if (!time && tail && tail !== 'まで') return Infinity;
+      var hour = time ? +time[1] : (closing ? 23 : 0);
+      var minute = time ? +(time[2] || time[4] || 0) : (closing ? 59 : 0);
+      var second = +(time?.[3] || 0);
+      if (hour > 24 || minute > 59 || second > 59 ||
+          (hour === 24 && (minute || second))) return Infinity;
+      // Reject impossible dates before allowing 24:00 to roll to the next day.
+      var date = new Date(Date.UTC(year, month - 1, day));
+      if (date.getUTCDate() !== day) return Infinity;
+      // Deadlines shown to minute precision stay open for that minute.
+      if (closing && !time?.[3]) second = 59;
+      return date.getTime() + ((hour * 60 + minute) * 60 + second) * 1000;
     }
-    if (opening) {
-      var start = parts[0]?.match(pattern);
-      return start ? dateNumber(start, false) : Infinity;
-    }
-    if (!match && parts.length) {
-      var start = parts[0].match(pattern);
-      var shortEnd = end.match(/^\s*(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/);
-      if (start && shortEnd) {
-        match = [shortEnd[0], start[1]].concat(shortEnd.slice(1));
-        if (dateNumber(match) < dateNumber(start, false)) match[1] = +start[1] + 1;
-      }
-    }
-    if (match) return dateNumber(match);
-    return Infinity;
+    return {
+      opening: includeOpening ? timestamp(start, false) : Infinity,
+      deadline: timestamp(end.match(reportDate), true)
+    };
   }
 
   function statusRank(row: HTMLTableRowElement) {
@@ -85,28 +88,16 @@ function reportSorter() {
     return 9;
   }
 
-  function deadlineValue(row: HTMLTableRowElement) {
-    return normalizeDateNumber(textOf(row.cells[7]));
-  }
-
   function japanNowValue() {
-    var now = new Date(Date.now() + 9 * 60 * 60 * 1000);
-    return Number(
-      String(now.getUTCFullYear()) +
-      String(now.getUTCMonth() + 1).padStart(2, '0') +
-      String(now.getUTCDate()).padStart(2, '0') +
-      String(now.getUTCHours()).padStart(2, '0') +
-      String(now.getUTCMinutes()).padStart(2, '0')
-    );
+    return Math.floor(Date.now() / 1000) * 1000 + 9 * 60 * 60 * 1000;
   }
 
   function pendingOrder(status: string, period: string, now: number) {
     if (!/未提出|未回答|未解答|一時保存|not\s+(?:submitted|answered)|temporarily saved/i.test(status)) {
       return {rank: 2, time: Infinity, deadline: Infinity};
     }
-    var deadline = normalizeDateNumber(period);
+    var {opening, deadline} = reportPeriod(period, true);
     if (deadline < now) return {rank: 3, time: Infinity, deadline: Infinity};
-    var opening = normalizeDateNumber(period, true);
     if (Number.isFinite(opening) && opening > now) return {rank: 1, time: opening, deadline};
     return {rank: 0, time: deadline, deadline};
   }
@@ -207,7 +198,7 @@ function reportSorter() {
     }
     var now = japanNowValue();
     var rows = bodyRows(table).map(row => {
-      var deadline = deadlineValue(row);
+      var {deadline} = reportPeriod(textOf(row.cells[7]));
       return {row, deadline, expired: Number(deadline > 0 && deadline < now), rank: statusRank(row)};
     });
     rows.sort((a, b) => (descending ? -1 : 1) * (

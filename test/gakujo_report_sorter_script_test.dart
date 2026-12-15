@@ -133,6 +133,25 @@ void main() {
     });
   }
 
+  test('orders exact seconds and leaves invalid deadlines undated', () async {
+    await _expectDeadlineOrder(
+      now: '2027-01-05T00:20:30Z',
+      reports: [
+        ['passed', '未提出', '2027/01/05 09:20:10'],
+        ['later', '未提出', '2027/01/05 09:20:58'],
+        ['invalid', '未提出', '2027/01/05 24:00:01'],
+        ['invalidDay', '未提出', '2027/02/29 12:00'],
+        ['soon', '未提出', '2026年12月28日 ～ 1月5日（火）9:20:45'],
+        ['dated', '未提出', '2027-03-10 9時20分'],
+        ['short', '未提出', '2026/12/20 10:00-2027/1/5 9:21'],
+        ['lines', '未提出', '2026/12/20 10:00\n2027/1/5 9:22'],
+      ],
+      expected: [
+        'soon', 'later', 'short', 'lines', 'dated', 'invalid', 'invalidDay', 'passed',
+      ],
+    );
+  });
+
   test('date-only closing times expire after 23:59 in Japan', () async {
     final reports = [
       ['dateOnly', 'Not submitted', '2026/10/24 8:45 ～10/30'],

@@ -121,24 +121,33 @@ class GakujoAssignment {
     );
   }
 
+  static final _periodSeparator = RegExp(
+    r'[～〜~–]|から|\s+-\s+|[-\s](?=\s*(?:\d{4}[/.年-]|\d{1,2}[/月]))',
+  );
+  static final _reportDate = RegExp(
+    r'(?:^|[^\d/.年-])(?:(\d{4})[/.年-])?(\d{1,2})[/.月-](\d{1,2})(?!\d)'
+    r'日?\s*(?:[（(][月火水木金土日][）)]\s*)?',
+  );
+  static final _reportTime = RegExp(
+    r'^(\d{1,2})(?::(\d{2})(?::(\d{2}))?|時(?:(\d{1,2})分)?)'
+    r'(?![\d:時分])',
+  );
+
   static DateTime? _closingTime(String period) {
     final normalized = GakujoDatedActivity.normalizeDateText(period);
-    final parts = normalized.split(RegExp(r'[～〜~]'));
-    final times = RegExp(
-      r'(?:([0-9]{4})/)?([0-9]{1,2})/([0-9]{1,2})'
-      r'(?:(?:\s*[（(][月火水木金土日][）)]\s*|\s+)([0-9]{1,2}):([0-9]{2}))?',
-    ).allMatches(parts.last).toList();
-    if (times.isEmpty) {
-      return null;
-    }
-    final last = times.last;
-    final opening =
-        RegExp(r'([0-9]{4})/([0-9]{1,2})/[0-9]{1,2}').firstMatch(normalized);
+    final parts = normalized.split(_periodSeparator);
+    final last = _reportDate.firstMatch(parts.last);
+    if (last == null) return null;
+    final tail = parts.last.substring(last.end);
+    final time = _reportTime.firstMatch(tail);
+    // Only a date without a time may fall back to the end of the day.
+    if (time == null && tail.isNotEmpty && tail != 'まで') return null;
     var year = int.tryParse(last.group(1) ?? '');
     final month = int.parse(last.group(2)!);
     final day = int.parse(last.group(3)!);
     if (year == null) {
-      if (opening == null) {
+      final opening = _reportDate.firstMatch(parts.first);
+      if (opening == null || opening.group(1) == null) {
         return null;
       }
       year = int.parse(opening.group(1)!);
@@ -147,18 +156,22 @@ class GakujoAssignment {
       }
     }
     final date = DateTime.utc(year, month, day);
-    final hour = int.tryParse(last.group(4) ?? '') ?? 23;
-    final minute = int.tryParse(last.group(5) ?? '') ?? 59;
+    final hour = time == null ? 23 : int.parse(time.group(1)!);
+    final minute = time == null
+        ? 59
+        : int.parse(time.group(2) ?? time.group(4) ?? '0');
+    final second = int.parse(time?.group(3) ?? '0');
     if (date.year != year ||
         date.month != month ||
         date.day != day ||
         hour > 24 ||
         minute > 59 ||
-        (hour == 24 && minute != 0)) {
+        second > 59 ||
+        (hour == 24 && (minute != 0 || second != 0))) {
       return null;
     }
     return date
-        .add(Duration(hours: hour, minutes: minute))
+        .add(Duration(hours: hour, minutes: minute, seconds: second))
         .subtract(_japanOffset);
   }
 }
