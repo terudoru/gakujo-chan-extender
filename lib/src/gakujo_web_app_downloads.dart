@@ -481,8 +481,9 @@ typedef _DownloadCourseOrigin = ({
 extension _GakujoWebAppDownloads on _GakujoWebAppState {
   Future<void> _loadDownloadRoot() async {
     try {
+      final previous = _downloadRoot;
       final root = await _downloadService.getDownloadRoot();
-      if (!mounted) {
+      if (!mounted || !identical(previous, _downloadRoot)) {
         return;
       }
 

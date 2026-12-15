@@ -10092,7 +10092,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       unawaited(_syncStarsInBackground());
       unawaited(_retryPendingDriveChecksAtStartup());
       await _syncLocalSettingsMirror(settings);
-      await _loadDownloadRoot();
+      // initState already started this lookup in parallel on non-macOS hosts.
+      // Only a subsequent storage unlock needs to refresh it here.
+      if (allowMacosKeychainPrompt) await _loadDownloadRoot();
       unawaited(_compactStoredData());
       _scheduleAutoBackup();
       // The macOS startup mirror must not read the secure activity store.
