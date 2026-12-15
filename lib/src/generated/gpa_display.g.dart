@@ -664,57 +664,35 @@ const String gakujoGpaDisplayJs = r'''
       }
       return 0;
     }
-    function sortGradeRows(compare) {
+    function sortGradeRows(column, valueOf, compare) {
       var documents = collectDocuments();
       for (var i = 0; i < documents.length; i += 1) {
-        var gradeTable = findGradeTable(documents[i]);
-        if (!gradeTable) {
-          continue;
-        }
+        const gradeTable = findGradeTable(documents[i]);
+        if (!gradeTable) continue;
+        const index = column(gradeTable);
+        if (index < 0) return;
         var rows = Array.prototype.slice.call(
           gradeTable.table.rows,
           gradeTable.headerRowIndex + 1
         );
-        rows.sort(function(a, b) {
-          return compare(a, b, gradeTable);
-        });
-        rewriteRows(gradeTable.table, rows);
+        var keyed = rows.map((row) => ({
+          row,
+          value: valueOf(cellsForGradeRow(row, gradeTable)[index])
+        }));
+        keyed.sort((a, b) => compare(a.value, b.value));
+        rewriteRows(gradeTable.table, keyed.map((entry) => entry.row));
         updateDocument(documents[i]);
         return;
       }
     }
     function sortByNumber() {
-      sortGradeRows(function(a, b, gradeTable) {
-        var index = gradeTable.numberIndex;
-        if (index < 0) {
-          return 0;
-        }
-        return compareNumbers(
-          numberFromCell(cellsForGradeRow(a, gradeTable)[index]),
-          numberFromCell(cellsForGradeRow(b, gradeTable)[index])
-        );
-      });
+      sortGradeRows((gradeTable) => gradeTable.numberIndex, numberFromCell, compareNumbers);
     }
     function sortByOpenNumber() {
-      sortGradeRows(function(a, b, gradeTable) {
-        var index = gradeTable.openNumberIndex;
-        if (index < 0) {
-          return 0;
-        }
-        return textOf(cellsForGradeRow(a, gradeTable)[index]).localeCompare(textOf(cellsForGradeRow(b, gradeTable)[index]), "ja");
-      });
+      sortGradeRows((gradeTable) => gradeTable.openNumberIndex, textOf, new Intl.Collator("ja").compare);
     }
     function sortByScore() {
-      sortGradeRows(function(a, b, gradeTable) {
-        var index = gradeTable.scoreIndex;
-        if (index < 0) {
-          return 0;
-        }
-        return compareNumbers(
-          numberFromCell(cellsForGradeRow(a, gradeTable)[index]),
-          numberFromCell(cellsForGradeRow(b, gradeTable)[index])
-        );
-      });
+      sortGradeRows((gradeTable) => gradeTable.scoreIndex, numberFromCell, compareNumbers);
     }
     function addGradeSortButton(id, label, handler) {
       var target = document.getElementById("tabmenutable");

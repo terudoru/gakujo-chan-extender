@@ -18,7 +18,7 @@ function reportSorter() {
     return;
   }
   window.__MBG_REPORT_SORTER_VERSION = version;
-  var sortedTables = new WeakMap<HTMLTableElement, HTMLTableRowElement[]>();
+  var sortedTables = new WeakMap<HTMLTableElement, Set<HTMLTableRowElement>>();
   var manualSort = new WeakMap<HTMLTableElement, {kind: string; descending: boolean}>();
   var descending = false;
 
@@ -98,11 +98,6 @@ function reportSorter() {
       String(now.getUTCHours()).padStart(2, '0') +
       String(now.getUTCMinutes()).padStart(2, '0')
     );
-  }
-
-  function isExpired(row: HTMLTableRowElement) {
-    var deadline = deadlineValue(row);
-    return deadline > 0 && deadline < japanNowValue();
   }
 
   function pendingOrder(status: string, period: string, now: number) {
@@ -210,37 +205,32 @@ function reportSorter() {
     if (!table) {
       return;
     }
-    var rows = bodyRows(table);
-    rows.sort(function(a, b) {
-      return (descending ? -1 : 1) * (Number(isExpired(a)) - Number(isExpired(b)) ||
-        statusRank(a) - statusRank(b) ||
-        deadlineValue(a) - deadlineValue(b));
+    var now = japanNowValue();
+    var rows = bodyRows(table).map(row => {
+      var deadline = deadlineValue(row);
+      return {row, deadline, expired: Number(deadline > 0 && deadline < now), rank: statusRank(row)};
     });
-    rewriteRows(table, rows);
+    rows.sort((a, b) => (descending ? -1 : 1) * (
+      a.expired - b.expired || a.rank - b.rank || a.deadline - b.deadline
+    ));
+    rewriteRows(table, rows.map(entry => entry.row));
+  }
+
+  function sortByText(column: number, numeric: boolean) {
+    var table = reportTable();
+    if (!table) return;
+    var collator = new Intl.Collator('ja', {numeric});
+    var rows = bodyRows(table).map(row => ({row, value: textOf(row.cells[column])}));
+    rows.sort((a, b) => (descending ? -1 : 1) * collator.compare(a.value, b.value));
+    rewriteRows(table, rows.map(entry => entry.row));
   }
 
   function sortByNumber() {
-    var table = reportTable();
-    if (!table) {
-      return;
-    }
-    var rows = bodyRows(table);
-    rows.sort(function(a, b) {
-      return (descending ? -1 : 1) * textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), 'ja', {numeric: true});
-    });
-    rewriteRows(table, rows);
+    sortByText(3, true);
   }
 
   function sortByTitle() {
-    var table = reportTable();
-    if (!table) {
-      return;
-    }
-    var rows = bodyRows(table);
-    rows.sort(function(a, b) {
-      return (descending ? -1 : 1) * textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), 'ja');
-    });
-    rewriteRows(table, rows);
+    sortByText(1, false);
   }
 
   function addButton(id: string, label: string, handler: EventListener) {
@@ -286,8 +276,8 @@ function reportSorter() {
     colorTemporarySaved(table);
     var rows = bodyRows(table);
     var previousRows = sortedTables.get(table);
-    if (!previousRows || previousRows.length !== rows.length || rows.some(row => !previousRows!.includes(row))) {
-      sortedTables.set(table, rows);
+    if (!previousRows || previousRows.size !== rows.length || rows.some(row => !previousRows!.has(row))) {
+      sortedTables.set(table, new Set(rows));
       manualSort.delete(table);
       descending = false;
       switch (initialSort) {

@@ -23,6 +23,35 @@ void main() {
     expect(script, contains('sortByDate();'));
   });
 
+  test('reads each deadline once per sort even for a long table', () async {
+    await evaluatePageScriptLifecycle(
+      feature: 'report',
+      buildScript: '''
+(function() {
+  const table = document.querySelector('#enqListForm table:nth-of-type(2)');
+  let reads = 0;
+  const rows = Array.from({length: 120}, (_, i) => {
+    const cells = ['', '', '未提出', '', '', '', ''].map(innerText => ({innerText, style: {}}));
+    cells.push({get innerText() { reads++; return '2099/10/' + (1 + (i * 13) % 28); }});
+    return {cells};
+  });
+  table.rows = [table.rows[0], ...rows];
+  table.tBodies[0].appendChild = row => {
+    table.rows.splice(table.rows.indexOf(row), 1);
+    table.rows.push(row);
+  };
+  ${GakujoReportSorterScript.build()}
+  if (reads !== rows.length) throw new Error('deadline reads: ' + reads);
+  if (table.rows[1] !== rows[0] || table.rows[2] !== rows[28]) {
+    throw new Error('expected stable deadline order');
+  }
+})();
+''',
+      teardownScript: '',
+      runOnce: true,
+    );
+  });
+
   test('sorts expired reports by Japan time when the UTC date differs',
       () async {
     await evaluatePageScriptLifecycle(
