@@ -1714,6 +1714,22 @@ END:VCALENDAR
     );
   });
 
+  test('duplicate swap records produce only one make-up event', () {
+    final swap = GakujoClassDaySwap(
+      date: DateTime(2026, 7, 22),
+      weekday: DateTime.monday,
+    );
+    final ics = GakujoCalendarExport.buildIcs(
+      courses: const [
+        GakujoCalendarCourse(title: 'Seminar', weekday: DateTime.monday, period: 1),
+      ],
+      rangeStart: DateTime(2026, 7, 13),
+      rangeEnd: DateTime(2026, 7, 31),
+      classDaySwaps: [swap, swap],
+    );
+    expect('DTSTART;TZID=Asia/Tokyo:20260722T084500'.allMatches(ics), hasLength(1));
+  });
+
   test('official weekly COUNT includes the final swapped meeting', () {
     final courses = GakujoCalendarExport.coursesFromOfficialScheduleExportText(
       '''
