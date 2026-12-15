@@ -181,6 +181,7 @@ void checkSettingsShortcuts(double width) {
           draftReply = _draftReply
               .replaceFirst('Fixture draft', 'Updated draft')
               .replaceFirst('1799999990000', '1799999990001');
+          draftReply = jsonEncode({'partial': true, 'entries': jsonDecode(draftReply)});
           return jsonEncode(false);
         }
         if (call.arguments == GakujoReportDraftScript.buildDelete(
@@ -479,11 +480,14 @@ void checkSettingsShortcuts(double width) {
             expect(find.text('下書きの削除'), findsOneWidget);
             await tap(find.text('削除').hitTestable().last);
             expect(find.text('Updated draft').hitTestable(), findsOneWidget);
+            expect(find.text('一部の下書きを読み込めませんでした。'), findsOneWidget);
             expect(find.textContaining('最新の内容を確認してください'), findsWidgets);
             await tap(find.text('削除').hitTestable());
             await tap(find.text('削除').hitTestable().last);
             expect(draftReply, '[]');
             expect(find.text('Updated draft'), findsNothing);
+            expect(find.text('保存済みの下書きはありません。'), findsNothing);
+            expect(find.text('下書きの一覧を再度開いてください。'), findsOneWidget);
             expect(find.text('下書きを削除できませんでした'), findsNothing);
             expect(find.textContaining('削除しましたが、一覧を更新できませんでした'), findsWidgets);
           }

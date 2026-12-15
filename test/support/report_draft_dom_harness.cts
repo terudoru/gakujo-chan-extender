@@ -1104,6 +1104,25 @@ function runExtendedScenario() {
     const recovered = JSON.parse(runPage(page, listScript));
     return {afterBind, afterList, list, exportFailed, recovered: recovered[0]?.text};
   }
+  if (spec.scenario === 'draftPartialList') {
+    const page = textPage(storage);
+    const valid = 'mbg-report-draft:v2:ok';
+    const broken = 'mbg-report-draft:v2:broken';
+    const item = JSON.stringify({savedAt: Date.now(), fields: []});
+    storage.setItem(valid, item);
+    storage.setItem(broken, item);
+    const get = storage.getItem.bind(storage);
+    storage.getItem = (name: string) => {
+      if (name === broken) throw new Error('Temporary storage failure');
+      return get(name);
+    };
+    const failed = JSON.parse(runPage(page, listScript));
+    storage.getItem = get;
+    const invalid = JSON.stringify({savedAt: 1e20, fields: []});
+    storage.setItem(broken, invalid);
+    const badDate = JSON.parse(runPage(page, listScript));
+    return {failed, badDate, preserved: get(broken) === invalid};
+  }
   if (spec.scenario === 'draftReadRecovery') {
     const page = textPage(storage);
     const get = storage.getItem.bind(storage);

@@ -21,6 +21,12 @@ function reportDraftList() {
           store.removeItem(key);
           continue;
         }
+        // Keep the original for recovery, but never pass an unrenderable
+        // timestamp to DateTime.fromMillisecondsSinceEpoch in the dialog.
+        if (!Number.isFinite(new Date(draft.savedAt).getTime())) {
+          failed = true;
+          continue;
+        }
         var version = key.indexOf('mbg-report-draft:v2:') === 0 ? 2 : 1;
         var text = draft.fields.filter(function(item: { kind?: string; value?: string }) {
           return item && (version === 1 || item.kind === 'text') &&
@@ -43,9 +49,10 @@ function reportDraftList() {
   });
   var keys = Object.keys(entries);
   if (failed && !keys.length) return 'null';
-  return JSON.stringify(keys.map(function(key) {
+  var sorted = keys.map(function(key) {
     return entries[key];
-  }).sort(function(a, b) { return b.savedAt - a.savedAt; }));
+  }).sort(function(a, b) { return b.savedAt - a.savedAt; });
+  return JSON.stringify(failed ? {partial: true, entries: sorted} : sorted);
 
 }
 

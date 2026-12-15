@@ -952,6 +952,17 @@ void main() {
     expect(result['recovered'], 'saved');
   });
 
+  test('flags partial draft lists and keeps out-of-range dates off screen', () async {
+    final result = await _evaluateDraftScenario('draftPartialList');
+    for (final cause in ['failed', 'badDate']) {
+      final reply = result[cause];
+      expect(reply, isA<Map>(), reason: cause);
+      expect(reply['partial'], isTrue);
+      expect((reply['entries'] as List).single['key'], 'mbg-report-draft:v2:ok');
+    }
+    expect(result['preserved'], isTrue);
+  });
+
   test('read warning clears when the active form recovers', () async {
     final result = await _evaluateDraftScenario('draftReadRecovery');
     expect(result['failure'], contains('読み込めません'));
