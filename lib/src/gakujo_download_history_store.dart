@@ -151,37 +151,47 @@ class GakujoDownloadHistoryStore {
     return _enqueue(_load);
   }
 
-  Future<List<GakujoDownloadHistoryEntry>> _load() => _loadEntries(
+  Future<List<GakujoDownloadHistoryEntry>> _load({bool compact = false}) =>
+      _loadEntries(
         _historyKey,
         GakujoDownloadHistoryEntry.fromJson,
         (entry) => entry.savedAt,
         _retainsHistoryEntry,
+        compactLimit: compact ? _maxEntries : null,
       );
 
   Future<List<GakujoFailedDownloadEntry>> loadFailedDownloads() {
     return _enqueue(_loadFailedDownloads);
   }
 
-  Future<List<GakujoFailedDownloadEntry>> _loadFailedDownloads() => _loadEntries(
+  Future<List<GakujoFailedDownloadEntry>> _loadFailedDownloads({bool compact = false}) =>
+      _loadEntries(
         _failedDownloadsKey,
         GakujoFailedDownloadEntry.fromJson,
         (entry) => entry.failedAt,
         _retainsFailedEntry,
+        compactLimit: compact ? _maxFailedEntries : null,
       );
 
   Future<List<T>> _loadEntries<T extends Object>(
     String key,
     T Function(Map<dynamic, dynamic> json) decodeEntry,
     DateTime Function(T) timestamp,
-    bool Function(T) retain,
-  ) async {
+    bool Function(T) retain, {
+    int? compactLimit,
+  }) async {
     final raw = await _secureStorage.read(key: key);
-    return decodeStoredJsonList(
+    final entries = decodeStoredJsonList(
       raw,
       decodeEntry,
       retain: retain,
       compare: (a, b) => timestamp(b).compareTo(timestamp(a)),
     );
+    if (compactLimit != null && raw != null) {
+      final encoded = jsonEncode(entries.take(compactLimit).toList());
+      if (encoded != raw) await _secureStorage.write(key: key, value: encoded);
+    }
+    return entries;
   }
 
   Future<void> compact() {
@@ -190,8 +200,8 @@ class GakujoDownloadHistoryStore {
 
   Future<void> _compact() async {
     await Future.wait([
-      _load().then(_replaceHistory),
-      _loadFailedDownloads().then(_writeFailedDownloads),
+      _load(compact: true),
+      _loadFailedDownloads(compact: true),
     ]);
   }
 
@@ -201,8 +211,7 @@ class GakujoDownloadHistoryStore {
 
   Future<void> _add(GakujoDownloadHistoryEntry entry) async {
     final entries = [entry, ...await _load()];
-    final compacted = entries.take(_maxEntries).toList();
-    await _replaceHistory(compacted);
+    await _replaceHistory(entries);
   }
 
   bool retainsBackupEntry(Object entry) => switch (entry) {
@@ -261,7 +270,7 @@ class GakujoDownloadHistoryStore {
         (existing) => _failedRequestKey(existing.request) != requestKey,
       ),
     ];
-    await _writeFailedDownloads(entries.take(_maxFailedEntries).toList());
+    await _writeFailedDownloads(entries);
   }
 
   Future<void> replaceFailedDownloads(
