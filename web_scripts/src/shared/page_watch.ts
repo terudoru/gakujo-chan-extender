@@ -1,6 +1,15 @@
+type PageRun = (docs: Document[]) => boolean;
+type WatchEntry = { doc: Document; root: Element; observer: MutationObserver };
+
 declare global {
   interface Window {
-    __MBG_PAGE_WATCH_STATE?: { running: number; observers: MutationObserver[]; fallbacks?: { [ms: string]: { timer: number; runs: Array<(docs: Document[]) => boolean> } } };
+    __MBG_PAGE_WATCH_STATE?: {
+      running: number;
+      observers: MutationObserver[];
+      fallbacks?: { [ms: string]: { timer: number; runs: PageRun[] } };
+      pending?: Set<PageRun>;
+      timer?: number;
+    };
   }
 }
 
@@ -27,28 +36,53 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
     return function() { win.clearInterval(legacyTimer); };
   }
 
-  var entries: { doc: Document; observer: MutationObserver }[] = [];
+  var entries = new Map<Document, WatchEntry>();
   var state = win.__MBG_PAGE_WATCH_STATE || { running: 0, observers: [] };
   win.__MBG_PAGE_WATCH_STATE = state;
   var fallbacks = state.fallbacks || (state.fallbacks = {});
-  var timer: number | undefined;
+  var pending = state.pending || (state.pending = new Set<PageRun>());
   var disposed = false;
   var running = false;
 
+  function runBatch(runs: PageRun[]) {
+    var docs: Document[] | undefined;
+    runs.forEach(function(registeredRun) {
+      if (!docs) docs = collectPageDocuments(win);
+      // A callback can insert or remove a frame before the next watcher runs.
+      if (registeredRun(docs)) docs = undefined;
+    });
+  }
+
   function schedule() {
-    if (disposed || running || state.running || timer !== undefined) return;
-    timer = win.setTimeout(function() { timer = undefined; run(); }, 100);
+    if (disposed || running || state.running) return;
+    pending.add(run);
+    if (state.timer !== undefined) return;
+    state.timer = win.setTimeout(function() {
+      state.timer = undefined;
+      var runs = Array.from(pending);
+      pending.clear();
+      runBatch(runs);
+    }, 100);
+  }
+
+  function unschedule() {
+    pending.delete(run);
+    if (!pending.size && state.timer !== undefined) {
+      win.clearTimeout(state.timer);
+      state.timer = undefined;
+    }
   }
 
   function sync(docs: Document[]) {
-    for (var i = entries.length - 1; i >= 0; i -= 1) {
-      if (docs.indexOf(entries[i].doc) < 0) {
-        remove(entries[i]);
-        entries.splice(i, 1);
+    const current = new Set(docs);
+    entries.forEach(function(entry, doc) {
+      if (!current.has(doc) || entry.root !== doc.documentElement) {
+        remove(entry);
+        entries.delete(doc);
       }
-    }
+    });
     docs.forEach(function(doc) {
-      if (!doc.documentElement || entries.some(function(entry) { return entry.doc === doc; })) return;
+      if (!doc.documentElement || entries.has(doc)) return;
       try {
         var observer = new Observer(function() {
           if (options.onMutation) options.onMutation(doc);
@@ -58,13 +92,13 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
         doc.addEventListener('load', schedule, true);
         doc.addEventListener('input', schedule, true);
         doc.addEventListener('change', schedule, true);
-        entries.push({ doc: doc, observer: observer });
+        entries.set(doc, { doc, root: doc.documentElement, observer });
         state.observers.push(observer);
       } catch (_) {}
     });
   }
 
-  function remove(entry: { doc: Document; observer: MutationObserver }) {
+  function remove(entry: WatchEntry) {
     entry.observer.disconnect();
     var index = state.observers.indexOf(entry.observer);
     if (index >= 0) state.observers.splice(index, 1);
@@ -75,7 +109,7 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
 
   function run(docs?: Document[]): boolean {
     if (disposed) return false;
-    if (timer !== undefined) { win.clearTimeout(timer); timer = undefined; }
+    unschedule();
     sync(docs || collectPageDocuments(win));
     running = true;
     state.running += 1;
@@ -95,12 +129,7 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
   var fallback = fallbacks[fallbackKey];
   if (!fallback) {
     fallback = { timer: win.setInterval(function() {
-      var docs: Document[] | undefined;
-      fallback.runs.slice().forEach(function(registeredRun) {
-        if (!docs) docs = collectPageDocuments(win);
-        // A callback can insert or remove a frame before the next watcher runs.
-        if (registeredRun(docs)) docs = undefined;
-      });
+      runBatch(fallback.runs.slice());
     }, options.fallbackMs), runs: [] };
     fallbacks[fallbackKey] = fallback;
   }
@@ -108,7 +137,7 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
   return function() {
     if (disposed) return;
     disposed = true;
-    if (timer !== undefined) win.clearTimeout(timer);
+    unschedule();
     var index = fallback.runs.indexOf(run);
     if (index >= 0) fallback.runs.splice(index, 1);
     if (!fallback.runs.length) {
@@ -116,7 +145,7 @@ export function watchPage(win: Window, callback: () => void, options: { fallback
       delete fallbacks[fallbackKey];
     }
     entries.forEach(remove);
-    entries = [];
+    entries.clear();
     if (!state.observers.length && !Object.keys(fallbacks).length) delete win.__MBG_PAGE_WATCH_STATE;
   };
 }

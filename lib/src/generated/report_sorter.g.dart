@@ -57,31 +57,48 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         win.clearInterval(legacyTimer);
       };
     }
-    var entries = [];
+    var entries = /* @__PURE__ */ new Map();
     var state = win.__MBG_PAGE_WATCH_STATE || { running: 0, observers: [] };
     win.__MBG_PAGE_WATCH_STATE = state;
     var fallbacks = state.fallbacks || (state.fallbacks = {});
-    var timer;
+    var pending = state.pending || (state.pending = /* @__PURE__ */ new Set());
     var disposed = false;
     var running = false;
+    function runBatch(runs) {
+      var docs;
+      runs.forEach(function(registeredRun) {
+        if (!docs) docs = collectPageDocuments(win);
+        if (registeredRun(docs)) docs = void 0;
+      });
+    }
     function schedule() {
-      if (disposed || running || state.running || timer !== void 0) return;
-      timer = win.setTimeout(function() {
-        timer = void 0;
-        run();
+      if (disposed || running || state.running) return;
+      pending.add(run);
+      if (state.timer !== void 0) return;
+      state.timer = win.setTimeout(function() {
+        state.timer = void 0;
+        var runs = Array.from(pending);
+        pending.clear();
+        runBatch(runs);
       }, 100);
     }
-    function sync(docs) {
-      for (var i = entries.length - 1; i >= 0; i -= 1) {
-        if (docs.indexOf(entries[i].doc) < 0) {
-          remove(entries[i]);
-          entries.splice(i, 1);
-        }
+    function unschedule() {
+      pending.delete(run);
+      if (!pending.size && state.timer !== void 0) {
+        win.clearTimeout(state.timer);
+        state.timer = void 0;
       }
+    }
+    function sync(docs) {
+      const current = new Set(docs);
+      entries.forEach(function(entry, doc) {
+        if (!current.has(doc) || entry.root !== doc.documentElement) {
+          remove(entry);
+          entries.delete(doc);
+        }
+      });
       docs.forEach(function(doc) {
-        if (!doc.documentElement || entries.some(function(entry) {
-          return entry.doc === doc;
-        })) return;
+        if (!doc.documentElement || entries.has(doc)) return;
         try {
           var observer = new Observer(function() {
             if (options.onMutation) options.onMutation(doc);
@@ -91,7 +108,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
           doc.addEventListener("load", schedule, true);
           doc.addEventListener("input", schedule, true);
           doc.addEventListener("change", schedule, true);
-          entries.push({ doc, observer });
+          entries.set(doc, { doc, root: doc.documentElement, observer });
           state.observers.push(observer);
         } catch (_) {
         }
@@ -107,10 +124,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     }
     function run(docs) {
       if (disposed) return false;
-      if (timer !== void 0) {
-        win.clearTimeout(timer);
-        timer = void 0;
-      }
+      unschedule();
       sync(docs || collectPageDocuments(win));
       running = true;
       state.running += 1;
@@ -132,11 +146,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     var fallback = fallbacks[fallbackKey];
     if (!fallback) {
       fallback = { timer: win.setInterval(function() {
-        var docs;
-        fallback.runs.slice().forEach(function(registeredRun) {
-          if (!docs) docs = collectPageDocuments(win);
-          if (registeredRun(docs)) docs = void 0;
-        });
+        runBatch(fallback.runs.slice());
       }, options.fallbackMs), runs: [] };
       fallbacks[fallbackKey] = fallback;
     }
@@ -144,7 +154,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     return function() {
       if (disposed) return;
       disposed = true;
-      if (timer !== void 0) win.clearTimeout(timer);
+      unschedule();
       var index = fallback.runs.indexOf(run);
       if (index >= 0) fallback.runs.splice(index, 1);
       if (!fallback.runs.length) {
@@ -152,7 +162,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         delete fallbacks[fallbackKey];
       }
       entries.forEach(remove);
-      entries = [];
+      entries.clear();
       if (!state.observers.length && !Object.keys(fallbacks).length) delete win.__MBG_PAGE_WATCH_STATE;
     };
   }
