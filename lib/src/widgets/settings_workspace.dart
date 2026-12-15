@@ -91,7 +91,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   final _sectionOffsets = <SettingsSectionId, double>{};
   int _scrollRevision = 0;
   bool _restoringOffset = false;
-  String _query = '';
+  List<String> _searchTerms = const [];
   final _sectionBodies = {
     for (final section in SettingsSectionId.values) section: GlobalKey(),
   };
@@ -104,11 +104,6 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _selectedInSession = false;
   List<_SearchResult> _results = const [];
   Set<BuildContext> _visibleResults = const {};
-  List<String> get _searchTerms =>
-      settingsSearchText(_query)
-          .split(' ')
-          .where((word) => word.isNotEmpty)
-          .toList();
   Rect? _highlight;
   Timer? _highlightTimer;
   int _revealRevision = 0;
@@ -116,7 +111,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _wide = false;
   bool _phone = false;
   bool _keyboardNavigation = false;
-  bool get _searching => _query.trim().isNotEmpty;
+  bool get _searching => _searchTerms.isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
       widget.sections.firstWhere((section) => section.id == id);
@@ -299,13 +294,16 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   void _searchChanged(String value) {
+    final normalized = settingsSearchText(value);
+    final terms = normalized.isEmpty ? const <String>[] : normalized.split(' ');
+    if (listEquals(terms, _searchTerms)) return;
     _revealRevision++;
     _clearHighlight();
     final wasSearching = _searching;
     if (!wasSearching) _saveSectionOffset();
-    _query = value;
+    _searchTerms = terms;
     _refreshResults(force: true);
-    if (_searching != wasSearching) _restorePaneOffset();
+    if (_searching || wasSearching) _restorePaneOffset();
   }
 
   void _saveSectionOffset() {
@@ -588,6 +586,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                         child: FocusScope(
                           node: _sidebarRows,
                           child: ListView(
+                            key: ValueKey(_searchTerms),
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                             children: [
                               if (!_searching)
@@ -855,7 +854,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           ? _widePane(context, constraints.maxWidth)
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: _narrow(showSearch: _phone || constraints.maxWidth < 600),
+              child: _narrow(
+                showSearch: _phone || constraints.maxWidth < 600 || _searching,
+              ),
             );
     },
   );

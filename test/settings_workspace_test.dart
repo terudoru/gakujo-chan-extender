@@ -244,6 +244,20 @@ void main() {
     expect(find.text('保存データの設定'), findsOneWidget);
   });
 
+  testWidgets('a search stays editable when the sidebar collapses', (tester) async {
+    await _show(tester, 1280);
+    final input = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(input, '保存');
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller!.text, '保存');
+    await tester.tap(find.byTooltip('検索をクリア'));
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    expect(find.byType(ExpansionTile), findsNWidgets(8));
+  });
+
   testWidgets('narrow settings keep expandable sections', (tester) async {
     await _show(tester, 900);
     expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
