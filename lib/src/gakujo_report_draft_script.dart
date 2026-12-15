@@ -30,6 +30,6 @@ class GakujoReportDraftScript {
   static String buildDelete(String key, {num? expectedSavedAt}) =>
       gakujoReportDraftDeleteJs({
         'key': key,
-        if (expectedSavedAt != null) 'expectedSavedAt': expectedSavedAt,
+        'expectedSavedAt': ?expectedSavedAt,
       });
 }
