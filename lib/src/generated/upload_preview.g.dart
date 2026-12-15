@@ -387,7 +387,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     var _a;
     return size <= MAX_HASH_BYTES && !!window.MbgPdfReadingProgress && !!((_a = globalThis.crypto) == null ? void 0 : _a.subtle);
   }
-  async function loadPdfReadingProgress(bytes) {
+  async function loadPdfReadingProgress(bytes, signal) {
     var _a;
     const channel = window.MbgPdfReadingProgress;
     if (!channel || !((_a = globalThis.crypto) == null ? void 0 : _a.subtle) || bytes.byteLength > MAX_HASH_BYTES) return null;
@@ -405,6 +405,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       };
       var flush = flush2;
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      if (signal.aborted) return null;
       const key = Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
       window.__MBG_PDF_READING_PROGRESS = (id, page) => {
         var _a2;
@@ -412,17 +413,27 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       };
       const request = nextRead = nextRead % 2147483647 + 1;
       const storedPage = await new Promise((resolve) => {
-        const timer2 = window.setTimeout(() => {
-          readers.delete(request);
-          resolve(null);
-        }, 1200);
-        readers.set(request, (page) => {
+        const cancel = () => finish(null);
+        const timer2 = window.setTimeout(cancel, 1200);
+        function cleanup() {
           window.clearTimeout(timer2);
+          signal.removeEventListener("abort", cancel);
           readers.delete(request);
+        }
+        function finish(page) {
+          cleanup();
           resolve(page);
-        });
-        channel.postMessage(JSON.stringify({ key, request }));
+        }
+        readers.set(request, finish);
+        signal.addEventListener("abort", cancel);
+        try {
+          channel.postMessage(JSON.stringify({ key, request }));
+        } catch (error) {
+          cleanup();
+          throw error;
+        }
       });
+      if (signal.aborted) return null;
       const initialPage = typeof storedPage === "number" && Number.isInteger(storedPage) && storedPage >= 1 && storedPage <= 2e3 ? storedPage : null;
       let lastPage = initialPage;
       let savedPage = initialPage;
@@ -768,6 +779,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var doc = input.ownerDocument;
       var remote = input.type === "hidden";
       var progress = null;
+      var progressRead = null;
       var overlay = doc.createElement("div");
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
@@ -874,8 +886,12 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var preview = { close: cleanup, visible: initiallyVisible !== false, setVisible };
       if (inheritedToken) preview.__mbgToken = inheritedToken;
       owner.__MBG_ACTIVE_UPLOAD_PREVIEW = preview;
+      function saveBeforeSuspend() {
+        if (doc.hidden) progress == null ? void 0 : progress.flush();
+      }
       function setVisible(visible) {
         if (closed) return;
+        if (!visible) progress == null ? void 0 : progress.flush();
         gestureGeneration++;
         preview.visible = visible;
         overlay.style.display = visible ? "flex" : "none";
@@ -890,6 +906,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       setVisible(preview.visible);
       function stopPdf() {
         pdfStopped = true;
+        progressRead == null ? void 0 : progressRead.abort();
+        progressRead = null;
         if (watchdog) {
           window.clearTimeout(watchdog);
           watchdog = null;
@@ -946,7 +964,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       function cleanup() {
         if (closed) return;
         closed = true;
-        progress == null ? void 0 : progress.flush();
+        if (progress) {
+          sourceWindow.removeEventListener("visibilitychange", saveBeforeSuspend);
+          progress.flush();
+        }
         if (imageGestureCleanup) {
           imageGestureCleanup();
           imageGestureCleanup = null;
@@ -1224,8 +1245,13 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           });
         }).then(async function(bytes) {
           if (closed || pdfStopped) return null;
-          if (remote && bytes) progress = await loadPdfReadingProgress(bytes);
+          if (remote && bytes) {
+            progressRead = new AbortController();
+            progress = await loadPdfReadingProgress(bytes, progressRead.signal);
+            progressRead = null;
+          }
           if (closed || pdfStopped) return null;
+          if (progress) sourceWindow.addEventListener("visibilitychange", saveBeforeSuspend);
           if (window.__MBG_PDF_PREVIEW_URL) {
             if (useRange) bytes = null;
             openFlutterViewer(

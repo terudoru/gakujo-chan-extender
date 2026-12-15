@@ -13,23 +13,37 @@ export function canLoadPdfReadingProgress(size: number) {
   return size <= MAX_HASH_BYTES && !!window.MbgPdfReadingProgress && !!globalThis.crypto?.subtle;
 }
 
-export async function loadPdfReadingProgress(bytes: ArrayBuffer) {
+export async function loadPdfReadingProgress(bytes: ArrayBuffer, signal: AbortSignal) {
   const channel = window.MbgPdfReadingProgress;
   if (!channel || !globalThis.crypto?.subtle || bytes.byteLength > MAX_HASH_BYTES) return null;
   try {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    if (signal.aborted) return null;
     const key = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
     window.__MBG_PDF_READING_PROGRESS = (id, page) => readers.get(id)?.(page);
     const request = nextRead = (nextRead % 0x7fffffff) + 1;
     const storedPage = await new Promise<number | null>(resolve => {
-      const timer = window.setTimeout(() => { readers.delete(request); resolve(null); }, 1200);
-      readers.set(request, page => {
+      const cancel = () => finish(null);
+      const timer = window.setTimeout(cancel, 1200);
+      function cleanup() {
         window.clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
         readers.delete(request);
+      }
+      function finish(page: number | null) {
+        cleanup();
         resolve(page);
-      });
-      channel.postMessage(JSON.stringify({key, request}));
+      }
+      readers.set(request, finish);
+      signal.addEventListener('abort', cancel);
+      try {
+        channel.postMessage(JSON.stringify({key, request}));
+      } catch (error) {
+        cleanup();
+        throw error;
+      }
     });
+    if (signal.aborted) return null;
     const initialPage = typeof storedPage === 'number' && Number.isInteger(storedPage) && storedPage >= 1 && storedPage <= 2000 ? storedPage : null;
     let lastPage = initialPage;
     let savedPage = initialPage;
