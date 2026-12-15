@@ -412,7 +412,11 @@ export function filterAndRankCourses({
   const deptMap = departmentNames ?? catalog?.departments;
   const catalogFields = catalog?.fields ?? {};
   const catalogYear = Number(catalog?.year ?? 2026);
-  const preparedActive = prepareActiveIndex(state, byCode);
+  let preparedActive;
+  const conflictStatus = (course) => {
+    preparedActive ??= prepareActiveIndex(state, byCode);
+    return assessCourseConflicts(course, state, byCode, preparedActive).status;
+  };
 
   const filtered = (catalog?.courses ?? []).filter((course) => {
     if (
@@ -434,13 +438,6 @@ export function filterAndRankCourses({
       return false;
     }
     if (field !== "all" && !(course.fields ?? []).includes(field)) {
-      return false;
-    }
-    if (
-      free &&
-      assessCourseConflicts(course, state, byCode, preparedActive).status !==
-        "clear"
-    ) {
       return false;
     }
     if (teacherWords.length) {
@@ -470,7 +467,7 @@ export function filterAndRankCourses({
         return false;
       }
     }
-    return true;
+    return !free || conflictStatus(course) === "clear";
   });
 
   if (!req.active || free) {
@@ -484,12 +481,7 @@ export function filterAndRankCourses({
   const uncertain = [];
   const overlapping = [];
   for (const course of filtered) {
-    const status = assessCourseConflicts(
-      course,
-      state,
-      byCode,
-      preparedActive,
-    ).status;
+    const status = conflictStatus(course);
     if (status === "clear") clear.push(course);
     else if (status === "uncertain") uncertain.push(course);
     else overlapping.push(course);

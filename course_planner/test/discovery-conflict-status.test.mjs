@@ -18,6 +18,26 @@ const term3Course = catalog.courses.find(
 
 assert.ok(english && business && data && wed2 && term3Course);
 
+test("search checks conflicts only after matching the search text", () => {
+  const state = initialState();
+  state.plan = [english.code];
+  let activeReads = 0;
+  const tracked = new Map([[english.code, {
+    ...english,
+    get schedule() { activeReads++; return english.schedule; },
+  }]]);
+  const search = (filters) => filterAndRankCourses({
+    catalog: { courses: [wed2, data] }, state, byCode: tracked, filters,
+  }).courses;
+  assert.deepEqual(search({ query: data.code }), [data]);
+  assert.equal(activeReads, 0);
+  assert.deepEqual(search({ query: "no such course", free: true }), []);
+  assert.equal(activeReads, 0);
+  assert.deepEqual(search({ query: data.code, free: true }), []);
+  assert.ok(activeReads > 0);
+  assert.deepEqual(search({ query: wed2.code, free: true }), [wed2]);
+});
+
 test("repro: active 月2・木2 第1ターム treats same-term 261E6002 (他) as uncertain and excludes it from free filter", () => {
   const state = initialState();
   state.plan = [english.code];
