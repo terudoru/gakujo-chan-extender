@@ -125,7 +125,8 @@ class GakujoAssignment {
     final normalized = GakujoDatedActivity.normalizeDateText(period);
     final parts = normalized.split(RegExp(r'[～〜~]'));
     final times = RegExp(
-      r'(?:([0-9]{4})/)?([0-9]{1,2})/([0-9]{1,2})(?:\s+([0-9]{1,2}):([0-9]{2}))?',
+      r'(?:([0-9]{4})/)?([0-9]{1,2})/([0-9]{1,2})'
+      r'(?:(?:\s*[（(][月火水木金土日][）)]\s*|\s+)([0-9]{1,2}):([0-9]{2}))?',
     ).allMatches(parts.last).toList();
     if (times.isEmpty) {
       return null;

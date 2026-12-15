@@ -307,6 +307,20 @@ void main() {
     });
   }
 
+  test('uses the closing time after a Japanese weekday and a short year', () {
+    for (final period in [
+      '2026/12/28 ～ 1/5（火） 09:20',
+      '２０２７／０１／０５ （火）０９：２０',
+      '2027/01/05(火) 09:20',
+    ]) {
+      expect(
+        _assignment(_row('レポート', '課題', '未提出', period)).dueAt,
+        _jst(2027, 1, 5, 9, 20),
+        reason: period,
+      );
+    }
+  });
+
   test('a list row rejects invalid dates and times around midnight', () {
     for (final closing in [
       '2026/02/30 24:00',
