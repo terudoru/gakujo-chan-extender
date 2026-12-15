@@ -2018,6 +2018,36 @@ void main() {
     expect(cleared, isTrue);
   });
 
+  testWidgets('returning to the app conceals a revealed password', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: LoginCredentialsSection(
+            isConfigured: false,
+            canSave: false,
+            onLoginIdChanged: (_) {},
+            onPasswordChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final password = find.widgetWithText(TextField, 'パスワード');
+    await tester.enterText(password, 'example');
+    await tester.tap(find.byTooltip('表示'));
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    expect(tester.widget<EditableText>(find.byType(EditableText).last).controller.text, 'example');
+  });
+
   testWidgets('login credentials section saves and clears configured state',
       (tester) async {
     var saved = false;

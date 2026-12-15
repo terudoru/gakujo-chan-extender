@@ -131,8 +131,28 @@ class _SecretTextField extends StatefulWidget {
   State<_SecretTextField> createState() => _SecretTextFieldState();
 }
 
-class _SecretTextFieldState extends State<_SecretTextField> {
+class _SecretTextFieldState extends State<_SecretTextField>
+    with WidgetsBindingObserver {
   bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_visible && state != AppLifecycleState.resumed) {
+      setState(() => _visible = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
