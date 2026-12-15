@@ -232,6 +232,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                       else
                         Expanded(
                           child: ListView.separated(
+                            key: ValueKey((query, sort)),
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),

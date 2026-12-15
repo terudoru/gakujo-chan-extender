@@ -281,22 +281,56 @@ void main() {
       // Mount each scenario with fresh history and storage. The app's shared
       // storage queues must run on the same widget-test clock across mounts.
       var nextTextureId = 73;
-      Future<void> duringLookup(
+      Future<void> withApp(
         Future<void> Function(_Journey) exercise,
       ) async {
         final app = _Journey(tester, nextTextureId++);
         try {
           await app.mount();
-          await app.select('Alpha');
-          await app.waitFor('first lookup', () => app.lookups.isNotEmpty);
           await exercise(app);
-          expect(app.storage[_starsKey], app.savedRows);
         } finally {
           await app.unmount();
           messenger.setMockMethodCallHandler(app.view, null);
           messenger.setMockStreamHandler(app.eventChannel, null);
         }
       }
+
+      Future<void> duringLookup(
+        Future<void> Function(_Journey) exercise,
+      ) => withApp((app) async {
+        await app.select('Alpha');
+        await app.waitFor('first lookup', () => app.lookups.isNotEmpty);
+        await exercise(app);
+        expect(app.storage[_starsKey], app.savedRows);
+      });
+
+      // Filtering a scrolled list should show the first matching notification.
+      await withApp((app) async {
+        await GakujoActivityStore().replaceStarredMessages([
+          for (var i = 1; i <= 60; i++)
+            GakujoStarredMessage(
+              keijitype: '1',
+              genrecd: '40',
+              seqNo: '$i',
+              title: 'Notice $i',
+              body: i.isEven ? '講義' : '課題',
+              starredAt: DateTime.utc(2026, 12, 1, 10, i),
+            ),
+        ]);
+        await app.tap(find.byTooltip('スター付き連絡通知'));
+        expect(find.text('60 / 60 件'), findsOneWidget);
+        final list = find.ancestor(
+          of: find.text('Notice 60'),
+          matching: find.byType(ListView),
+        );
+        await tester.drag(list, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        expect(find.text('Notice 60').hitTestable(), findsNothing);
+        await tester.enterText(find.byType(TextField), '講義');
+        await tester.pumpAndSettle();
+        expect(find.text('30 / 60 件'), findsOneWidget);
+        expect(find.text('Notice 60').hitTestable(), findsOneWidget);
+      });
 
       // The toolbar remains available both for another message and for reselection.
       for (final id in ['2', '1']) {
