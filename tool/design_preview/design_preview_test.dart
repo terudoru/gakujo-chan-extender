@@ -1097,6 +1097,7 @@ void main() {
       const StarSyncStatusSnapshot(enabled: true),
     );
     addTearDown(syncStatus.dispose);
+    var hasBackup = false;
     await tester.pumpWidget(
       RepaintBoundary(
         key: frame,
@@ -1146,7 +1147,14 @@ void main() {
               onDeleteDevice: (_) async {},
               onDisable: ({required deleteOwnRemoteFile}) async {},
               onBackup: () async {},
-              onListBackups: () async => [],
+              onListBackups: () async => [
+                if (hasBackup)
+                  StarSyncBackupInfo(
+                    deviceId: 'other',
+                    isThisDevice: false,
+                    lastModified: DateTime(2026, 12, 15, 9, 30),
+                  ),
+              ],
               onRestoreBackup: (_) async {},
             ),
           ),
@@ -1163,6 +1171,14 @@ void main() {
     await tap(find.text('バックアップから復元'));
     expect(find.text('バックアップはありません'), findsOneWidget);
     await capture('49-drive-backups-empty');
+    hasBackup = true;
+    await tap(find.text('バックアップから復元'));
+    await tester.ensureVisible(find.text('他の端末'));
+    await tester.pumpAndSettle();
+    await tap(find.text('他の端末'));
+    expect(find.textContaining('他の端末（2026/12/15 09:30）'), findsOneWidget);
+    await capture('51-drive-restore-confirm');
+    await tap(find.text('キャンセル'));
     await tap(find.text('閉じる'));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

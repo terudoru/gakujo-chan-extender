@@ -164,9 +164,53 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   bool _choosingGoogleSetup = false;
   String? _error;
   List<StarSyncBackupInfo>? _backups;
+  int _driveRevision = 0;
+  (int, String?, int)? _listedFor;
+
+  (int, String?, int) get _driveIdentity =>
+      (widget.onAccountGeneration(), widget.googleEmail(), _driveRevision);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.status.addListener(_checkDriveAccess);
+  }
+
+  @override
+  void didUpdateWidget(StarSyncSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.status != oldWidget.status) {
+      oldWidget.status.removeListener(_checkDriveAccess);
+      widget.status.addListener(_checkDriveAccess);
+      _invalidateBackups();
+    }
+    _checkDriveAccess();
+  }
+
+  void _invalidateBackups() {
+    _driveRevision++;
+    _backups = null;
+    _listedFor = null;
+  }
+
+  // Observe even a disconnect and reconnect within the same frame.
+  void _checkDriveAccess() {
+    if (!_canUseDriveBackup(widget.status.value) ||
+        (_listedFor != null && _listedFor != _driveIdentity)) {
+      _invalidateBackups();
+    }
+  }
+
+  void _showBackupChange() {
+    setState(() {
+      _invalidateBackups();
+      _error = '同期の状態が変わりました。バックアップを選び直してください';
+    });
+  }
 
   @override
   void dispose() {
+    widget.status.removeListener(_checkDriveAccess);
     if (_busyValue) {
       // The tree is locked here; tell the screen once this frame is done.
       final onBusyChanged = widget.onBusyChanged;
@@ -367,7 +411,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     await _run(() async {
       await widget.onResetWithDrive();
       if (mounted) {
-        setState(() => _backups = null);
+        setState(_invalidateBackups);
         ScaffoldMessenger.of(context).showSnackBar(
           GakujoSnackBar(content: Text('他の端末にも順次適用します')),
         );
@@ -376,11 +420,22 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   }
 
   Future<void> _restoreBackup(StarSyncBackupInfo backup) async {
+    final identity = _listedFor;
+    if (_busy || identity == null || _backups?.contains(backup) != true) return;
+    if (identity != _driveIdentity) {
+      _showBackupChange();
+      return;
+    }
+    final source = backup.isThisDevice ? 'この端末' : '他の端末';
+    final updated = backup.lastModified;
     final confirmed = await showGakujoDialog<bool>(
       context: context,
       builder: (context) => GakujoAlertDialog(
         title: const Text('バックアップの復元'),
-        content: const Text('バックアップで上書き・追加します。他の端末で後から追加した内容は残ります。'),
+        content: Text(
+          '$source（${updated == null ? '日時不明' : _date(updated)}）の'
+          'バックアップで上書き・追加します。他の端末で後から追加した内容は残ります。',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -394,6 +449,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       ),
     );
     if (confirmed == true && mounted) {
+      if (identity != _driveIdentity || !_canUseDriveBackup(widget.status.value)) {
+        _showBackupChange();
+        return;
+      }
       await _run(() => widget.onRestoreBackup!(backup.deviceId));
     }
   }
@@ -424,7 +483,14 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     barrierDismissible: false,
     builder: (_) => _DevicesDialog(
       onList: widget.onListDevices,
-      onDelete: widget.onDeleteDevice,
+      onDelete: (id) async {
+        try {
+          await widget.onDeleteDevice(id);
+        } finally {
+          // Deleting the backup may succeed before collection cleanup fails.
+          if (mounted) setState(_invalidateBackups);
+        }
+      },
     ),
   );
 
@@ -502,14 +568,27 @@ class _StarSyncSectionState extends State<StarSyncSection> {
 
   Future<void> _createDriveBackup() async {
     if (!_canUseDriveBackup(widget.status.value)) return;
-    await _run(widget.onBackup!);
+    await _run(() async {
+      await widget.onBackup!();
+      if (mounted) setState(_invalidateBackups);
+    });
   }
 
   Future<void> _listDriveBackups() async {
     if (!_canUseDriveBackup(widget.status.value)) return;
     await _run(() async {
+      setState(_invalidateBackups);
+      final identity = _driveIdentity;
       final backups = await widget.onListBackups!();
-      if (mounted) setState(() => _backups = backups);
+      if (!mounted) return;
+      if (identity != _driveIdentity || !_canUseDriveBackup(widget.status.value)) {
+        _showBackupChange();
+        return;
+      }
+      setState(() {
+        _backups = backups;
+        _listedFor = identity;
+      });
     });
   }
 
@@ -845,7 +924,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
       context: context,
       builder: (context) => GakujoAlertDialog(
         title: const Text('端末の同期ファイルを削除'),
-        content: Text('${device.deviceId} の同期ファイルを削除しますか？'),
+        content: Text('${device.deviceId} の同期ファイルとバックアップを削除しますか？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -866,7 +945,9 @@ class _DevicesDialogState extends State<_DevicesDialog> {
     });
     try {
       await widget.onDelete(device.deviceId);
-      if (mounted) await _load();
+      if (!mounted) return;
+      _devices = _devices.where((d) => d.deviceId != device.deviceId).toList();
+      await _load();
     } on Object catch (error) {
       if (mounted) {
         setState(() {
