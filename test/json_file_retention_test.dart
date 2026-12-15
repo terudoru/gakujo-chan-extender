@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 Future<Directory> tempDirectory() async {
   final directory = await Directory.systemTemp.createTemp('mbg-retention-');
@@ -24,7 +24,55 @@ Future<File> writeFile(
 Future<List<String>> fileNames(Directory directory) =>
     directory.list().map((entry) => entry.uri.pathSegments.last).toList();
 
+class _BackupFile extends Fake implements File {
+  _BackupFile(this.index, {this.missing = false});
+
+  final int index;
+  final bool missing;
+  int reads = 0;
+  bool deleted = false;
+
+  @override
+  String get path => 'auto-backup-$index.json';
+
+  @override
+  Future<DateTime> lastModified() async {
+    reads++;
+    if (missing) throw FileSystemException('Removed during cleanup', path);
+    return DateTime.utc(2026, 1, index);
+  }
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    deleted = true;
+    return this;
+  }
+}
+
+class _BackupDirectory extends Fake implements Directory {
+  _BackupDirectory(this.files);
+
+  final List<File> files;
+
+  @override
+  Stream<FileSystemEntity> list({bool recursive = false, bool followLinks = true}) =>
+      Stream.fromIterable(files);
+}
+
 void main() {
+  test('retention reads metadata asynchronously once and tolerates a missing file', () async {
+    final files = [for (var i = 1; i <= 6; i++) _BackupFile(i, missing: i == 5)];
+    await pruneJsonFilesForRetention(_BackupDirectory(files), keep: 2);
+    expect(files.map((file) => file.reads), everyElement(1));
+    expect(files.where((file) => file.deleted).map((file) => file.index), [1, 2, 3]);
+  });
+
+  test('retention under capacity needs no metadata reads', () async {
+    final files = [_BackupFile(1), _BackupFile(2)];
+    await pruneJsonFilesForRetention(_BackupDirectory(files), keep: 2);
+    expect(files.map((file) => file.reads), everyElement(0));
+  });
+
   test('auto backup pruning preserves manual backups', () async {
     final directory = await Directory.systemTemp.createTemp(
       'more-better-gakujo-backup-retention-',

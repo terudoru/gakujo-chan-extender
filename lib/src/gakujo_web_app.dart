@@ -1210,7 +1210,20 @@ Future<void> pruneJsonFilesForRetention(
       })
       .cast<File>()
       .toList();
-  files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+  if (files.length <= keep) return;
+  if (keep > 0) {
+    final modified = <File, DateTime>{};
+    for (final file in files) {
+      try {
+        modified[file] = await file.lastModified();
+      } on FileSystemException {
+        // A concurrent removal or unreadable file must not displace a backup.
+      }
+    }
+    files.removeWhere((file) => !modified.containsKey(file));
+    if (files.length <= keep) return;
+    files.sort((a, b) => modified[b]!.compareTo(modified[a]!));
+  }
   if (keep > 0 && protectedFile != null) {
     // A clock correction can put the just-written file below the mtime cutoff.
     final protectedUri = protectedFile.absolute.uri;
