@@ -139,6 +139,24 @@ try {
   await btn(replacement, "今の予定を残す").click();
   assert.deepEqual((await saved(p)).plan, ["261G3008"]);
   await btn(row("英語基礎 L"), "この授業を選ぶ").click();
+  const planPeer = await open(recipient, base);
+  const replacePlan = (code) => planPeer.evaluate((next) => {
+    const key = "mbg.course-planner.v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.plan = [next];
+    localStorage.setItem(key, JSON.stringify(state));
+  }, code);
+  await replacePlan("261A0002");
+  await btn(p, "月曜2限の候補").filter({ hasText: "農学入門II" }).waitFor();
+  assert.equal(await btn(replacement, "入れ替える").isDisabled(), true,
+    "a timetable change must not silently switch the course to be removed");
+  assert.match(await replacement.innerText(), /時間割が更新されました/);
+  await btn(replacement, "今の予定を残す").click();
+  assert.deepEqual((await saved(p)).plan, ["261A0002"]);
+  await replacePlan("261G3008");
+  await btn(p, "月曜2限の候補").filter({ hasText: "データサイエンス" }).waitFor();
+  await planPeer.close();
+  await btn(row("英語基礎 L"), "この授業を選ぶ").click();
   await btn(p, "入れ替える").click();
   await p.locator(".cap-body b").filter({ hasText: "1 /" }).waitFor();
   assert.deepEqual((await saved(p)).plan, ["261G7011"]);
