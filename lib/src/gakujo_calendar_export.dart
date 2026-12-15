@@ -270,21 +270,22 @@ class GakujoClassChange {
   /// Reads a row the 休講補講 script sent. Its class tells the change:
   /// kyuko-kyuko (休講), kyuko-hoko (補講), kyuko-kyoshitsu (教室変更).
   static GakujoClassChange? fromJson(Map<dynamic, dynamic> json) {
-    final kind = switch (json['kind']?.toString()) {
-      'kyuko-kyuko' => GakujoClassChangeKind.cancelled,
-      'kyuko-hoko' => GakujoClassChangeKind.makeUp,
-      'kyuko-kyoshitsu' => GakujoClassChangeKind.roomChange,
-      _ => null,
-    };
-    final date = DateTime.tryParse(json['date']?.toString() ?? '');
+    final classes =
+        (json['kind']?.toString() ?? '').split(RegExp(r'\s+')).toSet();
+    final kinds = [
+      if (classes.contains('kyuko-kyuko')) GakujoClassChangeKind.cancelled,
+      if (classes.contains('kyuko-hoko')) GakujoClassChangeKind.makeUp,
+      if (classes.contains('kyuko-kyoshitsu')) GakujoClassChangeKind.roomChange,
+    ];
+    final date = GakujoCalendarCourse._parseDateOnly(json['date']?.toString());
     final period = int.tryParse(json['period']?.toString() ?? '');
     final course = json['course']?.toString().trim() ?? '';
-    if (kind == null || date == null || period == null || course.isEmpty) {
+    if (kinds.length != 1 || date == null || period == null || course.isEmpty) {
       return null;
     }
     return GakujoClassChange(
-      kind: kind,
-      date: DateTime(date.year, date.month, date.day),
+      kind: kinds.single,
+      date: date,
       period: period,
       course: course,
       courseCode: json['code']?.toString().trim() ?? '',
@@ -636,14 +637,29 @@ class GakujoCalendarExport {
     final excluded = <int, List<DateTime>>{};
     final added = <GakujoCalendarCourse>[];
     final cancellations = <GakujoClassChange>[];
+    final seen =
+        <(GakujoClassChangeKind, DateTime, int, String, String, String)>{};
+    final byPeriod = <int, List<int>>{};
+    for (var i = 0; i < courses.length; i++) {
+      (byPeriod[courses[i].period] ??= []).add(i);
+    }
     for (final change in changes) {
+      final day = _dateOnly(change.date);
+      if (!seen.add((
+        change.kind,
+        day,
+        change.period,
+        change.courseCode,
+        change.course,
+        change.room,
+      ))) {
+        continue;
+      }
       final matches = [
-        for (var i = 0; i < courses.length; i += 1)
+        for (final i in byPeriod[change.period] ?? const <int>[])
           if ((courses[i].recursWeekly ||
                   (courses[i].sourceDate != null &&
-                      _dateOnly(courses[i].sourceDate!) ==
-                          _dateOnly(change.date))) &&
-              courses[i].period == change.period &&
+                      _dateOnly(courses[i].sourceDate!) == day)) &&
               sameCourse(courses[i], change))
             i,
       ];
