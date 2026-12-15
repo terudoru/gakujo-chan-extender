@@ -35,7 +35,6 @@ import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
-import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:morebettergakujo_flutter/src/widgets/star_sync_section.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -513,52 +512,15 @@ void main() {
         } else {
           await capture('39-settings-search-unavailable');
         }
-        await tap(find.byTooltip('不具合・要望を報告'));
-        await revealAndTap('アプリから報告する');
-        await capture('11-report');
-        final report = find.byType(ReportDialog);
-        final send = find.widgetWithText(FilledButton, '送信');
-        bool canSend() => tester.widget<FilledButton>(send).onPressed != null;
-        expect(canSend(), isFalse);
-        final scroll = find.descendant(
-          of: report,
-          matching: find.byType(SingleChildScrollView),
-        );
-        final viewport = tester.getRect(scroll);
-        final reportType = find.byKey(const ValueKey('report-type'));
-        expect(tester.getTopLeft(reportType).dy, viewport.top + 16);
-        expect(
-          tester.getTopLeft(find.text('報告の種類（必須）')).dy,
-          greaterThan(viewport.top),
-        );
-        final consent = find.byKey(const ValueKey('report-consent'));
-        await tester.ensureVisible(consent);
+        await tap(find.byTooltip('報告・要望・質問'));
+        expect(find.textContaining('投稿は公開されます'), findsOneWidget);
+        expect(find.text('不具合を報告する'), findsOneWidget);
+        await capture('10-support-choices');
+        final pullRequest = find.text('コード変更の提案');
+        await tester.ensureVisible(pullRequest);
         await tester.pumpAndSettle();
-        expect(
-          tester.getRect(consent).bottom,
-          lessThanOrEqualTo(viewport.bottom),
-        );
-        expect(tester.getRect(consent).right, viewport.right - 12);
-        await capture('11-report-scrolled');
-        final omit = find.byKey(const ValueKey('report-omit'));
-        const scope = '診断情報は設定と件数のみ';
-        expect(find.text(scope), findsOneWidget);
-        await tap(omit);
-        expect(find.text(scope), findsNothing);
-        await tap(consent);
-        expect(canSend(), isFalse);
-        final title = find.byKey(const ValueKey('report-title'));
-        final content = find.byKey(const ValueKey('report-content'));
-        await tester.ensureVisible(title);
-        await tester.enterText(title, '確認用の件名');
-        await tester.pumpAndSettle();
-        expect(canSend(), isFalse);
-        await tester.enterText(content, '確認用の本文');
-        await tester.pumpAndSettle();
-        expect(canSend(), isTrue);
-        await tester.enterText(content, '   ');
-        await tester.pumpAndSettle();
-        expect(canSend(), isFalse);
+        expect(pullRequest.hitTestable(), findsOneWidget);
+        await capture('10-support-choices-scrolled');
         await closeRoute();
         await closeRoute();
         await tapPhoneAction('設定');
@@ -661,21 +623,13 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      await tap(find.byTooltip('不具合・要望を報告'));
-      await tap(find.text('アプリから報告する'));
-      expect(find.byType(ReportDialog), findsOneWidget);
-      expect(
-        find.widgetWithText(TextButton, '閉じる').hitTestable(),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(FilledButton, '送信').hitTestable(),
-        findsOneWidget,
-      );
-      await capture('11-report');
+      await tap(find.byTooltip('報告・要望・質問'));
+      expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
+      expect(find.textContaining('投稿は公開されます'), findsOneWidget);
+      await capture('10-support-choices');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(ReportDialog), findsNothing);
+      expect(find.text('不具合を報告する'), findsNothing);
       semantics.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -933,24 +887,17 @@ void main() {
       }
     }
 
-    await tap(find.byTooltip('不具合・要望を報告'));
-    expect(find.text('アプリから報告する'), findsOneWidget);
+    await tap(find.byTooltip('報告・要望・質問'));
+    for (final label in [
+      '不具合を報告する',
+      '改善・新機能の要望',
+      '使い方を質問する',
+      'コード変更の提案',
+    ]) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    expect(find.textContaining('投稿は公開されます'), findsOneWidget);
     await capture('10-support-choices');
-    await tap(find.text('アプリから報告する'));
-    expect(find.byType(ReportDialog), findsOneWidget);
-    final close = tester.getCenter(find.widgetWithText(TextButton, '閉じる'));
-    final send = tester.getCenter(find.widgetWithText(FilledButton, '送信'));
-    final disclosure = tester.getRect(
-      find.text('入力内容・アプリのバージョン・OS・診断情報を開発者に送信'),
-    );
-    expect(close.dy, send.dy);
-    expect(close.dx, lessThan(send.dx));
-    expect(disclosure.bottom, lessThan(close.dy));
-    await capture('11-report');
-    await tap(find.byKey(const ValueKey('report-type')));
-    expect(find.text('機能追加の要望'), findsOneWidget);
-    await capture('32-report-type-dropdown');
-    await closeRoute();
     await closeRoute();
 
     await tap(sidebarSection('このアプリについて'));

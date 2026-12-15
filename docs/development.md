@@ -72,11 +72,9 @@ flutter build linux --debug
 
 ## 不具合・要望の受付
 
-アカウントなしで報告を受け付ける仕組みは `report_form/` にあります。Google Apps Script のウェブアプリが報告を受け取り、非公開のスプレッドシートに保存します。開発者はスプレッドシートで報告を確認し、公開欄だけを入れた GitHub の Issue 作成画面を開きます。公開の手順と制限は [report_form/README.md](../report_form/README.md) を見てください。
+アプリの設定画面と [報告ページ](../site/report/index.html) から GitHub の Issue フォームと Pull Request 作成画面を開きます。報告の本文や診断情報をアプリから送信する処理はありません。
 
-- アプリ: `lib/src/report_form.dart` の `reportEndpointUrl` が `null` のあいだは、設定に「アプリから報告する」を出しません。ウェブアプリを公開して送信を確認してから、公開 URL（`https://script.google.com/macros/s/…/exec`）を設定します。送る診断情報は軽量版（`includeStoredData: false`）だけです。
-- ブラウザー: `site/report/index.html` の `REPORT_APP_URL` が `null` のあいだは、準備中の案内だけを表示します。同じ公開 URL を設定すると、フォームを埋め込みます。
-- テスト: `report_form/` で `npm test`（Node.js 22.13 以降、依存パッケージなし）。CI は `.github/workflows/report-form.yml` で実行します。
+Issue の質問は [.github/ISSUE_TEMPLATE](../.github/ISSUE_TEMPLATE) にあります。ファイル名を変える場合は、報告ページと `AppSupportButton` のリンクも更新してください。アプリから開く URL は `flutter test test/app_support_section_test.dart` で確認できます。
 
 ## WebView に注入するスクリプト
 
@@ -173,7 +171,6 @@ flutter build apk --debug
 | ダウンロード履歴 | 保存した資料名、推定した授業名、保存日時、保存場所をアプリ内で確かめられる | `lib/src/gakujo_download_history_store.dart`, `lib/src/gakujo_web_app.dart` |
 | 授業ごとの資料一覧 | ダウンロード履歴を授業名ごとにまとめて表示する | `lib/src/gakujo_download_history_store.dart`, `lib/src/gakujo_web_app.dart` |
 | 設定のエクスポート/インポート | 「バックアップを作成」で JSON を保存し、「バックアップから復元」の「ファイルから読み込み」で復元する | `lib/src/widgets/app_data_sections.dart` |
-| 診断情報のコピー | 問題の報告用に、機密情報を含めない範囲で環境と状態をコピーする | `lib/src/gakujo_web_app.dart` |
 | ログイン状態からの復帰 | ログイン後に前回のページへ戻れるよう、保存したページを復帰の候補にする | `lib/src/gakujo_last_page_store.dart`, `lib/src/gakujo_web_app.dart` |
 | 提出期限の抽出 | ページ本文から、期限・締切・提出を含む日付の行を取り出し、アプリ内の期限リストに出す | `lib/src/gakujo_activity_store.dart`, `lib/src/gakujo_web_app.dart` |
 | お気に入り | 今のページをお気に入りに入れ、あとでツールバーから開く | `lib/src/gakujo_activity_store.dart`, `lib/src/gakujo_web_app.dart` |
@@ -191,7 +188,7 @@ flutter build apk --debug
 | アプリ内の更新確認 | GitHub Releases の最新版を1日1回自動で確認し、新しい版があればバナーから配布ページを開ける。手動でも確認できる | `lib/src/app_update_service.dart`, `lib/src/gakujo_web_app.dart`, `lib/src/widgets/app_update_banner.dart` |
 | 自動バックアップ | 設定、履歴、お気に入り、課題のキャッシュを定期的にローカルの JSON に保存する。機能の設定でオフにできる | `lib/src/gakujo_app_settings.dart`, `lib/src/gakujo_web_app.dart` |
 | 課題の期限の OS 通知 | 新しい提出期限を見つけたら OS の通知を出す。Android/iOS/macOS はネイティブの通知、Windows はトーストで通知し、必要に応じてタスクトレイのバルーン通知を使う。機能の設定でオフにできる | `lib/src/gakujo_app_settings.dart`, `lib/src/gakujo_notification_service.dart`, `android/app/src/main/kotlin/net/yoshida/morebettergakujo/MainActivity.kt`, `ios/Runner/AppDelegate.swift`, `macos/Runner/AppDelegate.swift`, `windows/runner/flutter_window.cpp` |
-| エラー報告パッケージ | 軽量版か詳細版を選び、診断情報を JSON ファイルに保存して、同じ内容をクリップボードにもコピーする | `lib/src/gakujo_web_app.dart` |
+| 診断情報を端末に保存 | 設定の「保存データ」で軽量版か詳細版を選び、端末に JSON ファイルを保存する | `lib/src/gakujo_web_app_diagnostics.dart` |
 | データ管理画面 | 履歴、失敗キュー、お気に入り、期限、課題のキャッシュの件数を見て、まとめて削除できる | `lib/src/gakujo_web_app.dart` |
 | 端末間の同期 | 設計は [star-sync.md](star-sync.md) | `lib/src/star_sync/`, `lib/src/widgets/star_sync_section.dart` |
 

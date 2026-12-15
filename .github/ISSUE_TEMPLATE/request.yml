@@ -1,0 +1,29 @@
+name: 改善や新機能を提案する
+description: 今の機能を使いやすくしたいときや、新しい機能がほしいとき
+body:
+  - type: markdown
+    attributes:
+      value: |
+        上のタイトル欄には「課題を授業ごとに絞り込みたい」のように短く書いてください。
+        本文は日本語で一言でも大丈夫です。任意の欄は空欄にできます。
+
+        **投稿は誰でも読めます。** 氏名・学籍番号・パスワード・成績・学情の画面やURL・診断ファイルは載せないでください。
+  - type: textarea
+    id: details
+    attributes:
+      label: どんなことができると便利ですか？
+      placeholder: 授業を選んだら、その授業の未提出の課題だけを見られるようにしたいです。
+    validations:
+      required: true
+  - type: textarea
+    id: situation
+    attributes:
+      label: どんなときに使いたいですか？
+      placeholder: 授業の前に、提出し忘れがないか確認したいです。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 投稿前の確認
+      options:
+        - label: 公開してもよい内容だけを書きました。
+          required: true

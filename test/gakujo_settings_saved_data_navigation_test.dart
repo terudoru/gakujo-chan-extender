@@ -15,7 +15,6 @@ import 'package:morebettergakujo_flutter/src/gakujo_report_draft_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
-import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const _history = 'more_better_gakujo_download_history';
@@ -309,7 +308,7 @@ void checkSettingsShortcuts(double width) {
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         final report = find.descendant(
           of: find.byType(AppBar),
-          matching: find.byTooltip('不具合・要望を報告'),
+          matching: find.byTooltip('報告・要望・質問'),
         );
         expect(report.hitTestable(), findsOneWidget);
         expect(
@@ -320,7 +319,7 @@ void checkSettingsShortcuts(double width) {
           findsOneWidget,
         );
         await tap(report);
-        expect(find.text('アプリから報告する').hitTestable(), findsOneWidget);
+        expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
         await tap(find.text('キャンセル'));
         final google = find.descendant(
           of: find.byType(AppBar),
@@ -434,9 +433,8 @@ void checkSettingsShortcuts(double width) {
           expect(fresh.started.isCompleted, isTrue);
           ModalRoute<dynamic>? cover;
           if (key == _favorites) {
-            await tap(find.byTooltip('不具合・要望を報告'));
-            await tap(find.text('アプリから報告する'));
-            cover = ModalRoute.of(tester.element(find.byType(ReportDialog)))!;
+            await tap(find.byTooltip('報告・要望・質問'));
+            cover = ModalRoute.of(tester.element(find.text('不具合を報告する')))!;
             expect(current.isCurrent, isFalse);
             expect(current.isActive, isTrue);
           }
@@ -477,7 +475,7 @@ void checkSettingsShortcuts(double width) {
           await tap(close);
           if (cover != null) {
             expect(cover.isCurrent, isTrue);
-            await tap(close);
+            await tap(find.text('キャンセル'));
           }
           expect(current.isCurrent, isTrue);
           await tap(close);

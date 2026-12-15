@@ -94,7 +94,6 @@ import 'gakujo_upload_preview_script.dart';
 import 'google_drive_file_saver.dart';
 import 'incoming_attachment_service.dart';
 import 'platform/platform_service.dart';
-import 'report_form.dart';
 import 'secure_storage_factory.dart';
 import 'protected_secret_page_probe.dart';
 import 'protected_secrets_vault.dart';
@@ -5283,6 +5282,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onShowDrafts: () => _showReportDraftsDialog(settingsRoute),
                         onShowFavorites: () =>
                             _showFavoritesDialog(settingsRoute: settingsRoute),
+                        onSaveDiagnostics: _saveDiagnostics,
                         onShowDataManagement: () =>
                             _showDataManagementDialog(settingsRoute),
                       ),
@@ -5348,21 +5348,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             );
                           },
                         ),
-                      AppSupportButton(
-                        onCreateErrorReport: _createErrorReportPackage,
-                        onOpenUrl: (url) async {
-                          await _launchExternalUrl(url);
-                        },
-                        reportEndpoint: reportEndpointUrl == null
-                            ? null
-                            : Uri.parse(reportEndpointUrl!),
-                        collectDiagnostics: () async =>
-                            const JsonEncoder.withIndent('  ').convert(
-                              await _diagnosticPayload(
-                                includeStoredData: false,
-                              ),
-                            ),
-                      ),
+                      AppSupportButton(onOpenUrl: _launchExternalUrl),
                     ],
                   ),
                   body: SafeArea(
