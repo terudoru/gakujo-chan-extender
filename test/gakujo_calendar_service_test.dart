@@ -15,6 +15,17 @@ class _CountingSwap extends GakujoClassDaySwap {
   }
 }
 
+class _CountedCourse extends GakujoCalendarCourse {
+  _CountedCourse() : super(title: '演習', weekday: DateTime.monday, period: 2);
+  int reads = 0;
+
+  @override
+  String get officialDescription {
+    reads++;
+    return '演習の説明';
+  }
+}
+
 void main() {
   const channel = MethodChannel('net.yoshida.morebettergakujo/calendar');
 
@@ -161,6 +172,48 @@ void main() {
     );
     expect(events, hasLength(2));
     expect(events.map((event) => event.location), unorderedEquals(['A-101', 'B-202']));
+  });
+
+  test('weekly event descriptions are prepared once per course', () {
+    final course = _CountedCourse();
+    final events = GakujoCalendarEventBuilder.buildEvents(
+      courses: [course], rangeStart: DateTime(2026, 6, 1), rangeEnd: DateTime(2026, 6, 30),
+    );
+    expect(events, hasLength(5));
+    expect(events.every((event) => event.notes == '演習の説明'), isTrue);
+    expect(course.reads, 1);
+  });
+
+  test('same-title meetings without a code remain distinct by room', () {
+    final day = DateTime(2026, 6, 15);
+    final first = _officialCourses(
+      codes: ['262G5001'], dates: ['20260615', '20260622'],
+    ).firstWhere((course) => course.recursWeekly).copyWith(courseCode: '');
+    final other = first.copyWith(
+      location: 'B-202', officialLocation: 'B-202',
+      recursWeekly: false, sourceDate: day,
+    );
+    for (final courses in [[first, other], [other, first]]) {
+      final events = GakujoCalendarEventBuilder.buildEvents(
+        courses: courses, rangeStart: day, rangeEnd: day,
+      );
+      expect(events.map((e) => e.location), unorderedEquals(['A-101', 'B-202']));
+      expect(events.map((e) => e.id).toSet(), hasLength(2));
+    }
+  });
+
+  test('ICS only merges uncoded meetings with a unique match in the same room', () {
+    final day = DateTime(2026, 6, 15);
+    final course = _officialCourses(
+      codes: ['262G5001'], dates: ['20260615', '20260622'],
+    ).firstWhere((course) => course.recursWeekly);
+    final listed = course.copyWith(courseCode: '', recursWeekly: false, sourceDate: day);
+    int count(List<GakujoCalendarCourse> input) => RegExp('BEGIN:VEVENT').allMatches(
+      GakujoCalendarExport.buildIcs(courses: input, rangeStart: day, rangeEnd: day),
+    ).length;
+    expect(count([course, listed]), 1);
+    expect(count([course, listed.copyWith(location: 'B-202', officialLocation: 'B-202')]), 2);
+    expect(count([course, course.copyWith(courseCode: '262G5002'), listed]), 3);
   });
 
   test('event builder rejects invalid or excessively long ranges', () {

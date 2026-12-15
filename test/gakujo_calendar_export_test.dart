@@ -1613,6 +1613,22 @@ END:VCALENDAR
     expect(standaloneBlock, isNot(contains('RRULE:')));
   });
 
+  test('one-off classes with different codes have stable distinct UIDs', () {
+    final day = DateTime(2026, 7, 6);
+    final first = GakujoCalendarCourse(
+      title: 'Seminar', weekday: day.weekday, period: 1,
+      courseCode: '262G5001', recursWeekly: false, sourceDate: day,
+    );
+    final second = first.copyWith(courseCode: '262G5002');
+    List<String> ids(List<GakujoCalendarCourse> input) => _uidsFromIcs(
+      GakujoCalendarExport.buildIcs(courses: input, rangeStart: day, rangeEnd: day),
+    );
+    final together = ids([first, second]);
+    expect(together.toSet(), hasLength(2));
+    expect(together.first, ids([first]).single);
+    expect(ids([second, first]), together.reversed.toList());
+  });
+
   test('same-title one-off survives when its course code differs', () {
     final date = DateTime(2026, 7, 6);
     const weekly = GakujoCalendarCourse(
@@ -1712,6 +1728,27 @@ END:VCALENDAR
       clipped,
       contains('RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261109T145959Z'),
     );
+  });
+
+  test('no-class days suppress only inferred make-up meetings', () {
+    final date = DateTime(2026, 7, 22);
+    const weekly = GakujoCalendarCourse(
+      title: 'Seminar',
+      weekday: DateTime.monday,
+      period: 1,
+    );
+    final ics = GakujoCalendarExport.buildIcs(
+      courses: [
+        weekly,
+        weekly.copyWith(title: 'Exam', recursWeekly: false, sourceDate: date),
+      ],
+      rangeStart: DateTime(2026, 7, 13),
+      rangeEnd: DateTime(2026, 7, 31),
+      noClassDates: [date],
+      classDaySwaps: [GakujoClassDaySwap(date: date, weekday: DateTime.monday)],
+    );
+    expect('DTSTART;TZID=Asia/Tokyo:20260722T084500'.allMatches(ics), hasLength(1));
+    expect(ics, contains('SUMMARY:Exam'));
   });
 
   test('duplicate swap records produce only one make-up event', () {

@@ -1848,6 +1848,7 @@ class GakujoCalendarExport {
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
     );
+    final noClassDays = {for (final date in noClassDates) _dateOnly(date)};
     // A 授業振替日 holds another weekday's timetable, so each weekly course
     // gains a one-off occurrence there; its own instance on that date is
     // removed through EXDATE below.
@@ -1858,6 +1859,7 @@ class GakujoCalendarExport {
           for (final swap in swapsInRange)
             if (swap.weekday == course.weekday &&
                 swap.date.weekday != course.weekday &&
+                !noClassDays.contains(swap.date) &&
                 inWeeklySeries(course, swap.date))
               course.copyWith(recursWeekly: false, sourceDate: swap.date),
     ];
@@ -1869,8 +1871,10 @@ class GakujoCalendarExport {
     ];
     final legacyIdentityCounts = <String, int>{};
     final legacyIdentityAnchors = <String, String>{};
-    for (final course in exportCourses.where((course) => course.recursWeekly)) {
-      (weeklyBySlot[(course.weekday, course.period)] ??= []).add(course);
+    for (final course in exportCourses) {
+      if (course.recursWeekly) {
+        (weeklyBySlot[(course.weekday, course.period)] ??= []).add(course);
+      }
       final identity = _legacyEventUidIdentity(course, uidNamespace);
       legacyIdentityCounts[identity] =
           (legacyIdentityCounts[identity] ?? 0) + 1;
@@ -1886,25 +1890,35 @@ class GakujoCalendarExport {
     // applied), so it is not exported twice.
     final listedOneOffs = Set<GakujoCalendarCourse>.identity()
       ..addAll(usefulCourses.where((course) => !course.recursWeekly));
-    final noClassDays = {for (final date in noClassDates) _dateOnly(date)};
+    final swappedWeekdays = {
+      for (final swap in swapsInRange) swap.date: swap.weekday,
+    };
     bool weeklySeriesHolds(GakujoCalendarCourse meeting) {
       final date = _dateOnly(meeting.sourceDate!);
       if (noClassDays.contains(date)) {
         return false;
       }
-      final weekday = timetableWeekdayFor(date, classDaySwaps);
+      final weekday = swappedWeekdays[date] ?? date.weekday;
       final weekly = weeklyBySlot[(weekday, meeting.period)];
       if (weekly == null) return false;
       final title = displayTitleForCourse(meeting);
-      return weekly.any(
-        (course) =>
-            inWeeklySeries(course, date) &&
-            displayTitleForCourse(course) == title &&
-            (course.courseCode == meeting.courseCode ||
-                course.courseCode.isEmpty ||
-                meeting.courseCode.isEmpty) &&
-            !course.excludedDates.any((d) => _dateOnly(d) == date),
-      );
+      final room = displayLocationForCourse(meeting);
+      final code = courseCodeFromText(meeting.courseCode);
+      final matches = <String>{};
+      for (final course in weekly) {
+        if (!inWeeklySeries(course, date) ||
+            displayTitleForCourse(course) != title ||
+            course.excludedDates.any((d) => _dateOnly(d) == date)) {
+          continue;
+        }
+        final other = courseCodeFromText(course.courseCode);
+        if (code.isNotEmpty && other == code) return true;
+        if (displayLocationForCourse(course) != room) continue;
+        if (other == code) return true;
+        matches.add(other);
+      }
+      // A missing code cannot distinguish different classes sharing a room.
+      return matches.length == 1 && (code.isEmpty || matches.contains(''));
     }
 
     for (final course in exportCourses) {
@@ -1980,8 +1994,7 @@ class GakujoCalendarExport {
       final uid = _eventUid(
         course,
         uidNamespace,
-        disambiguateCourseCode: course.recursWeekly &&
-            (legacyIdentityCounts[legacyIdentity] ?? 0) > 1 &&
+        disambiguateCourseCode: (legacyIdentityCounts[legacyIdentity] ?? 0) > 1 &&
             legacyIdentityAnchors[legacyIdentity] != courseDiscriminator,
       );
       final exDates = _exDatesForCourse(
@@ -2455,6 +2468,9 @@ class GakujoCalendarExport {
       course.weekday,
       course.period,
       _normalizedUidPart(displayLocationForCourse(course)),
+      if (!course.recursWeekly) 'once',
+      if (!course.recursWeekly && course.sourceDate != null)
+        GakujoCalendarCourse._dateOnly(course.sourceDate!),
     ].join('|');
   }
 

@@ -306,6 +306,16 @@ class GakujoCalendarEventBuilder {
           DateTime(date.year, date.month, date.day),
       };
 
+      late final title = GakujoCalendarExport.displayTitleForCourse(course);
+      late final location = GakujoCalendarExport.displayLocationForCourse(course);
+      late final notes = GakujoCalendarExport.descriptionForCourse(
+        course: course,
+        periodTime: time,
+        termLabel: termLabel,
+      );
+      late final idPrefix = _eventIdPrefix(
+        course, uidNamespace, courseCode, title, location,
+      );
       void addEvent(DateTime date) {
         if (!excludedKeys.contains(date) &&
             !(course.recursWeekly && noClassKeys.contains(date))) {
@@ -327,17 +337,18 @@ class GakujoCalendarEventBuilder {
           events.add((
             courseCode: courseCode,
             event: GakujoCalendarEvent(
-              id: _eventInstanceId(course, uidNamespace, start),
-              title: GakujoCalendarExport.displayTitleForCourse(course),
+              id: [
+                idPrefix,
+                start.year,
+                start.month.toString().padLeft(2, '0'),
+                start.day.toString().padLeft(2, '0'),
+              ].join('|'),
+              title: title,
               start: start,
               end: end,
-              location: GakujoCalendarExport.displayLocationForCourse(course),
+              location: location,
               teacher: course.teacher.trim(),
-              notes: GakujoCalendarExport.descriptionForCourse(
-                course: course,
-                periodTime: time,
-                termLabel: termLabel,
-              ),
+              notes: notes,
             ),
           ));
         }
@@ -375,7 +386,7 @@ class GakujoCalendarEventBuilder {
             .add(courseCode);
       }
     }
-    final seen = <(DateTime, String, String)>{};
+    final seen = <(DateTime, String, String, String)>{};
     final unique = [
       for (final (:event, :courseCode) in events)
         // Missing optional metadata identifies a duplicate only when exactly
@@ -384,36 +395,38 @@ class GakujoCalendarEventBuilder {
         if (!(courseCode.isEmpty &&
                 knownCodes[(event.start, event.title, event.location)]?.length ==
                     1) &&
-            seen.add((event.start, event.title, courseCode)))
+            seen.add((
+              event.start,
+              event.title,
+              courseCode,
+              courseCode.isEmpty ? event.location : '',
+            )))
           event,
     ];
     unique.sort((a, b) => a.start.compareTo(b.start));
     return unique;
   }
 
-  static String _eventInstanceId(
+  static String _eventIdPrefix(
     GakujoCalendarCourse course,
     String uidNamespace,
-    DateTime start,
+    String normalizedCourseCode,
+    String title,
+    String location,
   ) {
     String normalize(String value) {
       return value.replaceAll(RegExp(r'\s+'), ' ').trim();
     }
 
-    final normalizedCourseCode =
-        GakujoCalendarExport.courseCodeFromText(course.courseCode);
     final stableCourseIdentity = normalizedCourseCode.isNotEmpty
         ? normalizedCourseCode
-        : normalize(GakujoCalendarExport.displayTitleForCourse(course));
+        : normalize(title);
     return [
       uidNamespace,
       stableCourseIdentity,
       course.weekday,
       course.period,
-      normalize(GakujoCalendarExport.displayLocationForCourse(course)),
-      start.year,
-      start.month.toString().padLeft(2, '0'),
-      start.day.toString().padLeft(2, '0'),
+      normalize(location),
     ].join('|');
   }
 }
