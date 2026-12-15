@@ -216,6 +216,11 @@ void main() {
     expect(oldNotice, findsOneWidget);
     expect(newNotice, findsNothing);
 
+    await tester.enterText(field, 'ＯＬＤ　ＲＥＭＩＮＤＥＲ');
+    await tester.pumpAndSettle();
+    expect(oldNotice, findsOneWidget);
+    expect(newNotice, findsNothing);
+
     await tester.enterText(field, 'no matches');
     await tester.pumpAndSettle();
     expect(find.text('一致する通知はありません。'), findsOneWidget);

@@ -1,4 +1,5 @@
 import 'gakujo_activity_store.dart';
+import 'gakujo_app_settings.dart';
 import 'gakujo_dated_activity.dart';
 
 enum GakujoStarredMessageSort {
@@ -13,35 +14,54 @@ final _postingDate = RegExp(
   r'(?:(?: *[（(][月火水木金土日][）)] *|[ T]+)(\d{1,2}):(\d{2})(?::(\d{2}))?)?',
 );
 
+/// Reuse normalized fields across keystrokes in one dialog. A refreshed
+/// record with the same ID gets its own text, and old records can be collected.
+class GakujoMessageSearch {
+  final _headers = Expando<String>();
+  final _bodies = Expando<String>();
+
+  static List<String> terms(String query) {
+    final normalized = normalizeGakujoSearchText(query);
+    return normalized.isEmpty ? const [] : normalized.split(' ');
+  }
+
+  bool matches(
+    Object entry,
+    List<String> terms,
+    String Function() header,
+    String Function() body,
+  ) {
+    final text = _headers[entry] ??= normalizeGakujoSearchText(header());
+    return terms.every((term) =>
+        text.contains(term) ||
+        (_bodies[entry] ??= normalizeGakujoSearchText(body())).contains(term));
+  }
+}
+
 /// Filters saved fields locally; unknown posting dates always sort last.
 List<GakujoStarredMessage> queryStarredMessages(
   Iterable<GakujoStarredMessage> entries,
   String query,
-  GakujoStarredMessageSort sort,
-) {
-  final terms = query
-      .toLowerCase()
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((term) => term.isNotEmpty)
-      .toList();
+  GakujoStarredMessageSort sort, {
+  GakujoMessageSearch? search,
+}) {
+  final terms = GakujoMessageSearch.terms(query);
+  final index = search ?? GakujoMessageSearch();
   final result = terms.isEmpty
       ? entries.toList()
       : entries.where((entry) {
-          final title = entry.title.toLowerCase();
-          String? details, body;
-          return terms.every((term) {
-            if (title.contains(term)) return true;
-            details ??= [
+          return index.matches(
+            entry,
+            terms,
+            () => [
+              entry.title,
               entry.genre,
               entry.sender,
               entry.period,
               entry.postedAt,
-            ].join('\n').toLowerCase();
-            return details!.contains(term) ||
-                entry.body.contains(term) ||
-                (body ??= entry.body.toLowerCase()).contains(term);
-          });
+            ].join('\n'),
+            () => entry.body,
+          );
         }).toList();
 
   DateTime? posted(GakujoStarredMessage entry) {
@@ -74,13 +94,17 @@ List<GakujoStarredMessage> queryStarredMessages(
       dates[entry] = posted(entry);
     }
   }
+  final titles = <GakujoStarredMessage, String>{
+    if (sort == GakujoStarredMessageSort.title)
+      for (final entry in result) entry: entry.title.toLowerCase(),
+  };
   result.sort((a, b) {
     var order = 0;
     switch (sort) {
       case GakujoStarredMessageSort.starredNewest:
         order = b.starredAt.compareTo(a.starredAt);
       case GakujoStarredMessageSort.title:
-        order = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        order = titles[a]!.compareTo(titles[b]!);
       case GakujoStarredMessageSort.postedNewest:
       case GakujoStarredMessageSort.postedOldest:
         final first = dates[a], second = dates[b];

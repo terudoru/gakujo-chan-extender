@@ -55,6 +55,42 @@ void main() {
       isEmpty,
     );
   });
+  test('matches mixed width words across title and body', () {
+    final notice = entry('5', 'レポートＡ', '', body: 'ｶﾞｲﾀﾞﾝｽ ３限');
+    expect(
+      queryStarredMessages(
+        [...entries, notice],
+        'ﾚﾎﾟｰﾄa　ガイダンス 3限',
+        GakujoStarredMessageSort.title,
+      ),
+      [notice],
+    );
+  });
+  test('indexes the body lazily once per message, even for the same ID', () {
+    final index = GakujoMessageSearch();
+    final first = entry('1', '通知', '', body: 'ガイダンス');
+    final updated = entry('1', '通知', '', body: '説明会');
+    var reads = 0;
+    bool matches(GakujoStarredMessage notice, String query) => index.matches(
+      notice,
+      GakujoMessageSearch.terms(query),
+      () => notice.title,
+      () {
+        reads++;
+        return notice.body;
+      },
+    );
+
+    expect(matches(first, '通知'), isTrue);
+    expect(reads, 0);
+    for (final query in ['ガ', 'ガイ', 'ガイダンス']) {
+      expect(matches(first, query), isTrue);
+    }
+    expect(reads, 1);
+    expect(matches(updated, 'ガイダンス'), isFalse);
+    expect(matches(updated, '説明会'), isTrue);
+    expect(reads, 2);
+  });
   test('sorts parsed dates with missing or invalid dates last', () {
     expect(
       queryStarredMessages(

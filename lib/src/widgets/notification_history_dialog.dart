@@ -3,6 +3,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_notification_history.dart';
+import '../gakujo_starred_message_query.dart';
 import 'dialog_empty_state.dart';
 import 'phone_dialog.dart';
 
@@ -56,6 +57,7 @@ class _HistoryDialog extends StatefulWidget {
 
 class _HistoryDialogState extends State<_HistoryDialog> {
   final _search = TextEditingController();
+  final _searchIndex = GakujoMessageSearch();
   bool _newestFirst = true;
 
   @override
@@ -68,7 +70,8 @@ class _HistoryDialogState extends State<_HistoryDialog> {
   Widget build(BuildContext context) {
     final phone = isGakujoPhone(context);
     final signedIn = widget.entries != null;
-    final query = _search.text.trim().toLowerCase();
+    final query = _search.text.trim();
+    final terms = GakujoMessageSearch.terms(query);
     return PhoneDialog(
       title: const Text('通知履歴'),
       compactDesktop: false,
@@ -158,10 +161,11 @@ class _HistoryDialogState extends State<_HistoryDialog> {
             );
           }
           // loadHistory returns newest first on native and Flutter platforms.
-          final items = phone && query.isNotEmpty
+          final items = phone && terms.isNotEmpty
               ? entries.where((entry) {
-                  return entry.title.toLowerCase().contains(query) ||
-                      entry.body.toLowerCase().contains(query);
+                  return _searchIndex.matches(
+                    entry, terms, () => entry.title, () => entry.body,
+                  );
                 }).toList()
               : entries;
           if (items.isEmpty) {

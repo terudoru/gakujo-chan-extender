@@ -105,6 +105,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
 
     final returned = returnRevision != null;
     final searchController = TextEditingController();
+    final searchIndex = GakujoMessageSearch();
     ModalRoute<void>? dialogRoute;
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
@@ -124,7 +125,9 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
               final query = searchController.text;
-              final visible = queryStarredMessages(entries, query, sort);
+              final visible = queryStarredMessages(
+                entries, query, sort, search: searchIndex,
+              );
               final size = MediaQuery.sizeOf(context);
               final phone = isGakujoPhone(context);
               final searchHeight =
