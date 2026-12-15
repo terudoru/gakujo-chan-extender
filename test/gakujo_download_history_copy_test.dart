@@ -32,6 +32,10 @@ const _files = {
         '%E8%B3%87%E6%96%99%20A.pdf',
     label: '内部ストレージ/Download/資料 A.pdf',
   ),
+  'drive.pdf': (
+    location: 'file:///Q:/Example%20course/notes%20A.pdf',
+    label: r'Q:\Example course\notes A.pdf',
+  ),
   'plain.pdf': (location: _plainPath, label: _plainPath),
 };
 
@@ -165,7 +169,7 @@ void main() {
       const favoritesKey = 'more_better_gakujo_favorites';
       final history = storage[historyKey]!;
       final favorites = storage[favoritesKey]!;
-      expect(await store.load(), hasLength(4));
+      expect(await store.load(), hasLength(5));
       expect(favorites, contains('Example favorite'));
 
       Future<void> tap(Finder target) async {

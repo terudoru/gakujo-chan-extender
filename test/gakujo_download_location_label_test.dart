@@ -49,6 +49,22 @@ void main() {
         '/Users/student/Lecture notes/資料.pdf');
   });
 
+  test('shows a usable Windows path for local drive file URIs', () {
+    for (final host in ['', 'localhost']) {
+      expect(
+        gakujoDownloadLocationLabel('file://$host/C:/Course%20A/%E8%B3%87%E6%96%99%2520.pdf'),
+        r'C:\Course A\資料%20.pdf',
+      );
+    }
+  });
+
+  test('retains a non-local file authority instead of showing a local path', () {
+    expect(
+      gakujoDownloadLocationLabel('file://example.invalid/share/Course%20A.pdf'),
+      '//example.invalid/share/Course A.pdf',
+    );
+  });
+
   test('leaves a plain Windows path unchanged', () {
     const location = r'C:\Users\student\Downloads\資料%20.pdf';
 

@@ -131,7 +131,15 @@ String gakujoDownloadLocationLabel(String location) {
 
   final path = match.group(3)!;
   if (match.group(1)!.toLowerCase() == 'file') {
-    return decodeComponent(path);
+    final host = match.group(2)!;
+    final decoded = decodeComponent(path);
+    if (host.isNotEmpty && host.toLowerCase() != 'localhost') {
+      return '//$host$decoded';
+    }
+    if (RegExp(r'^/[a-zA-Z]:/').hasMatch(decoded)) {
+      return decoded.substring(1).replaceAll('/', '\\');
+    }
+    return decoded;
   }
   if (match.group(2)!.toLowerCase() !=
       'com.android.externalstorage.documents') {
