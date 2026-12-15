@@ -163,12 +163,22 @@ void checkSettingsShortcuts(double width) {
         }
         return null;
       });
+      var draftReply = _draftReply;
       messenger.setMockMethodCallHandler(view, (call) async {
         if (call.method == 'loadUrl') loads.add(call.arguments as String);
         if (call.method == 'addScriptToExecuteOnDocumentCreated') {
           return 'script';
         }
         if (call.method != 'executeScript') return null;
+        if (call.arguments == GakujoReportDraftScript.buildDelete(
+          'mbg-report-draft:v2:https://example.test/sample#fictional',
+          expectedSavedAt: 1799999990000,
+        )) {
+          draftReply = _draftReply
+              .replaceFirst('Fixture draft', 'Updated draft')
+              .replaceFirst('1799999990000', '1799999990001');
+          return jsonEncode(false);
+        }
         if (call.arguments != GakujoReportDraftScript.buildList()) {
           return jsonEncode('');
         }
@@ -182,7 +192,7 @@ void checkSettingsShortcuts(double width) {
             !read.started.isCompleted) {
           await read.pause();
         }
-        return jsonEncode(_draftReply);
+        return jsonEncode(draftReply);
       });
       for (final channel in [
         notifications,
@@ -450,6 +460,11 @@ void checkSettingsShortcuts(double width) {
             messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
             await tap(find.text('コピー'));
             expect(find.text('下書きをコピーしました'), findsWidgets);
+            await tap(find.text('削除').hitTestable());
+            expect(find.text('下書きの削除'), findsOneWidget);
+            await tap(find.text('削除').hitTestable().last);
+            expect(find.text('Updated draft').hitTestable(), findsOneWidget);
+            expect(find.textContaining('最新の内容を確認してください'), findsWidgets);
           }
           if (title == 'データ管理') {
             final beforeConfirmation = List<String>.of(operations);

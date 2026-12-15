@@ -145,22 +145,23 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                               .runJavaScriptReturningResult(
                                             GakujoReportDraftScript.buildDelete(
                                               draft['key'] as String,
+                                              expectedSavedAt: draft['savedAt'] as num,
                                             ),
                                           );
-                                          if (!_boolFromJavaScriptResult(
-                                            result,
-                                          )) {
-                                            throw StateError(
-                                              'Report draft deletion failed',
-                                            );
-                                          }
-                                          _scheduleDraftSync();
+                                          final removed =
+                                              _boolFromJavaScriptResult(result);
+                                          if (removed) _scheduleDraftSync();
                                           final refreshed =
                                               await _loadReportDrafts();
                                           if (!dialogContext.mounted) return;
                                           setDialogState(() {
                                             drafts = refreshed;
                                           });
+                                          if (!removed) {
+                                            _showSnackBar(
+                                              '下書きを削除できませんでした。最新の内容を確認してください',
+                                            );
+                                          }
                                         } on Object catch (error, stackTrace) {
                                           developer.log(
                                             'Failed to delete report draft',
