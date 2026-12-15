@@ -1143,14 +1143,16 @@ class GakujoActivityStore {
           return !tiedToList || match(entry, sorted) != null;
         }
 
-        await _writeList(_deadlinesKey, deadlines.value.where(keepDeadline));
+        await _writeChangedList(
+          _deadlinesKey, deadlines.value.where(keepDeadline), deadlines.raw,
+        );
       }
       final retained = sorted.reversed
           .where((assignment) => assignment.dueAt.isAfter(now))
           .followedBy(
             sorted.where((assignment) => !assignment.dueAt.isAfter(now)),
           );
-      await _writeList(_assignmentsKey, retained.take(_maxAssignments));
+      await _writeChangedList(_assignmentsKey, retained.take(_maxAssignments), read.raw);
       await _secureStorage.write(
         key: _wholeAssignmentListKey,
         value: isWholeList.toString(),
@@ -1170,11 +1172,11 @@ class GakujoActivityStore {
     if (!favoriteRead.isSuccessful) {
       throw StateError('Failed to read favorites');
     }
-    final favorites = favoriteRead.value;
-    final filtered = favorites
-        .where((favorite) => favorite.durableUrl != page.durableUrl)
-        .toList();
-    await _writeList(_favoritesKey, [page, ...filtered].take(_maxFavorites));
+    await _saveRecentPage(
+      _favoritesKey, favoriteRead, page, _maxFavorites,
+      urlOf: (favorite) => favorite.durableUrl,
+      dateOf: (favorite) => favorite.addedAt,
+    );
   }
 
   Future<void> replaceFavorites(List<GakujoFavoritePage> favorites) {
@@ -1218,13 +1220,39 @@ class GakujoActivityStore {
     if (!reportListRead.isSuccessful) {
       return;
     }
-    final reportLists = reportListRead.value;
-    final filtered =
-        reportLists.where((entry) => entry.url != reportList.url).toList();
-    await _writeList(
-      _reportListsKey,
-      [reportList, ...filtered].take(_maxReportLists),
+    await _saveRecentPage(
+      _reportListsKey, reportListRead, reportList, _maxReportLists,
+      urlOf: (entry) => entry.url,
+      dateOf: (entry) => entry.capturedAt,
     );
+  }
+
+  Future<void> _saveRecentPage<T extends Object>(
+    String key,
+    _StorageReadResult<List<T>> read,
+    T page,
+    int limit, {
+    required String Function(T) urlOf,
+    required DateTime Function(T) dateOf,
+  }) async {
+    // Reads are newest first. A delayed observation must not replace a newer
+    // copy or push a more recent page out of a full list.
+    final date = dateOf(page);
+    if (read.value.length >= limit && date.isBefore(dateOf(read.value.last))) {
+      return;
+    }
+    final url = urlOf(page);
+    final pages = <T>[];
+    for (final entry in read.value) {
+      if (urlOf(entry) != url) {
+        pages.add(entry);
+      } else if (dateOf(entry).isAfter(date)) {
+        return;
+      }
+    }
+    final index = pages.indexWhere((entry) => !dateOf(entry).isAfter(date));
+    pages.insert(index < 0 ? pages.length : index, page);
+    await _writeChangedList(key, pages.take(limit), read.raw);
   }
 
   Future<void> replaceReportLists(List<GakujoCachedReportList> reportLists) {
@@ -1536,8 +1564,16 @@ class GakujoActivityStore {
   ) async {
     final result = await read();
     if (!result.isSuccessful || result.raw == null) return;
-    final encoded = jsonEncode(result.value);
-    if (encoded != result.raw) {
+    await _writeChangedList(key, result.value, result.raw);
+  }
+
+  Future<void> _writeChangedList(
+    String key,
+    Iterable<Object> values,
+    String? previous,
+  ) async {
+    final encoded = jsonEncode(values is List ? values : values.toList());
+    if (encoded != (previous ?? '[]')) {
       await _secureStorage.write(key: key, value: encoded);
     }
   }

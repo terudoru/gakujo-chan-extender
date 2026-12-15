@@ -1383,6 +1383,65 @@ void main() {
     expect(deadlines.map((entry) => entry.title), isNot(contains('既存課題0')));
   });
 
+  for (final kind in ['favorites', 'reports']) {
+    test('late $kind cannot displace or overwrite newer pages', () async {
+      final storage = _FailingReadSecureStorage(initialValues: {}, failingReadKeys: {});
+      final store = GakujoActivityStore(secureStorage: storage);
+      final base = DateTime.now().subtract(const Duration(days: 1));
+      final limit = kind == 'favorites' ? 30 : 20;
+      Future<void> save(int page, int revision) {
+        final url = 'https://example.org/page/$page';
+        final time = base.add(Duration(minutes: revision));
+        final title = 'page $page revision $revision';
+        if (kind == 'favorites') {
+          return store.addFavorite(GakujoFavoritePage(
+            title: title, url: url, addedAt: time,
+          ));
+        }
+        return store.saveReportList(GakujoCachedReportList(
+          title: title, url: url, capturedAt: time, items: [title],
+        ));
+      }
+
+      Future<List<String>> titles() async => kind == 'favorites'
+          ? (await store.loadFavorites()).map((page) => page.title).toList()
+          : (await store.loadReportLists()).map((page) => page.title).toList();
+      for (var i = 1; i <= limit; i++) {
+        await save(i, i);
+      }
+      final latest = await titles();
+      expect(latest, hasLength(limit));
+      storage.writeKeys.clear();
+      await save(limit, 0);
+      expect(await titles(), latest);
+      await save(0, 0);
+      expect(await titles(), latest);
+      await save(limit, limit);
+      expect(await titles(), latest);
+      expect(storage.writeKeys, isEmpty);
+      await save(1, limit + 1);
+      expect((await titles()).first, 'page 1 revision ${limit + 1}');
+      expect(storage.writeKeys, hasLength(1));
+    });
+  }
+
+  test('whole assignment refresh leaves unchanged deadlines alone', () async {
+    final storage = _FailingReadSecureStorage(initialValues: {}, failingReadKeys: {});
+    final store = GakujoActivityStore(secureStorage: storage);
+    final now = DateTime.now();
+    final assignments = [
+      GakujoAssignment(
+        kind: 'レポート', title: '課題', course: '数学', status: '未提出',
+        capturedAt: now, dueAt: now.add(const Duration(days: 3)),
+      ),
+    ];
+    await store.mergeAssignments(assignments, isWholeList: true);
+    expect(storage.values.containsKey('more_better_gakujo_deadlines'), isFalse);
+    storage.writeKeys.clear();
+    await store.mergeAssignments(assignments, isWholeList: true);
+    expect(storage.writeKeys, ['more_better_gakujo_whole_assignment_list']);
+  });
+
   test('favorites can be added, updated by URL, and removed', () async {
     final store = GakujoActivityStore();
     final base = DateTime.now().subtract(const Duration(days: 1));
