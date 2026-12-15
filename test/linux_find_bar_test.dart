@@ -62,6 +62,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'pag');
     await tester.pump(const Duration(milliseconds: 149));
     expect(searches, isEmpty);
+    expect(find.text('見つかりません'), findsNothing);
     await tester.enterText(find.byType(TextField), 'page');
     await tester.pump(const Duration(milliseconds: 149));
     expect(searches, isEmpty);

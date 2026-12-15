@@ -2052,7 +2052,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _linuxFindController = TextEditingController();
   final _linuxFindFocusNode = FocusNode();
   int _linuxFindMatches = 0;
-  bool _linuxFindFound = false;
+  bool? _linuxFindFound;
   bool _canGoBack = false;
   bool _canGoForward = false;
   String _previewNavigationState = 'none';
@@ -3496,6 +3496,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   void _searchLinuxFind(String text, {bool forward = true}) {
     final controller = _controller;
     if (controller is WebViewFlutterGakujoWebViewController) {
+      if (_linuxFindFound != null) setState(() => _linuxFindFound = null);
       unawaited(controller.findText(text, forward: forward));
     }
   }
@@ -3514,7 +3515,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     setState(() {
       _linuxFindOpen = false;
       _linuxFindMatches = 0;
-      _linuxFindFound = false;
+      _linuxFindFound = null;
     });
     final controller = _controller;
     if (controller is WebViewFlutterGakujoWebViewController) {
