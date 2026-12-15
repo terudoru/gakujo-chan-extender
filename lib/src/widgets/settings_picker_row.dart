@@ -35,25 +35,43 @@ class SettingsPickerRow extends StatelessWidget {
             Icon(icon, size: 18, color: colors.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(
-              flex: 2,
-              child: SettingsSearchLabel(
-                label,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 3,
-              child: current != null
-                  ? _PickerValue(current)
-                  : Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Badge(
-                        backgroundColor: colors.surfaceContainerHighest,
-                        textColor: colors.onSurfaceVariant,
-                        label: const Text('未設定'),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final title = SettingsSearchLabel(
+                    label,
+                    style: theme.textTheme.bodyMedium,
+                  );
+                  final stacked = constraints.maxWidth <
+                      MediaQuery.textScalerOf(context).scale(240);
+                  final display = current != null
+                      ? _PickerValue(current, stacked: stacked)
+                      : Badge(
+                          backgroundColor: colors.surfaceContainerHighest,
+                          textColor: colors.onSurfaceVariant,
+                          label: const Text('未設定'),
+                        );
+                  if (stacked) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [title, display],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 2, child: title),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 3,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: display,
+                        ),
                       ),
-                    ),
+                    ],
+                  );
+                },
+              ),
             ),
             const SizedBox(width: 8),
             TextButton(
@@ -75,18 +93,21 @@ class SettingsPickerRow extends StatelessWidget {
 }
 
 class _PickerValue extends StatelessWidget {
-  const _PickerValue(this.value);
+  const _PickerValue(this.value, {required this.stacked});
+
+  final bool stacked;
 
   final String value;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final alignment = stacked ? TextAlign.start : TextAlign.end;
     final style = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     if (MediaQuery.textScalerOf(context).scale(14) > 14) {
-      return Text(value, style: style, textAlign: TextAlign.end);
+      return Text(value, style: style, textAlign: alignment);
     }
     return Tooltip(
       message: value,
@@ -131,7 +152,7 @@ class _PickerValue extends StatelessWidget {
               display,
               semanticsLabel: value,
               style: style,
-              textAlign: TextAlign.end,
+              textAlign: alignment,
               maxLines: 1,
               overflow: TextOverflow.clip,
             );

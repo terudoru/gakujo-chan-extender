@@ -263,6 +263,35 @@ void main() {
       ),
     );
     await capture('01-main');
+    unawaited(
+      showGakujoDialog<void>(
+        context: tester.element(find.byType(GakujoWebApp)),
+        builder: (_) => DriveSaveFolderDialog(
+          load: () async => [
+            for (var i = 1; i <= 500; i++)
+              GoogleDriveFolder(
+                id: 'course-$i',
+                name: '講義資料',
+                path: '授業 $i / 講義資料',
+              ),
+          ],
+          pick: () async => null,
+          create: (_) async => throw StateError('Unexpected folder creation'),
+          save: (_, _) async {},
+          currentId: 'course-1',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final rows = find.byType(RadioListTile<String>).evaluate().length;
+    debugPrint('Drive folder rows mounted: $rows');
+    expect(rows, lessThan(50));
+    final filter = find.widgetWithText(TextField, 'フォルダを検索');
+    await tester.ensureVisible(filter);
+    await tester.enterText(filter, '授業 499');
+    await tester.pumpAndSettle();
+    await capture('50-drive-folder-search');
+    await closeRoute();
     if (_phone) {
         const gestureInset = 24.0;
         const statusInset = 24.0;

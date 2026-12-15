@@ -5572,6 +5572,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
               final dialog = GakujoAlertDialog(
                 title: const Text('初回セットアップ'),
+                // Give the responsive folder picker a bounded width before layout.
+                constraints: const BoxConstraints.tightFor(width: 560),
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

@@ -50,6 +50,7 @@ class _FolderCommitGuard extends PopEntry<void> {
 
 class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   final _name = TextEditingController();
+  final _search = TextEditingController();
   List<GoogleDriveFolder> _folders = [];
   String? _selectedId;
   String? _parentId;
@@ -104,6 +105,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
           _folders = [..._folders.where((f) => f.id != chosen.id), chosen]
             ..sort((a, b) => a.path.compareTo(b.path));
           _selectedId = folder.id;
+          _search.clear();
           if (action == _Action.create) _name.clear();
         case _Action.save:
           await widget.save(_selectedId, _commit);
@@ -188,6 +190,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   @override
   void dispose() {
     _name.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -196,8 +199,15 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     final idle = _action == null;
     final selected = _folders.where((f) => f.id == _selectedId).firstOrNull;
     final knownSelection = _selectedId == null || selected != null;
+    final query = _search.text.trim().toLowerCase();
+    final visible = query.isEmpty
+        ? _folders
+        : _folders.where((f) => f.path.toLowerCase().contains(query)).toList();
     final theme = Theme.of(context);
     return GakujoAlertDialog(
+      insetPadding: MediaQuery.sizeOf(context).width < 400
+          ? const EdgeInsets.all(16)
+          : null,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -214,22 +224,21 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
       ),
       content: SizedBox(
         width: 480,
-        child: SingleChildScrollView(
-          child: RadioGroup<String>(
-            groupValue: _selectedId ?? '',
-            onChanged: (value) {
-              if (_action != null) return;
-              setState(() {
-                _selectedId = value == null || value.isEmpty ? null : value;
-                _error = null;
-                _parentId = null;
-              });
-              unawaited(_refreshParent());
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+        child: RadioGroup<String>(
+          groupValue: _selectedId ?? '',
+          onChanged: (value) {
+            if (_action != null) return;
+            setState(() {
+              _selectedId = value == null || value.isEmpty ? null : value;
+              _error = null;
+              _parentId = null;
+            });
+            unawaited(_refreshParent());
+          },
+          child: CustomScrollView(
+            shrinkWrap: true,
+            slivers: [
+              SliverList.list(children: [
                 const Text('自分の共有していないフォルダを選択。'),
                 const SizedBox(height: 12),
                 SettingsPickerRow(
@@ -264,38 +273,77 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                   ),
                 ] else if (idle && !knownSelection)
                   const Text('前回のフォルダを確認できません。保存先を再選択'),
-                for (final folder in _folders)
-                  GakujoFocusOutline(
+                if (_folders.length > 10)
+                  TextField(
+                    controller: _search,
+                    enabled: idle,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'フォルダを検索',
+                      prefixIcon: const Icon(LucideIcons.search, size: 18),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '検索をクリア',
+                              icon: const Icon(LucideIcons.x, size: 18),
+                              onPressed: idle
+                                  ? () => setState(_search.clear)
+                                  : null,
+                            ),
+                    ),
+                  ),
+                if (query.isNotEmpty && visible.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text('該当するフォルダがありません'),
+                  ),
+              ]),
+              SliverList.builder(
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final folder = visible[index];
+                  return GakujoFocusOutline(
+                    key: ValueKey(folder.id),
                     child: RadioListTile<String>(
                       title: Text(folder.path),
                       enabled: idle,
                       value: folder.id,
                     ),
+                  );
+                },
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.only(top: 12),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _name,
+                          enabled: idle,
+                          onSubmitted: (value) {
+                            if (value.trim().isNotEmpty) {
+                              unawaited(_run(_Action.create));
+                            }
+                          },
+                          decoration: const InputDecoration(labelText: 'フォルダ名'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ValueListenableBuilder(
+                        valueListenable: _name,
+                        builder: (context, value, _) => FilledButton(
+                          onPressed: idle && value.text.trim().isNotEmpty
+                              ? () => _run(_Action.create)
+                              : null,
+                          child: const Text('作成'),
+                        ),
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _name,
-                        enabled: idle,
-                        decoration: const InputDecoration(labelText: 'フォルダ名'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ValueListenableBuilder(
-                      valueListenable: _name,
-                      builder: (context, value, _) => FilledButton(
-                        onPressed: idle && value.text.trim().isNotEmpty
-                            ? () => _run(_Action.create)
-                            : null,
-                        child: const Text('作成'),
-                      ),
-                    ),
-                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

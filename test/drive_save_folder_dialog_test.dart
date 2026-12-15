@@ -57,6 +57,75 @@ Future<void> openDialog(
 }
 
 void main() {
+  testWidgets('long folder lists build visible rows and filter by parent path',
+      (tester) async {
+    final saved = <String?>[];
+    await openDialog(
+      tester,
+      load: () async => [
+        for (var i = 0; i < 500; i++)
+          GoogleDriveFolder(id: 'id$i', name: '資料', path: 'Course $i / 資料'),
+      ],
+      save: (id, commit) => commit(() async => saved.add(id)),
+    );
+    final mountedRows = find.byType(RadioListTile<String>).evaluate().length;
+    expect(mountedRows, lessThan(50));
+    final filter = find.widgetWithText(TextField, 'フォルダを検索');
+    await tester.enterText(filter, 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('該当するフォルダがありません'), findsOneWidget);
+    await tester.enterText(filter, ' course 499 ');
+    await tester.pumpAndSettle();
+    await tester.tap(folderOption('Course 499 / 資料'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('検索をクリア'));
+    await tester.pumpAndSettle();
+    expect(folderOption('Course 0 / 資料'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved, ['id499']);
+  });
+
+  testWidgets('a narrow picker keeps the label above its path', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await openDialog(tester, currentId: school.id, save: (_, _) async {});
+    final label = find.text('Google ドライブ');
+    final value = find.byTooltip(school.path);
+    expect(tester.getBottomLeft(label).dy,
+        lessThanOrEqualTo(tester.getTopLeft(value).dy));
+    expect(tester.getTopLeft(label).dx, tester.getTopLeft(value).dx);
+    final name = find.widgetWithText(TextField, 'フォルダ名');
+    await tester.ensureVisible(name);
+    await tester.pumpAndSettle();
+    expect(name.hitTestable(), findsOneWidget);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('submitting the folder name creates it only once', (tester) async {
+    final created = <String>[];
+    await openDialog(
+      tester,
+      create: (name) async {
+        created.add(name);
+        return school;
+      },
+      save: (_, _) async {},
+    );
+    await tester.enterText(find.byType(TextField), 'Math');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(created, ['Math']);
+    expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue,
+        school.id);
+  });
+
   for (final action in ['load', 'pick', 'create', 'selection']) {
     testWidgets('parent lookup failure preserves successful $action without errors', (tester) async {
       final saved = <String?>[];
