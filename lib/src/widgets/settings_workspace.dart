@@ -111,6 +111,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _wide = false;
   bool _phone = false;
   bool _keyboardNavigation = false;
+  bool _shortcutSearch = false;
   bool get _searching => _searchTerms.isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
@@ -129,9 +130,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   @override
   void didUpdateWidget(SettingsWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_searching && _wide) {
+    if (_searching) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _searching && _wide) _refreshResults();
+        if (mounted && _searching) _refreshResults();
       });
     }
   }
@@ -181,15 +182,26 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   KeyEventResult handlePageKey(FocusNode node, KeyEvent event) {
     const find = SingleActivator(LogicalKeyboardKey.keyF, control: true);
     if (find.accepts(event, HardwareKeyboard.instance)) {
+      if (_searchFocus.parent == null) {
+        setState(() => _shortcutSearch = true);
+      }
       _searchFocus.requestFocus();
+      if (!_wide) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_searchFocus.hasFocus) return;
+          final field = _searchFocus.context;
+          if (field != null) unawaited(Scrollable.ensureVisible(field));
+        });
+      }
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_searching && event.logicalKey == LogicalKeyboardKey.escape) {
+    if ((_searching || _shortcutSearch) &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
       _clearSearch();
-      _searchFocus.requestFocus();
+      if (_wide || _phone) _searchFocus.requestFocus();
       return KeyEventResult.handled;
     }
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
@@ -373,6 +385,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   void _clearSearch() {
+    if (_shortcutSearch) setState(() => _shortcutSearch = false);
     _search.clear();
     _searchChanged('');
   }
@@ -488,7 +501,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (showSearch) ...[_searchField(), const SizedBox(height: 10)],
-            if (_phone && _searching && _results.isEmpty)
+            if (_searching && _results.isEmpty)
               const DialogEmptyState(icon: LucideIcons.search, message: '該当なし'),
             if (_searching)
               for (final result in _results) ...[
@@ -855,7 +868,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: _narrow(
-                showSearch: _phone || constraints.maxWidth < 600 || _searching,
+                showSearch: _phone || constraints.maxWidth < 600 ||
+                    _searching || _shortcutSearch,
               ),
             );
     },

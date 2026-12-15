@@ -26,6 +26,7 @@ Future<void> _show(
   GlobalKey<SettingsWorkspaceState>? workspace,
   GlobalKey? downloads,
   bool reducedMotion = false,
+  String loginLabel = 'ログイン自動入力',
   ValueNotifier<GakujoAppSettings>? preferences,
 }) async {
   await tester.binding.setSurfaceSize(Size(width, 700));
@@ -51,9 +52,7 @@ Future<void> _show(
                     : 'セクションの説明',
                 icon: LucideIcons.settings,
                 child: switch (id) {
-                  SettingsSectionId.login => const SettingsSubheading(
-                    'ログイン自動入力',
-                  ),
+                  SettingsSectionId.login => SettingsSubheading(loginLabel),
                   SettingsSectionId.portal => GakujoPageModeSection(
                     pageMode: GakujoPageMode.desktop,
                     onChanged: (_) {},
@@ -256,6 +255,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(input, findsNothing);
     expect(find.byType(ExpansionTile), findsNWidgets(8));
+  });
+
+  testWidgets('Ctrl+F reveals narrow desktop search until Escape', (tester) async {
+    final workspace = GlobalKey<SettingsWorkspaceState>();
+    await _show(tester, 900, workspace: workspace);
+    final scope = FocusScope.of(workspace.currentContext!);
+    scope.onKeyEvent = workspace.currentState!.handlePageKey;
+    final input = find.byKey(SettingsWorkspace.searchKey);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(input.hitTestable(), findsOneWidget);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    await tester.enterText(input, '存在しない項目');
+    await tester.pumpAndSettle();
+    expect(find.text('該当なし'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(input.hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+  });
+
+  testWidgets('phone search follows changes to mounted settings', (tester) async {
+    tester.view.physicalSize = const Size(393, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final key = GlobalKey<SettingsWorkspaceState>();
+    await _show(tester, 393, workspace: key);
+    final input = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(input, '自動入力');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ログイン ›'), findsOneWidget);
+    await _show(tester, 393, workspace: key, loginLabel: '端末の認証');
+    expect(tester.widget<TextField>(input).controller!.text, '自動入力');
+    expect(find.textContaining('ログイン ›'), findsNothing);
+    expect(find.text('該当なし'), findsOneWidget);
   });
 
   testWidgets('narrow settings keep expandable sections', (tester) async {
