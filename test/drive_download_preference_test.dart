@@ -51,6 +51,38 @@ void main() {
     expect(reloaded.matches(account), isFalse);
   });
 
+  for (final raw in [null, '{"enabled":true,"boundAccount":"new","boundGoogleEmail":7}']) {
+    test('reload forgets stale Drive bindings for ${raw == null ? 'absent' : 'invalid'} settings', () async {
+      final preference = DriveDownloadPreference(storage: storage);
+      await preference.save(true, 'old', 'a@example.com');
+      await preference.saveFolder('folder', 'School', 'a@example.com');
+      if (raw == null) {
+        storage.values.remove(DriveDownloadPreference.key);
+        await preference.load(legacy);
+      } else {
+        storage.values[DriveDownloadPreference.key] = raw;
+        await expectLater(preference.load(legacy), throwsA(isA<TypeError>()));
+      }
+      expect(preference.enabled, isFalse);
+      expect(preference.boundAccount, isNull);
+      expect(preference.boundGoogleEmail, isNull);
+      expect(preference.folderIdFor('a@example.com'), isNull);
+      expect(storage.values[DriveDownloadPreference.key], raw);
+    });
+  }
+
+  test('legacy migration cannot carry a previously selected folder', () async {
+    final preference = DriveDownloadPreference(storage: storage);
+    await preference.saveFolder('folder', 'School', 'a@example.com');
+    storage.values.clear();
+    await legacy.writeAsString('true');
+    await preference.load(legacy);
+    final reloaded = DriveDownloadPreference(storage: storage);
+    await reloaded.load(legacy);
+    expect(reloaded.folderId, isNull);
+    expect(reloaded.matches('old', 'a@example.com'), isFalse);
+  });
+
   test('download origin must match the current binding', () async {
     final preference = DriveDownloadPreference(storage: storage);
     await preference.save(true, 'A', 'a@example.com');
@@ -113,6 +145,24 @@ void main() {
     expect(reloaded.folderEmail, isNull);
   });
 
+  test('a failed upload releases its snapshot and the next job runs', () async {
+    final queue = DriveDownloadQueue();
+    final events = <String>[];
+    final resume = Completer<void>();
+    final done = Completer<void>();
+    queue.add((_) async {
+      await resume.future;
+      throw StateError('transfer interrupted');
+    }, cleanUp: () async => events.add('first cleanup'));
+    queue.add((_) async => events.add('second upload'), cleanUp: () async {
+      events.add('second cleanup');
+      done.complete();
+    });
+    resume.complete();
+    await done.future.timeout(const Duration(seconds: 2));
+    expect(events, ['first cleanup', 'second upload', 'second cleanup']);
+  });
+
   test('cancellation drops waiting jobs and invalidates the active job', () async {
     final queue = DriveDownloadQueue();
     final started = Completer<void>();
@@ -150,14 +200,16 @@ void main() {
     await file.writeAsBytes([1]);
     final first = await GakujoDownloadSnapshot.capture(file.openRead());
     await file.writeAsBytes([2]);
+    List<int>? uploaded;
     queue.add((_) async {
-      expect(await first.openRead().expand((bytes) => bytes).toList(), [1]);
+      uploaded = await first.openRead().expand((bytes) => bytes).toList();
     }, cleanUp: () async {
       await first.dispose();
       completed.complete();
     });
     resume.complete();
     await completed.future;
+    expect(uploaded, [1]);
     await expectLater(first.openRead().drain<void>(),
         throwsA(isA<FileSystemException>()));
 
@@ -170,12 +222,14 @@ void main() {
     await blockedStarted.future;
     final second = await GakujoDownloadSnapshot.capture(file.openRead());
     final discarded = Completer<void>();
-    queue.add((_) async => fail('Cancelled job ran'), cleanUp: () async {
+    var ran = false;
+    queue.add((_) async { ran = true; }, cleanUp: () async {
       await second.dispose();
       discarded.complete();
     });
     queue.cancel();
     await discarded.future;
+    expect(ran, isFalse);
     await expectLater(second.openRead().drain<void>(),
         throwsA(isA<FileSystemException>()));
     blocked.complete();

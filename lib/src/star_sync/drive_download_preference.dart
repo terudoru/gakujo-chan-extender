@@ -22,15 +22,23 @@ class DriveDownloadPreference {
   String? folderEmail;
 
   Future<void> load(File legacyFile) async {
+    // A reload after storage recovery may find a different account or no
+    // preference at all. Never reuse an old binding while it is unresolved.
+    _reset();
     final raw = await _storage.read(key: key);
     if (raw != null) {
       final data = jsonDecode(raw) as Map<String, dynamic>;
-      enabled = data['enabled'] == true;
-      boundAccount = data['boundAccount'] as String?;
-      boundGoogleEmail = data['boundGoogleEmail'] as String?;
-      folderId = data['folderId'] as String?;
-      folderName = data['folderName'] as String?;
-      folderEmail = data['folderEmail'] as String?;
+      try {
+        boundAccount = data['boundAccount'] as String?;
+        boundGoogleEmail = data['boundGoogleEmail'] as String?;
+        folderId = data['folderId'] as String?;
+        folderName = data['folderName'] as String?;
+        folderEmail = data['folderEmail'] as String?;
+        enabled = data['enabled'] == true;
+      } on TypeError {
+        _reset();
+        rethrow;
+      }
     } else if (await legacyFile.exists()) {
       // The old toggle has no account identity, so it cannot be trusted on.
       final legacyEnabled = await legacyFile.readAsString() == 'true';
@@ -81,6 +89,10 @@ class DriveDownloadPreference {
 
   Future<void> clear() async {
     await _storage.delete(key: key);
+    _reset();
+  }
+
+  void _reset() {
     enabled = false;
     boundAccount = null;
     boundGoogleEmail = null;
@@ -134,6 +146,10 @@ class DriveDownloadQueue {
         final job = _jobs.removeFirst();
         try {
           await job.run();
+        } on Object catch (error, stackTrace) {
+          // One failed job must not leave later snapshots waiting indefinitely.
+          developer.log('Drive upload job failed: ${error.runtimeType}',
+              name: 'MoreBetterGakujo', stackTrace: stackTrace);
         } finally {
           await _cleanUp(job);
         }
