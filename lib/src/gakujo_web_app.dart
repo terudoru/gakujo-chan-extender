@@ -5792,8 +5792,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
 
     final returned = returnRevision != null;
-    final sorted = [...reportLists]
-      ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
     var isDeleting = false;
     await showGakujoDialog<void>(
       context: context,
@@ -5805,16 +5803,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           title: _historyDialogTitle('保存済み課題一覧', returned),
           content: SizedBox(
             width: 620,
-            child: sorted.isEmpty
+            child: reportLists.isEmpty
                 ? const DialogEmptyState(
                     icon: LucideIcons.clipboardList,
                     message: 'レポート・小テストを開くと一覧を保存',
                   )
                 : ListView.builder(
                     shrinkWrap: true,
-                    itemCount: sorted.length,
+                    itemCount: reportLists.length,
                     itemBuilder: (context, index) {
-                      final reportList = sorted[index];
+                      final reportList = reportLists[index];
                       return ExpansionTile(
                         title: Text(reportList.title),
                         subtitle: Text(_formatDateTime(reportList.capturedAt)),
@@ -5848,7 +5846,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           actions: [
             TextButton(
               style: gakujoDestructiveStyle(context),
-              onPressed: sorted.isEmpty
+              onPressed: reportLists.isEmpty
                   ? null
                   : () async {
                       if (isDeleting) return;

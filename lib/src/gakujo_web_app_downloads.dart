@@ -191,7 +191,7 @@ Future<void> openGakujoSavedDownload(
     if (opensSavedDownloadNatively(uri, platform)) {
       // macOS checks existence after acquiring the folder's security scope.
       opened = await openNative(uri);
-    } else if (uri.scheme != 'file' || File.fromUri(uri).existsSync()) {
+    } else if (uri.scheme != 'file' || await File.fromUri(uri).exists()) {
       opened = await openExternal(uri);
     }
   } catch (error, stackTrace) {
@@ -591,6 +591,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       return;
     }
     var entries = loaded;
+    var clearing = false;
 
     await showGakujoDialog<void>(
       context: context,
@@ -614,11 +615,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               actions: [
                 TextButton(
                   style: gakujoDestructiveStyle(context),
-                  onPressed: entries.isEmpty
+                  onPressed: entries.isEmpty || clearing
                       ? null
                       : () async {
+                          if (clearing) return;
+                          setDialogState(() => clearing = true);
                           try {
                             await clear();
+                            entries = const [];
                           } on Object catch (error, stackTrace) {
                             developer.log(
                               clearLogMessage,
@@ -626,14 +630,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
                               error: error,
                               stackTrace: stackTrace,
                             );
-                            _showSnackBar(clearFailureMessage);
-                            return;
+                            if (dialogContext.mounted) {
+                              _showSnackBar(clearFailureMessage);
+                            }
+                          } finally {
+                            if (context.mounted) {
+                              setDialogState(() => clearing = false);
+                            }
                           }
-                          entries = const [];
-                          if (!dialogContext.mounted) {
-                            return;
-                          }
-                          setDialogState(() {});
                         },
                   child: Text(clearLabel),
                 ),

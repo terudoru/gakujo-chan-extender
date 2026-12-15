@@ -301,10 +301,15 @@ void main() {
           await tap(openIcon(file));
           expect(pops.routes, [...previousPops, same(chooser), same(dialog)]);
           expect(settings.isCurrent, isTrue);
-          expect(
-            find.text('ファイルを開けませんでした').hitTestable(),
-            findsOneWidget,
-          );
+          // The existence check runs on the real file system, outside fake time.
+          final openFailure = find.text('ファイルを開けませんでした');
+          for (var i = 0; i < 150 && openFailure.evaluate().isEmpty; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(openFailure.hitTestable(), findsOneWidget);
 
           for (final message in [_openError, _setError]) {
             clipboard = _previous;

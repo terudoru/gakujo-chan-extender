@@ -81,9 +81,16 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           );
                                           return;
                                         }
-                                        await Clipboard.setData(
-                                          ClipboardData(text: text),
-                                        );
+                                        try {
+                                          await Clipboard.setData(
+                                            ClipboardData(text: text),
+                                          );
+                                        } on Object {
+                                          if (dialogContext.mounted) {
+                                            _showSnackBar('下書きをコピーできませんでした');
+                                          }
+                                          return;
+                                        }
                                         if (!dialogContext.mounted) return;
                                         _showSnackBar('下書きをコピーしました');
                                       },

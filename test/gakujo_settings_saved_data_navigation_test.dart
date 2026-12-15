@@ -437,6 +437,20 @@ void checkSettingsShortcuts(double width) {
             findsOneWidget,
             reason: title,
           );
+          if (title == '下書き') {
+            messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'Clipboard.setData') {
+                throw PlatformException(code: 'clipboard_unavailable');
+              }
+              return null;
+            });
+            await tap(find.text('コピー'));
+            expect(find.text('下書きをコピーできませんでした'), findsWidgets);
+            expect(find.text(marker).hitTestable(), findsOneWidget);
+            messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+            await tap(find.text('コピー'));
+            expect(find.text('下書きをコピーしました'), findsWidgets);
+          }
           if (title == 'データ管理') {
             final beforeConfirmation = List<String>.of(operations);
             await tap(find.text('この端末の保存データを削除'));
@@ -501,6 +515,7 @@ void checkSettingsShortcuts(double width) {
           );
           await tap(clear);
           expect(delayed.started.isCompleted, isTrue);
+          expect(tester.widget<TextButton>(clear).onPressed, isNull);
           expect(markerFinder, findsOneWidget);
           await tap(close);
           expect(settingsRoute.isCurrent, isTrue);
