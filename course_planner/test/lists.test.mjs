@@ -57,4 +57,16 @@ test("confirming a list deletion after a storage reload cannot delete the fallba
   await confirm();
   assert.deepEqual(reloaded.lists.map((list) => list.id), ["A", "C"]);
   assert.match(html, /「B」を削除します/);
+
+  for (const changed of [
+    { ...lists[1], name: "Renamed" },
+    { ...lists[1], codes: ["12345"] },
+  ]) {
+    reloaded.lists = [lists[0], changed, lists[2]];
+    await assert.rejects(confirm(), /リストが更新されました/);
+    assert.deepEqual(reloaded.lists, [lists[0], changed, lists[2]]);
+  }
+  reloaded.lists = [...lists];
+  await confirm();
+  assert.deepEqual(reloaded.lists, [lists[0], lists[2]]);
 });

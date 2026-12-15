@@ -115,6 +115,50 @@ try {
   assert.match(await forecast.innerText(), /70 英語\s+履修予定 1単位/);
   assert.doesNotMatch(await forecast.innerText(), /10 情報/);
   assert.deepEqual((await saved(a)).plan, []);
+
+  // A second tab can replace a list while an edit or a share dialog is open.
+  const peer = await open(author, base);
+  const replaceLists = (lists) => peer.evaluate((next) => {
+    const key = "mbg.course-planner.v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.lists = next;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, lists);
+  const original = (await saved(a)).lists[0];
+  const fallback = { id: "other", name: "別の候補", codes: [] };
+  const nameField = a.getByLabel("リスト名", { exact: true });
+  await btn(a, "名前を変更").click();
+  await nameField.fill("編集途中");
+  await replaceLists([fallback]);
+  await a.locator(".list-details h2").filter({ hasText: fallback.name }).waitFor();
+  await btn(a, "保存").click();
+  await a.getByRole("dialog").getByRole("alert").filter({ hasText: "リストが見つかりません" }).waitFor();
+  assert.deepEqual((await saved(a)).lists, [fallback]);
+  await closeDialog(a);
+  await btn(a, "共有").click();
+  const shared = a.getByLabel("共有リンク", { exact: true });
+  const snapshot = await shared.inputValue();
+  await replaceLists([original, fallback]);
+  await a.locator(".list-details h2").filter({ hasText: original.name }).waitFor();
+  assert.match(await a.getByRole("dialog").innerText(), /「別の候補」の0件/);
+  assert.equal(await shared.inputValue(), snapshot);
+  await closeDialog(a);
+  await btn(a, "リストを作成").click();
+  await nameField.fill("後期の候補");
+  await nameField.press("Enter");
+  await a.locator(".list-details h2").filter({ hasText: "後期の候補" }).waitFor();
+  assert.equal((await saved(a)).lists.filter((l) => l.name === "後期の候補").length, 1);
+  const created = (await saved(a)).lists.find((l) => l.name === "後期の候補");
+  await btn(a, "名前を変更").click();
+  await nameField.fill("古い画面の変更");
+  const renamed = { ...created, name: "別タブの変更" };
+  await replaceLists([original, fallback, renamed]);
+  await a.locator(".list-details h2").filter({ hasText: renamed.name }).waitFor();
+  await nameField.press("Enter");
+  await a.getByRole("dialog").getByRole("alert").filter({ hasText: "名前が変わりました" }).waitFor();
+  assert.deepEqual((await saved(a)).lists, [original, fallback, renamed]);
+  await closeDialog(a);
+  await peer.close();
   assert.match(await btn(p, "木曜2限の候補").innerText(), /英語基礎 L/);
   assert.doesNotMatch(
     await btn(p, "月曜1限の候補").innerText(),

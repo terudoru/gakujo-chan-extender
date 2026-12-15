@@ -10,6 +10,7 @@ import {
   listCandidates,
   readShare,
   semesterCredits,
+  shareDetails,
   shareLink,
   slotsFor,
   syllabusURL,
@@ -45,6 +46,14 @@ test("catalog links and paired slots refer to unique undergraduate offerings", (
   assert.deepEqual(slotsFor(data), ["月1", "月2"]);
   assert.deepEqual(termsFor({ ...data, period: "第1~3ターム" }), [1, 2, 3]);
   assert.deepEqual(slotsFor(english), ["月2", "木2"]);
+});
+test("share dialog describes the normalized copy in the link", () => {
+  const list = { name: "  候補  ", codes: [data.code, data.code, english.code] };
+  const details = shareDetails(list, 2026, "https://example.test/");
+  const copy = readShare(new URL(details.link).hash, 2026);
+  assert.equal(details.name, copy.name);
+  assert.equal(details.count, copy.codes.length);
+  assert.equal(details.count, 2);
 });
 test("sharing is a point-in-time copy containing only list metadata", () => {
   const s = engineering();

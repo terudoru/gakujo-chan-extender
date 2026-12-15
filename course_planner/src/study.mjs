@@ -157,11 +157,15 @@ export function snapshot(list, year) {
   };
 }
 export function shareLink(list, year, base) {
+  return shareDetails(list, year, base).link;
+}
+export function shareDetails(list, year, base) {
+  const data = snapshot(list, year);
   const url = new URL(base);
   url.search = "";
-  const bytes = new TextEncoder().encode(JSON.stringify(snapshot(list, year)));
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
   url.hash = "list=" + encodeBase64url(bytes);
-  return url.href;
+  return { link: url.href, name: data.name, count: data.codes.length };
 }
 export function readShare(hash, year) {
   if (!hash.startsWith("#list=")) return null;
