@@ -146,6 +146,32 @@ void main() {
     retry.cancel();
   });
 
+  testWidgets('a stalled old probe cannot block a restarted retry', (tester) async {
+    final old = Completer<bool>();
+    final current = Completer<bool>();
+    var probes = 0;
+    var reloads = 0;
+    final retry = GakujoOfflineRetry(
+      probe: () => ++probes == 1 ? old.future : current.future,
+      onReachable: () => reloads++,
+      now: tester.binding.clock.now,
+    );
+    addTearDown(retry.cancel);
+    retry.start();
+    await tester.pump(const Duration(seconds: 5));
+    retry.cancel();
+    retry.start();
+    await tester.pump(const Duration(seconds: 5));
+    expect(probes, 2);
+    old.complete(true);
+    await tester.pump(const Duration(seconds: 5));
+    expect(probes, 2);
+    expect(reloads, 0);
+    current.complete(true);
+    await tester.pump();
+    expect(reloads, 1);
+  });
+
   testWidgets('does not overlap probes', (tester) async {
     final pending = Completer<bool>();
     var probes = 0;
