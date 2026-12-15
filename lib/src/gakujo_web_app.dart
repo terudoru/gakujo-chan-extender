@@ -44,6 +44,7 @@ import 'registration_handoff.dart';
 import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
 import 'gakujo_keyboard_shortcuts.dart';
+import 'atomic_json_file.dart';
 import 'download_destination_settings.dart';
 import 'download_file_name_policy.dart';
 import 'external_service_notice.dart';
@@ -2136,6 +2137,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     onBackup: () => unawaited(_writeAutomaticBackup()),
   );
   DateTime? _lastAutomaticBackupAt;
+  bool _automaticBackupInProgress = false;
+  bool _automaticBackupPending = false;
+  bool _retryBackupOnFailure = false;
   Completer<String>? _nextPageFinishedCompleter;
   ({String url, int revision, Completer<void> disposed})? _deferredPageNavigation;
   ({String url, Completer<void> completer})? _pageFinishedProcessing;
@@ -2452,12 +2456,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       // Desktop windows turn inactive on every focus change; keep the
       // retained backups from rotating away within minutes.
       final lastBackup = _lastAutomaticBackupAt;
+      final elapsed =
+          lastBackup == null ? null : DateTime.now().difference(lastBackup);
       if (_appSettingsLoaded &&
           _appSettings.isFeatureEnabled(GakujoFeatureFlag.autoBackup) &&
-          (lastBackup == null ||
-              DateTime.now().difference(lastBackup) >=
-                  const Duration(minutes: 10))) {
-        unawaited(_writeAutomaticBackup());
+          (elapsed == null ||
+              elapsed.isNegative ||
+              elapsed >= const Duration(minutes: 10))) {
+        unawaited(_writeAutomaticBackup(onInactive: true));
       }
     }
   }
@@ -6334,12 +6340,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     settings: _appSettings.autoBackupSettings,
   );
 
-  Future<File?> _writeAutomaticBackup() async {
-    _lastAutomaticBackupAt = DateTime.now();
+  Future<void> _writeAutomaticBackup({bool onInactive = false}) async {
+    if (_automaticBackupInProgress) {
+      // A settings change needs a fresh snapshot. A focus change only
+      // needs a second attempt if the pending write fails.
+      if (onInactive) {
+        _retryBackupOnFailure = true;
+      } else {
+        _automaticBackupPending = true;
+      }
+      return;
+    }
+    _automaticBackupInProgress = true;
     try {
-      final file = await _writeBackupFile(prefix: 'auto');
+      await _writeBackupFile(prefix: 'auto');
+      _lastAutomaticBackupAt = DateTime.now();
+      _retryBackupOnFailure = false;
       unawaited(_uploadAutomaticSyncBackup());
-      return file;
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to write automatic backup',
@@ -6347,7 +6364,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         error: error,
         stackTrace: stackTrace,
       );
-      return null;
+    } finally {
+      _automaticBackupInProgress = false;
+      final pending = _automaticBackupPending || _retryBackupOnFailure;
+      _automaticBackupPending = _retryBackupOnFailure = false;
+      if (pending &&
+          mounted &&
+          _appSettings.isFeatureEnabled(GakujoFeatureFlag.autoBackup)) {
+        unawaited(_writeAutomaticBackup());
+      }
     }
   }
 
@@ -6357,7 +6382,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       fileName: '$prefix-backup-${DateTime.now().microsecondsSinceEpoch}.json',
       payload: await _backupPayload(includeStarredMessages: prefix != 'auto'),
       pruneAfterWrite: false,
-      atomicWrite: prefix == 'auto',
     );
     if (prefix == 'auto') {
       await pruneAutomaticBackupFiles(
@@ -6375,18 +6399,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     required Map<String, Object?> payload,
     bool pruneAfterWrite = true,
     String? pruneFileNamePrefix,
-    bool atomicWrite = false,
   }) async {
     final text = encodeGakujoBackupPayload(payload);
     final documents = await getApplicationDocumentsDirectory();
     final directory = Directory(p.join(documents.path, directoryName));
-    await directory.create(recursive: true);
     final file = File(p.join(directory.path, fileName));
-    final output = atomicWrite ? File('${file.path}.tmp') : file;
-    await output.writeAsString(text, flush: true);
-    if (atomicWrite) {
-      await output.rename(file.path);
-    }
+    await writeAtomicJsonText(file, text);
     if (pruneAfterWrite) {
       await pruneJsonFilesForRetention(
         directory,
