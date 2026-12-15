@@ -67,6 +67,36 @@ try {
   for (const code of ["261G3008", "261G7011"]) {
     await btn(a, "月曜2限の候補").click();
     await btn(a, "このコマの授業を探す").click();
+    if (code === "261G3008") {
+      await a.setViewportSize({ width: 390, height: 780 });
+      const row = a.locator(".result-list .title-link").nth(9);
+      const panel = a.locator(".disc-panel");
+      await row.click();
+      await panel.waitFor();
+      const top = (await panel.boundingBox()).y;
+      assert.ok(top >= 0 && top < 780, "selected course is off screen at " + top);
+      assert.ok(await panel.evaluate((el) => el.contains(document.activeElement)));
+      await btn(panel, "閉じる").click();
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await row.evaluate((el) => el === document.activeElement));
+      const y = (await row.boundingBox()).y;
+      assert.ok(y >= 0 && y < 780, "lost the result after closing at " + y);
+      await row.press("Enter");
+      await panel.waitFor();
+      await a.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await row.evaluate((el) => el === document.activeElement));
+      await row.click();
+      await panel.waitFor();
+      const searchBox = a.getByRole("searchbox");
+      await searchBox.fill("no-matching-course");
+      await a.locator(".result-list li").first().waitFor({ state: "detached" });
+      await btn(panel, "閉じる").click();
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await searchBox.evaluate((el) => el === document.activeElement),
+        "closing details should return to search if the row disappeared");
+      await a.setViewportSize({ width: 1440, height: 930 });
+    }
     await a.getByRole("searchbox").fill(code);
     await btn(
       a.locator(".result-list li").filter({ hasText: code }),

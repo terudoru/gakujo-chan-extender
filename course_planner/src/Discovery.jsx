@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useState } from "react";
+import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   ArrowLeft,
@@ -55,13 +55,18 @@ export function Discovery({
   const [field, setField] = useState(initial.field);
   const [free, setFree] = useState(initial.free);
   const [limit, setLimit] = useState(30);
-  const [selectedCode, setSelectedCode] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const selectedCode = selection?.code;
+  const panel = useRef(null);
+  const opener = useRef(null);
+  const searchInput = useRef(null);
   const [compareCodes, setCompareCodes] = useState([]);
 
   const deferredQuery = useDeferredValue(query);
   const deferredTeacher = useDeferredValue(teacher);
   const deptMap = departmentNames ?? catalog?.departments;
 
+  const index = useMemo(() => new WeakMap(), [catalog, deptMap]);
   const assess = useMemo(
     () => createConflictAssessor(state, byCode),
     [state, byCode],
@@ -110,6 +115,7 @@ export function Discovery({
         state,
         byCode,
         assess,
+        index,
         context,
         matchesRequirement,
         departmentNames: deptMap,
@@ -129,6 +135,7 @@ export function Discovery({
       state,
       byCode,
       assess,
+      index,
       context,
       matchesRequirement,
       deptMap,
@@ -149,6 +156,20 @@ export function Discovery({
     return (catalog?.courses ?? []).find((c) => c.code === code) ?? null;
   };
   const selectedCourse = lookupCourse(selectedCode);
+  useLayoutEffect(() => {
+    if (selection && panel.current) {
+      // On narrow screens the panel is before the results, often far above the row.
+      panel.current.focus({ preventScroll: true });
+      const top = panel.current.getBoundingClientRect().top;
+      if (top < 0 || top >= window.innerHeight)
+        panel.current.scrollIntoView({ block: "start" });
+    } else if (!selection && opener.current) {
+      const target = opener.current.isConnected ? opener.current : searchInput.current;
+      target?.focus();
+      opener.current = null;
+    }
+  }, [selection]);
+
   const comparedCourses = useMemo(
     () => compareCodes.map(lookupCourse).filter(Boolean),
     [compareCodes, byCode, catalog],
@@ -264,6 +285,7 @@ export function Discovery({
       )}
       <div className="search-field">
         <TextInput
+          ref={searchInput}
           type="search"
           label="授業を検索"
           isLabelHidden
@@ -452,7 +474,10 @@ export function Discovery({
                       type="button"
                       className="title-link"
                       aria-current={isSelected ? "true" : undefined}
-                      onClick={() => setSelectedCode(c.code)}
+                      onClick={(event) => {
+                        opener.current = event.currentTarget;
+                        setSelection({ code: c.code });
+                      }}
                     >
                       {c.title}
                     </button>
@@ -514,10 +539,21 @@ export function Discovery({
         </div>
 
         {selectedCourse && (
-          <aside className="disc-panel" aria-label="選択中の授業の詳細">
+          <aside
+            ref={panel}
+            tabIndex={-1}
+            className="disc-panel"
+            aria-label="選択中の授業の詳細"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.defaultPrevented) {
+                event.stopPropagation();
+                setSelection(null);
+              }
+            }}
+          >
             <div className="disc-panel-head">
               <h3>シラバス情報</h3>
-              <ActionLink onClick={() => setSelectedCode(null)}>
+              <ActionLink onClick={() => setSelection(null)}>
                 <X size={13} />
                 閉じる
               </ActionLink>

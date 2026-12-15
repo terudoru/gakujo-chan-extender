@@ -373,6 +373,7 @@ export function filterAndRankCourses({
   filters = {},
   matchesRequirement,
   departmentNames,
+  index,
   assess = createConflictAssessor(state, byCode),
 }) {
   const {
@@ -445,31 +446,35 @@ export function filterAndRankCourses({
     if (field !== "all" && !(course.fields ?? []).includes(field)) {
       return false;
     }
-    if (teacherWords.length) {
-      const normalizedTeacher = normalize(course.teacher);
-      if (!teacherWords.every((w) => normalizedTeacher.includes(w))) {
-        return false;
+    if (teacherWords.length || words.length) {
+      // The caller scopes the cache to one catalog and department map.
+      let row = index?.get(course);
+      if (!row) {
+        row = {};
+        index?.set(course, row);
       }
-    }
-    if (words.length) {
-      const haystack = normalize(
-        [
-          course.title,
-          course.teacher,
-          course.code,
-          course.department,
-          departmentName(course.department, deptMap),
-          course.category,
-          course.format,
-          course.period,
-          course.schedule,
-          ...(course.fields ?? []).map(
-            (f) => `${f} ${catalogFields[f] ?? ""}`,
-          ),
-        ].join(" "),
-      );
-      if (!words.every((w) => haystack.includes(w))) {
-        return false;
+      if (teacherWords.length) {
+        row.teacher ??= normalize(course.teacher);
+        if (!teacherWords.every((w) => row.teacher.includes(w))) return false;
+      }
+      if (words.length) {
+        row.text ??= normalize(
+          [
+            course.title,
+            course.teacher,
+            course.code,
+            course.department,
+            departmentName(course.department, deptMap),
+            course.category,
+            course.format,
+            course.period,
+            course.schedule,
+            ...(course.fields ?? []).map(
+              (f) => `${f} ${catalogFields[f] ?? ""}`,
+            ),
+          ].join(" "),
+        );
+        if (!words.every((w) => row.text.includes(w))) return false;
       }
     }
     return !free || assess(course).status === "clear";

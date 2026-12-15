@@ -19,6 +19,25 @@ const term3Course = catalog.courses.find(
 
 assert.ok(english && business && data && wed2 && term3Course);
 
+test("search only prepares each matching catalog row once across keystrokes", () => {
+  let reads = 0;
+  const row = { ...english, get title() { reads++; return english.title; } };
+  const catalog = { courses: [row], departments: { [row.department]: "講義部局" } };
+  const index = new WeakMap();
+  const search = (filters) => filterAndRankCourses({ catalog, index, filters }).courses;
+  assert.equal(search({}).length, 1);
+  assert.equal(search({ query: "英語", department: "other" }).length, 0);
+  assert.equal(reads, 0);
+  for (const query of ["英", "英語", "講義部局", "２６１Ｇ７０１１", "no such title"]) {
+    const results = search({ query });
+    assert.equal(results.length, query === "no such title" ? 0 : 1);
+  }
+  assert.equal(reads, 1);
+  const replaced = { ...english, title: "別の授業" };
+  catalog.courses = [replaced];
+  assert.deepEqual(search({ query: "別の授業" }), [replaced]);
+});
+
 test("result rows and comparisons share one active timetable per state", () => {
   const state = initialState();
   state.plan = catalog.courses.slice(0, 18).map((course) => course.code);
