@@ -20,7 +20,7 @@ import {
 import { SyllabusFacts } from "./components/SyllabusFacts.jsx";
 import {
   PERIOD_NUMBERS,
-  assessCourseConflicts,
+  createConflictAssessor,
   departmentOptions,
   filterAndRankCourses,
   formatAcademicFields,
@@ -62,6 +62,10 @@ export function Discovery({
   const deferredTeacher = useDeferredValue(teacher);
   const deptMap = departmentNames ?? catalog?.departments;
 
+  const assess = useMemo(
+    () => createConflictAssessor(state, byCode),
+    [state, byCode],
+  );
   const deptChoices = useMemo(
     () => [
       ["all", "すべての部局"],
@@ -105,6 +109,7 @@ export function Discovery({
         catalog,
         state,
         byCode,
+        assess,
         context,
         matchesRequirement,
         departmentNames: deptMap,
@@ -123,6 +128,7 @@ export function Discovery({
       catalog,
       state,
       byCode,
+      assess,
       context,
       matchesRequirement,
       deptMap,
@@ -212,7 +218,7 @@ export function Discovery({
       .join(" / ");
 
   const renderConflictSummary = (course) => {
-    const assessment = assessCourseConflicts(course, state, byCode);
+    const assessment = assess(course);
     if (assessment.status === "clear") {
       return <p className="disc-status-note">現在の時間割と重複なし</p>;
     }
@@ -433,7 +439,7 @@ export function Discovery({
             {matches.slice(0, limit).map((c) => {
               const isSelected = selectedCode === c.code;
               const isCompared = compareCodes.includes(c.code);
-              const assessment = assessCourseConflicts(c, state, byCode);
+              const assessment = assess(c);
               return (
                 <li
                   key={c.code}

@@ -298,22 +298,20 @@ export function assessCourseConflicts(course, state, byCode, preparedActive) {
     courseSlots,
   );
 
-  const sameTermOthers = active.filter(
-    (entry) =>
-      entry.course.code !== course?.code &&
-      sharesTerm(courseTerms, entry.terms),
-  );
-
+  let hasSameTermOther = false;
   const definite = [];
-  const definiteCodes = new Set();
   const undeterminedOthers = [];
 
-  for (const entry of sameTermOthers) {
+  for (const entry of active) {
+    if (
+      entry.course.code === course?.code ||
+      !sharesTerm(courseTerms, entry.terms)
+    ) continue;
+    hasSameTermOther = true;
     if (courseTerms.length && entry.terms.length) {
       const hitSlots = courseSlots.filter((slot) => entry.slots.includes(slot));
       if (hitSlots.length) {
         definite.push({ course: entry.course, slots: hitSlots });
-        definiteCodes.add(entry.course.code);
       }
     }
     if (entry.undetermined) {
@@ -322,6 +320,7 @@ export function assessCourseConflicts(course, state, byCode, preparedActive) {
   }
 
   if (definite.length > 0) {
+    const definiteCodes = new Set(definite.map((hit) => hit.course.code));
     const hasUndetermined =
       candidateUndetermined ||
       undeterminedOthers.some((c) => !definiteCodes.has(c.code));
@@ -335,7 +334,7 @@ export function assessCourseConflicts(course, state, byCode, preparedActive) {
   }
 
   if (
-    sameTermOthers.length > 0 &&
+    hasSameTermOther &&
     (candidateUndetermined || undeterminedOthers.length > 0)
   ) {
     return {
@@ -356,6 +355,16 @@ export function assessCourseConflicts(course, state, byCode, preparedActive) {
   };
 }
 
+// Share the active timetable across filtering, result rows and comparisons.
+// Create a new assessor when the planner state or course catalog changes.
+export function createConflictAssessor(state, byCode) {
+  let active;
+  return (course) => {
+    active ??= prepareActiveIndex(state, byCode);
+    return assessCourseConflicts(course, state, byCode, active);
+  };
+}
+
 export function filterAndRankCourses({
   catalog,
   state,
@@ -364,6 +373,7 @@ export function filterAndRankCourses({
   filters = {},
   matchesRequirement,
   departmentNames,
+  assess = createConflictAssessor(state, byCode),
 }) {
   const {
     query = "",
@@ -412,11 +422,6 @@ export function filterAndRankCourses({
   const deptMap = departmentNames ?? catalog?.departments;
   const catalogFields = catalog?.fields ?? {};
   const catalogYear = Number(catalog?.year ?? 2026);
-  let preparedActive;
-  const conflictStatus = (course) => {
-    preparedActive ??= prepareActiveIndex(state, byCode);
-    return assessCourseConflicts(course, state, byCode, preparedActive).status;
-  };
 
   const filtered = (catalog?.courses ?? []).filter((course) => {
     if (
@@ -467,7 +472,7 @@ export function filterAndRankCourses({
         return false;
       }
     }
-    return !free || conflictStatus(course) === "clear";
+    return !free || assess(course).status === "clear";
   });
 
   if (!req.active || free) {
@@ -481,7 +486,7 @@ export function filterAndRankCourses({
   const uncertain = [];
   const overlapping = [];
   for (const course of filtered) {
-    const status = conflictStatus(course);
+    const { status } = assess(course);
     if (status === "clear") clear.push(course);
     else if (status === "uncertain") uncertain.push(course);
     else overlapping.push(course);

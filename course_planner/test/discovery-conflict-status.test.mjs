@@ -4,6 +4,7 @@ import catalog from "../src/catalog-2026.json" with { type: "json" };
 import { initialState } from "../src/study.mjs";
 import {
   assessCourseConflicts,
+  createConflictAssessor,
   filterAndRankCourses,
 } from "../src/components/discovery-search.mjs";
 
@@ -17,6 +18,26 @@ const term3Course = catalog.courses.find(
 );
 
 assert.ok(english && business && data && wed2 && term3Course);
+
+test("result rows and comparisons share one active timetable per state", () => {
+  const state = initialState();
+  state.plan = catalog.courses.slice(0, 18).map((course) => course.code);
+  let lookups = 0;
+  const tracked = { get(code) { lookups++; return byCode.get(code); } };
+  const assess = createConflictAssessor(state, tracked);
+  const rows = catalog.courses.slice(0, 30);
+  filterAndRankCourses({
+    catalog: { courses: rows }, state, byCode: tracked, assess,
+    filters: { free: true },
+  });
+  for (const course of [...rows, ...rows.slice(0, 3)]) {
+    assert.deepEqual(assess(course), assessCourseConflicts(course, state, byCode));
+  }
+  assert.equal(lookups, 18);
+  const changed = createConflictAssessor({ ...state, plan: [english.code] }, tracked);
+  assert.equal(changed(data).status, "conflict");
+  assert.equal(lookups, 19);
+});
 
 test("search checks conflicts only after matching the search text", () => {
   const state = initialState();
