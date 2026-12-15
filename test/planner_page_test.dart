@@ -9,6 +9,7 @@ import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 
 class _Auth extends Fake implements StarSyncGoogleAuth {
   int revision = 0;
+  int tokenAttempts = 0;
   String? email;
   @override
   int get generation => revision;
@@ -16,6 +17,7 @@ class _Auth extends Fake implements StarSyncGoogleAuth {
   String? get currentEmail => email;
   @override
   Future<String> accessToken({bool forceRefresh = false}) async {
+    tokenAttempts++;
     throw const StarSyncGoogleAuthException(StarSyncGoogleAuthErrorKind.network);
   }
 }
@@ -24,6 +26,7 @@ class _Controller extends Fake implements GakujoWebViewController {
   late GakujoNavigationDelegate delegate;
   String? url;
   final scripts = <String>[];
+  bool failScript = false;
   late FutureOr<void> Function(String) receive;
   @override
   Future<void> setJavaScriptModeUnrestricted() async {}
@@ -49,6 +52,7 @@ class _Controller extends Fake implements GakujoWebViewController {
   Future<String?> currentUrl() async => url;
   @override
   Future<void> runJavaScript(String script) async {
+    if (failScript) throw StateError('bridge unavailable');
     scripts.add(script);
   }
 
@@ -68,6 +72,86 @@ class _Service extends Fake implements GakujoWebViewService {
 }
 
 void main() {
+  testWidgets('slow initial load delivers the session and errors allow retry', (
+    tester,
+  ) async {
+    final service = _Service();
+    var checks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HostedPlannerPage(
+          service: service,
+          auth: _Auth(),
+          student: () {
+            checks++;
+            return null;
+          },
+          signIn: () async {},
+          signOut: () async {},
+          onExternalLink: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    final controller = service.controller;
+    final url = controller.url!;
+    await tester.pump(const Duration(seconds: 2));
+    await controller.delegate.onPageFinished!(url);
+    expect(controller.scripts.last, contains('"event":"session"'));
+    controller.delegate.onWebResourceError!(
+      const GakujoWebResourceError(description: 'offline'),
+    );
+    await tester.pump();
+    final before = checks;
+    await tester.pump(const Duration(seconds: 2));
+    expect(checks, before);
+    controller.url = null;
+    await tester.tap(find.text('再読み込み'));
+    await tester.pumpAndSettle();
+    expect(controller.url, url);
+    expect(find.text('dedicated webview'), findsOneWidget);
+    controller.failScript = true;
+    await controller.delegate.onPageFinished!(url);
+    await tester.pump();
+    expect(find.text('再読み込み'), findsOneWidget);
+    controller.failScript = false;
+    await tester.tap(find.text('再読み込み'));
+    await tester.pumpAndSettle();
+    await controller.delegate.onPageFinished!(url);
+    expect(controller.scripts.last, contains('"event":"session"'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('backs off failed Drive checks until retry or disposal', (
+    tester,
+  ) async {
+    final service = _Service();
+    final auth = _Auth()..email = 'offline@example.invalid';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HostedPlannerPage(
+          service: service,
+          auth: auth,
+          student: () => null,
+          signIn: () async {},
+          signOut: () async {},
+          onExternalLink: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    final controller = service.controller;
+    await controller.delegate.onPageFinished!(controller.url!);
+    expect(auth.tokenAttempts, 1);
+    await tester.pump(const Duration(seconds: 4));
+    expect(auth.tokenAttempts, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(auth.tokenAttempts, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+    expect(auth.tokenAttempts, 2);
+  });
+
   testWidgets('Google sign-in notifies the host without reopening the planner', (
     tester,
   ) async {
