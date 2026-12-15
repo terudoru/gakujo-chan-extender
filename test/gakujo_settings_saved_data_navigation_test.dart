@@ -105,6 +105,7 @@ void checkSettingsShortcuts(double width) {
       final fifo = StorageOperationQueue();
       _PendingRead? pending;
       String? rejectClear;
+      String? rejectRead;
       ({String key, Completer<void> started, Completer<void> release})? pendingClear;
       messenger.setMockMethodCallHandler(
         storage,
@@ -113,6 +114,9 @@ void checkSettingsShortcuts(double width) {
           operations.add('${call.method}:$key');
           switch (call.method) {
             case 'read':
+              if (rejectRead != null && key == rejectRead) {
+                throw PlatformException(code: 'synthetic_read_failure');
+              }
               final read = pending;
               if (read != null &&
                   read.storageKey == key &&
@@ -163,6 +167,7 @@ void checkSettingsShortcuts(double width) {
         return null;
       });
       var draftReply = _draftReply;
+      var failDraftReload = false;
       messenger.setMockMethodCallHandler(view, (call) async {
         if (call.method == 'loadUrl') loads.add(call.arguments as String);
         if (call.method == 'addScriptToExecuteOnDocumentCreated') {
@@ -178,6 +183,14 @@ void checkSettingsShortcuts(double width) {
               .replaceFirst('1799999990000', '1799999990001');
           return jsonEncode(false);
         }
+        if (call.arguments == GakujoReportDraftScript.buildDelete(
+          'mbg-report-draft:v2:https://example.test/sample#fictional',
+          expectedSavedAt: 1799999990001,
+        )) {
+          draftReply = '[]';
+          failDraftReload = true;
+          return jsonEncode(true);
+        }
         if (call.arguments != GakujoReportDraftScript.buildList()) {
           return jsonEncode('');
         }
@@ -190,6 +203,10 @@ void checkSettingsShortcuts(double width) {
             read.storageKey == null &&
             !read.started.isCompleted) {
           await read.pause();
+        }
+        if (failDraftReload) {
+          failDraftReload = false;
+          throw PlatformException(code: 'simulated_reload_failure');
         }
         return jsonEncode(draftReply);
       });
@@ -463,6 +480,12 @@ void checkSettingsShortcuts(double width) {
             await tap(find.text('削除').hitTestable().last);
             expect(find.text('Updated draft').hitTestable(), findsOneWidget);
             expect(find.textContaining('最新の内容を確認してください'), findsWidgets);
+            await tap(find.text('削除').hitTestable());
+            await tap(find.text('削除').hitTestable().last);
+            expect(draftReply, '[]');
+            expect(find.text('Updated draft'), findsNothing);
+            expect(find.text('下書きを削除できませんでした'), findsNothing);
+            expect(find.textContaining('削除しましたが、一覧を更新できませんでした'), findsWidgets);
           }
           if (title == 'データ管理') {
             final beforeConfirmation = List<String>.of(operations);
@@ -483,6 +506,23 @@ void checkSettingsShortcuts(double width) {
         }
 
         pending = null;
+        for (final (title, key, marker) in [
+          ('保存済み課題一覧', _reports, 'Fixture reports'),
+          ('お気に入り', _favorites, 'Fixture timetable'),
+        ]) {
+          final shortcut = find.widgetWithText(ListTile, title);
+          final owner = await settings(shortcut);
+          rejectRead = key;
+          await tap(shortcut);
+          expect(owner.isCurrent, isTrue, reason: title);
+          expect(find.textContaining('保存データを読み込めません'), findsWidgets);
+          expect(data[key], original[key]);
+          rejectRead = null;
+          await tap(shortcut);
+          expect(find.text(marker).hitTestable(), findsOneWidget);
+          await tap(close);
+          await tap(close);
+        }
         for (final (title, key, marker, clearLabel, failure, empty) in [
           (
             'ダウンロード履歴', _history, 'Sample saved.pdf', '履歴を削除',

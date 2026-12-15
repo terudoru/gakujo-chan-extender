@@ -5773,8 +5773,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ModalRoute<void>? settingsRoute,
     int? returnRevision,
   }) async {
-    final reportLists = await _activityStore.loadReportLists();
-    if (!mounted ||
+    final reportLists = await readGakujoSavedData(
+      _activityStore.loadReportListsForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    if (reportLists == null ||
+        !mounted ||
         settingsRoute?.isActive == false ||
         _isStaleDialogReturn(returnRevision)) {
       return;
@@ -6398,14 +6402,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ModalRoute<void>? settingsRoute,
     int? returnRevision,
   }) async {
-    var favorites = await _activityStore.loadFavorites();
-    if (!mounted ||
+    Future<List<GakujoFavoritePage>?> readFavorites() => readGakujoSavedData(
+      _activityStore.loadFavoritesForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    final loaded = await readFavorites();
+    if (loaded == null ||
+        !mounted ||
         settingsRoute?.isActive == false ||
         _isStaleDialogReturn(returnRevision)) {
       return;
     }
 
     final returned = returnRevision != null;
+    var favorites = loaded;
     Future<void> Function()? refreshFavorites;
     await showGakujoDialog<void>(
       context: context,
@@ -6414,8 +6424,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             refreshFavorites ??= () async {
-              final updatedFavorites = await _activityStore.loadFavorites();
-              if (!dialogContext.mounted) return;
+              final updatedFavorites = await readFavorites();
+              if (updatedFavorites == null || !dialogContext.mounted) return;
               setDialogState(() => favorites = updatedFavorites);
             };
             _refreshOpenFavorites = refreshFavorites;
@@ -6464,12 +6474,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   return;
                                 }
                                 _scheduleStarSync();
-                                favorites =
-                                    await _activityStore.loadFavorites();
-                                if (!dialogContext.mounted) {
-                                  return;
-                                }
-                                setDialogState(() {});
+                                if (!dialogContext.mounted) return;
+                                setDialogState(() {
+                                  favorites = favorites
+                                      .where((item) => item.url != favorite.url)
+                                      .toList();
+                                });
                               },
                             ),
                             onTap: () {

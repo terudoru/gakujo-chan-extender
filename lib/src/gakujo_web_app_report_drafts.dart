@@ -30,6 +30,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
     try {
       if (!await _hasReportDraftPage()) return;
       var drafts = await _loadReportDrafts();
+      var deleting = false;
       if (!mounted || !settingsRoute.isActive) return;
       await showGakujoDialog<void>(
         context: context,
@@ -102,7 +103,10 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                     ),
                                     TextButton.icon(
                                       style: gakujoDestructiveStyle(context),
-                                      onPressed: () async {
+                                      onPressed: deleting ? null : () async {
+                                        if (deleting || ModalRoute.of(dialogContext)?.isCurrent != true) {
+                                          return;
+                                        }
                                         final confirmed =
                                             await showGakujoDialog<bool>(
                                           context: dialogContext,
@@ -134,9 +138,12 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           ),
                                         );
                                         if (confirmed != true ||
-                                            !dialogContext.mounted) {
+                                            !dialogContext.mounted ||
+                                            ModalRoute.of(dialogContext)?.isCurrent != true) {
                                           return;
                                         }
+                                        setDialogState(() => deleting = true);
+                                        var removed = false;
                                         try {
                                           if (!await _hasReportDraftPage()) {
                                             return;
@@ -148,9 +155,9 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                               expectedSavedAt: draft['savedAt'] as num,
                                             ),
                                           );
-                                          final removed =
-                                              _boolFromJavaScriptResult(result);
+                                          removed = _boolFromJavaScriptResult(result);
                                           if (removed) _scheduleDraftSync();
+                                          if (!dialogContext.mounted) return;
                                           final refreshed =
                                               await _loadReportDrafts();
                                           if (!dialogContext.mounted) return;
@@ -164,13 +171,24 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           }
                                         } on Object catch (error, stackTrace) {
                                           developer.log(
-                                            'Failed to delete report draft',
+                                            removed
+                                                ? 'Failed to refresh report drafts'
+                                                : 'Failed to delete report draft',
                                             name: 'MoreBetterGakujo',
                                             error: error,
                                             stackTrace: stackTrace,
                                           );
                                           if (!dialogContext.mounted) return;
-                                          _showSnackBar('下書きを削除できませんでした');
+                                          if (removed) {
+                                            drafts = drafts.where((item) => item != draft).toList();
+                                            _showSnackBar('下書きを削除しましたが、一覧を更新できませんでした');
+                                          } else {
+                                            _showSnackBar('下書きを削除できませんでした');
+                                          }
+                                        } finally {
+                                          if (dialogContext.mounted) {
+                                            setDialogState(() => deleting = false);
+                                          }
                                         }
                                       },
                                       icon: const Icon(

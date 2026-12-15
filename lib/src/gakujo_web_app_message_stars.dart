@@ -25,7 +25,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
   Future<void> _refreshMessageStars() async {
     if (!_canRunPageScripts) return;
     try {
-      final entries = await _activityStore.loadStarredMessages();
+      final entries = await _activityStore.loadStarredMessagesForBackup();
       if (!mounted || !_canRunPageScripts) return;
       await _controller.runJavaScript(
         GakujoMessageStarScript.buildRefresh(entries.map((entry) => entry.id)),
@@ -95,8 +95,13 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
   }
 
   Future<void> _showStarredMessagesDialog({int? returnRevision}) async {
-    var entries = await _activityStore.loadStarredMessages();
-    if (!mounted || _isStaleDialogReturn(returnRevision)) return;
+    Future<List<GakujoStarredMessage>?> readStars() => readGakujoSavedData(
+      _activityStore.loadStarredMessagesForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    final loaded = await readStars();
+    if (loaded == null || !mounted || _isStaleDialogReturn(returnRevision)) return;
+    var entries = loaded;
 
     final returned = returnRevision != null;
     final searchController = TextEditingController();
@@ -113,8 +118,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           child: StatefulBuilder(
             builder: (context, setDialogState) {
               refreshStarredMessages ??= () async {
-                final updatedEntries = await _activityStore.loadStarredMessages();
-                if (!dialogContext.mounted) return;
+                final updatedEntries = await readStars();
+                if (updatedEntries == null || !dialogContext.mounted) return;
                 setDialogState(() => entries = updatedEntries);
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
@@ -319,11 +324,13 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                         await _activityStore
                                             .removeStarredMessage(entry.id);
                                         _scheduleStarSync();
-                                        entries = await _activityStore
-                                            .loadStarredMessages();
-                                        await _refreshMessageStars();
+                                        unawaited(_refreshMessageStars());
                                         if (!dialogContext.mounted) return;
-                                        setDialogState(() {});
+                                        setDialogState(() {
+                                          entries = entries
+                                              .where((item) => item.id != entry.id)
+                                              .toList();
+                                        });
                                         _showSnackBar('スターを外しました');
                                       } on Object {
                                         if (mounted) {
