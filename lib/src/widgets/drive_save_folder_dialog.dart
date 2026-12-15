@@ -39,7 +39,7 @@ class DriveSaveFolderDialog extends StatefulWidget {
   State<DriveSaveFolderDialog> createState() => _DriveSaveFolderDialogState();
 }
 
-enum _Action { load, pick, parent, parentLookup, create, save }
+enum _Action { load, pick, parent, create, save }
 
 class _NoParent implements Exception {}
 
@@ -53,6 +53,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   List<GoogleDriveFolder> _folders = [];
   String? _selectedId;
   String? _parentId;
+  int _parentRevision = 0;
   _Action? _action;
   bool _committing = false;
   String? _loadError;
@@ -79,12 +80,11 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
           if (!mounted) return;
           // A just-picked folder may not have appeared in files.list yet.
           final byId = {
-            for (final f in [..._folders, ...folders]) f.id: f,
+            for (final f in _folders) f.id: f,
+            for (final f in folders) f.id: f,
           };
           _folders = byId.values.toList()
             ..sort((a, b) => a.path.compareTo(b.path));
-        case _Action.parentLookup:
-          break;
         case _Action.pick:
         case _Action.parent:
         case _Action.create:
@@ -112,19 +112,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
           }
           return;
       }
-      _parentId = null;
-      final selectedId = _selectedId;
-      if (selectedId != null && widget.parentId != null) {
-        try {
-          final parent = await widget.parentId!(selectedId);
-          if (!mounted || _selectedId != selectedId) return;
-          _parentId = parent;
-        } catch (_) {
-          // This optional lookup must not turn a successful action into an error.
-          if (!mounted || _selectedId != selectedId) return;
-          _parentId = null;
-        }
-      }
+      unawaited(_refreshParent());
     } catch (error) {
       if (!mounted) return;
       final message = _message(error, action);
@@ -135,6 +123,24 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
       }
     } finally {
       if (mounted) setState(() => _action = null);
+    }
+  }
+
+  // The parent shortcut is optional. Saving still validates the chosen folder.
+  Future<void> _refreshParent() async {
+    final revision = ++_parentRevision;
+    _parentId = null;
+    final selected = _selectedId;
+    if (selected == null || widget.parentId == null || widget.pickParent == null) {
+      return;
+    }
+    try {
+      final parent = await widget.parentId!(selected);
+      if (mounted && revision == _parentRevision && parent != null) {
+        setState(() => _parentId = parent);
+      }
+    } catch (_) {
+      // Keep the selection usable without the shortcut.
     }
   }
 
@@ -172,7 +178,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     StarSyncQuotaExceeded() => starSyncErrorMessage(error),
     _ => switch (action) {
       _Action.load => 'フォルダの一覧を読み込めませんでした',
-      _Action.parent || _Action.parentLookup => '上のフォルダを選べません',
+      _Action.parent => '上のフォルダを選べません',
       _Action.pick => 'フォルダを選べません',
       _Action.create => 'フォルダを作成できませんでした',
       _Action.save => '保存先を変更できませんでした',
@@ -218,7 +224,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                 _error = null;
                 _parentId = null;
               });
-              unawaited(_run(_Action.parentLookup));
+              unawaited(_refreshParent());
             },
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -273,16 +279,18 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                       child: TextField(
                         controller: _name,
                         enabled: idle,
-                        onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(labelText: 'フォルダ名'),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: idle && _name.text.trim().isNotEmpty
-                          ? () => _run(_Action.create)
-                          : null,
-                      child: const Text('作成'),
+                    ValueListenableBuilder(
+                      valueListenable: _name,
+                      builder: (context, value, _) => FilledButton(
+                        onPressed: idle && value.text.trim().isNotEmpty
+                            ? () => _run(_Action.create)
+                            : null,
+                        child: const Text('作成'),
+                      ),
                     ),
                   ],
                 ),

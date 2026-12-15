@@ -161,6 +161,29 @@ void main() {
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, school.id);
   });
 
+  testWidgets('a slow parent lookup does not block changing or saving the folder', (tester) async {
+    final pending = Completer<String?>();
+    final saved = <String?>[];
+    await openDialog(
+      tester,
+      load: () async => [school, imported],
+      parentId: (id) async => id == school.id ? pending.future : null,
+      pickParent: (_) async => null,
+      save: (id, commit) => commit(() async => saved.add(id)),
+    );
+    await tester.tap(folderOption(school.path));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存')).onPressed, isNotNull);
+    await tester.tap(folderOption(imported.path));
+    await tester.pump();
+    pending.complete('previous-parent');
+    await tester.pumpAndSettle();
+    expect(find.text(parentLabel), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved, [imported.id]);
+  });
+
   testWidgets('lists folders and confirms the selected ID', (tester) async {
     final saved = <String?>[];
     await openDialog(
