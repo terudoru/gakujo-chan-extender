@@ -109,7 +109,11 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
         documents().forEach((doc) => {
           if (installed.has(doc)) return;
           installed.add(doc);
-          doc.addEventListener("load", attach2, true);
+          doc.addEventListener("load", (event) => {
+            var _a2;
+            const tag = (_a2 = event == null ? void 0 : event.target) == null ? void 0 : _a2.tagName;
+            if (!tag || /^(?:i?frame|object)$/i.test(tag)) attach2();
+          }, true);
           doc.addEventListener("click", (event) => {
             var _a2, _b2;
             const target = event.target;
@@ -135,13 +139,17 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
             }
           }, true);
         });
+      }, refreshVisible2 = function() {
+        if (!root.hidden) attach2();
       };
-      var attach = attach2;
+      var attach = attach2, refreshVisible = refreshVisible2;
       if (win.__MBG_HISTORY_TRACKER_INSTALLED) return "ok";
       win.__MBG_HISTORY_TRACKER_INSTALLED = true;
       const installed = /* @__PURE__ */ new WeakSet();
       attach2();
-      win.setInterval(attach2, 2e3);
+      const root = win.document;
+      root.addEventListener("visibilitychange", refreshVisible2);
+      win.setInterval(refreshVisible2, 2e3);
       return "ok";
     }
     if (config.action === "reopen-preview") {
