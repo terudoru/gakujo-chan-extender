@@ -578,7 +578,7 @@ void main() {
     final script = GakujoReportDraftScript.build();
 
     expect(script, contains('__MBG_REPORT_DRAFT_VERSION'));
-    expect(script, contains('var version = 12;'));
+    expect(script, contains('var version = 13;'));
     expect(script, contains('document.querySelectorAll("iframe,frame")'));
     expect(script, contains('mbg-report-draft:v2:'));
     expect(script, contains('localStorage'));
@@ -941,6 +941,28 @@ void main() {
     final result = await _evaluateDraftScenario('heading');
     expect(result['heading'], '263T0506 プログラミング基礎Ⅰ / レポート２');
     expect(result['fallback'], 'レポート提出');
+  });
+
+  test('temporary read failures preserve local drafts and stop partial export', () async {
+    final result = await _evaluateDraftScenario('draftReadFailure');
+    expect(result['afterBind'], isTrue);
+    expect(result['afterList'], isTrue);
+    expect(result['list'], isNull);
+    expect(result['exportFailed'], isTrue);
+    expect(result['recovered'], 'saved');
+  });
+
+  test('read warning clears when the active form recovers', () async {
+    final result = await _evaluateDraftScenario('draftReadRecovery');
+    expect(result['failure'], contains('読み込めません'));
+    expect(result['recovered'], '入力すると下書きを保存します');
+    expect(result['saved'], 'after recovery');
+  });
+
+  test('repeated bindings skip a full draft scan until expiry', () async {
+    final result = await _evaluateDraftScenario('draftScanCount');
+    expect(result['whileFresh'], 1);
+    expect(result['expired'], isTrue);
   });
 
   test('lists v1 and v2 drafts from top and main frame newest first', () async {

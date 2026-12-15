@@ -435,6 +435,18 @@ const String gakujoReportDraftJs = r'''
 
   // web_scripts/src/report_draft/storage_helpers.ts
   var retentionMs = 14 * 24 * 60 * 60 * 1e3;
+  function readStoredDraft(store, key) {
+    var raw = store.getItem(key);
+    if (raw === null) return void 0;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+  function isRetainedDraft(draft, now) {
+    return !!draft && typeof draft === "object" && !Array.isArray(draft) && typeof draft.savedAt === "number" && isFinite(draft.savedAt) && !!draft.savedAt && Array.isArray(draft.fields) && now - draft.savedAt <= retentionMs;
+  }
   function isDraftKey(key) {
     return typeof key === "string" && /^mbg-report-draft:v[12]:/.test(key);
   }
@@ -467,9 +479,9 @@ const String gakujoReportDraftJs = r'''
 
   // web_scripts/src/report_draft/main.ts
   function reportDraft() {
-    var version = 12;
+    var version = 13;
     var prefix = "mbg-report-draft:v2:";
-    var retentionMs2 = 14 * 24 * 60 * 60 * 1e3;
+    const cleanupChecks = /* @__PURE__ */ new WeakMap();
     if (window.__MBG_REPORT_DRAFT_VERSION === version) {
       if (window.__MBG_REPORT_DRAFT_UPDATE) {
         window.__MBG_REPORT_DRAFT_UPDATE();
@@ -825,12 +837,8 @@ const String gakujoReportDraftJs = r'''
       if (!store) {
         return null;
       }
-      try {
-        var raw = store.getItem(key);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) {
-        return null;
-      }
+      var draft = readStoredDraft(store, key);
+      return isRetainedDraft(draft, Date.now()) ? draft : null;
     }
     function notifyDraftSaved() {
       try {
@@ -871,16 +879,21 @@ const String gakujoReportDraftJs = r'''
       }
       var now = Date.now();
       try {
+        const last = cleanupChecks.get(store);
+        if (last && last.size === store.length && now >= last.checked && now < last.next) return;
+        let next = now + 6e4;
         for (var i = store.length - 1; i >= 0; i -= 1) {
           var key = store.key(i);
-          if (!key || !/^mbg-report-draft:v[12]:/.test(key)) {
-            continue;
-          }
-          var draft = readDraft(store, key);
-          if (!draft || typeof draft.savedAt !== "number" || !isFinite(draft.savedAt) || !draft.savedAt || !Array.isArray(draft.fields) || now - draft.savedAt > retentionMs2) {
+          if (!key || !isDraftKey(key)) continue;
+          var draft = readStoredDraft(store, key);
+          if (draft === void 0) continue;
+          if (!isRetainedDraft(draft, now)) {
             store.removeItem(key);
+          } else {
+            next = Math.min(next, draft.savedAt + retentionMs + 1);
           }
         }
+        cleanupChecks.set(store, { size: store.length, checked: now, next });
       } catch (e) {
       }
     }
@@ -1303,6 +1316,7 @@ const String gakujoReportDraftJs = r'''
       return saved;
     }
     function bindDraft(doc) {
+      var _a;
       var context = currentDraftContext(doc);
       if (!context) {
         removeStatus(doc);
@@ -1325,7 +1339,15 @@ const String gakujoReportDraftJs = r'''
           field.__MBG_REPORT_DRAFT_TOUCHED = true;
         }
       });
-      restoreDraft(doc, store, key, fields);
+      try {
+        restoreDraft(doc, store, key, fields);
+        if (((_a = doc.getElementById("mbg-report-draft-status")) == null ? void 0 : _a.__MBG_REPORT_DRAFT_RETRY) === apply) {
+          updateStatus(doc, "入力すると下書きを保存します");
+        }
+      } catch (_) {
+        updateStatus(doc, "下書きを読み込めません。入力内容をコピーしてください", apply);
+        return false;
+      }
       function scheduleSave(field) {
         if (doc.__MBG_REPORT_DRAFT_RESTORING) return;
         field.__MBG_REPORT_DRAFT_LAST_VALUE = observedFieldValue(field);

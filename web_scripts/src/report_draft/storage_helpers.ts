@@ -1,4 +1,10 @@
 export var retentionMs = 14 * 24 * 60 * 60 * 1000;
+// A storage error must reach the caller. Only invalid JSON is corrupt data.
+export function readStoredDraft(store: Storage, key: string) {
+    var raw = store.getItem(key);
+    if (raw === null) return undefined;
+    try { return JSON.parse(raw); } catch (_) { return null; }
+  }
 export function isRetainedDraft(draft: any, now: number) {
     return !!draft && typeof draft === 'object' && !Array.isArray(draft) &&
       typeof draft.savedAt === 'number' && isFinite(draft.savedAt) &&
