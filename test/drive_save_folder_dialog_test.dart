@@ -74,6 +74,10 @@ void main() {
     await tester.enterText(filter, 'missing');
     await tester.pumpAndSettle();
     expect(find.text('該当するフォルダがありません'), findsOneWidget);
+    await tester.enterText(filter, '資料　ＣＯＵＲＳＥ ４９９');
+    await tester.pumpAndSettle();
+    expect(folderOption('Course 499 / 資料'), findsOneWidget);
+    expect(folderOption('Course 49 / 資料'), findsNothing);
     await tester.enterText(filter, ' course 499 ');
     await tester.pumpAndSettle();
     await tester.tap(folderOption('Course 499 / 資料'));
@@ -211,6 +215,28 @@ void main() {
     expect(picked, ['parent', 'grandparent']);
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, 'grandparent');
     expect(find.text(parentLabel), findsNothing);
+  });
+
+  testWidgets('cancelling a parent lookup cannot open a late picker', (tester) async {
+    final parent = Completer<String?>();
+    var calls = 0;
+    final picked = <String>[];
+    await openDialog(
+      tester,
+      currentId: school.id,
+      parentId: (_) async => ++calls == 1 ? 'parent' : parent.future,
+      pickParent: (id) async {
+        picked.add(id);
+        return null;
+      },
+      save: (_, _) async {},
+    );
+    await tester.tap(find.text(parentLabel));
+    await tester.pump();
+    await tester.tap(find.text('キャンセル'));
+    parent.complete('parent');
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
   });
 
   testWidgets('parent cancellation preserves selection and busy disables duplicate picks', (tester) async {

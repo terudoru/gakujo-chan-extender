@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../gakujo_app_settings.dart';
 import '../google_drive_file_saver.dart';
 import '../star_sync/star_sync_google_auth.dart';
 import '../star_sync/star_sync_quota_meter.dart';
@@ -51,7 +52,22 @@ class _FolderCommitGuard extends PopEntry<void> {
 class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   final _name = TextEditingController();
   final _search = TextEditingController();
+  final _searchPaths = Expando<String>();
   List<GoogleDriveFolder> _folders = [];
+  List<GoogleDriveFolder> _visible = [];
+  String _query = '';
+
+  void _filterFolders() {
+    _query = normalizeGakujoSearchText(_search.text);
+    final terms = _query.split(' ');
+    _visible = _query.isEmpty
+        ? _folders
+        : _folders.where((folder) {
+            final path = _searchPaths[folder] ??= normalizeGakujoSearchText(folder.path);
+            return terms.every(path.contains);
+          }).toList();
+  }
+
   String? _selectedId;
   String? _parentId;
   int _parentRevision = 0;
@@ -68,7 +84,10 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
   }
 
   Future<void> _run(_Action action) async {
-    if (_action != null) return;
+    if (_action != null ||
+        (action != _Action.load && ModalRoute.of(context)?.isCurrent != true)) {
+      return;
+    }
     setState(() {
       _action = action;
       _error = null;
@@ -92,7 +111,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
           GoogleDriveFolder? folder;
           if (action == _Action.parent) {
             final parent = await widget.parentId!(_selectedId!);
-            if (!mounted) return;
+            if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
             if (parent == null) throw _NoParent();
             folder = await widget.pickParent!(parent);
           } else {
@@ -114,6 +133,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
           }
           return;
       }
+      _filterFolders();
       unawaited(_refreshParent());
     } catch (error) {
       if (!mounted) return;
@@ -199,10 +219,6 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     final idle = _action == null;
     final selected = _folders.where((f) => f.id == _selectedId).firstOrNull;
     final knownSelection = _selectedId == null || selected != null;
-    final query = _search.text.trim().toLowerCase();
-    final visible = query.isEmpty
-        ? _folders
-        : _folders.where((f) => f.path.toLowerCase().contains(query)).toList();
     final theme = Theme.of(context);
     return GakujoAlertDialog(
       insetPadding: MediaQuery.sizeOf(context).width < 400
@@ -277,7 +293,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                   TextField(
                     controller: _search,
                     enabled: idle,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(_filterFolders),
                     decoration: InputDecoration(
                       labelText: 'フォルダを検索',
                       prefixIcon: const Icon(LucideIcons.search, size: 18),
@@ -287,21 +303,24 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
                               tooltip: '検索をクリア',
                               icon: const Icon(LucideIcons.x, size: 18),
                               onPressed: idle
-                                  ? () => setState(_search.clear)
+                                  ? () => setState(() {
+                                      _search.clear();
+                                      _filterFolders();
+                                    })
                                   : null,
                             ),
                     ),
                   ),
-                if (query.isNotEmpty && visible.isEmpty)
+                if (_query.isNotEmpty && _visible.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text('該当するフォルダがありません'),
                   ),
               ]),
               SliverList.builder(
-                itemCount: visible.length,
+                itemCount: _visible.length,
                 itemBuilder: (context, index) {
-                  final folder = visible[index];
+                  final folder = _visible[index];
                   return GakujoFocusOutline(
                     key: ValueKey(folder.id),
                     child: RadioListTile<String>(
