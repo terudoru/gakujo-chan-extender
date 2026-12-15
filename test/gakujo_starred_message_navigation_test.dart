@@ -64,7 +64,7 @@ class _Journey {
   var webViewBacks = 0;
   var viewDisposed = false;
 
-  Future<void> mount() async {
+  Future<void> mount({TargetPlatform? layout}) async {
     FlutterSecureStorage.setMockInitialValues(storage);
     final store = GakujoActivityStore();
     await store.replaceStarredMessages([
@@ -100,6 +100,7 @@ class _Journey {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: layout == null ? null : ThemeData(platform: layout),
         home: GakujoWebApp(
           localPrefsStore: _Prefs(),
           gakujoReachable: () async => false,
@@ -282,11 +283,12 @@ void main() {
       // storage queues must run on the same widget-test clock across mounts.
       var nextTextureId = 73;
       Future<void> withApp(
-        Future<void> Function(_Journey) exercise,
-      ) async {
+        Future<void> Function(_Journey) exercise, {
+        TargetPlatform? layout,
+      }) async {
         final app = _Journey(tester, nextTextureId++);
         try {
-          await app.mount();
+          await app.mount(layout: layout);
           await exercise(app);
         } finally {
           await app.unmount();
@@ -303,6 +305,32 @@ void main() {
         await exercise(app);
         expect(app.storage[_starsKey], app.savedRows);
       });
+
+      await withApp((app) async {
+        await app.showStars();
+        await tester.enterText(find.byType(TextField), 'Beta');
+        await tester.pumpAndSettle();
+        expect(find.text('1 / 2 件'), findsOneWidget);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpAndSettle();
+        final field = find.widgetWithText(TextField, '通知を検索');
+        final context = tester.element(find.byType(TextField));
+        expect(field, findsOneWidget,
+            reason: '${MediaQuery.sizeOf(context)} ${Theme.of(context).platform}');
+        expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+            'Beta');
+        expect(find.text('Alpha'), findsNothing);
+        await app.tap(find.byTooltip('検索をクリア'));
+        expect(find.text('Alpha'), findsOneWidget);
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        await tester.pumpAndSettle();
+        expect(find.text('2 / 2 件'), findsOneWidget);
+        await app.tap(find.text('閉じる'));
+      }, layout: TargetPlatform.android);
 
       // Filtering a scrolled list should show the first matching notification.
       await withApp((app) async {

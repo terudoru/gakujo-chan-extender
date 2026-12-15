@@ -99,12 +99,14 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (!mounted || _isStaleDialogReturn(returnRevision)) return;
 
     final returned = returnRevision != null;
-    var query = '';
+    final searchController = TextEditingController();
+    ModalRoute<void>? dialogRoute;
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
     await showGakujoPhoneDialog<void>(
       context: context,
       builder: (dialogContext) {
+        dialogRoute = ModalRoute.of(dialogContext);
         if (returned) _returnedDialogContext = dialogContext;
         return _historyDialogInput(
           returned: returned,
@@ -116,18 +118,29 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 setDialogState(() => entries = updatedEntries);
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
+              final query = searchController.text;
               final visible = queryStarredMessages(entries, query, sort);
               final size = MediaQuery.sizeOf(context);
               final phone = isGakujoPhone(context);
               final searchHeight =
                   64 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
+                controller: searchController,
                 decoration: InputDecoration(
                   labelText: phone ? '通知を検索' : '保存した通知を検索',
                   hintText: '表題・本文・差出人など',
-                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                  prefixIcon: query.isEmpty
+                      ? const Icon(LucideIcons.search, size: 18)
+                      : null,
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '検索をクリア',
+                          icon: const Icon(LucideIcons.x, size: 18),
+                          onPressed: () => setDialogState(searchController.clear),
+                        ),
                 ),
-                onChanged: (value) => setDialogState(() => query = value),
+                onChanged: (_) => setDialogState(() {}),
               );
               const sortItems = [
                 DropdownMenuItem(
@@ -350,6 +363,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (identical(_refreshOpenStarredMessages, refreshStarredMessages)) {
       _refreshOpenStarredMessages = null;
     }
+    await gakujoWaitForDialogDismissal(dialogRoute);
+    searchController.dispose();
   }
 
   Future<void> _showSavedMessage(GakujoStarredMessage entry) async {
