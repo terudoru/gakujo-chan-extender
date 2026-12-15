@@ -1779,6 +1779,29 @@ class GakujoCalendarExport {
     return uniqueRanges.length == 1 ? uniqueRanges.single : null;
   }
 
+  static bool inWeeklySeries(GakujoCalendarCourse course, DateTime actualDate) {
+    final seriesStart = course.sourceDate;
+    final seriesEnd = course.weeklySeriesEnd;
+    if (seriesEnd == null && course.weeklyInterval <= 1) return true;
+    // A swap takes the place of the course's regular day in that week.
+    final date = DateTime(
+      actualDate.year,
+      actualDate.month,
+      actualDate.day + course.weekday - actualDate.weekday,
+    );
+    if (seriesEnd != null && date.isAfter(_dateOnly(seriesEnd))) {
+      return false;
+    }
+    if (seriesStart == null) return true;
+    if (date.isBefore(_dateOnly(seriesStart))) {
+      return false;
+    }
+    if (course.weeklyInterval <= 1) return true;
+    final days = _calendarDaysBetween(seriesStart, date);
+    final weeks = (days + seriesStart.weekday - date.weekday) ~/ 7;
+    return weeks % course.weeklyInterval == 0;
+  }
+
   static String buildIcs({
     required List<GakujoCalendarCourse> courses,
     required DateTime rangeStart,
@@ -1791,6 +1814,8 @@ class GakujoCalendarExport {
     DateTime? generatedAt,
     List<GakujoCalendarEvent> extraEvents = const [],
   }) {
+    rangeStart = _dateOnly(rangeStart);
+    rangeEnd = _dateOnly(rangeEnd);
     final stamp = _utcTimestamp(generatedAt?.toUtc() ?? DateTime.now().toUtc());
     final lines = <String>[
       'BEGIN:VCALENDAR',
@@ -1818,35 +1843,11 @@ class GakujoCalendarExport {
 
     final usefulCourses =
         courses.where(_isUsefulCourse).toList(growable: false);
-    final swapsInRange = _classDaySwapsInRange(
+    final swapsInRange = classDaySwapsInRange(
       classDaySwaps,
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
     );
-    bool inWeeklySeries(GakujoCalendarCourse course, DateTime actualDate) {
-      // A swap takes the place of the course's regular day in that week.
-      final date = DateTime(
-        actualDate.year,
-        actualDate.month,
-        actualDate.day + course.weekday - actualDate.weekday,
-      );
-      final seriesStart = course.sourceDate;
-      final seriesEnd = course.weeklySeriesEnd;
-      if (seriesEnd != null && date.isAfter(seriesEnd)) {
-        return false;
-      }
-      if (seriesStart == null ||
-          (seriesEnd == null && course.weeklyInterval == 1)) {
-        return true;
-      }
-      if (date.isBefore(seriesStart)) {
-        return false;
-      }
-      final days = _calendarDaysBetween(seriesStart, date);
-      final weeks = (days + seriesStart.weekday - date.weekday) ~/ 7;
-      return weeks % course.weeklyInterval == 0;
-    }
-
     // A 授業振替日 holds another weekday's timetable, so each weekly course
     // gains a one-off occurrence there; its own instance on that date is
     // removed through EXDATE below.
@@ -2381,7 +2382,7 @@ class GakujoCalendarExport {
     return dates;
   }
 
-  static List<GakujoClassDaySwap> _classDaySwapsInRange(
+  static List<GakujoClassDaySwap> classDaySwapsInRange(
     List<GakujoClassDaySwap> swaps, {
     required DateTime rangeStart,
     required DateTime rangeEnd,
