@@ -48,6 +48,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('pauses rotation while hidden or motion is reduced', (tester) async {
+    Future<void> display({bool enabled = true, bool reduce = false}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduce),
+          child: TickerMode(
+            enabled: enabled,
+            child: const GakujoGpaTaunt(gpa: 1.5),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    }
+
+    await display(reduce: true);
+    expect(find.text(gakujoGpaTauntMessages[1]), findsNothing);
+    await display();
+    expect(find.text(gakujoGpaTauntMessages[1]), findsOneWidget);
+    await display(enabled: false);
+    expect(find.text(gakujoGpaTauntMessages[2]), findsNothing);
+    await display();
+    expect(find.text(gakujoGpaTauntMessages[2]), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('cancels rotation when disposed while visible', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: GakujoGpaTaunt(gpa: 1.5)),

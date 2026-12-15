@@ -30,9 +30,15 @@ class _GakujoGpaTauntState extends State<GakujoGpaTaunt> {
   Timer? _timer;
   int _messageIndex = 0;
 
+  bool _canRotate = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (_canRotate == enabled) return;
+    _canRotate = enabled;
     _updateTimer();
   }
 
@@ -42,6 +48,7 @@ class _GakujoGpaTauntState extends State<GakujoGpaTaunt> {
     if (widget.interval != oldWidget.interval ||
         shouldShowGakujoGpaTaunt(widget.gpa) !=
             shouldShowGakujoGpaTaunt(oldWidget.gpa)) {
+      _messageIndex = 0;
       _updateTimer();
     }
   }
@@ -49,8 +56,7 @@ class _GakujoGpaTauntState extends State<GakujoGpaTaunt> {
   void _updateTimer() {
     _timer?.cancel();
     _timer = null;
-    _messageIndex = 0;
-    if (!shouldShowGakujoGpaTaunt(widget.gpa)) {
+    if (!_canRotate || !shouldShowGakujoGpaTaunt(widget.gpa)) {
       return;
     }
     _timer = Timer.periodic(widget.interval, (_) {
