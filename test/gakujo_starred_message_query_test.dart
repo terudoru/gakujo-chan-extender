@@ -83,6 +83,24 @@ void main() {
     expect(entries.first.seqNo, '1', reason: 'the saved order is not changed');
   });
 
+  test('keeps the posting time after a Japanese weekday', () {
+    final messages = [
+      entry('1', '午後', '２０２６年１０月２日（金） １４：３０'),
+      entry('2', '午前', '2026/10/02 (金) 09:15'),
+      entry('3', '昼', '2026/10/02 12:00'),
+    ];
+    expect(
+      queryStarredMessages(messages, '', GakujoStarredMessageSort.postedNewest)
+          .map((e) => e.seqNo),
+      ['1', '3', '2'],
+    );
+    expect(
+      queryStarredMessages(messages, '', GakujoStarredMessageSort.postedOldest)
+          .map((e) => e.seqNo),
+      ['2', '3', '1'],
+    );
+  });
+
   test('sorts Japan posting times through a device DST gap', () {
     // Run with America/Los_Angeles to catch local DateTime normalization.
     final entries = [

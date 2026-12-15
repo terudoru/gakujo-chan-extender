@@ -8,6 +8,11 @@ enum GakujoStarredMessageSort {
   title,
 }
 
+final _postingDate = RegExp(
+  r'(\d{4})[年/.-](\d{1,2})[月/.-](\d{1,2})日?'
+  r'(?:(?: *[（(][月火水木金土日][）)] *|[ T]+)(\d{1,2}):(\d{2})(?::(\d{2}))?)?',
+);
+
 /// Filters saved fields locally; unknown posting dates always sort last.
 List<GakujoStarredMessage> queryStarredMessages(
   Iterable<GakujoStarredMessage> entries,
@@ -20,21 +25,27 @@ List<GakujoStarredMessage> queryStarredMessages(
       .split(RegExp(r'\s+'))
       .where((term) => term.isNotEmpty)
       .toList();
-  final result = entries.where((entry) {
-    final text = [
-      entry.title,
-      entry.genre,
-      entry.sender,
-      entry.period,
-      entry.postedAt,
-      entry.body,
-    ].join('\n').toLowerCase();
-    return terms.every(text.contains);
-  }).toList();
+  final result = terms.isEmpty
+      ? entries.toList()
+      : entries.where((entry) {
+          final title = entry.title.toLowerCase();
+          String? details, body;
+          return terms.every((term) {
+            if (title.contains(term)) return true;
+            details ??= [
+              entry.genre,
+              entry.sender,
+              entry.period,
+              entry.postedAt,
+            ].join('\n').toLowerCase();
+            return details!.contains(term) ||
+                entry.body.contains(term) ||
+                (body ??= entry.body.toLowerCase()).contains(term);
+          });
+        }).toList();
+
   DateTime? posted(GakujoStarredMessage entry) {
-    final match = RegExp(
-      r'(\d{4})[年/.-](\d{1,2})[月/.-](\d{1,2})日?(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?',
-    ).firstMatch(
+    final match = _postingDate.firstMatch(
       GakujoDatedActivity.normalizeDateText(entry.postedAt)
           .replaceAll(RegExp(r'[\s\u0085]+'), ' '),
     );
@@ -56,6 +67,13 @@ List<GakujoStarredMessage> queryStarredMessages(
         : null;
   }
 
+  final dates = <GakujoStarredMessage, DateTime?>{};
+  if (sort == GakujoStarredMessageSort.postedNewest ||
+      sort == GakujoStarredMessageSort.postedOldest) {
+    for (final entry in result) {
+      dates[entry] = posted(entry);
+    }
+  }
   result.sort((a, b) {
     var order = 0;
     switch (sort) {
@@ -65,7 +83,7 @@ List<GakujoStarredMessage> queryStarredMessages(
         order = a.title.toLowerCase().compareTo(b.title.toLowerCase());
       case GakujoStarredMessageSort.postedNewest:
       case GakujoStarredMessageSort.postedOldest:
-        final first = posted(a), second = posted(b);
+        final first = dates[a], second = dates[b];
         if (first == null || second == null) {
           order = first == second ? 0 : (first == null ? 1 : -1);
         } else {
