@@ -154,7 +154,11 @@ Future<Uint8List> buildGakujoPhotoPdf(List<GakujoScannedPhoto> pages) async {
 
 Uint8List _encodePage(img.Image photo, int byteLimit) {
   final originalSize = math.max(photo.width, photo.height);
-  for (final size in [_photoSize, 1440, 1120, 900]) {
+  // Several targets may resolve to the original size for recovered photos.
+  final sizes = {
+    for (final size in [_photoSize, 1440, 1120, 900]) math.min(originalSize, size),
+  };
+  for (final size in sizes) {
     final page = originalSize <= size
         ? photo
         : img.copyResize(

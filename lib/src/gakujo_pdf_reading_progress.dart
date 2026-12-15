@@ -22,7 +22,8 @@ class GakujoPdfReadingProgress {
   );
 
   final Directory? _directory;
-  final _operations = StorageOperationQueue();
+  // All viewers in the isolate update the same progress file.
+  static final _operations = StorageOperationQueue();
 
   Future<int?> read(String key) {
     if (!_validKey(key)) return Future<int?>.value();
