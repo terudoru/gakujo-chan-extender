@@ -6,7 +6,7 @@ import '../gakujo_notification_history.dart';
 import 'dialog_empty_state.dart';
 import 'phone_dialog.dart';
 
-class NotificationHistoryDialog extends StatefulWidget {
+class NotificationHistoryDialog extends StatelessWidget {
   const NotificationHistoryDialog({
     super.key,
     required this.account,
@@ -23,29 +23,73 @@ class NotificationHistoryDialog extends StatefulWidget {
   final VoidCallback? onLogin;
 
   @override
-  State<NotificationHistoryDialog> createState() =>
-      _NotificationHistoryDialogState();
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: activeAccount,
+    builder: (context, currentAccount, _) {
+      final signedIn = account != null && currentAccount == account;
+      return _HistoryDialog(
+        // Dispose the query and scroll state when the account changes.
+        key: ValueKey(signedIn ? account : null),
+        entries: signedIn ? entries : null,
+        targetUrl: targetUrl,
+        onLogin: onLogin,
+      );
+    },
+  );
 }
 
-class _NotificationHistoryDialogState extends State<NotificationHistoryDialog> {
-  String _query = '';
+class _HistoryDialog extends StatefulWidget {
+  const _HistoryDialog({
+    super.key,
+    required this.entries,
+    required this.targetUrl,
+    required this.onLogin,
+  });
+
+  final Future<List<GakujoNotificationHistoryEntry>>? entries;
+  final String? Function(String?) targetUrl;
+  final VoidCallback? onLogin;
+
+  @override
+  State<_HistoryDialog> createState() => _HistoryDialogState();
+}
+
+class _HistoryDialogState extends State<_HistoryDialog> {
+  final _search = TextEditingController();
   bool _newestFirst = true;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final phone = isGakujoPhone(context);
+    final signedIn = widget.entries != null;
+    final query = _search.text.trim().toLowerCase();
     return PhoneDialog(
       title: const Text('通知履歴'),
       compactDesktop: false,
-      appBarBottom: phone && widget.account != null
+      appBarBottom: phone && signedIn
           ? PhoneListFilters(
               search: TextField(
-                decoration: const InputDecoration(
+                controller: _search,
+                decoration: InputDecoration(
                   labelText: '通知履歴を検索',
-                  prefixIcon: Icon(LucideIcons.search, size: 18),
+                  prefixIcon: _search.text.isEmpty
+                      ? const Icon(LucideIcons.search, size: 18)
+                      : null,
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '検索をクリア',
+                          icon: const Icon(LucideIcons.x, size: 18),
+                          onPressed: () => setState(_search.clear),
+                        ),
                 ),
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
+                onChanged: (_) => setState(() {}),
               ),
               sort: GakujoDropdownButton<bool>(
                 value: _newestFirst,
@@ -60,10 +104,11 @@ class _NotificationHistoryDialogState extends State<NotificationHistoryDialog> {
             )
           : null,
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-      content: ValueListenableBuilder(
-        valueListenable: widget.activeAccount,
-        builder: (context, currentAccount, child) {
-          if (widget.account == null || currentAccount != widget.account) {
+      content: FutureBuilder(
+        key: ObjectKey(widget.entries),
+        future: widget.entries,
+        builder: (context, snapshot) {
+          if (!signedIn) {
             const state = DialogEmptyState(
               icon: LucideIcons.logIn,
               message: '学務にログインしてください。',
@@ -93,92 +138,83 @@ class _NotificationHistoryDialogState extends State<NotificationHistoryDialog> {
               ),
             );
           }
-          return child!;
-        },
-        child: FutureBuilder(
-          future: widget.entries,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const DialogEmptyState(
-                icon: LucideIcons.circleAlert,
-                message: '通知履歴を読み込めませんでした。',
-              );
-            }
-            final entries = snapshot.data;
-            if (entries == null) {
-              return const SizedBox(
-                width: 280,
-                child: LinearProgressIndicator(),
-              );
-            }
-            if (entries.isEmpty) {
-              return DialogEmptyState(
-                icon: LucideIcons.history,
-                message: '通知履歴はありません。',
-              );
-            }
-            final items = phone
-                ? entries.where((entry) {
-                    return entry.title.toLowerCase().contains(_query) ||
-                        entry.body.toLowerCase().contains(_query);
-                  }).toList()
-                : entries;
-            if (phone) {
-              items.sort(
-                (a, b) => _newestFirst
-                    ? b.postedAt.compareTo(a.postedAt)
-                    : a.postedAt.compareTo(b.postedAt),
-              );
-            }
-            if (items.isEmpty) {
-              return const DialogEmptyState(
-                icon: LucideIcons.search,
-                message: '一致する通知はありません。',
-              );
-            }
-            final locale = MaterialLocalizations.of(context);
-            return SizedBox(
-              width: 512,
-              child: ListView.builder(
-                shrinkWrap: !phone,
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final entry = items[index];
-                  final date = entry.postedAt.toLocal();
-                  final time = locale.formatTimeOfDay(
-                    TimeOfDay.fromDateTime(date),
-                    alwaysUse24HourFormat: true,
-                  );
-                  final url = widget.targetUrl(entry.url);
-                  return ExpansionTile(
-                    key: PageStorageKey<Object>(phone ? entry : index),
-                    title: Text(entry.title),
-                    subtitle: Text('${locale.formatCompactDate(date)} $time'),
-                    expandedAlignment: AlignmentDirectional.centerStart,
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                    collapsedIconColor: Theme.of(context)
-                        .colorScheme
-                        .onSurfaceVariant,
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    children: [
-                      if (entry.body.isNotEmpty)
-                        SelectionArea(child: Text(entry.body)),
-                      if (url != null)
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(url),
-                          child: const Text('元のページを開く'),
-                        ),
-                    ],
-                  );
-                },
-              ),
+          if (snapshot.hasError) {
+            return const DialogEmptyState(
+              icon: LucideIcons.circleAlert,
+              message: '通知履歴を読み込めませんでした。',
             );
-          },
-        ),
+          }
+          final entries = snapshot.data;
+          if (entries == null) {
+            return const SizedBox(
+              width: 280,
+              child: LinearProgressIndicator(),
+            );
+          }
+          if (entries.isEmpty) {
+            return DialogEmptyState(
+              icon: LucideIcons.history,
+              message: '通知履歴はありません。',
+            );
+          }
+          // loadHistory returns newest first on native and Flutter platforms.
+          final items = phone && query.isNotEmpty
+              ? entries.where((entry) {
+                  return entry.title.toLowerCase().contains(query) ||
+                      entry.body.toLowerCase().contains(query);
+                }).toList()
+              : entries;
+          if (items.isEmpty) {
+            return const DialogEmptyState(
+              icon: LucideIcons.search,
+              message: '一致する通知はありません。',
+            );
+          }
+          final locale = MaterialLocalizations.of(context);
+          return SizedBox(
+            width: 512,
+            child: ListView.builder(
+              key: ValueKey((query, _newestFirst)),
+              shrinkWrap: !phone,
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final entry = phone && !_newestFirst
+                    ? items[items.length - 1 - index]
+                    : items[index];
+                final date = entry.postedAt.toLocal();
+                final time = locale.formatTimeOfDay(
+                  TimeOfDay.fromDateTime(date),
+                  alwaysUse24HourFormat: true,
+                );
+                final url = widget.targetUrl(entry.url);
+                return ExpansionTile(
+                  key: PageStorageKey<Object>(phone ? entry : index),
+                  title: Text(entry.title),
+                  subtitle: Text('${locale.formatCompactDate(date)} $time'),
+                  expandedAlignment: AlignmentDirectional.centerStart,
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  collapsedIconColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  children: [
+                    if (entry.body.isNotEmpty)
+                      SelectionArea(child: Text(entry.body)),
+                    if (url != null)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(url),
+                        child: const Text('元のページを開く'),
+                      ),
+                  ],
+                );
+              },
+            ),
+          );
+        },
       ),
       actions: [
-        if (!isGakujoPhone(context))
+        if (!phone)
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('閉じる'),
