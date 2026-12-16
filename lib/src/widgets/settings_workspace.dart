@@ -344,16 +344,17 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     final matches = <_SearchResult>[];
     final visible = <BuildContext>{};
     if (terms.isNotEmpty) {
-      bool matchesTerms(String text) {
-        final normalized = settingsSearchText(text);
-        return terms.every(normalized.contains);
-      }
-
       for (final section in widget.sections) {
+        final sectionText = compactSettingsLabel(section.title);
+        final remaining =
+            terms.where((term) => !sectionText.contains(term)).toList();
         final titles = <String>{};
         for (final label in _labels(section.id)) {
-          if (!matchesTerms(
-            '${section.title} ${label.title} ${label.subtitle}',
+          // Keep field boundaries even when the label itself contains spaces.
+          late final title = compactSettingsLabel(label.title);
+          late final subtitle = compactSettingsLabel(label.subtitle);
+          if (!remaining.every(
+            (term) => title.contains(term) || subtitle.contains(term),
           )) {
             continue;
           }
@@ -368,7 +369,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           if (label.headingGroup case final group?) visible.add(group);
         }
         if (titles.isEmpty &&
-            matchesTerms('${section.title} ${section.subtitle}')) {
+            remaining.every(compactSettingsLabel(section.subtitle).contains)) {
           matches.add((section: section.id, label: null, target: null));
         }
       }
@@ -470,7 +471,12 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       key: SettingsWorkspace.searchKey,
       controller: _search,
       focusNode: _searchFocus,
-      onChanged: _searchChanged,
+      onChanged: (value) {
+        // Keep an edited field mounted after collapsing the sidebar. Explicit
+        // clear and Escape still dismiss the temporary search.
+        if (!_wide && !_phone && _searching) _shortcutSearch = true;
+        _searchChanged(value);
+      },
       onSubmitted: (_) {
         if (_results.isNotEmpty) _openResult(_results.first);
       },

@@ -257,6 +257,44 @@ void main() {
     expect(find.byType(ExpansionTile), findsNWidgets(8));
   });
 
+  testWidgets('backspace after resizing keeps search ready for a new query', (
+    tester,
+  ) async {
+    await _show(tester, 1280);
+    final input = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(input, '保存');
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    await tester.pumpAndSettle();
+    await tester.enterText(input, '');
+    await tester.pumpAndSettle();
+    expect(input.hitTestable(), findsOneWidget);
+    await tester.enterText(input, '通知');
+    await tester.pumpAndSettle();
+    expect(find.text('通知 › 締切リマインド'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+  });
+
+  testWidgets('compact mixed-width queries highlight the original setting', (
+    tester,
+  ) async {
+    await _show(tester, 1280);
+    final input = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(input, 'Ｇｏｏｇｌｅﾄﾞﾗｲﾌﾞ 保存');
+    await tester.pumpAndSettle();
+    expect(find.text('ダウンロード › Google ドライブにも保存'), findsOneWidget);
+    final label = tester.widget<Text>(find.text('Google ドライブにも保存'));
+    final spans = (label.textSpan! as TextSpan).children!.cast<TextSpan>();
+    expect(
+      spans.where((s) => s.style?.backgroundColor != null).map((s) => s.text),
+      ['Google ドライブ', '保存'],
+    );
+    await tester.enterText(input, 'ダウンロードGoogle');
+    await tester.pumpAndSettle();
+    expect(find.text('該当なし'), findsWidgets);
+  });
+
   testWidgets('Ctrl+F reveals narrow desktop search until Escape', (tester) async {
     final workspace = GlobalKey<SettingsWorkspaceState>();
     await _show(tester, 900, workspace: workspace);
@@ -349,6 +387,23 @@ void main() {
       expect(find.byKey(SettingsWorkspace.highlightKey), findsNothing);
     },
   );
+
+  testWidgets('search highlights text after combining kana and expanded case', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: SettingsSearchScope(
+        terms: ['保存'],
+        visible: {},
+        showAll: true,
+        child: SettingsSearchLabel('İ ﾄﾞ 保存'),
+      ),
+    ));
+    final label = tester.widget<Text>(find.text('İ ﾄﾞ 保存'));
+    final spans = (label.textSpan! as TextSpan).children!.cast<TextSpan>();
+    expect(spans.last.style?.backgroundColor, isNotNull);
+    expect(spans.last.text, '保存');
+  });
 
   testWidgets('the former page mode heading finds the current setting', (
     tester,
