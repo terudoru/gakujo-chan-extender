@@ -1096,6 +1096,7 @@ class GakujoActivityStore {
   Future<void> mergeAssignments(
     Iterable<GakujoAssignment> assignments, {
     bool isWholeList = false,
+    DateTime? wholeListCapturedAt,
   }) {
     final next = assignments.toList();
     // An empty whole list still drops the assignments no longer open.
@@ -1107,29 +1108,46 @@ class GakujoActivityStore {
       if (!read.isSuccessful) {
         return;
       }
-      final listed = {for (final assignment in next) assignment.id};
       final now = DateTime.now();
-      final byId = <String, GakujoAssignment>{
-        for (final assignment in read.value)
-          if (!isWholeList ||
-              listed.contains(assignment.id) ||
-              !assignment.dueAt.isAfter(now))
-            assignment.id: assignment,
-        for (final assignment in next) assignment.id: assignment,
-      };
+      // A page opened while a background request was running may already
+      // have supplied fresher submission statuses or newly added rows.
+      bool observedLater(GakujoAssignment stored, DateTime incoming) =>
+          !stored.capturedAt.isAfter(now) && stored.capturedAt.isAfter(incoming);
+      final complete = isWholeList &&
+          (wholeListCapturedAt == null ||
+              !read.value.any((a) => observedLater(a, wholeListCapturedAt)));
+      final byId = <String, GakujoAssignment>{};
+      for (final assignment in next) {
+        final id = assignment.id;
+        final previous = byId[id];
+        if (previous == null || !observedLater(previous, assignment.capturedAt)) {
+          byId[id] = assignment;
+        }
+      }
+      for (final assignment in read.value) {
+        final id = assignment.id;
+        final incoming = byId[id];
+        if (incoming == null
+            ? !complete || !assignment.dueAt.isAfter(now)
+            : observedLater(assignment, incoming.capturedAt)) {
+          byId[id] = assignment;
+        }
+      }
       final sorted = byId.values.toList()
         ..sort((a, b) => b.dueAt.compareTo(a.dueAt));
-      if (isWholeList) {
+      if (complete) {
         final deadlines = await _readDeadlines();
         if (!deadlines.isSuccessful) {
           return;
         }
+        late final previous = GakujoAssignmentIndex(read.value);
+        late final current = GakujoAssignmentIndex(sorted);
         GakujoAssignment? match(
           GakujoDeadlineEntry entry,
-          Iterable<GakujoAssignment> assignments,
+          GakujoAssignmentIndex index,
         ) =>
             findAssignment(
-              assignments,
+              index.forTitle(entry.assignment),
               title: entry.assignment,
               course: entry.course,
               courseCode: entry.courseCode,
@@ -1139,8 +1157,8 @@ class GakujoActivityStore {
         // and messages must survive, even if they name no assignment.
         bool keepDeadline(GakujoDeadlineEntry entry) {
           final tiedToList = entry.source == 'レポート・小テスト' ||
-              (entry.source == 'スケジュール' && match(entry, read.value) != null);
-          return !tiedToList || match(entry, sorted) != null;
+              (entry.source == 'スケジュール' && match(entry, previous) != null);
+          return !tiedToList || match(entry, current) != null;
         }
 
         await _writeChangedList(
@@ -1155,7 +1173,8 @@ class GakujoActivityStore {
       await _writeChangedList(_assignmentsKey, retained.take(_maxAssignments), read.raw);
       await _secureStorage.write(
         key: _wholeAssignmentListKey,
-        value: isWholeList.toString(),
+        // A capped cache cannot prove that an unmatched entry was withdrawn.
+        value: (complete && sorted.length <= _maxAssignments).toString(),
       );
     });
   }

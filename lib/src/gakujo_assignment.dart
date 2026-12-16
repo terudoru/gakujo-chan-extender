@@ -199,6 +199,23 @@ String assignmentId({
   return '$owner|${compact(title)}';
 }
 
+/// Restrict repeated deadline lookups to the same title. Course and kind
+/// still need to be checked by [findAssignment] because titles can collide.
+class GakujoAssignmentIndex {
+  GakujoAssignmentIndex(Iterable<GakujoAssignment> assignments) {
+    for (final assignment in assignments) {
+      (_byTitle[_key(assignment.title)] ??= []).add(assignment);
+    }
+  }
+
+  final _byTitle = <String, List<GakujoAssignment>>{};
+  static final _spaces = RegExp(r'\s+');
+  static String _key(String title) => title.replaceAll(_spaces, '');
+
+  Iterable<GakujoAssignment> forTitle(String title) =>
+      _byTitle[_key(title)] ?? const [];
+}
+
 /// The assignment [title] from [course]/[courseCode] refers to, if known. A
 /// title alone matches only when exactly one assignment has it.
 GakujoAssignment? findAssignment(

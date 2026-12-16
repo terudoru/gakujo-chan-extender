@@ -7,6 +7,26 @@ import 'package:test/test.dart';
 
 import 'support/delayed_memory_secure_storage.dart';
 
+class _CountedAssignment extends GakujoAssignment {
+  _CountedAssignment(int number, DateTime now)
+      : super(
+          kind: 'レポート',
+          title: '課題 $number',
+          status: '未提出',
+          course: '講義',
+          dueAt: now.add(const Duration(days: 1)),
+          capturedAt: now,
+        );
+
+  int identityReads = 0;
+
+  @override
+  String get notificationId {
+    identityReads++;
+    return super.notificationId;
+  }
+}
+
 void main() {
   test('loadDeadlines anchors year-less due dates to their capture time',
       () async {
@@ -92,6 +112,66 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  test('whole-list reconciliation only checks identities of matching titles', () async {
+    final store = GakujoActivityStore();
+    final now = DateTime.now().toUtc();
+    final rows = List.generate(40, (i) => _CountedAssignment(i, now));
+    await store.mergeDeadlines(deadlineEntriesForAssignments(
+      rows, url: 'https://gakujo.example/report', detectedAt: now,
+    ));
+    for (final row in rows) {
+      row.identityReads = 0;
+    }
+    await store.mergeAssignments(rows, isWholeList: true);
+    expect(await store.loadDeadlines(), hasLength(rows.length));
+    expect(rows.fold<int>(0, (sum, row) => sum + row.identityReads),
+        lessThanOrEqualTo(rows.length * 4));
+  });
+
+  test('a delayed list cannot undo a newer submission', () async {
+    final store = GakujoActivityStore();
+    final now = DateTime.now().toUtc();
+    GakujoAssignment row(String status, int minutes) => GakujoAssignment(
+      kind: '小テスト',
+      title: '第1回',
+      status: status,
+      course: '講義',
+      dueAt: now.add(const Duration(days: 1)),
+      capturedAt: now.subtract(Duration(minutes: minutes)),
+    );
+    await store.mergeAssignments([row('提出済', 1)]);
+    await store.mergeAssignments([row('未提出', 2)], isWholeList: true);
+    expect((await store.loadAssignments()).single.isSubmitted, isTrue);
+    await store.mergeAssignments([row('未提出', 0)]);
+    expect((await store.loadAssignments()).single.isSubmitted, isFalse);
+  });
+
+  test('a slow empty refresh cannot remove a more recent assignment', () async {
+    final store = GakujoActivityStore();
+    final now = DateTime.now().toUtc();
+    final row = _CountedAssignment(1, now);
+    await store.mergeAssignments([row]);
+    await store.mergeAssignments(
+      const [],
+      isWholeList: true,
+      wholeListCapturedAt: now.subtract(const Duration(minutes: 1)),
+    );
+    expect((await store.loadAssignments()).single.id, row.id);
+    expect(await store.assignmentsAreWholeList(), isFalse);
+    await store.mergeAssignments(const [], isWholeList: true, wholeListCapturedAt: now);
+    expect(await store.loadAssignments(), isEmpty);
+  });
+
+  test('a device clock correction allows fresh assignment updates', () async {
+    final store = GakujoActivityStore();
+    final now = DateTime.now().toUtc();
+    final future = _CountedAssignment(1, now.add(const Duration(days: 10)));
+    await store.mergeAssignments([future]);
+    final current = _CountedAssignment(1, now);
+    await store.mergeAssignments([current], isWholeList: true, wholeListCapturedAt: now);
+    expect((await store.loadAssignments()).single.dueAt, current.dueAt);
+  });
+
   test('assignment cache keeps the nearest 200 future deadlines', () async {
     final now = DateTime.now().toUtc();
     final assignments = List.generate(
@@ -112,6 +192,10 @@ void main() {
     expect(cached, hasLength(200));
     expect(cached.map((item) => item.id), contains(assignments.first.id));
     expect(cached.map((item) => item.id), isNot(contains(assignments.last.id)));
+    await store.mergeAssignments(assignments, isWholeList: true);
+    expect(await store.assignmentsAreWholeList(), isFalse);
+    await store.mergeAssignments(assignments.take(200), isWholeList: true);
+    expect(await store.assignmentsAreWholeList(), isTrue);
   });
 
   test(

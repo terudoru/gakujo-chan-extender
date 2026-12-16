@@ -7748,7 +7748,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     final now = DateTime.now();
     bool isDue(DateTime? last) =>
-        last == null || now.difference(last) >= const Duration(minutes: 30);
+        last == null ||
+        now.isBefore(last) ||
+        now.difference(last) >= const Duration(minutes: 30);
     final fetchAssignments = isDue(_lastAssignmentRefresh);
     final messageMode = _appSettings.messageNotification.mode;
     final fetchMessages =
@@ -7769,13 +7771,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       List<GakujoDeadlineEntry>? assignments;
       if (fetchAssignments) {
         try {
-          assignments = await _fetchAssignmentDeadlinesInBackground(
+          final scan = await _fetchAssignmentDeadlinesInBackground(
             now,
             notificationAccount: account,
             stillSameAccount: stillSameAccount,
           );
           if (!stillSameAccount()) return;
-          _lastAssignmentRefresh = assignments == null ? null : now;
+          assignments = scan?.entries;
+          _lastAssignmentRefresh = scan == null || scan.partial ? null : now;
         } on Object catch (error, stackTrace) {
           if (!stillSameAccount()) return;
           _lastAssignmentRefresh = null;
@@ -7837,7 +7840,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<List<GakujoDeadlineEntry>?> _fetchAssignmentDeadlinesInBackground(
+  Future<({List<GakujoDeadlineEntry> entries, bool partial})?>
+  _fetchAssignmentDeadlinesInBackground(
     DateTime now, {
     required String? notificationAccount,
     required bool Function() stillSameAccount,
@@ -7849,25 +7853,31 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final decoded = jsonDecode(_stringFromJavaScriptResult(result));
     if (decoded is! Map || decoded['status'] != 'ok') return null;
     final rows = decoded['rows'];
+    if (rows is! List) return null;
     final assignments = [
-      if (rows is List)
-        for (final row in rows.whereType<Map<dynamic, dynamic>>())
-          ?GakujoAssignment.fromReportRow(
-            row,
-            capturedAt: now,
-            url: _reportListPortalUrl,
-            notificationAccount: notificationAccount,
-          ),
+      for (final row in rows.whereType<Map<dynamic, dynamic>>())
+        ?GakujoAssignment.fromReportRow(
+          row,
+          capturedAt: now,
+          url: _reportListPortalUrl,
+          notificationAccount: notificationAccount,
+        ),
     ];
-    final total = decoded['total'];
+    // The page count includes rows whose deadline could not be parsed.
+    // Update readable rows without treating the missing ones as withdrawals.
+    final partial = assignments.length != rows.length;
     await _activityStore.mergeAssignments(
       assignments,
-      isWholeList: rows is List && total is num && rows.length == total,
+      isWholeList: !partial && rows.length == decoded['total'],
+      wholeListCapturedAt: now,
     );
-    return deadlineEntriesForAssignments(
-      assignments,
-      url: _reportListPortalUrl,
-      detectedAt: now,
+    return (
+      entries: deadlineEntriesForAssignments(
+        assignments,
+        url: _reportListPortalUrl,
+        detectedAt: now,
+      ),
+      partial: partial,
     );
   }
 
