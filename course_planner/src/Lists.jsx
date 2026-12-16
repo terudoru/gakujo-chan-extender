@@ -62,6 +62,7 @@ export function Lists({
     setShared({
       ...shareDetails(list, year, base),
       copied: false,
+      failed: false,
     });
   }
   return (
@@ -222,17 +223,28 @@ export function Lists({
             共有リンク
             <input ref={linkInput} readOnly value={shared.link} onFocus={(e) => e.target.select()} />
           </label>
+          {shared.failed && (
+            <p role="status">リンクをコピーできませんでした。選択したリンクを手動でコピーしてください。</p>
+          )}
           <Button
             variant="primary"
             label={shared.copied ? "コピーしました" : "リンクをコピー"}
             icon={<Copy size={15} />}
             onClick={async () => {
+              const field = linkInput.current;
+              let copied = false;
               try {
                 await navigator.clipboard.writeText(shared.link);
-                setShared((current) => current === shared ? { ...shared, copied: true } : current);
+                copied = true;
               } catch {
-                if (linkInput.current?.value === shared.link) linkInput.current.select();
+                if (field && field === linkInput.current) {
+                  field.focus();
+                  field.select();
+                }
               }
+              setShared((current) => current === shared
+                ? { ...shared, copied, failed: !copied }
+                : current);
             }}
           />
         </Modal>
@@ -240,7 +252,7 @@ export function Lists({
     </section>
   );
 }
-export function SharedList({ list, byCode, copy, dismiss }) {
+export function SharedList({ list, byCode, copy, copying, dismiss }) {
   return (
     <section className="shared page-content">
       <span className="meta-line">
@@ -257,6 +269,8 @@ export function SharedList({ list, byCode, copy, dismiss }) {
           variant="primary"
           icon={<Copy size={16} />}
           onClick={copy}
+          isLoading={copying}
+          isDisabled={copying}
         />
         <ActionLink onClick={dismiss}>
           <ArrowLeft size={14} />

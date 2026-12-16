@@ -123,9 +123,35 @@ try {
   await btn(a, "共有").click();
   const link = await a.getByLabel("共有リンク", { exact: true }).inputValue();
   await closeDialog(a);
+  const direct = await browser.newContext({ viewport: { width: 390, height: 780 } });
+  const mobileCopy = await open(direct, link);
+  await btn(mobileCopy, "自分用にコピー").click();
+  await mobileCopy.locator(".list-details h2").filter({ hasText: "履修候補（コピー）" }).waitFor();
+  assert.equal((await saved(mobileCopy)).lists.length, 2);
+  await direct.close();
+
   const p = await open(recipient, link);
-  await btn(p, "自分用にコピー").click();
+  // Model another tab holding the write lock while the user clicks twice.
+  await p.evaluate(() => new Promise((ready) => {
+    navigator.locks.request("mbg.course-planner.v1", () => new Promise((release) => {
+      window.releaseCopy = release;
+      ready();
+    }));
+  }));
+  await btn(p, "自分用にコピー").evaluate((button) => {
+    button.click();
+    button.click();
+  });
   await nav(p, "時間割").click();
+  await p.evaluate(async () => {
+    window.releaseCopy();
+    await navigator.locks.request("mbg.course-planner.v1", () => {});
+  });
+  await p.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("mbg.course-planner.v1"))?.lists.length >= 2);
+  assert.equal((await saved(p)).lists.length, 2, "duplicate copy while waiting for storage");
+  await p.getByRole("heading", { name: "時間割", exact: true }).waitFor();
+
   await btn(p, "月曜2限の候補").click();
   const row = (title) =>
     p.locator(".inspector .rows li").filter({ hasText: title });
@@ -186,6 +212,28 @@ try {
   await btn(a, "共有").click();
   const shared = a.getByLabel("共有リンク", { exact: true });
   const snapshot = await shared.inputValue();
+  const statuses = a.getByRole("dialog").getByRole("status");
+  const originalStatuses = await statuses.allTextContents();
+  await a.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+  });
+  await btn(a, "リンクをコピー").click();
+  const copyHint = statuses.filter({ hasText: "手動" });
+  await copyHint.waitFor();
+  assert.ok(await shared.evaluate((field) =>
+    field.selectionStart === 0 && field.selectionEnd === field.value.length));
+  await a.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => { window.testCopy = value; };
+  });
+  await btn(a, "リンクをコピー").click();
+  await btn(a, "コピーしました").waitFor();
+  assert.equal(await a.evaluate(() => window.testCopy), snapshot);
+  assert.equal(await copyHint.count(), 0);
+  assert.deepEqual(await statuses.allTextContents(), originalStatuses);
+  await a.evaluate(() => { delete navigator.clipboard; });
   await replaceLists([original, fallback]);
   await a.locator(".list-details h2").filter({ hasText: original.name }).waitFor();
   assert.match(await a.getByRole("dialog").innerText(), /「別の候補」の0件/);
