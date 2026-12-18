@@ -32,6 +32,17 @@ class Element {
     this.parentNode = null;
   }
   setAttribute(name, value) { this.attributes[name] = value; }
+  hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  getClientRects() { return this.hidden ? [] : [{}]; }
+  matches(selector) { return selector === ':disabled' && !!this.disabled; }
+  closest(selector) {
+    if (selector !== '[id^="mbg-"],[class*="mbg-"]') throw new Error(selector);
+    for (let node = this; node; node = node.parentNode) {
+      if (node.id?.startsWith('mbg-') || node.className?.includes('mbg-')) return node;
+    }
+    return null;
+  }
   addEventListener(name, callback) {
     (this.listeners[name] ||= []).push(callback);
   }
@@ -49,6 +60,10 @@ function createDocument() {
     createElement: tagName => new Element(tagName),
     createElementNS: (_, tagName) => new Element(tagName),
     addEventListener: (name, callback) => body.addEventListener(name, callback),
+    contains: element => descendants(body).includes(element),
+    querySelectorAll: selector => descendants(body).filter(element =>
+      selector.split(', ').some(part => part === '[contenteditable]'
+        ? element.hasAttribute('contenteditable') : element.tagName === part)),
     getElementById: id => descendants(body).find(element => element.id === id) || null
   };
 }
@@ -66,6 +81,7 @@ function originalOpen(name?: any) {
 }
 function createFrameWindow() {
   return {document: createDocument(), open: originalOpen('frame'),
+    alert: () => { throw new Error('Unexpected frame alert'); },
     location: {href: origin + '/campusweb/campussquare.do?_flowId=flow'}};
 }
 const frameDocument: any = createDocument();
@@ -88,9 +104,31 @@ Object.defineProperty(frameWindow, 'document', {
 const getElementById = doc.getElementById;
 doc.getElementById = id => id === 'main-frame-if' && scenario !== 'noFrame'
   ? frame : getElementById(id);
-const originalAlert = function() {};
+const querySelectorAll = doc.querySelectorAll;
+doc.querySelectorAll = selector => selector === 'iframe, frame' && scenario !== 'noFrame'
+  ? [...querySelectorAll(selector), frame] : querySelectorAll(selector);
+const alerts: any = [];
+const originalAlert = function(...args) { alerts.push({args, sameReceiver: this === context}); };
+const messages: string[] = [];
+const intervals = new Map<number, () => void>();
+let nextInterval = 0;
 const context: any = {document: doc, open: originalOpen('top'), alert: originalAlert,
-  URL, location: {href: origin + '/campusweb/campusportal.do?page=main'}};
+  URL, location: {href: origin + '/campusweb/campusportal.do?page=main'},
+  setInterval(callback, ms) {
+    if (ms !== 2000) throw new Error('Unexpected interval: ' + ms);
+    const id = ++nextInterval;
+    intervals.set(id, callback);
+    return id;
+  },
+  clearInterval(id) { intervals.delete(id); }
+};
+if (scenario !== 'missingChannel') {
+  context.MbgSessionExpired = scenario === 'missingPostMessage' ? {}
+    : {postMessage: message => messages.push(message)};
+}
+function tick() {
+  for (const callback of Array.from(intervals.values())) callback();
+}
 if (scenario === 'iframeBlank' || scenario === 'iframeInvalidBase') {
   frameWindow.location.href = 'about:blank';
 }
@@ -134,10 +172,27 @@ const warningUrl = '/campusweb/theme/default/TimeoutAlert.html';
 const expiredUrl = '/campusweb/theme/default/Timeout.html';
 const passthrough = scenario === 'passthrough' || scenario === 'iframePassthrough';
 const target = scenario.startsWith('iframe') ? frameWindow : context;
+let dirtyControl: any;
+if (['dirtyTop', 'iframeDirty', 'manualDirty', 'selectedFile', 'injectedInput'].includes(scenario)) {
+  dirtyControl = new Element(scenario === 'selectedFile' || scenario === 'injectedInput'
+    ? 'input' : 'textarea');
+  dirtyControl.type = scenario === 'selectedFile' ? 'file'
+    : scenario === 'injectedInput' ? 'text' : 'textarea';
+  dirtyControl.defaultValue = '';
+  dirtyControl.value = 'User input';
+  if (scenario === 'selectedFile') dirtyControl.files = [{}];
+  if (scenario === 'injectedInput') dirtyControl.id = 'mbg-injected';
+  (scenario === 'iframeDirty' ? frameDocument : doc).body.appendChild(dirtyControl);
+}
 const args: any = [url ?? (passthrough ? '/campusweb/report.do'
   : scenario === 'closeExpired' || scenario === 'expiredThenWarning' ? expiredUrl : warningUrl),
   'report-window', 'width=750,height=240', true];
+if (scenario === 'timeoutAlertDialog') context.alert('タイムアウトしました。');
+if (scenario === 'iframeTimeoutAlertDialog') frameWindow.alert('タイムアウトしました。');
+if (scenario === 'otherAlertDialog') context.alert('保存しました。');
+const bannerAfterAlert = !!doc.getElementById('mbg-timeout-banner');
 const result: any = target.open(...args);
+const messagesImmediately = [...messages];
 const bannerBeforeClose = !!doc.getElementById('mbg-timeout-banner');
 let stub = null;
 if (!passthrough && result !== originalResult) {
@@ -159,6 +214,13 @@ if (scenario === 'staleClose') {
   result.close();
 }
 if (scenario === 'expiredThenWarning') context.open(warningUrl);
+if (scenario === 'expiredThenExpired') context.open(expiredUrl);
+if (scenario === 'detachedThenExpired') {
+  firstBanner.remove();
+  context.open(expiredUrl);
+  result.close();
+}
+if (scenario === 'detachedExpired') firstBanner.remove();
 if (['extend', 'extendMissing', 'extendNotFunction', 'iframeExtend'].includes(scenario) ||
     scenario.startsWith('iframeOwnExtend')) {
   firstBanner.children.find(child => child.textContent === '延長する').click();
@@ -166,9 +228,19 @@ if (['extend', 'extendMissing', 'extendNotFunction', 'iframeExtend'].includes(sc
 if (scenario === 'closeWarning' || scenario === 'closeExpired') {
   firstBanner.children.find(child => child.attributes['aria-label'] === '閉じる').click();
 }
+if (scenario === 'manualDirty' || scenario === 'missingChannel' || scenario === 'missingPostMessage') {
+  firstBanner.children.find(child => child.textContent === 'ログインし直す').click();
+}
+tick();
+const messagesAfterTick = [...messages];
+if (scenario === 'dirtyTop' || scenario === 'iframeDirty') {
+  dirtyControl.value = dirtyControl.defaultValue;
+  tick();
+}
 const banner: any = doc.getElementById('mbg-timeout-banner');
 process.stdout.write(JSON.stringify({
   openCalls, stub, extendCalls, extendThisIsWindow, extendThisIsFrame, bannerBeforeClose,
+  messagesImmediately, messagesAfterTick, messages, intervalCount: intervals.size,
   bannerCount: descendants(doc.body).filter(element => element.id === 'mbg-timeout-banner').length,
   frameBannerCount: scenario === 'frameDenied' || scenario === 'frameDeniedOnLoad' ? null
     : descendants(frameWindow.document.body).filter(element => element.id === 'mbg-timeout-banner').length,
@@ -181,6 +253,6 @@ process.stdout.write(JSON.stringify({
   sameReturnValue: result === originalResult,
   sameArguments: !!receivedArgs && receivedArgs.length === args.length && receivedArgs.every((arg, i) => arg === args[i]),
   sameReceiver: receivedThis === target,
-  alertUnchanged: context.alert === originalAlert
+  alerts, bannerAfterAlert
 }));
 

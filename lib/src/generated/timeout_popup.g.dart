@@ -288,6 +288,48 @@ const String gakujoTimeoutPopupJs = r'''
 
   // web_scripts/src/timeout_popup/main.ts
   function timeoutPopup() {
+    function postExpired(message) {
+      var _a;
+      try {
+        (_a = window.MbgSessionExpired) == null ? void 0 : _a.postMessage(message);
+      } catch (e) {
+      }
+    }
+    function hasUnsavedInput(doc = document) {
+      var _a, _b, _c, _d, _e, _f;
+      if (doc.designMode === "on" && ((_b = (_a = doc.body) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim())) return true;
+      for (const element of Array.from(doc.querySelectorAll("input, textarea, select, [contenteditable]"))) {
+        if (element.closest('[id^="mbg-"],[class*="mbg-"]')) continue;
+        if (element.hasAttribute("contenteditable") && ((_c = element.getAttribute("contenteditable")) == null ? void 0 : _c.toLowerCase()) !== "false" && ((_d = element.textContent) == null ? void 0 : _d.trim())) return true;
+        const tag = element.tagName.toLowerCase();
+        if (tag === "select") {
+          const select = element;
+          const options = Array.from(select.options);
+          if (!select.multiple && !options.some((option) => option.defaultSelected)) {
+            if (select.selectedIndex > 0) return true;
+          } else if (options.some((option) => option.selected !== option.defaultSelected)) {
+            return true;
+          }
+        } else if (tag === "input" || tag === "textarea") {
+          const input = element;
+          if (input.type === "file" && ((_e = input.files) == null ? void 0 : _e.length)) return true;
+          if (/^(checkbox|radio)$/.test(input.type) && input.checked !== input.defaultChecked) return true;
+          if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) && !input.matches(":disabled") && !input.readOnly && input.getClientRects().length && input.value && input.value !== input.defaultValue) return true;
+        }
+      }
+      for (const frame2 of Array.from(doc.querySelectorAll("iframe, frame"))) {
+        try {
+          const child = (_f = frame2.contentWindow) == null ? void 0 : _f.document;
+          if (child && hasUnsavedInput(child)) return true;
+        } catch (e) {
+        }
+      }
+      return false;
+    }
+    function stopAutoReopen() {
+      window.clearInterval(window.__MBG_TIMEOUT_REOPEN_INTERVAL);
+      window.__MBG_TIMEOUT_REOPEN_INTERVAL = void 0;
+    }
     function addButton(banner, label, action, primary) {
       var button = injectedButton(document, label, primary ? { primary } : { icon: X });
       button.addEventListener("click", action);
@@ -335,10 +377,34 @@ const String gakujoTimeoutPopupJs = r'''
             banner.remove();
           }
         }, true);
+      } else {
+        addButton(banner, "ログインし直す", function() {
+          postExpired("manual");
+        }, true);
       }
       addButton(banner, "閉じる", function() {
         banner.remove();
+        stopAutoReopen();
       }, false);
+      return banner;
+    }
+    function showMessage(isWarning, sourceWindow, token) {
+      stopAutoReopen();
+      const banner = showBanner(isWarning, sourceWindow);
+      banner.__MBG_TIMEOUT_TOKEN = token;
+      if (!isWarning) {
+        const tryReopen = function() {
+          if (window.__MBG_TIMEOUT_REOPEN_INTERVAL !== interval) return;
+          if (!document.contains(banner) || banner.__MBG_TIMEOUT_TOKEN !== token) {
+            stopAutoReopen();
+          } else if (!hasUnsavedInput()) {
+            postExpired("auto");
+          }
+        };
+        const interval = window.setInterval(tryReopen, 2e3);
+        window.__MBG_TIMEOUT_REOPEN_INTERVAL = interval;
+        tryReopen();
+      }
       return banner;
     }
     function wrapWindow(target) {
@@ -361,9 +427,8 @@ const String gakujoTimeoutPopupJs = r'''
           if (!match) {
             return originalOpen.apply(this, arguments);
           }
-          var banner = showBanner(match[1] === "TimeoutAlert", target);
           var token = {};
-          banner.__MBG_TIMEOUT_TOKEN = token;
+          var banner = showMessage(match[1] === "TimeoutAlert", target, token);
           return {
             closed: false,
             focus: function() {
@@ -372,11 +437,21 @@ const String gakujoTimeoutPopupJs = r'''
             },
             close: function() {
               this.closed = true;
-              if (banner.__MBG_TIMEOUT_TOKEN === token) banner.remove();
+              if (banner.__MBG_TIMEOUT_TOKEN === token && document.contains(banner)) {
+                banner.remove();
+                stopAutoReopen();
+              }
             },
             document: null,
             location: null
           };
+        };
+        var originalAlert = target.alert;
+        target.alert = function(message) {
+          if (String(message).trim() !== "タイムアウトしました。") {
+            return originalAlert.apply(this, arguments);
+          }
+          showMessage(false, target, {});
         };
         target.__MBG_TIMEOUT_POPUP_WRAPPED = true;
       } catch (e) {

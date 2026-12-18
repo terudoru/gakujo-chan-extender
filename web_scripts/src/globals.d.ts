@@ -86,6 +86,8 @@ interface Window {
   __MBG_MESSAGE_READER_DISPOSE?: () => void;
   __MBG_MESSAGE_READER_INTERVAL?: number;
   __MBG_TIMEOUT_POPUP_WRAPPED?: boolean;
+  __MBG_TIMEOUT_REOPEN_INTERVAL?: number;
+  MbgSessionExpired?: { postMessage(message: string): void };
   extendSession?: () => void;
 
   __MBG_EXPIRED_RECOVERY?: Record<string, {target: string; at: number; attempts: number[]}>;

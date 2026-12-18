@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 const _origin = 'https://gakujo.iess.niigata-u.ac.jp';
 const _warning = '学務のログイン期限まで約5分';
 const _expired = '学務のログイン期限切れ。レポートを開き直すと下書きを復元';
+const _expiredUrl = '/campusweb/theme/default/Timeout.html';
 
 void main() {
   for (final page in ['TimeoutAlert', 'Timeout']) {
@@ -31,8 +32,12 @@ void main() {
         expect(result['bannerCount'], 1);
         expect(result['message'], page == 'TimeoutAlert' ? _warning : _expired);
         expect(result['buttons'],
-            page == 'TimeoutAlert' ? ['延長する', '閉じる'] : ['閉じる']);
-        expect(result['alertUnchanged'], isTrue);
+            page == 'TimeoutAlert' ? ['延長する', '閉じる'] : ['ログインし直す', '閉じる']);
+        expect(result['messagesImmediately'],
+            page == 'TimeoutAlert' ? isEmpty : ['auto']);
+        expect(result['messages'],
+            page == 'TimeoutAlert' ? isEmpty : ['auto', 'auto']);
+        expect(result['alerts'], isEmpty);
       });
     }
   }
@@ -124,7 +129,82 @@ void main() {
       expect(result['sameBanner'], isTrue);
       expect(result['bannerCount'], 1);
       expect(result['message'], isWarning ? _warning : _expired);
-      expect(result['buttons'], isWarning ? ['延長する', '閉じる'] : ['閉じる']);
+      expect(result['buttons'],
+          isWarning ? ['延長する', '閉じる'] : ['ログインし直す', '閉じる']);
+    });
+  }
+
+  for (final scenario in ['dirtyTop', 'iframeDirty']) {
+    test('$scenario delays automatic reopening until input is reverted', () async {
+      final result = await _evaluate(scenario, url: _expiredUrl);
+      expect(result['messagesImmediately'], isEmpty);
+      expect(result['messagesAfterTick'], isEmpty);
+      expect(result['messages'], ['auto']);
+    });
+  }
+
+  for (final scenario in ['timeoutAlertDialog', 'iframeTimeoutAlertDialog']) {
+    test('$scenario becomes the expired banner without a dialog', () async {
+      final result = await _evaluate(scenario, url: _expiredUrl);
+      expect(result['alerts'], isEmpty);
+      expect(result['bannerAfterAlert'], isTrue);
+      expect(result['bannerCount'], 1);
+      expect(result['message'], _expired);
+      expect(result['messagesImmediately'], everyElement('auto'));
+      expect(result['intervalCount'], 1);
+    });
+  }
+
+  test('other alerts keep their arguments and receiver', () async {
+    final result = await _evaluate('otherAlertDialog');
+    expect(result['alerts'], [
+      {
+        'args': ['保存しました。'],
+        'sameReceiver': true,
+      },
+    ]);
+    expect(result['bannerAfterAlert'], isFalse);
+  });
+
+  test('a selected file blocks automatic reopening', () async {
+    final result = await _evaluate('selectedFile', url: _expiredUrl);
+    expect(result['messages'], isEmpty);
+  });
+
+  test('app-injected input does not block automatic reopening', () async {
+    final result = await _evaluate('injectedInput', url: _expiredUrl);
+    expect(result['messagesImmediately'], ['auto']);
+  });
+
+  for (final scenario in [
+    'closeExpired', 'popupClose', 'expiredThenWarning', 'detachedExpired',
+  ]) {
+    test('$scenario stops automatic reopening', () async {
+      final result = await _evaluate(scenario, url: _expiredUrl);
+      expect(result['messages'], ['auto']);
+      expect(result['intervalCount'], 0);
+    });
+  }
+
+  for (final scenario in ['expiredThenExpired', 'detachedThenExpired']) {
+    test('$scenario replaces the existing retry interval', () async {
+      final result = await _evaluate(scenario, url: _expiredUrl);
+      expect(result['messages'], ['auto', 'auto', 'auto']);
+      expect(result['intervalCount'], 1);
+    });
+  }
+
+  test('manual reopening is available even with dirty input', () async {
+    final result = await _evaluate('manualDirty', url: _expiredUrl);
+    expect(result['messagesImmediately'], isEmpty);
+    expect(result['messages'], ['manual']);
+  });
+
+  for (final scenario in ['missingChannel', 'missingPostMessage']) {
+    test('$scenario does not throw during automatic or manual reopening', () async {
+      final result = await _evaluate(scenario, url: _expiredUrl);
+      expect(result['messages'], isEmpty);
+      expect(result['bannerCount'], 1);
     });
   }
 

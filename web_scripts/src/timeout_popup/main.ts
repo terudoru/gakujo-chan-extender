@@ -2,6 +2,50 @@ import { X } from 'lucide';
 import { injectedButton, styleInjected } from '../shared/design.js';
 
 function timeoutPopup() {
+  function postExpired(message: 'auto' | 'manual') {
+    try { window.MbgSessionExpired?.postMessage(message); } catch (e) {}
+  }
+
+  // Reloading would discard user input, which the expired session cannot submit.
+  function hasUnsavedInput(doc: Document = document): boolean {
+    if (doc.designMode === 'on' && doc.body?.textContent?.trim()) return true;
+    for (const element of Array.from(doc.querySelectorAll('input, textarea, select, [contenteditable]'))) {
+      if (element.closest('[id^="mbg-"],[class*="mbg-"]')) continue;
+      if (element.hasAttribute('contenteditable') &&
+          element.getAttribute('contenteditable')?.toLowerCase() !== 'false' &&
+          element.textContent?.trim()) return true;
+      const tag = element.tagName.toLowerCase();
+      if (tag === 'select') {
+        const select = element as HTMLSelectElement;
+        const options = Array.from(select.options);
+        if (!select.multiple && !options.some(option => option.defaultSelected)) {
+          if (select.selectedIndex > 0) return true;
+        } else if (options.some(option => option.selected !== option.defaultSelected)) {
+          return true;
+        }
+      } else if (tag === 'input' || tag === 'textarea') {
+        const input = element as HTMLInputElement;
+        if (input.type === 'file' && input.files?.length) return true;
+        if (/^(checkbox|radio)$/.test(input.type) && input.checked !== input.defaultChecked) return true;
+        if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) &&
+            !input.matches(':disabled') && !input.readOnly && input.getClientRects().length &&
+            input.value && input.value !== input.defaultValue) return true;
+      }
+    }
+    for (const frame of Array.from(doc.querySelectorAll('iframe, frame'))) {
+      try {
+        const child = (frame as HTMLIFrameElement).contentWindow?.document;
+        if (child && hasUnsavedInput(child)) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  function stopAutoReopen() {
+    window.clearInterval(window.__MBG_TIMEOUT_REOPEN_INTERVAL);
+    window.__MBG_TIMEOUT_REOPEN_INTERVAL = undefined;
+  }
+
   function addButton(banner: HTMLElement, label: string, action: EventListener, primary: boolean) {
     var button = injectedButton(document, label, primary ? { primary } : { icon: X });
     button.addEventListener('click', action);
@@ -46,10 +90,34 @@ function timeoutPopup() {
           banner!.remove();
         }
       }, true);
+    } else {
+      addButton(banner, 'ログインし直す', function() { postExpired('manual'); }, true);
     }
     addButton(banner, '閉じる', function() {
       banner!.remove();
+      stopAutoReopen();
     }, false);
+    return banner;
+  }
+
+  function showMessage(isWarning: boolean, sourceWindow: Window, token: object) {
+    stopAutoReopen();
+    const banner = showBanner(isWarning, sourceWindow);
+    // The banner element is reused; only close the message this call showed.
+    banner.__MBG_TIMEOUT_TOKEN = token;
+    if (!isWarning) {
+      const tryReopen = function() {
+        if (window.__MBG_TIMEOUT_REOPEN_INTERVAL !== interval) return;
+        if (!document.contains(banner) || banner.__MBG_TIMEOUT_TOKEN !== token) {
+          stopAutoReopen();
+        } else if (!hasUnsavedInput()) {
+          postExpired('auto');
+        }
+      };
+      const interval = window.setInterval(tryReopen, 2000);
+      window.__MBG_TIMEOUT_REOPEN_INTERVAL = interval;
+      tryReopen();
+    }
     return banner;
   }
 
@@ -72,22 +140,32 @@ function timeoutPopup() {
         if (!match) {
           return originalOpen.apply(this, arguments as unknown as [string?, string?, string?]);
         }
-        var banner = showBanner(match[1] === 'TimeoutAlert', target);
-        // The banner element is reused; only close the message this call showed.
         var token = {};
-        banner.__MBG_TIMEOUT_TOKEN = token;
+        var banner = showMessage(match[1] === 'TimeoutAlert', target, token);
         return {
           closed: false,
           focus: function() {},
           blur: function() {},
           close: function(this: {closed: boolean}) {
             this.closed = true;
-            if (banner.__MBG_TIMEOUT_TOKEN === token) banner!.remove();
+            if (banner.__MBG_TIMEOUT_TOKEN === token && document.contains(banner)) {
+              banner!.remove();
+              stopAutoReopen();
+            }
           },
           document: null,
           location: null
         };
       } as typeof target.open;
+      // The portal alerts just before opening Timeout.html, and nothing can
+      // continue until that dialog is dismissed.
+      var originalAlert = target.alert;
+      target.alert = function(this: Window, message?: unknown) {
+        if (String(message).trim() !== 'タイムアウトしました。') {
+          return originalAlert.apply(this, arguments as unknown as [unknown?]);
+        }
+        showMessage(false, target!, {});
+      };
       target.__MBG_TIMEOUT_POPUP_WRAPPED = true;
     } catch (e) {}
   }

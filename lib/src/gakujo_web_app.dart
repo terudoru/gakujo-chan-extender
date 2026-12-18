@@ -1568,6 +1568,34 @@ bool shouldRestorePendingGakujoPage({
 }
 
 @visibleForTesting
+bool shouldReopenExpiredGakujoSession({
+  required bool manual,
+  required bool inBackground,
+  required bool previewVisible,
+  required bool pageOperationRunning,
+  required Duration? sinceLastReopen,
+}) {
+  if (pageOperationRunning) return false;
+  if (manual) return true;
+  return !inBackground &&
+      !previewVisible &&
+      (sinceLastReopen == null || sinceLastReopen >= const Duration(minutes: 1));
+}
+
+@visibleForTesting
+String gakujoExpiredSessionReopenUrl(
+  String? currentUrl, {
+  required bool debugAllowed,
+}) {
+  if (currentUrl != null &&
+      isGakujoNavigationRecoveryCandidateUrl(currentUrl,
+          debugAllowed: debugAllowed)) {
+    return currentUrl.split('#').first;
+  }
+  return gakujoHomePortalUrl.split('?').first;
+}
+
+@visibleForTesting
 bool shouldConsumePendingGakujoPage({
   required GakujoPortalAuthState authState,
   required String currentUrl,
@@ -1940,6 +1968,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   Future<void> Function()? _refreshOpenStarredMessages;
   late final GakujoOfflineRetry _offlineRetry;
   late bool _appInBackground;
+  Stopwatch? _lastSessionReopen;
   int? _offlineRetryNavigationRevision;
   // Reloads since the last successful Gakujo page. The probe can reach the
   // host while the WebView still fails (proxy, captive portal), so cap it.
@@ -7123,6 +7152,43 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
+  Future<void> _handleSessionExpiredMessage(String message) async {
+    if (!mounted || (message != 'auto' && message != 'manual')) return;
+    final manual = message == 'manual';
+    if (!shouldReopenExpiredGakujoSession(
+      manual: manual,
+      inBackground: _appInBackground,
+      previewVisible: _previewNavigationState == 'visible',
+      pageOperationRunning: _calendarOperationGate.isRunning,
+      sinceLastReopen: _lastSessionReopen?.elapsed,
+    )) {
+      if (manual && _calendarOperationGate.isRunning) {
+        _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
+      }
+      return;
+    }
+    final url = gakujoExpiredSessionReopenUrl(_currentPageUrl,
+        debugAllowed: _debugAllowed);
+    _lastSessionReopen = Stopwatch()..start();
+    _beginNavigation();
+    final navigationRevision = _navigationRevision;
+    _setStatus('', kind: _StatusKind.loading);
+    try {
+      // A fresh GET avoids resending a submitted form via reload().
+      await _controller.loadUrl(url);
+    } on Object catch (error, stackTrace) {
+      developer.log(
+        'Failed to reopen after session expiration',
+        name: 'MoreBetterGakujo',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted && navigationRevision == _navigationRevision) {
+        _setStatus('ページを読み込めません', kind: _StatusKind.loadError);
+      }
+    }
+  }
+
   Future<void> _loadAllowedPageUrl(
     String url, {
     bool ownsPageNavigationOperation = false,
@@ -9664,6 +9730,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _addGakujoJavaScriptChannel(
       'MbgPreviewNavigation',
       onMessageReceived: _handlePreviewNavigationState,
+    );
+    await _addGakujoJavaScriptChannel(
+      'MbgSessionExpired',
+      onMessageReceived: _handleSessionExpiredMessage,
     );
     await _addGakujoJavaScriptChannel(
       'MbgRegistrationChoice',

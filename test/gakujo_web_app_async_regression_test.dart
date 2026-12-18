@@ -22,6 +22,52 @@ import 'package:morebettergakujo_flutter/src/login_autofill_assist_script.dart';
 import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 
 void main() {
+  group('expired session reopening', () {
+    bool canReopen({
+      bool manual = false,
+      bool inBackground = false,
+      bool previewVisible = false,
+      bool pageOperationRunning = false,
+      Duration? sinceLastReopen,
+    }) => shouldReopenExpiredGakujoSession(
+      manual: manual,
+      inBackground: inBackground,
+      previewVisible: previewVisible,
+      pageOperationRunning: pageOperationRunning,
+      sinceLastReopen: sinceLastReopen,
+    );
+
+    test('automatic reopening waits for foreground, preview and cooldown', () {
+      expect(canReopen(), isTrue);
+      expect(canReopen(inBackground: true), isFalse);
+      expect(canReopen(previewVisible: true), isFalse);
+      expect(canReopen(sinceLastReopen: const Duration(seconds: 59)), isFalse);
+      expect(canReopen(sinceLastReopen: const Duration(minutes: 1)), isTrue);
+    });
+
+    test('manual reopening bypasses restrictions except page operations', () {
+      expect(canReopen(manual: true, inBackground: true, previewVisible: true,
+          sinceLastReopen: Duration.zero), isTrue);
+      expect(canReopen(pageOperationRunning: true), isFalse);
+      expect(canReopen(manual: true, pageOperationRunning: true), isFalse);
+    });
+
+    test('reopen URL keeps durable pages and removes fragments', () {
+      const portal =
+          'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do';
+      const reports = '$portal?page=main&tabId=en';
+      expect(gakujoExpiredSessionReopenUrl(reports, debugAllowed: false), reports);
+      expect(gakujoExpiredSessionReopenUrl('$reports#report', debugAllowed: false),
+          reports);
+      expect(gakujoExpiredSessionReopenUrl(
+          'https://gakujo.iess.niigata-u.ac.jp/campusweb/campussquare.do?_flowExecutionKey=e1s2',
+          debugAllowed: false), portal);
+      expect(gakujoExpiredSessionReopenUrl(null, debugAllowed: false), portal);
+      expect(gakujoExpiredSessionReopenUrl('https://example.com/', debugAllowed: false),
+          portal);
+    });
+  });
+
   test('Drive retains the detected course in flat and picker save modes', () {
     for (final location in ['/downloads/notes.pdf', 'content://downloads/1']) {
       final result = GakujoDownloadResult(

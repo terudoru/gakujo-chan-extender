@@ -178,7 +178,7 @@ flutter build apk --debug
 | 提出期限の抽出 | ページ本文から、期限・締切・提出を含む日付の行を取り出し、アプリ内の期限リストに出す | `lib/src/gakujo_activity_store.dart`, `lib/src/gakujo_web_app.dart` |
 | お気に入り | 今のページをお気に入りに入れ、あとでツールバーから開く | `lib/src/gakujo_activity_store.dart`, `lib/src/gakujo_web_app.dart` |
 | 今のページの URL の操作 | URL のコピーと、外部ブラウザでの表示 | `lib/src/gakujo_web_app.dart` |
-| セッション切れの検知 | ログインやタイムアウトの URL に移ったとき、ステータスに警告を出す | `lib/src/gakujo_web_app.dart` |
+| セッション切れの検知 | ログインやタイムアウトの URL に移ったとき、ステータスに警告を出す。セッションの残り時間がなくなると自動でページを開き直す（未保存の入力があるとき、プレビュー表示中、アプリがバックグラウンドにあるときを除く） | `lib/src/gakujo_web_app.dart` |
 | ダウンロード失敗の再試行キュー | 保存に失敗したダウンロードの要求を残し、メニューから再試行できる | `lib/src/gakujo_download_history_store.dart`, `lib/src/gakujo_web_app.dart` |
 | セッション切れからの復帰ガイド | セッション切れらしい画面に移ったとき、再ログイン後に直前のページへ戻る案内を出す | `lib/src/gakujo_web_app.dart` |
 | ダウンロード後のクイック操作 | 保存場所が分かる環境では、保存完了の通知からファイルを外部アプリで開ける | `lib/src/gakujo_web_app.dart` |
