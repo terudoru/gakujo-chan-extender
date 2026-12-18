@@ -15,7 +15,6 @@ import 'package:morebettergakujo_flutter/src/gakujo_report_draft_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
-import 'package:morebettergakujo_flutter/src/widgets/report_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const _history = 'more_better_gakujo_download_history';
@@ -106,6 +105,7 @@ void checkSettingsShortcuts(double width) {
       final fifo = StorageOperationQueue();
       _PendingRead? pending;
       String? rejectClear;
+      String? rejectRead;
       ({String key, Completer<void> started, Completer<void> release})? pendingClear;
       messenger.setMockMethodCallHandler(
         storage,
@@ -114,6 +114,9 @@ void checkSettingsShortcuts(double width) {
           operations.add('${call.method}:$key');
           switch (call.method) {
             case 'read':
+              if (rejectRead != null && key == rejectRead) {
+                throw PlatformException(code: 'synthetic_read_failure');
+              }
               final read = pending;
               if (read != null &&
                   read.storageKey == key &&
@@ -163,12 +166,32 @@ void checkSettingsShortcuts(double width) {
         }
         return null;
       });
+      var draftReply = _draftReply;
+      var failDraftReload = false;
       messenger.setMockMethodCallHandler(view, (call) async {
         if (call.method == 'loadUrl') loads.add(call.arguments as String);
         if (call.method == 'addScriptToExecuteOnDocumentCreated') {
           return 'script';
         }
         if (call.method != 'executeScript') return null;
+        if (call.arguments == GakujoReportDraftScript.buildDelete(
+          'mbg-report-draft:v2:https://example.test/sample#fictional',
+          expectedSavedAt: 1799999990000,
+        )) {
+          draftReply = _draftReply
+              .replaceFirst('Fixture draft', 'Updated draft')
+              .replaceFirst('1799999990000', '1799999990001');
+          draftReply = jsonEncode({'partial': true, 'entries': jsonDecode(draftReply)});
+          return jsonEncode(false);
+        }
+        if (call.arguments == GakujoReportDraftScript.buildDelete(
+          'mbg-report-draft:v2:https://example.test/sample#fictional',
+          expectedSavedAt: 1799999990001,
+        )) {
+          draftReply = '[]';
+          failDraftReload = true;
+          return jsonEncode(true);
+        }
         if (call.arguments != GakujoReportDraftScript.buildList()) {
           return jsonEncode('');
         }
@@ -182,7 +205,11 @@ void checkSettingsShortcuts(double width) {
             !read.started.isCompleted) {
           await read.pause();
         }
-        return jsonEncode(_draftReply);
+        if (failDraftReload) {
+          failDraftReload = false;
+          throw PlatformException(code: 'simulated_reload_failure');
+        }
+        return jsonEncode(draftReply);
       });
       for (final channel in [
         notifications,
@@ -299,7 +326,7 @@ void checkSettingsShortcuts(double width) {
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         final report = find.descendant(
           of: find.byType(AppBar),
-          matching: find.byTooltip('不具合・要望を報告'),
+          matching: find.byTooltip('報告・要望・質問'),
         );
         expect(report.hitTestable(), findsOneWidget);
         expect(
@@ -310,7 +337,7 @@ void checkSettingsShortcuts(double width) {
           findsOneWidget,
         );
         await tap(report);
-        expect(find.text('アプリから報告する').hitTestable(), findsOneWidget);
+        expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
         await tap(find.text('キャンセル'));
         final google = find.descendant(
           of: find.byType(AppBar),
@@ -424,9 +451,8 @@ void checkSettingsShortcuts(double width) {
           expect(fresh.started.isCompleted, isTrue);
           ModalRoute<dynamic>? cover;
           if (key == _favorites) {
-            await tap(find.byTooltip('不具合・要望を報告'));
-            await tap(find.text('アプリから報告する'));
-            cover = ModalRoute.of(tester.element(find.byType(ReportDialog)))!;
+            await tap(find.byTooltip('報告・要望・質問'));
+            cover = ModalRoute.of(tester.element(find.text('不具合を報告する')))!;
             expect(current.isCurrent, isFalse);
             expect(current.isActive, isTrue);
           }
@@ -437,6 +463,34 @@ void checkSettingsShortcuts(double width) {
             findsOneWidget,
             reason: title,
           );
+          if (title == '下書き') {
+            messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'Clipboard.setData') {
+                throw PlatformException(code: 'clipboard_unavailable');
+              }
+              return null;
+            });
+            await tap(find.text('コピー'));
+            expect(find.text('下書きをコピーできませんでした'), findsWidgets);
+            expect(find.text(marker).hitTestable(), findsOneWidget);
+            messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+            await tap(find.text('コピー'));
+            expect(find.text('下書きをコピーしました'), findsWidgets);
+            await tap(find.text('削除').hitTestable());
+            expect(find.text('下書きの削除'), findsOneWidget);
+            await tap(find.text('削除').hitTestable().last);
+            expect(find.text('Updated draft').hitTestable(), findsOneWidget);
+            expect(find.text('一部の下書きを読み込めませんでした。'), findsOneWidget);
+            expect(find.textContaining('最新の内容を確認してください'), findsWidgets);
+            await tap(find.text('削除').hitTestable());
+            await tap(find.text('削除').hitTestable().last);
+            expect(draftReply, '[]');
+            expect(find.text('Updated draft'), findsNothing);
+            expect(find.text('保存済みの下書きはありません。'), findsNothing);
+            expect(find.text('下書きの一覧を再度開いてください。'), findsOneWidget);
+            expect(find.text('下書きを削除できませんでした'), findsNothing);
+            expect(find.textContaining('削除しましたが、一覧を更新できませんでした'), findsWidgets);
+          }
           if (title == 'データ管理') {
             final beforeConfirmation = List<String>.of(operations);
             await tap(find.text('この端末の保存データを削除'));
@@ -448,7 +502,7 @@ void checkSettingsShortcuts(double width) {
           await tap(close);
           if (cover != null) {
             expect(cover.isCurrent, isTrue);
-            await tap(close);
+            await tap(find.text('キャンセル'));
           }
           expect(current.isCurrent, isTrue);
           await tap(close);
@@ -456,6 +510,23 @@ void checkSettingsShortcuts(double width) {
         }
 
         pending = null;
+        for (final (title, key, marker) in [
+          ('保存済み課題一覧', _reports, 'Fixture reports'),
+          ('お気に入り', _favorites, 'Fixture timetable'),
+        ]) {
+          final shortcut = find.widgetWithText(ListTile, title);
+          final owner = await settings(shortcut);
+          rejectRead = key;
+          await tap(shortcut);
+          expect(owner.isCurrent, isTrue, reason: title);
+          expect(find.textContaining('保存データを読み込めません'), findsWidgets);
+          expect(data[key], original[key]);
+          rejectRead = null;
+          await tap(shortcut);
+          expect(find.text(marker).hitTestable(), findsOneWidget);
+          await tap(close);
+          await tap(close);
+        }
         for (final (title, key, marker, clearLabel, failure, empty) in [
           (
             'ダウンロード履歴', _history, 'Sample saved.pdf', '履歴を削除',
@@ -501,6 +572,7 @@ void checkSettingsShortcuts(double width) {
           );
           await tap(clear);
           expect(delayed.started.isCompleted, isTrue);
+          expect(tester.widget<TextButton>(clear).onPressed, isNull);
           expect(markerFinder, findsOneWidget);
           await tap(close);
           expect(settingsRoute.isCurrent, isTrue);

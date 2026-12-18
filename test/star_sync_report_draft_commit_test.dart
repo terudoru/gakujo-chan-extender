@@ -242,6 +242,30 @@ Future<({_Device source, _Device receiver})> _pair() async {
 }
 
 void main() {
+  for (final flush in [true, false]) {
+    test('a stale delete keeps a newer draft (flushed=$flush)', () async {
+      final page = await _Page.start();
+      await page.edit('original', 100);
+      final entries = jsonDecode(
+        await page.evaluate(GakujoReportDraftScript.buildList()) as String,
+      ) as List;
+      final entry = entries.single as Map;
+      await page.edit('more recent', 200, flush: flush);
+      final removed = await page.evaluate(GakujoReportDraftScript.buildDelete(
+        entry['key'] as String,
+        expectedSavedAt: entry['savedAt'] as num,
+      ));
+      expect(removed, isFalse);
+      expect(await page.text(), 'more recent');
+      final current = (await page.read()).values.single as Map;
+      expect(await page.evaluate(GakujoReportDraftScript.buildDelete(
+        entry['key'] as String,
+        expectedSavedAt: current['savedAt'] as num,
+      )), isTrue);
+      expect(await page.text(), isNull);
+    });
+  }
+
   for (final navigation in [false, true]) {
     for (final restart in [false, true]) {
       test('uncertain import cannot delete recreated text '

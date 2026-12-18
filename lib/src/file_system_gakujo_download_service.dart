@@ -119,13 +119,13 @@ Future<String?> linuxDownloadInitialDirectory({
 }) async {
   try {
     final downloads = await downloadsDirectory();
-    if (downloads != null) return downloads.path;
+    if (downloads != null && await downloads.exists()) return downloads.path;
   } on Object {
     // An optional initial folder must not prevent the chooser from opening.
   }
   if (homeDirectory != null &&
       homeDirectory.isNotEmpty &&
-      Directory(homeDirectory).existsSync()) {
+      await Directory(homeDirectory).exists()) {
     return homeDirectory;
   }
   return null;
@@ -195,14 +195,15 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
       } on PlatformException catch (error) {
         if (error.code != 'KeyringLocked') rethrow;
         _linuxRootSessionOnly = true;
-        current = _settingsFromPath(_linuxSessionRootPath);
+        current = await _settingsFromPath(_linuxSessionRootPath);
       } on TimeoutException {
-        current = _settingsFromPath(_linuxSessionRootPath);
+        current = await _settingsFromPath(_linuxSessionRootPath);
       }
     } else {
       current = await getDownloadRoot();
     }
-    final initialDirectory = current.path ?? await _defaultDirectoryPath();
+    final initialDirectory =
+        current.isConfigured ? current.path : await _defaultDirectoryPath();
     final selected = defaultTargetPlatform == TargetPlatform.linux
         ? await const MethodChannel('net.yoshida.morebettergakujo/window')
               .invokeMethod<String>('pickDownloadDirectory', {
@@ -665,7 +666,7 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
         message: 'ダウンロード保存先が未設定です',
       );
     }
-    return Directory(path)..createSync(recursive: true);
+    return Directory(path).create(recursive: true);
   }
 
   Future<String?> _defaultDirectoryPath() async {
@@ -683,16 +684,20 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
         .then((directory) => directory.path);
   }
 
-  DownloadDestinationSettings _settingsFromPath(String? path) {
+  Future<DownloadDestinationSettings> _settingsFromPath(String? path) async {
     if (path == null || path.trim().isEmpty) {
       return DownloadDestinationSettings(
         isConfigured: false,
         isSessionOnly: _linuxRootSessionOnly,
       );
     }
-    final directory = Directory(path);
+    final revision = _linuxRootRevision;
+    final exists = await Directory(path).exists();
+    if (revision != _linuxRootRevision) {
+      return _settingsFromPath(_linuxSessionRootPath);
+    }
     return DownloadDestinationSettings(
-      isConfigured: directory.existsSync(),
+      isConfigured: exists,
       displayName: _baseName(path),
       path: path,
       isSessionOnly: _linuxRootSessionOnly,
@@ -707,20 +712,21 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
 
   Future<File> _reserveUniqueFile(
       Directory directory, String desiredName) async {
-    final listedNames =
-        await directory.list().map((entity) => _baseName(entity.path)).toSet();
-    final namesAlreadyTried = <String>{};
+    final listedNames = await directory
+        .list(followLinks: false)
+        .map((entity) => _baseName(entity.path))
+        .toSet();
     for (var attempt = 0; attempt < 1000; attempt += 1) {
       final candidateName = DownloadFileNamePolicy.uniqueName(
         desiredName,
-        {...listedNames, ...namesAlreadyTried},
+        listedNames,
       );
       final candidate = File(p.join(directory.path, candidateName));
       try {
         await candidate.create(exclusive: true);
         return candidate;
       } on PathExistsException {
-        namesAlreadyTried.add(candidateName);
+        listedNames.add(candidateName);
       }
     }
     throw FileSystemException(
@@ -734,22 +740,27 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
     String desiredName,
     File newFile,
   ) async {
-    final candidateNames = {
-      desiredName.toLowerCase(),
-      for (var index = 1; index <= 999; index += 1)
-        DownloadFileNamePolicy.numberedName(desiredName, index).toLowerCase(),
-    };
+    final original = desiredName.toLowerCase();
+    final suffix = RegExp(r' \(([1-9][0-9]{0,2})\)(?=\.|$)');
+    bool matches(String name) {
+      final lower = name.toLowerCase();
+      if (lower == original) return true;
+      // Only construct numbered variants actually present in the directory.
+      for (final match in suffix.allMatches(name)) {
+        final index = int.parse(match[1]!);
+        final numbered = DownloadFileNamePolicy.numberedName(desiredName, index);
+        if (lower == numbered.toLowerCase()) return true;
+      }
+      return false;
+    }
     final size = await newFile.length();
     await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! File || entity.path == newFile.path) continue;
       final existingName = _baseName(entity.path);
-      // Files saved before names were bounded keep their longer name.
-      if (entity is! File ||
-          entity.path == newFile.path ||
-          !(candidateNames.contains(existingName.toLowerCase()) ||
-              candidateNames.contains(DownloadFileNamePolicy.boundedName(
-                existingName,
-              ).toLowerCase()))) {
-        continue;
+      if (!matches(existingName)) {
+        // Files saved before names were bounded keep their longer name.
+        final bounded = DownloadFileNamePolicy.boundedName(existingName);
+        if (bounded == existingName || !matches(bounded)) continue;
       }
       try {
         if (await entity.length() == size &&

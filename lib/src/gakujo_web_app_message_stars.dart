@@ -25,7 +25,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
   Future<void> _refreshMessageStars() async {
     if (!_canRunPageScripts) return;
     try {
-      final entries = await _activityStore.loadStarredMessages();
+      final entries = await _activityStore.loadStarredMessagesForBackup();
       if (!mounted || !_canRunPageScripts) return;
       await _controller.runJavaScript(
         GakujoMessageStarScript.buildRefresh(entries.map((entry) => entry.id)),
@@ -95,39 +95,60 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
   }
 
   Future<void> _showStarredMessagesDialog({int? returnRevision}) async {
-    var entries = await _activityStore.loadStarredMessages();
-    if (!mounted || _isStaleDialogReturn(returnRevision)) return;
+    Future<List<GakujoStarredMessage>?> readStars() => readGakujoSavedData(
+      _activityStore.loadStarredMessagesForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    final loaded = await readStars();
+    if (loaded == null || !mounted || _isStaleDialogReturn(returnRevision)) return;
+    var entries = loaded;
 
     final returned = returnRevision != null;
-    var query = '';
+    final searchController = TextEditingController();
+    final searchIndex = GakujoMessageSearch();
+    ModalRoute<void>? dialogRoute;
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
     await showGakujoPhoneDialog<void>(
       context: context,
       builder: (dialogContext) {
+        dialogRoute = ModalRoute.of(dialogContext);
         if (returned) _returnedDialogContext = dialogContext;
         return _historyDialogInput(
           returned: returned,
           child: StatefulBuilder(
             builder: (context, setDialogState) {
               refreshStarredMessages ??= () async {
-                final updatedEntries = await _activityStore.loadStarredMessages();
-                if (!dialogContext.mounted) return;
+                final updatedEntries = await readStars();
+                if (updatedEntries == null || !dialogContext.mounted) return;
                 setDialogState(() => entries = updatedEntries);
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
-              final visible = queryStarredMessages(entries, query, sort);
+              final query = searchController.text;
+              final visible = queryStarredMessages(
+                entries, query, sort, search: searchIndex,
+              );
               final size = MediaQuery.sizeOf(context);
               final phone = isGakujoPhone(context);
               final searchHeight =
                   64 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
+                controller: searchController,
                 decoration: InputDecoration(
                   labelText: phone ? '通知を検索' : '保存した通知を検索',
                   hintText: '表題・本文・差出人など',
-                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                  prefixIcon: query.isEmpty
+                      ? const Icon(LucideIcons.search, size: 18)
+                      : null,
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '検索をクリア',
+                          icon: const Icon(LucideIcons.x, size: 18),
+                          onPressed: () => setDialogState(searchController.clear),
+                        ),
                 ),
-                onChanged: (value) => setDialogState(() => query = value),
+                onChanged: (_) => setDialogState(() {}),
               );
               const sortItems = [
                 DropdownMenuItem(
@@ -232,6 +253,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                       else
                         Expanded(
                           child: ListView.separated(
+                            key: ValueKey((query, sort)),
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
@@ -305,11 +327,13 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                         await _activityStore
                                             .removeStarredMessage(entry.id);
                                         _scheduleStarSync();
-                                        entries = await _activityStore
-                                            .loadStarredMessages();
-                                        await _refreshMessageStars();
+                                        unawaited(_refreshMessageStars());
                                         if (!dialogContext.mounted) return;
-                                        setDialogState(() {});
+                                        setDialogState(() {
+                                          entries = entries
+                                              .where((item) => item.id != entry.id)
+                                              .toList();
+                                        });
                                         _showSnackBar('スターを外しました');
                                       } on Object {
                                         if (mounted) {
@@ -349,6 +373,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (identical(_refreshOpenStarredMessages, refreshStarredMessages)) {
       _refreshOpenStarredMessages = null;
     }
+    await gakujoWaitForDialogDismissal(dialogRoute);
+    searchController.dispose();
   }
 
   Future<void> _showSavedMessage(GakujoStarredMessage entry) async {

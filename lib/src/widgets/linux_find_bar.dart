@@ -22,7 +22,7 @@ class LinuxFindBar extends StatefulWidget {
   final void Function(String text, {bool forward}) onFind;
   final VoidCallback onClose;
   final int matches;
-  final bool found;
+  final bool? found;
 
   @override
   State<LinuxFindBar> createState() => _LinuxFindBarState();
@@ -58,6 +58,7 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
   @override
   Widget build(BuildContext context) {
     final hasText = widget.controller.text.isNotEmpty;
+    final found = _debounce?.isActive == true ? null : widget.found;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.enter): () => _find(true),
@@ -123,11 +124,11 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
                   onEditingComplete: () {},
                 ),
               ),
-              if (hasText)
+              if (hasText && found != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    widget.found ? '${widget.matches}件' : '見つかりません',
+                    found ? '${widget.matches}件' : '見つかりません',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

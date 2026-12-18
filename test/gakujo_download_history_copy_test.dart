@@ -32,6 +32,10 @@ const _files = {
         '%E8%B3%87%E6%96%99%20A.pdf',
     label: '内部ストレージ/Download/資料 A.pdf',
   ),
+  'drive.pdf': (
+    location: 'file:///Q:/Example%20course/notes%20A.pdf',
+    label: r'Q:\Example course\notes A.pdf',
+  ),
   'plain.pdf': (location: _plainPath, label: _plainPath),
 };
 
@@ -165,7 +169,7 @@ void main() {
       const favoritesKey = 'more_better_gakujo_favorites';
       final history = storage[historyKey]!;
       final favorites = storage[favoritesKey]!;
-      expect(await store.load(), hasLength(4));
+      expect(await store.load(), hasLength(5));
       expect(favorites, contains('Example favorite'));
 
       Future<void> tap(Finder target) async {
@@ -301,10 +305,15 @@ void main() {
           await tap(openIcon(file));
           expect(pops.routes, [...previousPops, same(chooser), same(dialog)]);
           expect(settings.isCurrent, isTrue);
-          expect(
-            find.text('ファイルを開けませんでした').hitTestable(),
-            findsOneWidget,
-          );
+          // The existence check runs on the real file system, outside fake time.
+          final openFailure = find.text('ファイルを開けませんでした');
+          for (var i = 0; i < 150 && openFailure.evaluate().isEmpty; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(openFailure.hitTestable(), findsOneWidget);
 
           for (final message in [_openError, _setError]) {
             clipboard = _previous;

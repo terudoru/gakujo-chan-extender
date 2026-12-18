@@ -28,12 +28,19 @@ const doc: any = {createElement: (tag: any) => new Element(tag, doc),
   createElementNS: (_namespace: string, tag: string) => new Element(tag, doc), querySelectorAll: () => []};
 doc.body = new Element('body', doc);
 const timers: any = new Map(); let timerId: any = 0;
+const visibilityListeners = new Set<() => void>();
 const messageListeners = new Set<(event: {source: unknown, data: unknown}) => void>();
 const window: any = {document: doc, location: {origin: 'https://gakujo.iess.niigata-u.ac.jp', href: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/page'},
   setTimeout(fn: any) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id: any) { timers.delete(id); },
   setInterval() { return ++timerId; }, clearInterval() {},
-  addEventListener(name: string, listener: any) { if (name === 'message') messageListeners.add(listener); },
-  removeEventListener(name: string, listener: any) { if (name === 'message') messageListeners.delete(listener); }};
+  addEventListener(name: string, listener: any) {
+    if (name === 'message') messageListeners.add(listener);
+    if (name === 'visibilitychange') visibilityListeners.add(listener);
+  },
+  removeEventListener(name: string, listener: any) {
+    if (name === 'message') messageListeners.delete(listener);
+    if (name === 'visibilitychange') visibilityListeners.delete(listener);
+  }};
 window.top = window; doc.defaultView = window;
 class FileReader {
   [key: string]: any;
@@ -212,12 +219,41 @@ for (const size of [rangeThreshold - 1, rangeThreshold]) {
     assert.equal(transfer[0], payload.data);
   }
   receive('mbg-preview-loaded');
+  receive({type: 'mbg-preview-page', page: 6});
+  receive({type: 'mbg-preview-page', page: 7});
+  assert.deepEqual(saved, []);
+  assert.equal(window.__MBG_PREVIEW_NAVIGATE('back'), true);
+  assert.deepEqual(saved, [{key, page: 7}]);
+  assert.equal(timers.size, 0);
+  assert.equal(window.__MBG_PREVIEW_NAVIGATE('forward'), true);
   receive({type: 'mbg-preview-page', page: 8});
+  doc.hidden = true;
+  for (const listener of visibilityListeners) listener();
+  assert.deepEqual(saved, [{key, page: 7}, {key, page: 8}]);
+  doc.hidden = false;
+  for (const listener of visibilityListeners) listener();
+  receive({type: 'mbg-preview-page', page: 9});
   window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
-  assert.deepEqual(saved, [{key, page: 8}]);
+  assert.deepEqual(saved, [{key, page: 7}, {key, page: 8}, {key, page: 9}]);
+  assert.equal(visibilityListeners.size, 0);
   assert.equal(timers.size, 0);
   assert.equal(messageListeners.size, 0);
 }
+// Closing during a slow native read must release the pending lookup immediately.
+body = [largePdf.subarray(0, 1024)];
+const lateRequest = await new Promise<number>(resolve => {
+  window.MbgPdfReadingProgress = {postMessage(message: string) {
+    resolve(JSON.parse(message).request);
+  }};
+  assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW(pdfRequest), true);
+});
+window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
+assert.equal(timers.size, 0);
+window.__MBG_PDF_READING_PROGRESS(lateRequest, 2);
+await flush();
+assert.equal(messageListeners.size, 0);
+assert.equal(visibilityListeners.size, 0);
+assert.equal(window.__MBG_ACTIVE_UPLOAD_PREVIEW, undefined);
 delete window.__MBG_PDF_PREVIEW_URL;
 delete window.MbgPdfReadingProgress;
 

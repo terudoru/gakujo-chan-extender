@@ -29,6 +29,15 @@ class _InterruptedBackupFile extends Fake implements File {
   String get path => file.path;
 
   @override
+  Directory get parent => file.parent;
+
+  @override
+  Future<bool> exists() => file.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) => file.delete();
+
+  @override
   Future<File> writeAsString(
     String contents, {
     FileMode mode = FileMode.write,
@@ -265,9 +274,7 @@ void main() {
     },
   );
 
-  testWidgets('interrupted automatic backup does not consume a generation', (
-    tester,
-  ) async {
+  Future<void> checkInterruptedBackup(WidgetTester tester, bool retryOnInactive) async {
     final documents = Directory.systemTemp.createTempSync('auto-backup-test-');
     addTearDown(() => documents.deleteSync(recursive: true));
     final directory = Directory.fromUri(
@@ -320,7 +327,12 @@ void main() {
           directory.uri.resolve('auto-backup-0.json'),
         );
         expect(oldest.existsSync(), isTrue);
-        await tester.pump(backupSettings.interval);
+        if (retryOnInactive) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        } else {
+          await tester.pump(backupSettings.interval);
+        }
         for (var i = 0; i < 100 && oldest.existsSync(); i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -332,6 +344,7 @@ void main() {
           isFalse,
           reason: 'next backup pruned a generation',
         );
+        expect(interrupted!.existsSync(), isFalse, reason: 'no partial backup left behind');
         final generations = directory.listSync().whereType<File>().where(
           (file) => file.path.endsWith('.json'),
         );
@@ -360,7 +373,15 @@ void main() {
         return _InterruptedBackupFile(file, () => interrupted = file);
       },
     );
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }
+
+  for (final retryOnInactive in [false, true]) {
+    testWidgets(
+      'interrupted automatic backup preserves generations (inactive: $retryOnInactive)',
+      (tester) => checkInterruptedBackup(tester, retryOnInactive),
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
+  }
 
   for (final count in GakujoAutoBackupSettings.generationCounts) {
     test(

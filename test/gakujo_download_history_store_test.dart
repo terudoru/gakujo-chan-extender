@@ -76,6 +76,44 @@ void main() {
     });
   }
 
+  for (final name in ['授業:資料.pdf', '講義資料', 'ダウンロード', '  notes.pdf  ']) {
+    test('retry identity survives stored file name normalization: $name', () async {
+      final request = GakujoDownloadRequest(
+        url: 'https://example.invalid/handout.pdf',
+        method: 'GET',
+        fileName: name,
+        courseName: 'A',
+        formFields: const {},
+      );
+      final store = GakujoDownloadHistoryStore();
+      await store.addFailedDownload(request: request, errorMessage: 'first');
+      await store.addFailedDownload(request: request, errorMessage: 'again');
+      expect((await store.loadFailedDownloads()).single.errorMessage, 'again');
+      await store.removeRetryableFailuresForRequest(request);
+      expect(await store.loadFailedDownloads(), isEmpty);
+    });
+  }
+
+  test('missing retry and discarded history do not rewrite storage', () async {
+    final storage = _CountingStorage();
+    final store = GakujoDownloadHistoryStore(secureStorage: storage);
+    await store.removeFailedDownload('already removed');
+    expect(storage.writes, 0);
+    final now = DateTime.now();
+    await store.replaceHistory([
+      for (var i = 0; i < 100; i++)
+        GakujoDownloadHistoryEntry(
+          fileName: '$i.pdf', courseName: 'B', savedAt: now.subtract(Duration(minutes: i)),
+        ),
+    ]);
+    await store.add(GakujoDownloadHistoryEntry(
+      fileName: 'late.pdf', courseName: 'B', savedAt: now.subtract(const Duration(days: 1)),
+    ));
+    await store.add(GakujoDownloadHistoryEntry(fileName: '', courseName: 'B', savedAt: now));
+    expect(storage.writes, 1);
+    expect((await store.load()).last.fileName, '99.pdf');
+  });
+
   test('failed retries retain repeated values and distinguish their order', () async {
     final store = GakujoDownloadHistoryStore();
     GakujoDownloadRequest request(List<List<String>> pairs) => GakujoDownloadRequest(
@@ -189,6 +227,54 @@ void main() {
     expect(entries.last.fileName, '資料-5.pdf');
   });
 
+  test('late or invalid additions cannot evict a newer download', () async {
+    final store = GakujoDownloadHistoryStore();
+    final now = DateTime.now();
+    await store.replaceHistory([
+      for (var i = 0; i < 100; i++)
+        GakujoDownloadHistoryEntry(
+          fileName: '$i.pdf',
+          courseName: '',
+          savedAt: now.subtract(Duration(minutes: i)),
+        ),
+    ]);
+    for (final name in ['late.pdf', ' ']) {
+      await store.add(GakujoDownloadHistoryEntry(
+        fileName: name,
+        courseName: '',
+        savedAt: name.trim().isEmpty ? now : now.subtract(const Duration(days: 1)),
+      ));
+      final entries = await store.load();
+      expect(entries, hasLength(100));
+      expect(entries.last.fileName, '99.pdf');
+    }
+  });
+
+  test('startup compaction skips unchanged and absent keys', () async {
+    final storage = _CountingStorage();
+    final store = GakujoDownloadHistoryStore(secureStorage: storage);
+    await store.compact();
+    expect(storage.writes, 0);
+    await store.add(GakujoDownloadHistoryEntry(
+      fileName: 'a.pdf',
+      courseName: 'A',
+      savedAt: DateTime.now(),
+    ));
+    await store.addFailedDownload(
+      request: GakujoDownloadRequest(
+        url: 'https://example.invalid/download',
+        method: 'GET',
+        fileName: 'b.pdf',
+        formFields: const {},
+        courseName: 'B',
+      ),
+      errorMessage: 'timeout',
+    );
+    expect(storage.writes, 2);
+    await store.compact();
+    expect(storage.writes, 2);
+  });
+
   test('compact removes stale stored history and keeps newest first', () async {
     const storage = FlutterSecureStorage();
     await storage.write(
@@ -249,7 +335,8 @@ void main() {
       savedAt: DateTime.now(),
     );
     storage.values['more_better_gakujo_download_history'] =
-        jsonEncode([original.toJson()]);
+        // Include a malformed record so compaction needs a real write.
+        jsonEncode([original.toJson(), false]);
     var compactSettled = false;
     final compact = store.compact().whenComplete(() => compactSettled = true);
     final failure = expectLater(compact, throwsStateError);
@@ -268,6 +355,8 @@ void main() {
     storage.releaseHistoryWrite.complete();
     await failure;
     await addition;
+    expect(storage.values['more_better_gakujo_download_history'],
+        isNot(contains('false')));
 
     expect(releasedEarly, isFalse);
     expect((await store.load()).map((entry) => entry.fileName),
@@ -645,6 +734,27 @@ void main() {
 class _ExcludeEveryBackupEntryStore extends GakujoDownloadHistoryStore {
   @override
   bool retainsBackupEntry(Object entry) => false;
+}
+
+class _CountingStorage extends DelayedMemorySecureStorage {
+  _CountingStorage() : super(readDelay: Duration.zero);
+
+  int writes = 0;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) {
+    writes++;
+    return super.write(key: key, value: value);
+  }
 }
 
 class _FailingCompactionStorage extends DelayedMemorySecureStorage {

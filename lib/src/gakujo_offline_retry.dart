@@ -36,7 +36,7 @@ class GakujoOfflineRetry {
   Timer? _deadlineTimer;
   DateTime? _deadline;
   int _generation = 0;
-  bool _checking = false;
+  int? _checkingGeneration;
 
   bool get isActive => _timer != null;
 
@@ -78,17 +78,17 @@ class GakujoOfflineRetry {
       _expire(generation);
       return;
     }
-    if (_checking) {
+    if (_checkingGeneration == generation) {
       return;
     }
-    _checking = true;
+    _checkingGeneration = generation;
     var reachable = false;
     try {
       reachable = await _probe();
     } on Object {
       // A failed probe leaves the next periodic check in charge.
     } finally {
-      _checking = false;
+      if (_checkingGeneration == generation) _checkingGeneration = null;
     }
     if (!isActive || generation != _generation) {
       return;

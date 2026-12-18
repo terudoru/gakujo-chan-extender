@@ -131,7 +131,15 @@ String gakujoDownloadLocationLabel(String location) {
 
   final path = match.group(3)!;
   if (match.group(1)!.toLowerCase() == 'file') {
-    return decodeComponent(path);
+    final host = match.group(2)!;
+    final decoded = decodeComponent(path);
+    if (host.isNotEmpty && host.toLowerCase() != 'localhost') {
+      return '//$host$decoded';
+    }
+    if (RegExp(r'^/[a-zA-Z]:/').hasMatch(decoded)) {
+      return decoded.substring(1).replaceAll('/', '\\');
+    }
+    return decoded;
   }
   if (match.group(2)!.toLowerCase() !=
       'com.android.externalstorage.documents') {
@@ -191,7 +199,7 @@ Future<void> openGakujoSavedDownload(
     if (opensSavedDownloadNatively(uri, platform)) {
       // macOS checks existence after acquiring the folder's security scope.
       opened = await openNative(uri);
-    } else if (uri.scheme != 'file' || File.fromUri(uri).existsSync()) {
+    } else if (uri.scheme != 'file' || await File.fromUri(uri).exists()) {
       opened = await openExternal(uri);
     }
   } catch (error, stackTrace) {
@@ -481,8 +489,9 @@ typedef _DownloadCourseOrigin = ({
 extension _GakujoWebAppDownloads on _GakujoWebAppState {
   Future<void> _loadDownloadRoot() async {
     try {
+      final previous = _downloadRoot;
       final root = await _downloadService.getDownloadRoot();
-      if (!mounted) {
+      if (!mounted || !identical(previous, _downloadRoot)) {
         return;
       }
 
@@ -591,6 +600,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       return;
     }
     var entries = loaded;
+    var clearing = false;
 
     await showGakujoDialog<void>(
       context: context,
@@ -614,11 +624,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               actions: [
                 TextButton(
                   style: gakujoDestructiveStyle(context),
-                  onPressed: entries.isEmpty
+                  onPressed: entries.isEmpty || clearing
                       ? null
                       : () async {
+                          if (clearing) return;
+                          setDialogState(() => clearing = true);
                           try {
                             await clear();
+                            entries = const [];
                           } on Object catch (error, stackTrace) {
                             developer.log(
                               clearLogMessage,
@@ -626,14 +639,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
                               error: error,
                               stackTrace: stackTrace,
                             );
-                            _showSnackBar(clearFailureMessage);
-                            return;
+                            if (dialogContext.mounted) {
+                              _showSnackBar(clearFailureMessage);
+                            }
+                          } finally {
+                            if (context.mounted) {
+                              setDialogState(() => clearing = false);
+                            }
                           }
-                          entries = const [];
-                          if (!dialogContext.mounted) {
-                            return;
-                          }
-                          setDialogState(() {});
                         },
                   child: Text(clearLabel),
                 ),

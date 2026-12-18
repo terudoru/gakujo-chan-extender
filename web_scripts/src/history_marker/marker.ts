@@ -91,7 +91,10 @@ export function historyMarker(win: Window, config: Config): string | boolean {
       documents().forEach(doc => {
         if (installed.has(doc)) return;
         installed.add(doc);
-        doc.addEventListener('load', attach, true);
+        doc.addEventListener('load', event => {
+          const tag = (event?.target as Element | null)?.tagName;
+          if (!tag || /^(?:i?frame|object)$/i.test(tag)) attach();
+        }, true);
         doc.addEventListener('click', event => {
           const target = event.target as Element | null;
           const button = target?.closest?.(selector);
@@ -115,7 +118,12 @@ export function historyMarker(win: Window, config: Config): string | boolean {
       });
     }
     attach();
-    win.setInterval(attach, 2000);
+    const root = win.document;
+    function refreshVisible(): void {
+      if (!root.hidden) attach();
+    }
+    root.addEventListener('visibilitychange', refreshVisible);
+    win.setInterval(refreshVisible, 2000);
     return 'ok';
   }
   if (config.action === 'reopen-preview') {

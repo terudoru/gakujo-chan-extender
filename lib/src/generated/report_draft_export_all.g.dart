@@ -8,6 +8,15 @@ const String gakujoReportDraftExportAllJs = r'''
 (() => {
   // web_scripts/src/report_draft/storage_helpers.ts
   var retentionMs = 14 * 24 * 60 * 60 * 1e3;
+  function readStoredDraft(store, key) {
+    var raw = store.getItem(key);
+    if (raw === null) return void 0;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
   function isRetainedDraft(draft, now) {
     return !!draft && typeof draft === "object" && !Array.isArray(draft) && typeof draft.savedAt === "number" && isFinite(draft.savedAt) && !!draft.savedAt && Array.isArray(draft.fields) && now - draft.savedAt <= retentionMs;
   }
@@ -47,12 +56,7 @@ const String gakujoReportDraftExportAllJs = r'''
       for (var i = 0; i < store.length; i += 1) {
         var key = store.key(i);
         if (!/^mbg-report-draft:v2:/.test(key)) continue;
-        var draft;
-        try {
-          draft = JSON.parse(store.getItem(key));
-        } catch (_) {
-          continue;
-        }
+        var draft = readStoredDraft(store, key);
         if (!isRetainedDraft(draft, now)) continue;
         if (!entries[key] || entries[key].savedAt < draft.savedAt) entries[key] = draft;
       }

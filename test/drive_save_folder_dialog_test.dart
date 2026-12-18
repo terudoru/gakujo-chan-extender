@@ -57,6 +57,79 @@ Future<void> openDialog(
 }
 
 void main() {
+  testWidgets('long folder lists build visible rows and filter by parent path',
+      (tester) async {
+    final saved = <String?>[];
+    await openDialog(
+      tester,
+      load: () async => [
+        for (var i = 0; i < 500; i++)
+          GoogleDriveFolder(id: 'id$i', name: '資料', path: 'Course $i / 資料'),
+      ],
+      save: (id, commit) => commit(() async => saved.add(id)),
+    );
+    final mountedRows = find.byType(RadioListTile<String>).evaluate().length;
+    expect(mountedRows, lessThan(50));
+    final filter = find.widgetWithText(TextField, 'フォルダを検索');
+    await tester.enterText(filter, 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('該当するフォルダがありません'), findsOneWidget);
+    await tester.enterText(filter, '資料　ＣＯＵＲＳＥ ４９９');
+    await tester.pumpAndSettle();
+    expect(folderOption('Course 499 / 資料'), findsOneWidget);
+    expect(folderOption('Course 49 / 資料'), findsNothing);
+    await tester.enterText(filter, ' course 499 ');
+    await tester.pumpAndSettle();
+    await tester.tap(folderOption('Course 499 / 資料'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('検索をクリア'));
+    await tester.pumpAndSettle();
+    expect(folderOption('Course 0 / 資料'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved, ['id499']);
+  });
+
+  testWidgets('a narrow picker keeps the label above its path', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await openDialog(tester, currentId: school.id, save: (_, _) async {});
+    final label = find.text('Google ドライブ');
+    final value = find.byTooltip(school.path);
+    expect(tester.getBottomLeft(label).dy,
+        lessThanOrEqualTo(tester.getTopLeft(value).dy));
+    expect(tester.getTopLeft(label).dx, tester.getTopLeft(value).dx);
+    final name = find.widgetWithText(TextField, 'フォルダ名');
+    await tester.ensureVisible(name);
+    await tester.pumpAndSettle();
+    expect(name.hitTestable(), findsOneWidget);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('submitting the folder name creates it only once', (tester) async {
+    final created = <String>[];
+    await openDialog(
+      tester,
+      create: (name) async {
+        created.add(name);
+        return school;
+      },
+      save: (_, _) async {},
+    );
+    await tester.enterText(find.byType(TextField), 'Math');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(created, ['Math']);
+    expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue,
+        school.id);
+  });
+
   for (final action in ['load', 'pick', 'create', 'selection']) {
     testWidgets('parent lookup failure preserves successful $action without errors', (tester) async {
       final saved = <String?>[];
@@ -144,6 +217,28 @@ void main() {
     expect(find.text(parentLabel), findsNothing);
   });
 
+  testWidgets('cancelling a parent lookup cannot open a late picker', (tester) async {
+    final parent = Completer<String?>();
+    var calls = 0;
+    final picked = <String>[];
+    await openDialog(
+      tester,
+      currentId: school.id,
+      parentId: (_) async => ++calls == 1 ? 'parent' : parent.future,
+      pickParent: (id) async {
+        picked.add(id);
+        return null;
+      },
+      save: (_, _) async {},
+    );
+    await tester.tap(find.text(parentLabel));
+    await tester.pump();
+    await tester.tap(find.text('キャンセル'));
+    parent.complete('parent');
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+  });
+
   testWidgets('parent cancellation preserves selection and busy disables duplicate picks', (tester) async {
     final pending = Completer<GoogleDriveFolder?>();
     var calls = 0;
@@ -159,6 +254,29 @@ void main() {
     pending.complete(null);
     await tester.pumpAndSettle();
     expect(tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue, school.id);
+  });
+
+  testWidgets('a slow parent lookup does not block changing or saving the folder', (tester) async {
+    final pending = Completer<String?>();
+    final saved = <String?>[];
+    await openDialog(
+      tester,
+      load: () async => [school, imported],
+      parentId: (id) async => id == school.id ? pending.future : null,
+      pickParent: (_) async => null,
+      save: (id, commit) => commit(() async => saved.add(id)),
+    );
+    await tester.tap(folderOption(school.path));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存')).onPressed, isNotNull);
+    await tester.tap(folderOption(imported.path));
+    await tester.pump();
+    pending.complete('previous-parent');
+    await tester.pumpAndSettle();
+    expect(find.text(parentLabel), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved, [imported.id]);
   });
 
   testWidgets('lists folders and confirms the selected ID', (tester) async {

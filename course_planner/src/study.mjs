@@ -23,12 +23,11 @@ export function activeCourses(state, byCode) {
     .filter(Boolean);
 }
 export function overlaps(a, b) {
-  if (
-    a.code === b.code ||
-    !termsFor(a).some((term) => termsFor(b).includes(term))
-  )
-    return [];
-  return slotsFor(a).filter((slot) => slotsFor(b).includes(slot));
+  if (a.code === b.code) return [];
+  const otherTerms = termsFor(b);
+  if (!termsFor(a).some((term) => otherTerms.includes(term))) return [];
+  const otherSlots = slotsFor(b);
+  return slotsFor(a).filter((slot) => otherSlots.includes(slot));
 }
 export function conflicts(course, state, byCode) {
   return activeCourses(state, byCode).flatMap((other) => {
@@ -37,10 +36,17 @@ export function conflicts(course, state, byCode) {
   });
 }
 
-export function chooseCourse(state, course, byCode, replace = false) {
+export function sameConflicts(collisions, reviewed) {
+  return collisions.length === reviewed.size &&
+    collisions.every(({ course }) => reviewed.has(course.code));
+}
+
+export function chooseCourse(state, course, byCode, replace = false, reviewed = null) {
   if (state.status[course.code] === "不許可")
     throw Error("学務で不許可となった授業です。別の候補を選んでください。");
   const collisions = conflicts(course, state, byCode);
+  if (reviewed && !sameConflicts(collisions, reviewed))
+    throw Error("時間割が更新されました。重なる授業をもう一度確認してください。");
   if (
     collisions.some(({ course: c }) =>
       ["許可", "申請中"].includes(state.status[c.code]),
@@ -157,11 +163,15 @@ export function snapshot(list, year) {
   };
 }
 export function shareLink(list, year, base) {
+  return shareDetails(list, year, base).link;
+}
+export function shareDetails(list, year, base) {
+  const data = snapshot(list, year);
   const url = new URL(base);
   url.search = "";
-  const bytes = new TextEncoder().encode(JSON.stringify(snapshot(list, year)));
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
   url.hash = "list=" + encodeBase64url(bytes);
-  return url.href;
+  return { link: url.href, name: data.name, count: data.codes.length };
 }
 export function readShare(hash, year) {
   if (!hash.startsWith("#list=")) return null;

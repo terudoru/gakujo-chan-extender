@@ -54,6 +54,7 @@ class GakujoPdfPreviewServer {
   final Future<bool> Function(Uri) _openExternalLink;
   HttpServer? _server;
   Future<Uri>? _starting;
+  Future<List<int>>? _entryPoint;
   bool _closed = false;
   late final String _token = _newToken();
 
@@ -130,9 +131,31 @@ class GakujoPdfPreviewServer {
 
   Future<void> close() async {
     _closed = true;
+    _starting = null;
+    _entryPoint = null;
     final server = _server;
     _server = null;
     if (server != null) await server.close(force: true);
+  }
+
+  Future<List<int>> _loadEntryPoint() async {
+    final bytes = await _bundle.load('assets/pdf_preview/web/index.html');
+    final html = utf8.decode(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+    );
+    const base = '<base href="/">';
+    const bootstrap = '<script src="flutter_bootstrap.js"';
+    if (!html.contains(base) || !html.contains(bootstrap)) {
+      throw StateError('Invalid viewer entry point');
+    }
+    return utf8.encode(
+      html
+          .replaceFirst(base, '<base href="/$_token/">')
+          .replaceFirst(
+            bootstrap,
+            '<script src="popup_relay.js"></script><script src="flutter_bootstrap.js"',
+          ),
+    );
   }
 
   Future<void> _serve(HttpRequest request) async {
@@ -167,15 +190,18 @@ class GakujoPdfPreviewServer {
       List<int>? data;
       if (name == 'popup_relay.js') {
         data = utf8.encode(_popupRelay);
+      } else if (name == 'index.html') {
+        // Only this server's rewritten HTML is shared, never document bytes.
+        _entryPoint ??= _loadEntryPoint().onError((Object error, StackTrace stack) {
+          _entryPoint = null;
+          Error.throwWithStackTrace(error, stack);
+        });
+        data = await _entryPoint;
       } else {
         final asset = name.startsWith('assets/assets/')
             ? 'tools/pdf_preview/${name.substring('assets/'.length)}'
             : 'assets/pdf_preview/web/$name';
-        // The entry point needs rewriting. Other allowlisted resources can be
-        // sent directly from a standard desktop Flutter installation.
-        if (name != 'index.html') {
-          packagedFile = await _openPackagedAsset(asset);
-        }
+        packagedFile = await _openPackagedAsset(asset);
         if (packagedFile == null) {
           final bytes = await _bundle.load(asset);
           data = bytes.buffer.asUint8List(
@@ -183,22 +209,6 @@ class GakujoPdfPreviewServer {
             bytes.lengthInBytes,
           );
         }
-      }
-      if (name == 'index.html') {
-        final html = utf8.decode(data!);
-        const base = '<base href="/">';
-        const bootstrap = '<script src="flutter_bootstrap.js"';
-        if (!html.contains(base) || !html.contains(bootstrap)) {
-          throw StateError('Invalid viewer entry point');
-        }
-        data = utf8.encode(
-          html
-              .replaceFirst(base, '<base href="/$_token/">')
-              .replaceFirst(
-                bootstrap,
-                '<script src="popup_relay.js"></script><script src="flutter_bootstrap.js"',
-              ),
-        );
       }
       final length = data?.length ?? await packagedFile!.length();
       final origin = 'http://127.0.0.1:${server.port}';

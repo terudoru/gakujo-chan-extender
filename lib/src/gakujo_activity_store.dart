@@ -377,9 +377,13 @@ class GakujoStarredMessage {
 }
 
 class _StorageReadResult<T> {
-  const _StorageReadResult.success(this.value) : isSuccessful = true;
+  const _StorageReadResult.success(this.value, {this.raw}) : isSuccessful = true;
 
-  const _StorageReadResult.failure(this.value) : isSuccessful = false;
+  const _StorageReadResult.failure(this.value)
+      : raw = null,
+        isSuccessful = false;
+
+  final String? raw;
 
   final T value;
   final bool isSuccessful;
@@ -518,12 +522,12 @@ class GakujoActivityStore {
     }
     final raw = rawRead.value;
     if (raw == null || raw.trim().isEmpty) {
-      return const _StorageReadResult.success(<String>{});
+      return _StorageReadResult.success(<String>{}, raw: raw);
     }
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List<dynamic>) {
-        return const _StorageReadResult.success(<String>{});
+        return _StorageReadResult.success(<String>{}, raw: raw);
       }
       return _StorageReadResult.success(
         decoded
@@ -535,9 +539,10 @@ class GakujoActivityStore {
                   (match) => '${match[1]}|${stableGakujoUrl(match[2]!)}|',
                 ))
             .toSet(),
+        raw: raw,
       );
     } on Object {
-      return const _StorageReadResult.success(<String>{});
+      return _StorageReadResult.success(<String>{}, raw: raw);
     }
   }
 
@@ -590,13 +595,17 @@ class GakujoActivityStore {
   /// Keeps the newest keys, oldest first. They are not tied to the stored
   /// deadlines: a deadline pushed out of storage and found again on the next
   /// visit must still count as notified, or it is notified once more.
-  Future<void> _writeNotifiedDeadlineKeys(List<String> oldestFirst) {
+  String _encodeNotifiedDeadlineKeys(List<String> oldestFirst) {
     final kept = oldestFirst.length > _maxNotifiedDeadlineKeys
         ? oldestFirst.sublist(oldestFirst.length - _maxNotifiedDeadlineKeys)
         : oldestFirst;
+    return jsonEncode(kept);
+  }
+
+  Future<void> _writeNotifiedDeadlineKeys(List<String> oldestFirst) {
     return _secureStorage.write(
       key: _notifiedDeadlineKeysKey,
-      value: jsonEncode(kept),
+      value: _encodeNotifiedDeadlineKeys(oldestFirst),
     );
   }
 
@@ -926,10 +935,11 @@ class GakujoActivityStore {
 
   Future<void> _compactNotifiedDeadlineKeys() async {
     final notifiedRead = await _readNotifiedDeadlineKeys();
-    if (!notifiedRead.isSuccessful) {
-      return;
+    if (!notifiedRead.isSuccessful || notifiedRead.raw == null) return;
+    final encoded = _encodeNotifiedDeadlineKeys(notifiedRead.value.toList());
+    if (encoded != notifiedRead.raw) {
+      await _secureStorage.write(key: _notifiedDeadlineKeysKey, value: encoded);
     }
-    await _writeNotifiedDeadlineKeys(notifiedRead.value.toList());
   }
 
   Future<List<GakujoDeadlineEntry>> mergeDeadlines(
@@ -1086,6 +1096,7 @@ class GakujoActivityStore {
   Future<void> mergeAssignments(
     Iterable<GakujoAssignment> assignments, {
     bool isWholeList = false,
+    DateTime? wholeListCapturedAt,
   }) {
     final next = assignments.toList();
     // An empty whole list still drops the assignments no longer open.
@@ -1097,29 +1108,46 @@ class GakujoActivityStore {
       if (!read.isSuccessful) {
         return;
       }
-      final listed = {for (final assignment in next) assignment.id};
       final now = DateTime.now();
-      final byId = <String, GakujoAssignment>{
-        for (final assignment in read.value)
-          if (!isWholeList ||
-              listed.contains(assignment.id) ||
-              !assignment.dueAt.isAfter(now))
-            assignment.id: assignment,
-        for (final assignment in next) assignment.id: assignment,
-      };
+      // A page opened while a background request was running may already
+      // have supplied fresher submission statuses or newly added rows.
+      bool observedLater(GakujoAssignment stored, DateTime incoming) =>
+          !stored.capturedAt.isAfter(now) && stored.capturedAt.isAfter(incoming);
+      final complete = isWholeList &&
+          (wholeListCapturedAt == null ||
+              !read.value.any((a) => observedLater(a, wholeListCapturedAt)));
+      final byId = <String, GakujoAssignment>{};
+      for (final assignment in next) {
+        final id = assignment.id;
+        final previous = byId[id];
+        if (previous == null || !observedLater(previous, assignment.capturedAt)) {
+          byId[id] = assignment;
+        }
+      }
+      for (final assignment in read.value) {
+        final id = assignment.id;
+        final incoming = byId[id];
+        if (incoming == null
+            ? !complete || !assignment.dueAt.isAfter(now)
+            : observedLater(assignment, incoming.capturedAt)) {
+          byId[id] = assignment;
+        }
+      }
       final sorted = byId.values.toList()
         ..sort((a, b) => b.dueAt.compareTo(a.dueAt));
-      if (isWholeList) {
+      if (complete) {
         final deadlines = await _readDeadlines();
         if (!deadlines.isSuccessful) {
           return;
         }
+        late final previous = GakujoAssignmentIndex(read.value);
+        late final current = GakujoAssignmentIndex(sorted);
         GakujoAssignment? match(
           GakujoDeadlineEntry entry,
-          Iterable<GakujoAssignment> assignments,
+          GakujoAssignmentIndex index,
         ) =>
             findAssignment(
-              assignments,
+              index.forTitle(entry.assignment),
               title: entry.assignment,
               course: entry.course,
               courseCode: entry.courseCode,
@@ -1129,21 +1157,24 @@ class GakujoActivityStore {
         // and messages must survive, even if they name no assignment.
         bool keepDeadline(GakujoDeadlineEntry entry) {
           final tiedToList = entry.source == 'レポート・小テスト' ||
-              (entry.source == 'スケジュール' && match(entry, read.value) != null);
-          return !tiedToList || match(entry, sorted) != null;
+              (entry.source == 'スケジュール' && match(entry, previous) != null);
+          return !tiedToList || match(entry, current) != null;
         }
 
-        await _writeList(_deadlinesKey, deadlines.value.where(keepDeadline));
+        await _writeChangedList(
+          _deadlinesKey, deadlines.value.where(keepDeadline), deadlines.raw,
+        );
       }
       final retained = sorted.reversed
           .where((assignment) => assignment.dueAt.isAfter(now))
           .followedBy(
             sorted.where((assignment) => !assignment.dueAt.isAfter(now)),
           );
-      await _writeList(_assignmentsKey, retained.take(_maxAssignments));
+      await _writeChangedList(_assignmentsKey, retained.take(_maxAssignments), read.raw);
       await _secureStorage.write(
         key: _wholeAssignmentListKey,
-        value: isWholeList.toString(),
+        // A capped cache cannot prove that an unmatched entry was withdrawn.
+        value: (complete && sorted.length <= _maxAssignments).toString(),
       );
     });
   }
@@ -1160,11 +1191,11 @@ class GakujoActivityStore {
     if (!favoriteRead.isSuccessful) {
       throw StateError('Failed to read favorites');
     }
-    final favorites = favoriteRead.value;
-    final filtered = favorites
-        .where((favorite) => favorite.durableUrl != page.durableUrl)
-        .toList();
-    await _writeList(_favoritesKey, [page, ...filtered].take(_maxFavorites));
+    await _saveRecentPage(
+      _favoritesKey, favoriteRead, page, _maxFavorites,
+      urlOf: (favorite) => favorite.durableUrl,
+      dateOf: (favorite) => favorite.addedAt,
+    );
   }
 
   Future<void> replaceFavorites(List<GakujoFavoritePage> favorites) {
@@ -1208,13 +1239,39 @@ class GakujoActivityStore {
     if (!reportListRead.isSuccessful) {
       return;
     }
-    final reportLists = reportListRead.value;
-    final filtered =
-        reportLists.where((entry) => entry.url != reportList.url).toList();
-    await _writeList(
-      _reportListsKey,
-      [reportList, ...filtered].take(_maxReportLists),
+    await _saveRecentPage(
+      _reportListsKey, reportListRead, reportList, _maxReportLists,
+      urlOf: (entry) => entry.url,
+      dateOf: (entry) => entry.capturedAt,
     );
+  }
+
+  Future<void> _saveRecentPage<T extends Object>(
+    String key,
+    _StorageReadResult<List<T>> read,
+    T page,
+    int limit, {
+    required String Function(T) urlOf,
+    required DateTime Function(T) dateOf,
+  }) async {
+    // Reads are newest first. A delayed observation must not replace a newer
+    // copy or push a more recent page out of a full list.
+    final date = dateOf(page);
+    if (read.value.length >= limit && date.isBefore(dateOf(read.value.last))) {
+      return;
+    }
+    final url = urlOf(page);
+    final pages = <T>[];
+    for (final entry in read.value) {
+      if (urlOf(entry) != url) {
+        pages.add(entry);
+      } else if (dateOf(entry).isAfter(date)) {
+        return;
+      }
+    }
+    final index = pages.indexWhere((entry) => !dateOf(entry).isAfter(date));
+    pages.insert(index < 0 ? pages.length : index, page);
+    await _writeChangedList(key, pages.take(limit), read.raw);
   }
 
   Future<void> replaceReportLists(List<GakujoCachedReportList> reportLists) {
@@ -1503,7 +1560,10 @@ class GakujoActivityStore {
     final values =
         decodeStoredJsonList(rawRead.value, fromJson).where(retain).toList()
       ..sort(compare);
-    return _StorageReadResult.success(values.take(limit).toList());
+    return _StorageReadResult.success(
+      values.take(limit).toList(),
+      raw: rawRead.value,
+    );
   }
 
   Future<T> _readForBackup<T>(
@@ -1522,19 +1582,23 @@ class GakujoActivityStore {
     Future<_StorageReadResult<List<T>>> Function() read,
   ) async {
     final result = await read();
-    if (!result.isSuccessful) {
-      return;
+    if (!result.isSuccessful || result.raw == null) return;
+    await _writeChangedList(key, result.value, result.raw);
+  }
+
+  Future<void> _writeChangedList(
+    String key,
+    Iterable<Object> values,
+    String? previous,
+  ) async {
+    final encoded = jsonEncode(values is List ? values : values.toList());
+    if (encoded != (previous ?? '[]')) {
+      await _secureStorage.write(key: key, value: encoded);
     }
-    await _writeList(key, result.value);
   }
 
   Future<void> _writeList(String key, Iterable<Object> values) {
-    return _secureStorage.write(
-      key: key,
-      value: jsonEncode(
-        values.map((value) => (value as dynamic).toJson()).toList(),
-      ),
-    );
+    return _secureStorage.write(key: key, value: jsonEncode(values.toList()));
   }
 
   Future<T> _enqueue<T>(Future<T> Function() operation) {

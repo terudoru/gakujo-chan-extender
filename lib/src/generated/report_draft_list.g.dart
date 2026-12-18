@@ -8,6 +8,18 @@ const String gakujoReportDraftListJs = r'''
 (() => {
   // web_scripts/src/report_draft/storage_helpers.ts
   var retentionMs = 14 * 24 * 60 * 60 * 1e3;
+  function readStoredDraft(store, key) {
+    var raw = store.getItem(key);
+    if (raw === null) return void 0;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+  function isRetainedDraft(draft, now) {
+    return !!draft && typeof draft === "object" && !Array.isArray(draft) && typeof draft.savedAt === "number" && isFinite(draft.savedAt) && !!draft.savedAt && Array.isArray(draft.fields) && now - draft.savedAt <= retentionMs;
+  }
   function isDraftKey(key) {
     return typeof key === "string" && /^mbg-report-draft:v[12]:/.test(key);
   }
@@ -35,19 +47,27 @@ const String gakujoReportDraftListJs = r'''
   function reportDraftList() {
     var entries = /* @__PURE__ */ Object.create(null);
     var now = Date.now();
+    var failed = false;
     draftDocuments().forEach(function(doc) {
       try {
         var store = doc.defaultView.localStorage;
         for (var i = store.length - 1; i >= 0; i -= 1) {
           var key = store.key(i);
           if (!isDraftKey(key)) continue;
-          var draft = null;
+          var draft;
           try {
-            draft = JSON.parse(store.getItem(key));
+            draft = readStoredDraft(store, key);
           } catch (_) {
+            failed = true;
+            continue;
           }
-          if (!draft || typeof draft.savedAt !== "number" || !isFinite(draft.savedAt) || !draft.savedAt || !Array.isArray(draft.fields) || now - draft.savedAt > retentionMs) {
+          if (draft === void 0) continue;
+          if (!isRetainedDraft(draft, now)) {
             store.removeItem(key);
+            continue;
+          }
+          if (!Number.isFinite(new Date(draft.savedAt).getTime())) {
+            failed = true;
             continue;
           }
           var version = key.indexOf("mbg-report-draft:v2:") === 0 ? 2 : 1;
@@ -67,13 +87,17 @@ const String gakujoReportDraftListJs = r'''
           if (!entries[key] || entries[key].savedAt < entry.savedAt) entries[key] = entry;
         }
       } catch (e) {
+        failed = true;
       }
     });
-    return JSON.stringify(Object.keys(entries).map(function(key) {
+    var keys = Object.keys(entries);
+    if (failed && !keys.length) return "null";
+    var sorted = keys.map(function(key) {
       return entries[key];
     }).sort(function(a, b) {
       return b.savedAt - a.savedAt;
-    }));
+    });
+    return JSON.stringify(failed ? { partial: true, entries: sorted } : sorted);
   }
   __mbgEntryResult = reportDraftList();
 })();

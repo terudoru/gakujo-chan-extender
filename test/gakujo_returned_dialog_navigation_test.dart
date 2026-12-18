@@ -107,6 +107,7 @@ class _Page {
   final deliveredNotifications = <MethodCall>[];
   List<Map<String, String>>? messageItems;
   bool messageListComplete = false;
+  List<Map<String, String>>? assignmentRows;
   int assignmentFetches = 0;
   int messageFetches = 0;
   var reloads = 0;
@@ -230,6 +231,14 @@ class _Page {
         return 'script';
       case 'executeScript':
         final script = call.arguments as String;
+        if (assignmentRows != null && script == gakujoAssignmentListFetchScript) {
+          assignmentFetches++;
+          return jsonEncode(jsonEncode({
+            'status': 'ok',
+            'rows': assignmentRows,
+            'total': assignmentRows!.length,
+          }));
+        }
         if (messageItems != null && script == gakujoAssignmentListFetchScript) {
           assignmentFetches++;
           if (assignmentFetches > 1) {
@@ -382,6 +391,42 @@ class _Page {
     await tap(_homeButton);
     expect(loads.skip(before), [_home]);
     await finish(_home, storageHeld: true);
+  }
+}
+
+Future<void> _verifyPartialAssignments(WidgetTester tester) async {
+  const key = 'more_better_gakujo_assignments';
+  const whole = 'more_better_gakujo_whole_assignment_list';
+  const row = {
+    'kind': 'レポート',
+    'title': '先週の課題',
+    'course': '授業',
+    'status': '未提出',
+    'period': '2099/10/30 09:30',
+  };
+  final app = _Page(tester);
+  app.storage.data[key] = jsonEncode([
+    GakujoAssignment.fromReportRow(row, capturedAt: DateTime.now())!,
+  ]);
+  app.assignmentRows = [
+    {...row, 'period': '2099/10/30 09:'},
+    {...row, 'title': '今週の課題'},
+  ];
+  try {
+    await app.mount();
+    await app.waitFor('partial assignment merge', () =>
+        app.storage.data[whole] != null && app.storage.data[key]!.contains('今週の課題'));
+    expect(app.storage.data[key], contains('先週の課題'));
+    expect(app.storage.data[whole], 'false');
+    final attempts = app.assignmentFetches;
+    app.assignmentRows = [];
+    await app.finish(_home);
+    await app.waitFor('complete refresh after a partial read', () =>
+        app.assignmentFetches > attempts && app.storage.data[whole] == 'true');
+    expect(jsonDecode(app.storage.data[key]!), isEmpty);
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   }
 }
 
@@ -682,6 +727,7 @@ void main() {
       }
 
       // Exercise the message scan on the same fake clock as the other mounts.
+      await _verifyPartialAssignments(tester);
       await _verifyBackgroundMessageScan(tester);
       await _verifyKeywordReadReconciliation(tester, complete: true);
       await _verifyKeywordReadReconciliation(tester, complete: false);

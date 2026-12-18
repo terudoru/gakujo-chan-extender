@@ -43,6 +43,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
   late final PlannerBroker _broker;
   Timer? _poll;
   int _document = 0;
+  bool _configured = false;
   String? _capability;
   Uri? _bridgeDocumentUrl;
   String? _error;
@@ -73,22 +74,24 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
         }
       },
     );
-    _poll = Timer.periodic(
-      const Duration(milliseconds: 250),
-      (_) => unawaited(_refreshSession()),
-    );
     unawaited(_open());
   }
 
-  Future<void> _refreshSession() async {
+  Future<void> _refreshSession(int document) async {
+    var delay = const Duration(milliseconds: 250);
     try {
       await _broker.refreshSession();
     } on Object {
-      // Request replies report errors; background polling retries next time.
+      // Avoid repeatedly contacting Drive while it is unavailable.
+      delay = const Duration(seconds: 5);
     }
+    if (!mounted || document != _document) return;
+    _poll = Timer(delay, () => unawaited(_refreshSession(document)));
   }
 
   void _invalidate() {
+    _poll?.cancel();
+    _poll = null;
     _document++;
     _capability = null;
     _bridgeDocumentUrl = null;
@@ -174,6 +177,27 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
     }
   }
 
+  void _showError(String message) {
+    if (!mounted) return;
+    _invalidate();
+    setState(() => _error = message);
+  }
+
+  Future<void> _loadPage(GakujoWebViewController controller) async {
+    try {
+      await controller.loadUrl('https://gakujo.terudoru.com/syllabus/');
+    } on Object {
+      _showError('履修手帖を読み込めませんでした。');
+    }
+  }
+
+  void _retry() {
+    if (_error == null) return;
+    setState(() => _error = null);
+    final controller = _controller;
+    unawaited(controller == null ? _open() : _loadPage(controller));
+  }
+
   Future<void> _open() async {
     try {
       final native = widget.service is WindowsGakujoWebViewService
@@ -217,20 +241,25 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
             return GakujoNavigationDecision.prevent;
           },
           onPageFinished: (url) async {
-            if (!mounted ||
-                !isHostedPlanner(Uri.parse(url)) ||
-                await controller.currentUrl() != url) {
-              return;
-            }
-            // WebView2 also completes same-document hash navigations. Keep the
-            // existing capability and bridge object until a real document starts.
-            if (_bridgeDocumentUrl == Uri.parse(url).removeFragment()) return;
-            if (controller is WebViewFlutterGakujoWebViewController) {
-              await controller.installTrustedChannels();
-            }
-            final capability = _capability = _random();
-            _bridgeDocumentUrl = Uri.parse(url).removeFragment();
-            await controller.runJavaScript('''
+            final document = _document;
+            bool current() => mounted && document == _document && _error == null;
+            try {
+              if (!current() ||
+                  !isHostedPlanner(Uri.parse(url)) ||
+                  await controller.currentUrl() != url ||
+                  !current()) {
+                return;
+              }
+              // WebView2 also completes same-document hash navigations. Keep the
+              // existing capability and bridge object until a real document starts.
+              if (_bridgeDocumentUrl == Uri.parse(url).removeFragment()) return;
+              if (controller is WebViewFlutterGakujoWebViewController) {
+                await controller.installTrustedChannels();
+              }
+              if (!current()) return;
+              final capability = _capability = _random();
+              _bridgeDocumentUrl = Uri.parse(url).removeFragment();
+              await controller.runJavaScript('''
             (() => {
               if(window !== window.top || location.origin !== 'https://gakujo.terudoru.com' || !location.pathname.startsWith('/syllabus/')) return;
               const channel = window[${jsonEncode(_channel)}];
@@ -246,26 +275,35 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
               window.dispatchEvent(new Event('mbg:planner-host'));
             })();
           ''');
-            await _refreshSession();
+              if (!current() || capability != _capability) return;
+              // The broker emits the initial session only once per generation.
+              // Wait for its recipient before starting periodic refreshes.
+              await _refreshSession(document);
+            } on Object {
+              if (current()) _showError('履修手帖に接続できませんでした。');
+            }
           },
           onWebResourceError: (error) {
-            if (mounted && error.isForMainFrame == true) {
-              setState(() => _error = '履修手帖を読み込めませんでした。');
+            if (error.isForMainFrame == true) {
+              _showError('履修手帖を読み込めませんでした。');
             }
           },
         ),
       );
       if (!mounted) return;
-      setState(() {});
-      await controller.loadUrl('https://gakujo.terudoru.com/syllabus/');
+      setState(() => _configured = true);
+      await _loadPage(controller);
     } on Object {
-      if (mounted) setState(() => _error = '履修手帖を開けませんでした。');
+      if (!mounted) return;
+      final failed = _controller;
+      _controller = null;
+      _showError('履修手帖を開けませんでした。');
+      if (failed != null) await failed.dispose();
     }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
     _invalidate();
     _broker.dispose();
     _drive.close();
@@ -287,8 +325,20 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       title: const Text('履修手帖'),
     ),
     body: _error != null
-        ? Center(child: Text(_error!))
-        : _controller == null
+        ? Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  TextButton(onPressed: _retry, child: const Text('再読み込み')),
+                ],
+              ),
+            ),
+          )
+        : !_configured
         ? const Center(child: CircularProgressIndicator())
         : ColoredBox(
             color: Theme.of(context).colorScheme.surface,

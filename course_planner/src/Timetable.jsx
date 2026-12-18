@@ -19,6 +19,7 @@ import {
   conflicts,
   hasUnscheduled,
   listCandidates,
+  sameConflicts,
   semesterCredits,
   slotsFor,
   termsFor,
@@ -59,9 +60,22 @@ export function Timetable({
   const [sheet, setSheet] = useState(
     () => reopenSlot && window.matchMedia("(max-width: 920px)").matches,
   );
+  // Editing a list or the plan does not change the catalog.
+  const offered = useMemo(() => {
+    const result = new Map();
+    for (const course of catalog.courses) {
+      if (!termsFor(course).includes(term)) continue;
+      const when = new Set(slotsFor(course));
+      if (hasUnscheduled(course)) when.add("他");
+      for (const key of when) {
+        if (!result.has(key)) result.set(key, []);
+        result.get(key).push(course);
+      }
+    }
+    return result;
+  }, [catalog, term]);
   const maps = useMemo(() => {
-    const offered = new Map(),
-      inList = new Map(),
+    const inList = new Map(),
       planned = new Map(),
       registrationNotes = new Map();
     const saved = new Set(state.lists.flatMap((l) => l.codes));
@@ -71,12 +85,8 @@ export function Timetable({
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(c);
     };
-    for (const course of catalog.courses) {
-      if (!termsFor(course).includes(term)) continue;
-      const when = new Set(slotsFor(course));
-      if (hasUnscheduled(course)) when.add("他");
-      for (const key of when) {
-        push(offered, key, course);
+    for (const [key, courses] of offered) {
+      for (const course of courses) {
         if (saved.has(course.code)) push(inList, key, course);
         if (chosen.has(course.code)) push(planned, key, course);
         if (
@@ -87,7 +97,7 @@ export function Timetable({
       }
     }
     return { offered, inList, planned, registrationNotes, active };
-  }, [catalog, byCode, state, term]);
+  }, [offered, byCode, state]);
   const cap = semesterCredits(
     maps.active,
     term,
@@ -133,31 +143,17 @@ export function Timetable({
     setSlot(key);
     setSheet(window.matchMedia("(max-width: 920px)").matches);
   };
-  const apply = async (course, replace = false) => {
-    const reviewed = new Set(
-      conflicts(course, state, byCode).map(({ course: c }) => c.code),
-    );
-    if (
-      await mutate((s) => {
-        if (
-          replace &&
-          conflicts(course, s, byCode).some(
-            ({ course: c }) => !reviewed.has(c.code),
-          )
-        )
-          throw Error(
-            "時間割が更新されました。重なる授業をもう一度確認してください。",
-          );
-        chooseCourse(s, course, byCode, replace);
-      })
-    ) {
+  const apply = async (course, reviewed = null) => {
+    if (await mutate((s) => chooseCourse(s, course, byCode, reviewed !== null, reviewed))) {
       setReplacement(null);
       setSheet(false);
     }
   };
   function pick(course) {
-    if (conflicts(course, state, byCode).length) setReplacement(course);
-    else void apply(course);
+    const hits = conflicts(course, state, byCode);
+    if (hits.length) {
+      setReplacement({ course, reviewed: new Set(hits.map((hit) => hit.course.code)) });
+    } else void apply(course);
   }
   const card = (key) => {
     const entries = maps.planned.get(key) ?? [],
@@ -469,40 +465,52 @@ export function Timetable({
     );
   }
   function renderReplacement() {
+    if (!replacement) return null;
+    const { course, reviewed } = replacement;
+    const hits = conflicts(course, state, byCode);
+    const changed = !sameConflicts(hits, reviewed);
+    const protectedCourse = hits.some((hit) =>
+      ["許可", "申請中"].includes(state.status[hit.course.code]),
+    );
+    const warning = changed
+      ? "時間割が更新されました。重なる授業をもう一度確認してください。"
+      : state.status[course.code] === "不許可"
+        ? "学務で不許可となった授業です。別の候補を選んでください。"
+        : protectedCourse ? "申請中・許可済みの授業は入れ替えられません。" : "";
     return (
-      replacement && (
-        <Modal title="重なる授業を確認" close={() => setReplacement(null)}>
-          <CourseLine course={replacement} />
-          <p>次の授業と時限が重なります。</p>
-          <ul className="rows">
-            {conflicts(replacement, state, byCode).map(({ course, slots }) => (
-              <li key={course.code}>
-                <strong>{course.title}</strong>
-                <small>
-                  {course.period} · {slots.map(slotTitle).join("、")} ·{" "}
-                  {state.status[course.code] ?? "履修予定"}
-                </small>
-              </li>
-            ))}
-          </ul>
-          <div className="actions">
-            <Button
-              label="今の予定を残す"
-              variant="secondary"
-              onClick={() => setReplacement(null)}
-            />
-            <Button
-              label="入れ替える"
-              variant="primary"
-              onClick={() => apply(replacement, true)}
-              isDisabled={conflicts(replacement, state, byCode).some(
-                ({ course }) =>
-                  ["許可", "申請中"].includes(state.status[course.code]),
-              )}
-            />
-          </div>
-        </Modal>
-      )
+      <Modal title="重なる授業を確認" close={() => setReplacement(null)}>
+        <CourseLine course={course} />
+        {warning && <p role="alert" className="error">{warning}</p>}
+        {!changed && (
+          <>
+            <p>次の授業と時限が重なります。</p>
+            <ul className="rows">
+              {hits.map(({ course, slots }) => (
+                <li key={course.code}>
+                  <strong>{course.title}</strong>
+                  <small>
+                    {course.period} · {slots.map(slotTitle).join("、")} ·{" "}
+                    {state.status[course.code] ?? "履修予定"}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="actions">
+          <Button
+            label="今の予定を残す"
+            variant="secondary"
+            onClick={() => setReplacement(null)}
+          />
+          <Button
+            label="入れ替える"
+            variant="primary"
+            onClick={() => apply(course, reviewed)}
+            isDisabled={Boolean(warning)}
+          />
+        </div>
+      </Modal>
     );
   }
 }

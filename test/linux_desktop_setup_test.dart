@@ -479,6 +479,34 @@ void main() {
     expect(message, isNot(contains('PlatformException')));
   });
 
+  test('Linux chooser skips a missing Downloads folder and uses HOME', () async {
+    final home = await Directory.systemTemp.createTemp('mbg-home-');
+    addTearDown(() => home.delete(recursive: true));
+    expect(
+      await linuxDownloadInitialDirectory(
+        downloadsDirectory: () async => Directory('${home.path}/missing'),
+        homeDirectory: home.path,
+      ),
+      home.path,
+    );
+  });
+
+  test('a removed save folder is not offered as the picker starting point', () async {
+    const gone = 'nonexistent-mbg-save-directory';
+    FlutterSecureStorage.setMockInitialValues({rootKey: gone});
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect((call.arguments as Map)['initialDirectory'], isNot(gone));
+      return null;
+    });
+    final service = FileSystemGakujoDownloadService(
+      secureStorage: const FlutterSecureStorage(),
+      usesNativeDownloadRoot: false,
+    );
+    final result = await service.pickDownloadRoot();
+    expect(result.isConfigured, isFalse);
+    expect(await const FlutterSecureStorage().read(key: rootKey), gone);
+  });
+
   test('Linux initial folder prefers Downloads before HOME', () async {
     final home = await Directory.systemTemp.createTemp('mbg-home-');
     addTearDown(() => home.delete(recursive: true));

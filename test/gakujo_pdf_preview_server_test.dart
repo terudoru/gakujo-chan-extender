@@ -9,8 +9,16 @@ import 'package:morebettergakujo_flutter/src/gakujo_pdf_preview_server.dart';
 import 'package:path/path.dart' as path;
 
 class _ViewerBundle extends CachingAssetBundle {
+  int loads = 0;
+  bool failNextLoad = false;
+
   @override
   Future<ByteData> load(String key) async {
+    loads++;
+    if (failNextLoad) {
+      failNextLoad = false;
+      throw StateError('Temporary read failure');
+    }
     if (key != 'assets/pdf_preview/web/index.html') {
       throw StateError('Unexpected asset');
     }
@@ -163,6 +171,38 @@ void main() {
     final response = await (await client.getUrl(url)).close();
     expect(response.statusCode, HttpStatus.ok);
     await response.drain<void>();
+  });
+
+  test('a closed viewer never hands out a stale endpoint', () async {
+    final server = GakujoPdfPreviewServer(bundle: _ViewerBundle());
+    final url = await server.start();
+    await server.close();
+    expect(server.isViewerUrl(url.toString()), isFalse);
+    await expectLater(server.start(), throwsStateError);
+  });
+
+  test('entry point retries failed reads and shares subsequent loads', () async {
+    final bundle = _ViewerBundle()..failNextLoad = true;
+    final server = GakujoPdfPreviewServer(bundle: bundle);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close();
+    });
+    final url = await server.start();
+    final failed = await (await client.getUrl(url)).close();
+    expect(failed.statusCode, HttpStatus.internalServerError);
+    await failed.drain<void>();
+    Future<String> read() async {
+      final response = await (await client.getUrl(url)).close();
+      expect(response.statusCode, HttpStatus.ok);
+      return utf8.decoder.bind(response).join();
+    }
+    final responses = await Future.wait([read(), read(), read()]);
+    expect(responses.toSet(), hasLength(1));
+    expect(responses.first, contains('popup_relay.js'));
+    expect(responses.first, contains(url.pathSegments.first));
+    expect(bundle.loads, 2);
   });
 
   test('only the capability URL can read bundled resources', () async {

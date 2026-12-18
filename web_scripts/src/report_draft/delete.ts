@@ -1,14 +1,32 @@
 import { cleanupMigrationSources, isDraftKey, draftDocuments } from './storage_helpers.js';
 
-declare const __mbgConfig: { key: string };
+declare const __mbgConfig: { key: string; expectedSavedAt?: number };
 
 function reportDraftDelete() {
   var key = __mbgConfig.key;
 
   if (!isDraftKey(key)) return false;
+  var docs = draftDocuments();
+  // Check every frame before modifying their potentially shared storage.
+  if (__mbgConfig.expectedSavedAt !== undefined) {
+    var found = false;
+    for (var doc of docs) {
+      try {
+        var win = doc.defaultView!;
+        if (win.__MBG_REPORT_DRAFT_PENDING_CONTEXTS?.[key]) return false;
+        var raw = win.localStorage.getItem(key);
+        if (raw === null) continue;
+        if (JSON.parse(raw).savedAt !== __mbgConfig.expectedSavedAt) return false;
+        found = true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (!found) return false;
+  }
   var removed = false;
   var failed = false;
-  draftDocuments().forEach(function(doc) {
+  docs.forEach(function(doc) {
     try {
       cleanupMigrationSources(doc.defaultView!.localStorage, key);
       doc.defaultView!.localStorage.removeItem(key);

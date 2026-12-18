@@ -46,6 +46,43 @@ void main() {
     expect(await store.load(), isNull);
   });
 
+  test('identical updates skip disk replacement but repair a changed mirror', () async {
+    var writes = 0;
+    store = GakujoLocalPrefsStore(
+      directory: directory,
+      atomicReplace: (temporary, target) async {
+        writes++;
+        await temporary.rename(target.path);
+      },
+    );
+    await store.saveLastGpa(3.5);
+    await store.saveLastGpa(3.5);
+    await store.saveExternalServiceNoticeDismissed(false);
+    expect(writes, 1);
+    const settings = GakujoAppSettings(setupCompleted: true);
+    await store.saveAppSettings(settings);
+    await store.saveAppSettings(settings);
+    expect(writes, 2);
+    final file = File('${directory.path}/local_prefs.json');
+    await file.writeAsString('{"lastGpa":3.0}');
+    await store.saveAppSettings(settings);
+    expect(writes, 3);
+    expect((await store.load())?.lastGpa, 3.0);
+    expect((await store.load())?.appSettings?.setupCompleted, isTrue);
+  });
+
+  test('an out-of-range timestamp does not block reading or updating settings', () async {
+    final file = File('${directory.path}/local_prefs.json');
+    await file.writeAsString(
+      '{"lastUpdateCheckAtMillis":-9223372036854775808,"pageMode":"mobile"}',
+    );
+    final prefs = await store.load();
+    expect(prefs?.lastUpdateCheckAt, isNull);
+    expect(prefs?.appSettings?.pageMode, GakujoPageMode.mobile);
+    await store.saveLastGpa(3);
+    expect((await store.load())?.lastGpa, 3);
+  });
+
   test('local settings ignore retired disabled flags', () async {
     final file = File('${directory.path}/local_prefs.json');
     await file.writeAsString(jsonEncode({

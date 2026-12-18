@@ -1,0 +1,29 @@
+name: 使い方を質問する
+description: 設定の場所やアプリの操作がわからないとき
+body:
+  - type: markdown
+    attributes:
+      value: |
+        上のタイトル欄には「保存した資料はどこで見られますか？」のように短く書いてください。
+        本文は日本語で一言でも大丈夫です。任意の欄は空欄にできます。
+
+        **投稿は誰でも読めます。** 氏名・学籍番号・パスワード・成績・学情の画面やURL・診断ファイルは載せないでください。
+  - type: textarea
+    id: details
+    attributes:
+      label: 何を知りたいですか？
+      placeholder: Androidで資料を保存しました。もう一度開くにはどこを押せばいいですか？
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: どこまで試しましたか？
+      placeholder: 設定を開きましたが、保存した資料の一覧が見つかりませんでした。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 投稿前の確認
+      options:
+        - label: 公開してもよい内容だけを書きました。
+          required: true

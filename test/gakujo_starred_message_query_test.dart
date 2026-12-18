@@ -55,6 +55,42 @@ void main() {
       isEmpty,
     );
   });
+  test('matches mixed width words across title and body', () {
+    final notice = entry('5', 'レポートＡ', '', body: 'ｶﾞｲﾀﾞﾝｽ ３限');
+    expect(
+      queryStarredMessages(
+        [...entries, notice],
+        'ﾚﾎﾟｰﾄa　ガイダンス 3限',
+        GakujoStarredMessageSort.title,
+      ),
+      [notice],
+    );
+  });
+  test('indexes the body lazily once per message, even for the same ID', () {
+    final index = GakujoMessageSearch();
+    final first = entry('1', '通知', '', body: 'ガイダンス');
+    final updated = entry('1', '通知', '', body: '説明会');
+    var reads = 0;
+    bool matches(GakujoStarredMessage notice, String query) => index.matches(
+      notice,
+      GakujoMessageSearch.terms(query),
+      () => notice.title,
+      () {
+        reads++;
+        return notice.body;
+      },
+    );
+
+    expect(matches(first, '通知'), isTrue);
+    expect(reads, 0);
+    for (final query in ['ガ', 'ガイ', 'ガイダンス']) {
+      expect(matches(first, query), isTrue);
+    }
+    expect(reads, 1);
+    expect(matches(updated, 'ガイダンス'), isFalse);
+    expect(matches(updated, '説明会'), isTrue);
+    expect(reads, 2);
+  });
   test('sorts parsed dates with missing or invalid dates last', () {
     expect(
       queryStarredMessages(
@@ -81,6 +117,24 @@ void main() {
       '4',
     );
     expect(entries.first.seqNo, '1', reason: 'the saved order is not changed');
+  });
+
+  test('keeps the posting time after a Japanese weekday', () {
+    final messages = [
+      entry('1', '午後', '２０２６年１０月２日（金） １４：３０'),
+      entry('2', '午前', '2026/10/02 (金) 09:15'),
+      entry('3', '昼', '2026/10/02 12:00'),
+    ];
+    expect(
+      queryStarredMessages(messages, '', GakujoStarredMessageSort.postedNewest)
+          .map((e) => e.seqNo),
+      ['1', '3', '2'],
+    );
+    expect(
+      queryStarredMessages(messages, '', GakujoStarredMessageSort.postedOldest)
+          .map((e) => e.seqNo),
+      ['2', '3', '1'],
+    );
   });
 
   test('sorts Japan posting times through a device DST gap', () {

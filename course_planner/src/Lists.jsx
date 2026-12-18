@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   ArrowLeft,
@@ -8,7 +8,7 @@ import {
   Plus,
   Share2,
 } from "lucide-react";
-import { shareLink, validName } from "./study.mjs";
+import { shareDetails, validName } from "./study.mjs";
 import { CandidateOverlaps } from "./components/CandidateOverlaps.jsx";
 import { ActionLink, Button, Modal } from "./ui.jsx";
 
@@ -24,33 +24,46 @@ export function Lists({
   search,
   base,
 }) {
-  const [editing, setEditing] = useState(""),
+  const [editing, setEditing] = useState(null),
     [name, setName] = useState(""),
     [deleteTarget, setDeleteTarget] = useState(null),
-    [link, setLink] = useState(""),
-    [copied, setCopied] = useState(false);
+    [shared, setShared] = useState(null),
+    [saving, setSaving] = useState(false);
+  const linkInput = useRef(null);
 
   const list = state.lists.find((l) => l.id === activeId) ?? state.lists[0];
-  async function saveName() {
-    const id = editing === "create" ? crypto.randomUUID() : list.id;
-    if (
-      await mutate((s) => {
+  async function saveName(event) {
+    event.preventDefault();
+    if (saving || !name.trim()) return;
+    const id = editing.id ?? crypto.randomUUID();
+    setSaving(true);
+    try {
+      const saved = await mutate((s) => {
         const n = validName(name);
-        if (editing === "create") s.lists.push({ id, name: n, codes: [] });
-        else {
-          const target = s.lists.find((l) => l.id === id);
-          if (!target) throw Error("リストが見つかりません。");
-          target.name = n;
+        if (editing.id === null) {
+          s.lists.push({ id, name: n, codes: [] });
+          return;
         }
-      })
-    ) {
-      setId(id);
-      setEditing("");
+        const target = s.lists.find((l) => l.id === id);
+        if (!target) throw Error("リストが見つかりません。");
+        if (target.name !== editing.name)
+          throw Error("別の画面で名前が変わりました。リストを開き直してください。");
+        target.name = n;
+      });
+      if (saved) {
+        setId(id);
+        setEditing(null);
+      }
+    } finally {
+      setSaving(false);
     }
   }
   function sharing() {
-    setCopied(false);
-    setLink(shareLink(list, year, base));
+    setShared({
+      ...shareDetails(list, year, base),
+      copied: false,
+      failed: false,
+    });
   }
   return (
     <section className="page-content">
@@ -62,7 +75,7 @@ export function Lists({
           icon={<Plus size={15} />}
           onClick={() => {
             setName("");
-            setEditing("create");
+            setEditing({ id: null });
           }}
         />
       </div>
@@ -96,13 +109,13 @@ export function Lists({
             <ActionLink
               onClick={() => {
                 setName(list.name);
-                setEditing("rename");
+                setEditing({ id: list.id, name: list.name });
               }}
             >
               名前を変更
             </ActionLink>
             {state.lists.length > 1 && (
-              <ActionLink onClick={() => setDeleteTarget({ id: list.id, name: list.name })}>
+              <ActionLink onClick={() => setDeleteTarget(list)}>
                 リストを削除
               </ActionLink>
             )}
@@ -147,23 +160,27 @@ export function Lists({
           )}
         </div>
       </div>
-      {(editing === "create" || editing === "rename") && (
+      {editing && (
         <Modal
-          title={editing === "create" ? "候補リストを作成" : "リスト名を変更"}
-          close={() => setEditing("")}
+          title={editing.id !== null ? "リスト名を変更" : "候補リストを作成"}
+          close={() => { if (!saving) setEditing(null); }}
         >
-          <TextInput
-            label="リスト名"
-            value={name}
-            onChange={setName}
-            maxLength={80}
-          />
-          <Button
-            variant="primary"
-            label="保存"
-            onClick={saveName}
-            isDisabled={!name.trim()}
-          />
+          <form className="form-stack" onSubmit={saveName}>
+            <TextInput
+              label="リスト名"
+              value={name}
+              onChange={setName}
+              maxLength={80}
+              isDisabled={saving}
+            />
+            <Button
+              variant="primary"
+              label="保存"
+              type="submit"
+              isLoading={saving}
+              isDisabled={saving || !name.trim()}
+            />
+          </form>
         </Modal>
       )}
       {deleteTarget && (
@@ -178,7 +195,14 @@ export function Lists({
             onClick={async () => {
               if (
                 await mutate((s) => {
-                  if (!s.lists.some((l) => l.id === deleteTarget.id)) return;
+                  const target = s.lists.find((l) => l.id === deleteTarget.id);
+                  if (!target) return;
+                  if (
+                    target.name !== deleteTarget.name ||
+                    target.codes.length !== deleteTarget.codes.length ||
+                    target.codes.some((code, i) => code !== deleteTarget.codes[i])
+                  )
+                    throw Error("リストが更新されました。内容を確認してください。");
                   if (s.lists.length < 2)
                     throw Error("候補リストは1件以上必要です。");
                   s.lists = s.lists.filter((l) => l.id !== deleteTarget.id);
@@ -189,27 +213,38 @@ export function Lists({
           />
         </Modal>
       )}
-      {link && (
-        <Modal title="候補リストを共有" close={() => setLink("")}>
+      {shared && (
+        <Modal title="候補リストを共有" close={() => setShared(null)}>
           <p>
-            受け取った人は「{list.name}」の{list.codes.length}
-            件を、自分用にコピーして編集できます。リンクには今のリスト名と科目コードが入ります。
+            受け取った人は「{shared.name}」の{shared.count}
+            件を、自分用にコピーして編集できます。リンクには作成時のリスト名と科目コードが入ります。
           </p>
           <label className="input-label">
             共有リンク
-            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <input ref={linkInput} readOnly value={shared.link} onFocus={(e) => e.target.select()} />
           </label>
+          {shared.failed && (
+            <p role="status">リンクをコピーできませんでした。選択したリンクを手動でコピーしてください。</p>
+          )}
           <Button
             variant="primary"
-            label={copied ? "コピーしました" : "リンクをコピー"}
+            label={shared.copied ? "コピーしました" : "リンクをコピー"}
             icon={<Copy size={15} />}
             onClick={async () => {
+              const field = linkInput.current;
+              let copied = false;
               try {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
+                await navigator.clipboard.writeText(shared.link);
+                copied = true;
               } catch {
-                document.querySelector("input[readonly]")?.select();
+                if (field && field === linkInput.current) {
+                  field.focus();
+                  field.select();
+                }
               }
+              setShared((current) => current === shared
+                ? { ...shared, copied, failed: !copied }
+                : current);
             }}
           />
         </Modal>
@@ -217,7 +252,7 @@ export function Lists({
     </section>
   );
 }
-export function SharedList({ list, byCode, copy, dismiss }) {
+export function SharedList({ list, byCode, copy, copying, dismiss }) {
   return (
     <section className="shared page-content">
       <span className="meta-line">
@@ -234,6 +269,8 @@ export function SharedList({ list, byCode, copy, dismiss }) {
           variant="primary"
           icon={<Copy size={16} />}
           onClick={copy}
+          isLoading={copying}
+          isDisabled={copying}
         />
         <ActionLink onClick={dismiss}>
           <ArrowLeft size={14} />

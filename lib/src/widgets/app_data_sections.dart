@@ -6,10 +6,6 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
-import '../report_form.dart';
-import 'gakujo_toolbar_actions.dart';
-import 'phone_dialog.dart';
-import 'report_dialog.dart';
 import 'settings_sections.dart';
 import 'settings_search.dart';
 
@@ -43,6 +39,7 @@ class SettingsAction {
 Future<SettingsAction?> chooseSettingsAction(
   BuildContext context, {
   required String title,
+  String? description,
   required List<SettingsAction> actions,
 }) async {
   final owner = ModalRoute.of(context);
@@ -51,6 +48,11 @@ Future<SettingsAction?> chooseSettingsAction(
     builder: (context) => GakujoSimpleDialog(
       title: Text(title),
       children: [
+        if (description != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            child: Text(description),
+          ),
         for (final action in actions)
           ListTile(
             textColor: action.destructive
@@ -84,12 +86,14 @@ class SettingsActionGroup extends StatefulWidget {
     super.key,
     required this.actions,
     this.chooser,
+    this.chooserDescription,
     this.chooserIconOnly = false,
     this.enabled = true,
   }) : assert(!chooserIconOnly || chooser != null);
   final List<SettingsAction> actions;
   final bool enabled;
   final ({String label, IconData icon})? chooser;
+  final String? chooserDescription;
   final bool chooserIconOnly;
   @override
   State<SettingsActionGroup> createState() => _SettingsActionGroupState();
@@ -106,6 +110,7 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
       final action = await chooseSettingsAction(
         context,
         title: label,
+        description: widget.chooserDescription,
         actions: actions,
       );
       if (mounted && widget.enabled && action != null) {
@@ -392,62 +397,34 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
 }
 
 class AppSupportButton extends StatelessWidget {
-  const AppSupportButton({
-    super.key,
-    required this.onCreateErrorReport,
-    required this.onOpenUrl,
-    this.reportEndpoint,
-    this.collectDiagnostics,
-    this.reportClient,
-    this.loadVersion,
-  });
-  final Future<void> Function() onCreateErrorReport;
+  const AppSupportButton({super.key, required this.onOpenUrl});
+
   final Future<void> Function(Uri) onOpenUrl;
-  final Uri? reportEndpoint;
-  final Future<String> Function()? collectDiagnostics;
-  final ReportClient? reportClient;
-  final Future<String> Function()? loadVersion;
+  static const _repo = 'https://github.com/terudoru/gakujo-chan-extender';
+
   @override
   Widget build(BuildContext context) => SettingsActionGroup(
-    chooser: (label: '不具合・要望を報告', icon: LucideIcons.bug),
+    chooser: (label: '報告・要望・質問', icon: LucideIcons.bug),
     chooserIconOnly: true,
+    chooserDescription:
+        'GitHub にログインして日本語で書けます。投稿は公開されます。'
+        '氏名・学籍番号・パスワード・成績・学情の画面は載せないでください。',
     actions: [
-      if (reportEndpoint case final endpoint?)
+      for (final (label, icon, template) in const [
+        ('不具合を報告する', LucideIcons.bug, 'bug.yml'),
+        ('改善・新機能の要望', LucideIcons.lightbulb, 'request.yml'),
+        ('使い方を質問する', LucideIcons.messageCircle, 'question.yml'),
+      ])
         SettingsAction(
-          label: 'アプリから報告する',
-          icon: LucideIcons.messageSquareWarning,
-          description: 'GitHub アカウント不要',
-          run: () async {
-            unawaited(
-              showGakujoPhoneDialog<void>(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => ReportDialog(
-                  client: reportClient ?? ReportClient(endpoint: endpoint),
-                  collectDiagnostics:
-                      collectDiagnostics ??
-                      () async => throw StateError('Diagnostics unavailable'),
-                  onOpenUrl: onOpenUrl,
-                  loadVersion: loadVersion,
-                ),
-              ),
-            );
-          },
+          label: label,
+          icon: icon,
+          run: () => onOpenUrl(Uri.parse('$_repo/issues/new?template=$template')),
         ),
       SettingsAction(
-        label: 'エラー報告パッケージ作成',
-        icon: LucideIcons.packageOpen,
-        run: onCreateErrorReport,
-      ),
-      SettingsAction(
-        label: 'GitHub で報告（アカウントが必要）',
-        icon: gakujoLayoutItemIcon('openExternal'),
-        description: '即時公開。氏名・学籍番号・ログイン情報・学情の画面は載せない',
-        run: () => onOpenUrl(
-          Uri.parse(
-            'https://github.com/terudoru/gakujo-chan-extender/issues/new',
-          ),
-        ),
+        label: 'コード変更の提案',
+        description: 'Pull Request を作成',
+        icon: LucideIcons.gitPullRequest,
+        run: () => onOpenUrl(Uri.parse('$_repo/compare')),
       ),
     ],
   );
@@ -463,6 +440,7 @@ class AppDataShortcutsSection extends StatelessWidget {
     required this.onShowDrafts,
     required this.onShowFavorites,
     required this.onShowDataManagement,
+    required this.onSaveDiagnostics,
   });
 
   final Future<void> Function() onShowDownloadHistory;
@@ -472,6 +450,7 @@ class AppDataShortcutsSection extends StatelessWidget {
   final Future<void> Function() onShowDrafts;
   final Future<void> Function() onShowFavorites;
   final Future<void> Function() onShowDataManagement;
+  final Future<void> Function() onSaveDiagnostics;
 
   @override
   Widget build(BuildContext context) => SettingsSearchColumn(
@@ -523,6 +502,11 @@ class AppDataShortcutsSection extends StatelessWidget {
         label: 'データ管理',
         icon: LucideIcons.database,
         onTap: () => unawaited(onShowDataManagement()),
+      ),
+      SettingsNavigationRow(
+        label: '診断情報を端末に保存',
+        icon: LucideIcons.packageOpen,
+        onTap: () => unawaited(onSaveDiagnostics()),
       ),
     ],
   );

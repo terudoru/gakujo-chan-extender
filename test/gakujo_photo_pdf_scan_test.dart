@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:morebettergakujo_flutter/src/gakujo_photo_pdf_scan.dart';
 
@@ -52,6 +54,47 @@ void main() {
       expect(sizes, [true, false, true]);
     },
   );
+
+  testWidgets('rapid taps use the displayed page only once', (tester) async {
+    final photo = await tester.runAsync(() => writePortrait('scan'));
+    var recovered = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showGakujoPhotoPdfScanner(
+            context,
+            takeRecoveredPhoto: () {
+              recovered++;
+              return recovered == 1 ? XFile(photo!) : null;
+            },
+          ),
+          child: const Text('撮影'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('撮影'));
+    await tester.pumpAndSettle();
+    final add = find.text('直前に撮った写真を追加');
+    await tester.tap(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(recovered, 1);
+    expect(find.text('撮影した写真が見つかりませんでした。'), findsNothing);
+    final rotate = find.byTooltip('1ページを右に回転');
+    await tester.tap(rotate);
+    await tester.tap(rotate);
+    await tester.pumpAndSettle();
+    final preview = find.ancestor(of: find.byType(Image), matching: find.byType(RotatedBox));
+    expect(tester.widget<RotatedBox>(preview).quarterTurns, 2);
+    final remove = find.byTooltip('1ページを削除');
+    await tester.tap(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('PDFを添付（0ページ）'), findsOneWidget);
+    await tester.tap(find.byTooltip('キャンセル'));
+    await tester.pumpAndSettle();
+  });
 
   test('rejects an invalid photograph without creating a PDF', () async {
     final file = File('${directory.path}${Platform.pathSeparator}invalid.jpg');

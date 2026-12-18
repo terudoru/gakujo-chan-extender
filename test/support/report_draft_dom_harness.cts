@@ -1082,6 +1082,80 @@ function runExtendedScenario() {
     page.field.dispatchEvent(new FakeEvent('input'));
     return {heading, fallback: JSON.parse(storage.getItem(storage.key(0))).heading};
   }
+  if (spec.scenario === 'draftReadFailure') {
+    const key = 'mbg-report-draft:v2:unrelated';
+    const raw = JSON.stringify({savedAt: Date.now(), fields: [{kind: 'text', value: 'saved'}]});
+    const page = textPage(storage);
+    const get = storage.getItem.bind(storage);
+    storage.getItem = (name: string) => {
+      if (name === key) throw new Error('Temporary storage failure');
+      return get(name);
+    };
+    storage.setItem(key, raw);
+    runPage(page);
+    const afterBind = get(key) === raw;
+    storage.setItem(key, raw);
+    const list = JSON.parse(runPage(page, listScript));
+    const afterList = get(key) === raw;
+    storage.setItem(key, raw);
+    let exportFailed = false;
+    try { runPage(page, exportScript); } catch (_) { exportFailed = true; }
+    storage.getItem = get;
+    const recovered = JSON.parse(runPage(page, listScript));
+    return {afterBind, afterList, list, exportFailed, recovered: recovered[0]?.text};
+  }
+  if (spec.scenario === 'draftPartialList') {
+    const page = textPage(storage);
+    const valid = 'mbg-report-draft:v2:ok';
+    const broken = 'mbg-report-draft:v2:broken';
+    const item = JSON.stringify({savedAt: Date.now(), fields: []});
+    storage.setItem(valid, item);
+    storage.setItem(broken, item);
+    const get = storage.getItem.bind(storage);
+    storage.getItem = (name: string) => {
+      if (name === broken) throw new Error('Temporary storage failure');
+      return get(name);
+    };
+    const failed = JSON.parse(runPage(page, listScript));
+    storage.getItem = get;
+    const invalid = JSON.stringify({savedAt: 1e20, fields: []});
+    storage.setItem(broken, invalid);
+    const badDate = JSON.parse(runPage(page, listScript));
+    return {failed, badDate, preserved: get(broken) === invalid};
+  }
+  if (spec.scenario === 'draftReadRecovery') {
+    const page = textPage(storage);
+    const get = storage.getItem.bind(storage);
+    storage.getItem = () => { throw new Error('Temporary storage failure'); };
+    runPage(page);
+    const failure = statusFor(page);
+    storage.getItem = get;
+    page.window.__MBG_REPORT_DRAFT_UPDATE();
+    const recovered = statusFor(page);
+    page.field.value = 'after recovery';
+    page.field.dispatchEvent(new FakeEvent('input'));
+    page.document.__MBG_REPORT_DRAFT_FLUSH();
+    return {failure, recovered, saved: JSON.parse(get(storage.key(0))).fields[0].value};
+  }
+  if (spec.scenario === 'draftScanCount') {
+    const now = Date.now();
+    bridgeNow = now;
+    const key = 'mbg-report-draft:v2:other';
+    storage.setItem(key, JSON.stringify({savedAt: now - 14 * 86400000 + 1000, fields: []}));
+    const get = storage.getItem.bind(storage);
+    let reads = 0;
+    storage.getItem = (name: string) => {
+      if (name === key) reads++;
+      return get(name);
+    };
+    const page = textPage(storage);
+    runPage(page);
+    for (let i = 0; i < 10; i++) page.window.__MBG_REPORT_DRAFT_UPDATE();
+    const whileFresh = reads;
+    bridgeNow = now + 1500;
+    page.window.__MBG_REPORT_DRAFT_UPDATE();
+    return {whileFresh, expired: !storage.values.has(key)};
+  }
   if (spec.scenario === 'list' || spec.scenario === 'cleanup') {
     const now: any = Date.now();
     for (const version of [1, 2]) {

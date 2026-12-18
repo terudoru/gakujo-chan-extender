@@ -27,6 +27,9 @@ class GakujoReportDraftScript {
     'basedOn': jsonEncode(basedOn),
   });
 
-  static String buildDelete(String key) =>
-      gakujoReportDraftDeleteJs({'key': key});
+  static String buildDelete(String key, {num? expectedSavedAt}) =>
+      gakujoReportDraftDeleteJs({
+        'key': key,
+        'expectedSavedAt': ?expectedSavedAt,
+      });
 }

@@ -11,7 +11,7 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
     return false;
   }
 
-  Future<List<Map<String, dynamic>>> _loadReportDrafts() async {
+  Future<(List<Map<String, dynamic>>, bool)> _loadReportDrafts() async {
     await _ensureStarSyncLoaded();
     if (!await _starSyncEngine.prepareLocalDrafts()) {
       throw StateError('Draft clear is pending');
@@ -20,16 +20,20 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
       GakujoReportDraftScript.buildList(),
     );
     final decoded = jsonDecode(_stringFromJavaScriptResult(result));
+    if (decoded case {'partial': true, 'entries': final List entries}) {
+      return (entries.cast<Map<String, dynamic>>(), true);
+    }
     if (decoded is! List) {
       throw const FormatException('Invalid report draft list');
     }
-    return decoded.cast<Map<String, dynamic>>();
+    return (decoded.cast<Map<String, dynamic>>(), false);
   }
 
   Future<void> _showReportDraftsDialog(ModalRoute<void> settingsRoute) async {
     try {
       if (!await _hasReportDraftPage()) return;
-      var drafts = await _loadReportDrafts();
+      var (drafts, partial) = await _loadReportDrafts();
+      var deleting = false;
       if (!mounted || !settingsRoute.isActive) return;
       await showGakujoDialog<void>(
         context: context,
@@ -44,10 +48,14 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                 children: [
                   const Text('下書きは端末内に14日間保存'),
                   const SizedBox(height: 12),
+                  if (partial && drafts.isNotEmpty)
+                    const Text('一部の下書きを読み込めませんでした。'),
                   if (drafts.isEmpty)
-                    const DialogEmptyState(
+                    DialogEmptyState(
                       icon: LucideIcons.filePenLine,
-                      message: '保存済みの下書きはありません。',
+                      message: partial
+                          ? '下書きの一覧を再度開いてください。'
+                          : '保存済みの下書きはありません。',
                     )
                   else
                     Flexible(
@@ -81,9 +89,16 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           );
                                           return;
                                         }
-                                        await Clipboard.setData(
-                                          ClipboardData(text: text),
-                                        );
+                                        try {
+                                          await Clipboard.setData(
+                                            ClipboardData(text: text),
+                                          );
+                                        } on Object {
+                                          if (dialogContext.mounted) {
+                                            _showSnackBar('下書きをコピーできませんでした');
+                                          }
+                                          return;
+                                        }
                                         if (!dialogContext.mounted) return;
                                         _showSnackBar('下書きをコピーしました');
                                       },
@@ -95,7 +110,10 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                     ),
                                     TextButton.icon(
                                       style: gakujoDestructiveStyle(context),
-                                      onPressed: () async {
+                                      onPressed: deleting ? null : () async {
+                                        if (deleting || ModalRoute.of(dialogContext)?.isCurrent != true) {
+                                          return;
+                                        }
                                         final confirmed =
                                             await showGakujoDialog<bool>(
                                           context: dialogContext,
@@ -127,9 +145,12 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                           ),
                                         );
                                         if (confirmed != true ||
-                                            !dialogContext.mounted) {
+                                            !dialogContext.mounted ||
+                                            ModalRoute.of(dialogContext)?.isCurrent != true) {
                                           return;
                                         }
+                                        setDialogState(() => deleting = true);
+                                        var removed = false;
                                         try {
                                           if (!await _hasReportDraftPage()) {
                                             return;
@@ -138,31 +159,44 @@ extension _GakujoWebAppReportDrafts on _GakujoWebAppState {
                                               .runJavaScriptReturningResult(
                                             GakujoReportDraftScript.buildDelete(
                                               draft['key'] as String,
+                                              expectedSavedAt: draft['savedAt'] as num,
                                             ),
                                           );
-                                          if (!_boolFromJavaScriptResult(
-                                            result,
-                                          )) {
-                                            throw StateError(
-                                              'Report draft deletion failed',
-                                            );
-                                          }
-                                          _scheduleDraftSync();
+                                          removed = _boolFromJavaScriptResult(result);
+                                          if (removed) _scheduleDraftSync();
+                                          if (!dialogContext.mounted) return;
                                           final refreshed =
                                               await _loadReportDrafts();
                                           if (!dialogContext.mounted) return;
                                           setDialogState(() {
-                                            drafts = refreshed;
+                                            (drafts, partial) = refreshed;
                                           });
+                                          if (!removed) {
+                                            _showSnackBar(
+                                              '下書きを削除できませんでした。最新の内容を確認してください',
+                                            );
+                                          }
                                         } on Object catch (error, stackTrace) {
                                           developer.log(
-                                            'Failed to delete report draft',
+                                            removed
+                                                ? 'Failed to refresh report drafts'
+                                                : 'Failed to delete report draft',
                                             name: 'MoreBetterGakujo',
                                             error: error,
                                             stackTrace: stackTrace,
                                           );
                                           if (!dialogContext.mounted) return;
-                                          _showSnackBar('下書きを削除できませんでした');
+                                          if (removed) {
+                                            partial = true;
+                                            drafts = drafts.where((item) => item != draft).toList();
+                                            _showSnackBar('下書きを削除しましたが、一覧を更新できませんでした');
+                                          } else {
+                                            _showSnackBar('下書きを削除できませんでした');
+                                          }
+                                        } finally {
+                                          if (dialogContext.mounted) {
+                                            setDialogState(() => deleting = false);
+                                          }
                                         }
                                       },
                                       icon: const Icon(

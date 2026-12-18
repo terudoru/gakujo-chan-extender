@@ -115,6 +115,9 @@ String settingsSearchText(String value) => normalizeGakujoSearchText(
   ),
 );
 
+String compactSettingsLabel(String text) =>
+    settingsSearchText(text).replaceAll(' ', '');
+
 class SettingsSearchLabel extends StatelessWidget {
   const SettingsSearchLabel(this.text, {super.key, this.style});
 
@@ -132,17 +135,22 @@ class SettingsSearchLabel extends StatelessWidget {
     final search = SettingsSearchScope.maybeOf(context);
     if (search == null || search.terms.isEmpty) return Text(text, style: style);
 
-    final folded = StringBuffer();
+    final searchable = compactSettingsLabel(text);
+    if (!search.terms.any(searchable.contains)) return Text(text, style: style);
+
+    // Most labels map one-to-one. Only build source offsets when folding
+    // changes the length, e.g. for spaces or a combining dakuten.
     final sourceRanges = <({int start, int end})>[];
-    for (final cluster in _clusters.allMatches(text)) {
-      final normalized = settingsSearchText(cluster[0]!);
-      final part = normalized.isEmpty ? ' ' : normalized;
-      folded.write(part);
-      for (var i = 0; i < part.length; i++) {
-        sourceRanges.add((start: cluster.start, end: cluster.end));
+    if (text.length != searchable.length) {
+      for (final cluster in _clusters.allMatches(text)) {
+        final value = cluster[0]!;
+        if (value.trim().isEmpty) continue;
+        final length = value.length == 1 ? 1 : compactSettingsLabel(value).length;
+        for (var i = 0; i < length; i++) {
+          sourceRanges.add((start: cluster.start, end: cluster.end));
+        }
       }
     }
-    final searchable = folded.toString();
     final highlighted = List<bool>.filled(text.length, false);
     for (final term in search.terms) {
       for (
@@ -150,14 +158,14 @@ class SettingsSearchLabel extends StatelessWidget {
         start >= 0;
         start = searchable.indexOf(term, start + term.length)
       ) {
+        final end = start + term.length;
         highlighted.fillRange(
-          sourceRanges[start].start,
-          sourceRanges[start + term.length - 1].end,
+          sourceRanges.isEmpty ? start : sourceRanges[start].start,
+          sourceRanges.isEmpty ? end : sourceRanges[end - 1].end,
           true,
         );
       }
     }
-    if (!highlighted.contains(true)) return Text(text, style: style);
 
     final colors = Theme.of(context).colorScheme;
     final emphasis = TextStyle(

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Heading } from "@astryxdesign/core/Heading";
 import { SideNav, SideNavItem } from "@astryxdesign/core/SideNav";
 import {
@@ -80,6 +80,13 @@ export function App({ catalog }) {
   const [imports, setImports] = useState([]);
   const pendingImport = imports[0];
   const [sharing, setSharing] = useState(() => shareFromURL(catalog.year));
+  const pendingCopy = useRef(null);
+  const [copying, setCopying] = useState(false);
+  const showShare = useCallback((next) => {
+    pendingCopy.current = null;
+    setCopying(false);
+    setSharing(next);
+  }, []);
   const byCode = useMemo(
     () => new Map(catalog.courses.map((c) => [c.code, c])),
     [catalog],
@@ -190,14 +197,14 @@ export function App({ catalog }) {
         setError(e.message);
       }
     };
-    const hash = () => setSharing(shareFromURL(catalog.year));
+    const hash = () => showShare(shareFromURL(catalog.year));
     window.addEventListener("storage", reload);
     window.addEventListener("hashchange", hash);
     return () => {
       window.removeEventListener("storage", reload);
       window.removeEventListener("hashchange", hash);
     };
-  }, [catalog.year]);
+  }, [catalog.year, showShare]);
   async function mutate(update) {
     try {
       setState(await changeLocal(update));
@@ -210,7 +217,7 @@ export function App({ catalog }) {
   }
   function leaveShare() {
     history.replaceState(null, "", location.pathname + location.search);
-    setSharing({});
+    showShare({});
   }
   function navigate(to) {
     leaveShare();
@@ -232,20 +239,26 @@ export function App({ catalog }) {
     window.scrollTo(0, 0);
   }
   async function copy() {
+    if (pendingCopy.current) return;
     const id = crypto.randomUUID();
-    if (
-      await mutate((s) => {
-        let name = sharing.data.name;
-        const names = new Set(s.lists.map((item) => item.name));
-        for (let i = 1; names.has(name); i++) {
-          const suffix = i === 1 ? "（コピー）" : "（コピー " + i + "）";
-          name =
-            [...sharing.data.name].slice(0, 80 - [...suffix].length).join("") +
-            suffix;
-        }
-        s.lists.push({ id, name, codes: [...sharing.data.codes] });
-      })
-    ) {
+    pendingCopy.current = id;
+    setCopying(true);
+    const saved = await mutate((s) => {
+      let name = sharing.data.name;
+      const names = new Set(s.lists.map((item) => item.name));
+      for (let i = 1; names.has(name); i++) {
+        const suffix = i === 1 ? "（コピー）" : "（コピー " + i + "）";
+        name =
+          [...sharing.data.name].slice(0, 80 - [...suffix].length).join("") +
+          suffix;
+      }
+      s.lists.push({ id, name, codes: [...sharing.data.codes] });
+    });
+    // A delayed save must not take the user away from another page or link.
+    if (pendingCopy.current !== id) return;
+    pendingCopy.current = null;
+    setCopying(false);
+    if (saved) {
       leaveShare();
       setListId(id);
       setPage("lists");
@@ -335,6 +348,7 @@ export function App({ catalog }) {
               list={sharing.data}
               byCode={byCode}
               copy={copy}
+              copying={copying}
               dismiss={() => navigate("week")}
             />
           ) : (

@@ -1,7 +1,10 @@
 import { watchPage } from '../shared/page_watch.js';
 import { injectedButton, styleInjected } from '../shared/design.js';
 import { directFrameDocuments } from '../shared/direct_frame_documents.js';
-import { cleanupMigrationSources, rememberMigration } from './storage_helpers.js';
+import {
+  cleanupMigrationSources, isDraftKey, isRetainedDraft, readStoredDraft,
+  rememberMigration, retentionMs,
+} from './storage_helpers.js';
 export {};
 type DraftValue = string | boolean | string[] | null;
 type DraftItem = { key: string; value: DraftValue; kind: string };
@@ -17,9 +20,9 @@ declare global {
 }
 
 function reportDraft() {
-  var version = 12;
+  var version = 13;
   var prefix = 'mbg-report-draft:v2:';
-  var retentionMs = 14 * 24 * 60 * 60 * 1000;
+  const cleanupChecks = new WeakMap<Storage, { size: number; checked: number; next: number }>();
   if (window.__MBG_REPORT_DRAFT_VERSION === version) {
     if (window.__MBG_REPORT_DRAFT_UPDATE) {
       window.__MBG_REPORT_DRAFT_UPDATE();
@@ -426,12 +429,8 @@ function reportDraft() {
     if (!store) {
       return null;
     }
-    try {
-      var raw = store.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-      return null;
-    }
+    var draft = readStoredDraft(store, key);
+    return isRetainedDraft(draft, Date.now()) ? draft : null;
   }
 
   function notifyDraftSaved() {
@@ -475,18 +474,23 @@ function reportDraft() {
     }
     var now = Date.now();
     try {
+      const last = cleanupChecks.get(store);
+      if (last && last.size === store.length && now >= last.checked && now < last.next) return;
+      // Bound the delay for same-size changes in other tabs. Always check
+      // the active form separately, even between full scans.
+      let next = now + 60000;
       for (var i = store.length - 1; i >= 0; i -= 1) {
         var key = store.key(i);
-        if (!key || !/^mbg-report-draft:v[12]:/.test(key)) {
-          continue;
-        }
-        var draft = readDraft(store, key);
-        if (!draft || typeof draft.savedAt !== 'number' ||
-            !isFinite(draft.savedAt) || !draft.savedAt ||
-            !Array.isArray(draft.fields) || now - draft.savedAt > retentionMs) {
+        if (!key || !isDraftKey(key)) continue;
+        var draft = readStoredDraft(store, key);
+        if (draft === undefined) continue;
+        if (!isRetainedDraft(draft, now)) {
           store.removeItem(key);
+        } else {
+          next = Math.min(next, draft.savedAt + retentionMs + 1);
         }
       }
+      cleanupChecks.set(store, { size: store.length, checked: now, next });
     } catch (e) {
       // Ignore storage iteration failures.
     }
@@ -939,7 +943,16 @@ function reportDraft() {
         field.__MBG_REPORT_DRAFT_TOUCHED = true;
       }
     });
-    restoreDraft(doc, store, key, fields);
+    try {
+      restoreDraft(doc, store, key, fields);
+      // A successful restore may already have replaced the retry action.
+      if (doc.getElementById('mbg-report-draft-status')?.__MBG_REPORT_DRAFT_RETRY === apply) {
+        updateStatus(doc, '入力すると下書きを保存します');
+      }
+    } catch (_) {
+      updateStatus(doc, '下書きを読み込めません。入力内容をコピーしてください', apply);
+      return false;
+    }
 
     function scheduleSave(field: DraftField) {
       if (doc.__MBG_REPORT_DRAFT_RESTORING) return;

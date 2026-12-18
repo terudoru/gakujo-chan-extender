@@ -44,6 +44,7 @@ import 'registration_handoff.dart';
 import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
 import 'gakujo_keyboard_shortcuts.dart';
+import 'atomic_json_file.dart';
 import 'download_destination_settings.dart';
 import 'download_file_name_policy.dart';
 import 'external_service_notice.dart';
@@ -94,7 +95,6 @@ import 'gakujo_upload_preview_script.dart';
 import 'google_drive_file_saver.dart';
 import 'incoming_attachment_service.dart';
 import 'platform/platform_service.dart';
-import 'report_form.dart';
 import 'secure_storage_factory.dart';
 import 'protected_secret_page_probe.dart';
 import 'protected_secrets_vault.dart';
@@ -1210,7 +1210,20 @@ Future<void> pruneJsonFilesForRetention(
       })
       .cast<File>()
       .toList();
-  files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+  if (files.length <= keep) return;
+  if (keep > 0) {
+    final modified = <File, DateTime>{};
+    for (final file in files) {
+      try {
+        modified[file] = await file.lastModified();
+      } on FileSystemException {
+        // A concurrent removal or unreadable file must not displace a backup.
+      }
+    }
+    files.removeWhere((file) => !modified.containsKey(file));
+    if (files.length <= keep) return;
+    files.sort((a, b) => modified[b]!.compareTo(modified[a]!));
+  }
   if (keep > 0 && protectedFile != null) {
     // A clock correction can put the just-written file below the mtime cutoff.
     final protectedUri = protectedFile.absolute.uri;
@@ -2068,7 +2081,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _linuxFindController = TextEditingController();
   final _linuxFindFocusNode = FocusNode();
   int _linuxFindMatches = 0;
-  bool _linuxFindFound = false;
+  bool? _linuxFindFound;
   bool _canGoBack = false;
   bool _canGoForward = false;
   String _previewNavigationState = 'none';
@@ -2153,6 +2166,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     onBackup: () => unawaited(_writeAutomaticBackup()),
   );
   DateTime? _lastAutomaticBackupAt;
+  bool _automaticBackupInProgress = false;
+  bool _automaticBackupPending = false;
+  bool _retryBackupOnFailure = false;
   Completer<String>? _nextPageFinishedCompleter;
   ({String url, int revision, Completer<void> disposed})? _deferredPageNavigation;
   ({String url, Completer<void> completer})? _pageFinishedProcessing;
@@ -2469,12 +2485,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       // Desktop windows turn inactive on every focus change; keep the
       // retained backups from rotating away within minutes.
       final lastBackup = _lastAutomaticBackupAt;
+      final elapsed =
+          lastBackup == null ? null : DateTime.now().difference(lastBackup);
       if (_appSettingsLoaded &&
           _appSettings.isFeatureEnabled(GakujoFeatureFlag.autoBackup) &&
-          (lastBackup == null ||
-              DateTime.now().difference(lastBackup) >=
-                  const Duration(minutes: 10))) {
-        unawaited(_writeAutomaticBackup());
+          (elapsed == null ||
+              elapsed.isNegative ||
+              elapsed >= const Duration(minutes: 10))) {
+        unawaited(_writeAutomaticBackup(onInactive: true));
       }
     }
   }
@@ -3512,6 +3530,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   void _searchLinuxFind(String text, {bool forward = true}) {
     final controller = _controller;
     if (controller is WebViewFlutterGakujoWebViewController) {
+      if (_linuxFindFound != null) setState(() => _linuxFindFound = null);
       unawaited(controller.findText(text, forward: forward));
     }
   }
@@ -3530,7 +3549,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     setState(() {
       _linuxFindOpen = false;
       _linuxFindMatches = 0;
-      _linuxFindFound = false;
+      _linuxFindFound = null;
     });
     final controller = _controller;
     if (controller is WebViewFlutterGakujoWebViewController) {
@@ -5298,6 +5317,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onShowDrafts: () => _showReportDraftsDialog(settingsRoute),
                         onShowFavorites: () =>
                             _showFavoritesDialog(settingsRoute: settingsRoute),
+                        onSaveDiagnostics: _saveDiagnostics,
                         onShowDataManagement: () =>
                             _showDataManagementDialog(settingsRoute),
                       ),
@@ -5363,21 +5383,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             );
                           },
                         ),
-                      AppSupportButton(
-                        onCreateErrorReport: _createErrorReportPackage,
-                        onOpenUrl: (url) async {
-                          await _launchExternalUrl(url);
-                        },
-                        reportEndpoint: reportEndpointUrl == null
-                            ? null
-                            : Uri.parse(reportEndpointUrl!),
-                        collectDiagnostics: () async =>
-                            const JsonEncoder.withIndent('  ').convert(
-                              await _diagnosticPayload(
-                                includeStoredData: false,
-                              ),
-                            ),
-                      ),
+                      AppSupportButton(onOpenUrl: _launchExternalUrl),
                     ],
                   ),
                   body: SafeArea(
@@ -5601,6 +5607,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
               final dialog = GakujoAlertDialog(
                 title: const Text('初回セットアップ'),
+                // Give the responsive folder picker a bounded width before layout.
+                constraints: const BoxConstraints.tightFor(width: 560),
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -5800,16 +5808,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ModalRoute<void>? settingsRoute,
     int? returnRevision,
   }) async {
-    final reportLists = await _activityStore.loadReportLists();
-    if (!mounted ||
+    final reportLists = await readGakujoSavedData(
+      _activityStore.loadReportListsForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    if (reportLists == null ||
+        !mounted ||
         settingsRoute?.isActive == false ||
         _isStaleDialogReturn(returnRevision)) {
       return;
     }
 
     final returned = returnRevision != null;
-    final sorted = [...reportLists]
-      ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
     var isDeleting = false;
     await showGakujoDialog<void>(
       context: context,
@@ -5821,16 +5831,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           title: _historyDialogTitle('保存済み課題一覧', returned),
           content: SizedBox(
             width: 620,
-            child: sorted.isEmpty
+            child: reportLists.isEmpty
                 ? const DialogEmptyState(
                     icon: LucideIcons.clipboardList,
                     message: 'レポート・小テストを開くと一覧を保存',
                   )
                 : ListView.builder(
                     shrinkWrap: true,
-                    itemCount: sorted.length,
+                    itemCount: reportLists.length,
                     itemBuilder: (context, index) {
-                      final reportList = sorted[index];
+                      final reportList = reportLists[index];
                       return ExpansionTile(
                         title: Text(reportList.title),
                         subtitle: Text(_formatDateTime(reportList.capturedAt)),
@@ -5864,7 +5874,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           actions: [
             TextButton(
               style: gakujoDestructiveStyle(context),
-              onPressed: sorted.isEmpty
+              onPressed: reportLists.isEmpty
                   ? null
                   : () async {
                       if (isDeleting) return;
@@ -6359,12 +6369,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     settings: _appSettings.autoBackupSettings,
   );
 
-  Future<File?> _writeAutomaticBackup() async {
-    _lastAutomaticBackupAt = DateTime.now();
+  Future<void> _writeAutomaticBackup({bool onInactive = false}) async {
+    if (_automaticBackupInProgress) {
+      // A settings change needs a fresh snapshot. A focus change only
+      // needs a second attempt if the pending write fails.
+      if (onInactive) {
+        _retryBackupOnFailure = true;
+      } else {
+        _automaticBackupPending = true;
+      }
+      return;
+    }
+    _automaticBackupInProgress = true;
     try {
-      final file = await _writeBackupFile(prefix: 'auto');
+      await _writeBackupFile(prefix: 'auto');
+      _lastAutomaticBackupAt = DateTime.now();
+      _retryBackupOnFailure = false;
       unawaited(_uploadAutomaticSyncBackup());
-      return file;
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to write automatic backup',
@@ -6372,7 +6393,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         error: error,
         stackTrace: stackTrace,
       );
-      return null;
+    } finally {
+      _automaticBackupInProgress = false;
+      final pending = _automaticBackupPending || _retryBackupOnFailure;
+      _automaticBackupPending = _retryBackupOnFailure = false;
+      if (pending &&
+          mounted &&
+          _appSettings.isFeatureEnabled(GakujoFeatureFlag.autoBackup)) {
+        unawaited(_writeAutomaticBackup());
+      }
     }
   }
 
@@ -6382,7 +6411,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       fileName: '$prefix-backup-${DateTime.now().microsecondsSinceEpoch}.json',
       payload: await _backupPayload(includeStarredMessages: prefix != 'auto'),
       pruneAfterWrite: false,
-      atomicWrite: prefix == 'auto',
     );
     if (prefix == 'auto') {
       await pruneAutomaticBackupFiles(
@@ -6400,18 +6428,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     required Map<String, Object?> payload,
     bool pruneAfterWrite = true,
     String? pruneFileNamePrefix,
-    bool atomicWrite = false,
   }) async {
     final text = encodeGakujoBackupPayload(payload);
     final documents = await getApplicationDocumentsDirectory();
     final directory = Directory(p.join(documents.path, directoryName));
-    await directory.create(recursive: true);
     final file = File(p.join(directory.path, fileName));
-    final output = atomicWrite ? File('${file.path}.tmp') : file;
-    await output.writeAsString(text, flush: true);
-    if (atomicWrite) {
-      await output.rename(file.path);
-    }
+    await writeAtomicJsonText(file, text);
     if (pruneAfterWrite) {
       await pruneJsonFilesForRetention(
         directory,
@@ -6427,14 +6449,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ModalRoute<void>? settingsRoute,
     int? returnRevision,
   }) async {
-    var favorites = await _activityStore.loadFavorites();
-    if (!mounted ||
+    Future<List<GakujoFavoritePage>?> readFavorites() => readGakujoSavedData(
+      _activityStore.loadFavoritesForBackup,
+      showSnackBar: _showSnackBar,
+    );
+    final loaded = await readFavorites();
+    if (loaded == null ||
+        !mounted ||
         settingsRoute?.isActive == false ||
         _isStaleDialogReturn(returnRevision)) {
       return;
     }
 
     final returned = returnRevision != null;
+    var favorites = loaded;
     Future<void> Function()? refreshFavorites;
     await showGakujoDialog<void>(
       context: context,
@@ -6443,8 +6471,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             refreshFavorites ??= () async {
-              final updatedFavorites = await _activityStore.loadFavorites();
-              if (!dialogContext.mounted) return;
+              final updatedFavorites = await readFavorites();
+              if (updatedFavorites == null || !dialogContext.mounted) return;
               setDialogState(() => favorites = updatedFavorites);
             };
             _refreshOpenFavorites = refreshFavorites;
@@ -6493,12 +6521,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   return;
                                 }
                                 _scheduleStarSync();
-                                favorites =
-                                    await _activityStore.loadFavorites();
-                                if (!dialogContext.mounted) {
-                                  return;
-                                }
-                                setDialogState(() {});
+                                if (!dialogContext.mounted) return;
+                                setDialogState(() {
+                                  favorites = favorites
+                                      .where((item) => item.url != favorite.url)
+                                      .toList();
+                                });
                               },
                             ),
                             onTap: () {
@@ -7786,7 +7814,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     final now = DateTime.now();
     bool isDue(DateTime? last) =>
-        last == null || now.difference(last) >= const Duration(minutes: 30);
+        last == null ||
+        now.isBefore(last) ||
+        now.difference(last) >= const Duration(minutes: 30);
     final fetchAssignments = isDue(_lastAssignmentRefresh);
     final messageMode = _appSettings.messageNotification.mode;
     final fetchMessages =
@@ -7807,13 +7837,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       List<GakujoDeadlineEntry>? assignments;
       if (fetchAssignments) {
         try {
-          assignments = await _fetchAssignmentDeadlinesInBackground(
+          final scan = await _fetchAssignmentDeadlinesInBackground(
             now,
             notificationAccount: account,
             stillSameAccount: stillSameAccount,
           );
           if (!stillSameAccount()) return;
-          _lastAssignmentRefresh = assignments == null ? null : now;
+          assignments = scan?.entries;
+          _lastAssignmentRefresh = scan == null || scan.partial ? null : now;
         } on Object catch (error, stackTrace) {
           if (!stillSameAccount()) return;
           _lastAssignmentRefresh = null;
@@ -7875,7 +7906,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<List<GakujoDeadlineEntry>?> _fetchAssignmentDeadlinesInBackground(
+  Future<({List<GakujoDeadlineEntry> entries, bool partial})?>
+  _fetchAssignmentDeadlinesInBackground(
     DateTime now, {
     required String? notificationAccount,
     required bool Function() stillSameAccount,
@@ -7887,25 +7919,31 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final decoded = jsonDecode(_stringFromJavaScriptResult(result));
     if (decoded is! Map || decoded['status'] != 'ok') return null;
     final rows = decoded['rows'];
+    if (rows is! List) return null;
     final assignments = [
-      if (rows is List)
-        for (final row in rows.whereType<Map<dynamic, dynamic>>())
-          ?GakujoAssignment.fromReportRow(
-            row,
-            capturedAt: now,
-            url: _reportListPortalUrl,
-            notificationAccount: notificationAccount,
-          ),
+      for (final row in rows.whereType<Map<dynamic, dynamic>>())
+        ?GakujoAssignment.fromReportRow(
+          row,
+          capturedAt: now,
+          url: _reportListPortalUrl,
+          notificationAccount: notificationAccount,
+        ),
     ];
-    final total = decoded['total'];
+    // The page count includes rows whose deadline could not be parsed.
+    // Update readable rows without treating the missing ones as withdrawals.
+    final partial = assignments.length != rows.length;
     await _activityStore.mergeAssignments(
       assignments,
-      isWholeList: rows is List && total is num && rows.length == total,
+      isWholeList: !partial && rows.length == decoded['total'],
+      wholeListCapturedAt: now,
     );
-    return deadlineEntriesForAssignments(
-      assignments,
-      url: _reportListPortalUrl,
-      detectedAt: now,
+    return (
+      entries: deadlineEntriesForAssignments(
+        assignments,
+        url: _reportListPortalUrl,
+        detectedAt: now,
+      ),
+      partial: partial,
     );
   }
 
@@ -10150,7 +10188,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       unawaited(_syncStarsInBackground());
       unawaited(_retryPendingDriveChecksAtStartup());
       await _syncLocalSettingsMirror(settings);
-      await _loadDownloadRoot();
+      // initState already started this lookup in parallel on non-macOS hosts.
+      // Only a subsequent storage unlock needs to refresh it here.
+      if (allowMacosKeychainPrompt) await _loadDownloadRoot();
       unawaited(_compactStoredData());
       _scheduleAutoBackup();
       // The macOS startup mirror must not read the secure activity store.

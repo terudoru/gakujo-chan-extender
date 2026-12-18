@@ -2018,6 +2018,36 @@ void main() {
     expect(cleared, isTrue);
   });
 
+  testWidgets('returning to the app conceals a revealed password', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: LoginCredentialsSection(
+            isConfigured: false,
+            canSave: false,
+            onLoginIdChanged: (_) {},
+            onPasswordChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final password = find.widgetWithText(TextField, 'パスワード');
+    await tester.enterText(password, 'example');
+    await tester.tap(find.byTooltip('表示'));
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    expect(tester.widget<EditableText>(find.byType(EditableText).last).controller.text, 'example');
+  });
+
   testWidgets('login credentials section saves and clears configured state',
       (tester) async {
     var saved = false;
@@ -2069,11 +2099,11 @@ void main() {
     expect(cleared, isTrue);
   });
 
-  testWidgets('maintenance section exposes settings and diagnostics actions',
+  testWidgets('maintenance section exposes settings and GitHub actions',
       (tester) async {
     var checkedUpdates = false;
     var createdBackup = false;
-    var createdReport = false;
+    Uri? supportLink;
     var importedFromFile = false;
     var checked = false;
 
@@ -2095,12 +2125,7 @@ void main() {
             },
           ),
           SettingsActionGroup(actions: [SettingsAction(label: '保存先を確認', icon: Icons.health_and_safety_outlined, run: () async { checked = true; })]),
-          AppSupportButton(
-            onOpenUrl: (_) async {},
-            onCreateErrorReport: () async {
-              createdReport = true;
-            },
-          ),
+          AppSupportButton(onOpenUrl: (url) async => supportLink = url),
           ])),
         ),
       ),
@@ -2126,17 +2151,17 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, '保存先を確認'));
     await tester.tap(find.widgetWithText(OutlinedButton, '保存先を確認'));
     await tester.pumpAndSettle();
-    final report = find.byTooltip('不具合・要望を報告');
+    final report = find.byTooltip('報告・要望・質問');
     await tester.ensureVisible(report);
     await tester.tap(report);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'エラー報告パッケージ作成'));
+    await tester.tap(find.widgetWithText(ListTile, '不具合を報告する'));
     await tester.pumpAndSettle();
     await tester.pump();
 
     expect(checkedUpdates, isTrue);
     expect(createdBackup, isTrue);
-    expect(createdReport, isTrue);
+    expect(supportLink?.queryParameters, {'template': 'bug.yml'});
     expect(importedFromFile, isTrue);
     expect(checked, isTrue);
   });
@@ -2195,12 +2220,13 @@ void main() {
             onShowDrafts: () async => calls.add('drafts'),
             onShowFavorites: () async => calls.add('favorites'),
             onShowDataManagement: () async => calls.add('data'),
+            onSaveDiagnostics: () async => calls.add('diagnostics'),
           ),
         ),
       ),
     );
 
-    expect(find.byType(ListTile), findsNWidgets(5));
+    expect(find.byType(ListTile), findsNWidgets(6));
     final downloads = find.widgetWithText(ListTile, 'ダウンロード記録');
     for (final label in ['ダウンロード履歴', '失敗したダウンロード', '授業ごとの資料']) {
       await tester.tap(downloads);
@@ -2212,6 +2238,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, '下書き'));
     await tester.tap(find.widgetWithText(ListTile, 'お気に入り'));
     await tester.tap(find.widgetWithText(ListTile, 'データ管理'));
+    await tester.tap(find.widgetWithText(ListTile, '診断情報を端末に保存'));
     await tester.pump();
 
     expect(
@@ -2223,7 +2250,8 @@ void main() {
         'reports',
         'drafts',
         'favorites',
-        'data'
+        'data',
+        'diagnostics'
       ],
     );
   });

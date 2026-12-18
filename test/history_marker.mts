@@ -102,6 +102,36 @@ const late = documentWithWindow();
 win.frames.push({ document: late.doc, frames: [] });
 top.loadListeners[0]();
 assert.equal(late.listeners.length, 1);
+test('preview tracker ignores asset loads and idle ticks while hidden', () => {
+  const root = documentWithWindow();
+  const added = documentWithWindow();
+  let visits = 0;
+  let tick!: () => void;
+  const page = {
+    get document() { visits++; return root.doc; },
+    frames: [] as any[],
+    setInterval(callback: () => void) { tick = callback; },
+  };
+  historyMarker(page, { action: 'install-preview-tracker' });
+  visits = 0;
+  for (let i = 0; i < 40; i++) {
+    root.loadListeners[0]({ target: { tagName: 'IMG' } });
+  }
+  assert.equal(visits, 0);
+  root.doc.hidden = true;
+  tick();
+  assert.equal(visits, 0);
+  root.doc.hidden = false;
+  page.frames.push({ document: added.doc, frames: [] });
+  root.loadListeners[0]({ target: { tagName: 'IFRAME' } });
+  assert.equal(added.listeners.length, 1);
+  const other = documentWithWindow();
+  page.frames.push({ document: other.doc, frames: [] });
+  tick();
+  assert.equal(other.listeners.length, 1);
+  assert.equal(added.listeners.length, 1);
+});
+
 const first = frame.button(' first ');
 const second = frame.button(' document.pdf ');
 second.click();

@@ -10,6 +10,7 @@ import {
   listCandidates,
   readShare,
   semesterCredits,
+  shareDetails,
   shareLink,
   slotsFor,
   syllabusURL,
@@ -45,6 +46,14 @@ test("catalog links and paired slots refer to unique undergraduate offerings", (
   assert.deepEqual(slotsFor(data), ["月1", "月2"]);
   assert.deepEqual(termsFor({ ...data, period: "第1~3ターム" }), [1, 2, 3]);
   assert.deepEqual(slotsFor(english), ["月2", "木2"]);
+});
+test("share dialog describes the normalized copy in the link", () => {
+  const list = { name: "  候補  ", codes: [data.code, data.code, english.code] };
+  const details = shareDetails(list, 2026, "https://example.test/");
+  const copy = readShare(new URL(details.link).hash, 2026);
+  assert.equal(details.name, copy.name);
+  assert.equal(details.count, copy.codes.length);
+  assert.equal(details.count, 2);
 });
 test("sharing is a point-in-time copy containing only list metadata", () => {
   const s = engineering();
@@ -86,6 +95,34 @@ test("shared slot replaces all meetings, retains candidates, and respects offici
     [data.code],
   );
 });
+test("a replacement checks exactly the reviewed courses at commit time", () => {
+  const s = engineering();
+  const peerChoice = byCode.get("261A0002");
+  const reviewed = new Set([data.code]);
+  for (const plan of [[], [peerChoice.code], [data.code, peerChoice.code]]) {
+    s.plan = [...plan];
+    assert.throws(() => chooseCourse(s, english, byCode, true, reviewed), /時間割が更新/);
+    assert.deepEqual(s.plan, plan);
+  }
+  s.plan = [data.code];
+  chooseCourse(s, english, byCode, true, reviewed);
+  assert.deepEqual(s.plan, [english.code]);
+});
+
+test("multi-term conflicts read each active schedule once", () => {
+  const s = engineering();
+  const reads = { period: 0, schedule: 0 };
+  const other = {
+    ...english,
+    get period() { reads.period++; return "第4ターム"; },
+    get schedule() { reads.schedule++; return "月2,木2"; },
+  };
+  const candidate = { ...data, period: "通年" };
+  s.plan = [other.code];
+  assert.deepEqual(conflicts(candidate, s, new Map([[other.code, other]]))[0].slots, ["月2"]);
+  assert.deepEqual(reads, { period: 1, schedule: 1 });
+});
+
 test("one semester counts all its terms once and flags annual or mixed credits", () => {
   const s = engineering(),
     later = { ...english, code: "262G7011", period: "第2ターム" };

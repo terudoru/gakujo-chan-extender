@@ -4,6 +4,7 @@ import catalog from "../src/catalog-2026.json" with { type: "json" };
 import { initialState } from "../src/study.mjs";
 import {
   assessCourseConflicts,
+  createConflictAssessor,
   filterAndRankCourses,
 } from "../src/components/discovery-search.mjs";
 
@@ -17,6 +18,65 @@ const term3Course = catalog.courses.find(
 );
 
 assert.ok(english && business && data && wed2 && term3Course);
+
+test("search only prepares each matching catalog row once across keystrokes", () => {
+  let reads = 0;
+  const row = { ...english, get title() { reads++; return english.title; } };
+  const catalog = { courses: [row], departments: { [row.department]: "講義部局" } };
+  const index = new WeakMap();
+  const search = (filters) => filterAndRankCourses({ catalog, index, filters }).courses;
+  assert.equal(search({}).length, 1);
+  assert.equal(search({ query: "英語", department: "other" }).length, 0);
+  assert.equal(reads, 0);
+  for (const query of ["英", "英語", "講義部局", "２６１Ｇ７０１１", "no such title"]) {
+    const results = search({ query });
+    assert.equal(results.length, query === "no such title" ? 0 : 1);
+  }
+  assert.equal(reads, 1);
+  const replaced = { ...english, title: "別の授業" };
+  catalog.courses = [replaced];
+  assert.deepEqual(search({ query: "別の授業" }), [replaced]);
+});
+
+test("result rows and comparisons share one active timetable per state", () => {
+  const state = initialState();
+  state.plan = catalog.courses.slice(0, 18).map((course) => course.code);
+  let lookups = 0;
+  const tracked = { get(code) { lookups++; return byCode.get(code); } };
+  const assess = createConflictAssessor(state, tracked);
+  const rows = catalog.courses.slice(0, 30);
+  filterAndRankCourses({
+    catalog: { courses: rows }, state, byCode: tracked, assess,
+    filters: { free: true },
+  });
+  for (const course of [...rows, ...rows.slice(0, 3)]) {
+    assert.deepEqual(assess(course), assessCourseConflicts(course, state, byCode));
+  }
+  assert.equal(lookups, 18);
+  const changed = createConflictAssessor({ ...state, plan: [english.code] }, tracked);
+  assert.equal(changed(data).status, "conflict");
+  assert.equal(lookups, 19);
+});
+
+test("search checks conflicts only after matching the search text", () => {
+  const state = initialState();
+  state.plan = [english.code];
+  let activeReads = 0;
+  const tracked = new Map([[english.code, {
+    ...english,
+    get schedule() { activeReads++; return english.schedule; },
+  }]]);
+  const search = (filters) => filterAndRankCourses({
+    catalog: { courses: [wed2, data] }, state, byCode: tracked, filters,
+  }).courses;
+  assert.deepEqual(search({ query: data.code }), [data]);
+  assert.equal(activeReads, 0);
+  assert.deepEqual(search({ query: "no such course", free: true }), []);
+  assert.equal(activeReads, 0);
+  assert.deepEqual(search({ query: data.code, free: true }), []);
+  assert.ok(activeReads > 0);
+  assert.deepEqual(search({ query: wed2.code, free: true }), [wed2]);
+});
 
 test("repro: active 月2・木2 第1ターム treats same-term 261E6002 (他) as uncertain and excludes it from free filter", () => {
   const state = initialState();

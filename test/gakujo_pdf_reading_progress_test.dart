@@ -38,6 +38,18 @@ void main() {
     });
   });
 
+  test('simultaneous viewers preserve each other’s reading positions', () async {
+    final other = GakujoPdfReadingProgress(directory: directory);
+    await Future.wait([
+      progress.save(digest(1), 3),
+      other.save(digest(2), 9),
+    ]);
+    expect(await progress.read(digest(1)), 3);
+    expect(await other.read(digest(2)), 9);
+    await Future.wait([other.save(digest(3), 4), progress.clear()]);
+    expect(await other.read(digest(3)), isNull);
+  });
+
   test('ignores invalid keys and out-of-bounds page numbers', () async {
     await progress.save('https://example.com/document.pdf', 5);
     await progress.save(digest(1), 0);

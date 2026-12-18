@@ -91,7 +91,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   final _sectionOffsets = <SettingsSectionId, double>{};
   int _scrollRevision = 0;
   bool _restoringOffset = false;
-  String _query = '';
+  List<String> _searchTerms = const [];
   final _sectionBodies = {
     for (final section in SettingsSectionId.values) section: GlobalKey(),
   };
@@ -104,11 +104,6 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _selectedInSession = false;
   List<_SearchResult> _results = const [];
   Set<BuildContext> _visibleResults = const {};
-  List<String> get _searchTerms =>
-      settingsSearchText(_query)
-          .split(' ')
-          .where((word) => word.isNotEmpty)
-          .toList();
   Rect? _highlight;
   Timer? _highlightTimer;
   int _revealRevision = 0;
@@ -116,7 +111,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _wide = false;
   bool _phone = false;
   bool _keyboardNavigation = false;
-  bool get _searching => _query.trim().isNotEmpty;
+  bool _shortcutSearch = false;
+  bool get _searching => _searchTerms.isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
       widget.sections.firstWhere((section) => section.id == id);
@@ -134,9 +130,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   @override
   void didUpdateWidget(SettingsWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_searching && _wide) {
+    if (_searching) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _searching && _wide) _refreshResults();
+        if (mounted && _searching) _refreshResults();
       });
     }
   }
@@ -186,15 +182,26 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   KeyEventResult handlePageKey(FocusNode node, KeyEvent event) {
     const find = SingleActivator(LogicalKeyboardKey.keyF, control: true);
     if (find.accepts(event, HardwareKeyboard.instance)) {
+      if (_searchFocus.parent == null) {
+        setState(() => _shortcutSearch = true);
+      }
       _searchFocus.requestFocus();
+      if (!_wide) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_searchFocus.hasFocus) return;
+          final field = _searchFocus.context;
+          if (field != null) unawaited(Scrollable.ensureVisible(field));
+        });
+      }
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_searching && event.logicalKey == LogicalKeyboardKey.escape) {
+    if ((_searching || _shortcutSearch) &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
       _clearSearch();
-      _searchFocus.requestFocus();
+      if (_wide || _phone) _searchFocus.requestFocus();
       return KeyEventResult.handled;
     }
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
@@ -299,13 +306,16 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   void _searchChanged(String value) {
+    final normalized = settingsSearchText(value);
+    final terms = normalized.isEmpty ? const <String>[] : normalized.split(' ');
+    if (listEquals(terms, _searchTerms)) return;
     _revealRevision++;
     _clearHighlight();
     final wasSearching = _searching;
     if (!wasSearching) _saveSectionOffset();
-    _query = value;
+    _searchTerms = terms;
     _refreshResults(force: true);
-    if (_searching != wasSearching) _restorePaneOffset();
+    if (_searching || wasSearching) _restorePaneOffset();
   }
 
   void _saveSectionOffset() {
@@ -334,16 +344,17 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     final matches = <_SearchResult>[];
     final visible = <BuildContext>{};
     if (terms.isNotEmpty) {
-      bool matchesTerms(String text) {
-        final normalized = settingsSearchText(text);
-        return terms.every(normalized.contains);
-      }
-
       for (final section in widget.sections) {
+        final sectionText = compactSettingsLabel(section.title);
+        final remaining =
+            terms.where((term) => !sectionText.contains(term)).toList();
         final titles = <String>{};
         for (final label in _labels(section.id)) {
-          if (!matchesTerms(
-            '${section.title} ${label.title} ${label.subtitle}',
+          // Keep field boundaries even when the label itself contains spaces.
+          late final title = compactSettingsLabel(label.title);
+          late final subtitle = compactSettingsLabel(label.subtitle);
+          if (!remaining.every(
+            (term) => title.contains(term) || subtitle.contains(term),
           )) {
             continue;
           }
@@ -358,7 +369,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           if (label.headingGroup case final group?) visible.add(group);
         }
         if (titles.isEmpty &&
-            matchesTerms('${section.title} ${section.subtitle}')) {
+            remaining.every(compactSettingsLabel(section.subtitle).contains)) {
           matches.add((section: section.id, label: null, target: null));
         }
       }
@@ -375,6 +386,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   void _clearSearch() {
+    if (_shortcutSearch) setState(() => _shortcutSearch = false);
     _search.clear();
     _searchChanged('');
   }
@@ -459,7 +471,12 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       key: SettingsWorkspace.searchKey,
       controller: _search,
       focusNode: _searchFocus,
-      onChanged: _searchChanged,
+      onChanged: (value) {
+        // Keep an edited field mounted after collapsing the sidebar. Explicit
+        // clear and Escape still dismiss the temporary search.
+        if (!_wide && !_phone && _searching) _shortcutSearch = true;
+        _searchChanged(value);
+      },
       onSubmitted: (_) {
         if (_results.isNotEmpty) _openResult(_results.first);
       },
@@ -490,7 +507,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (showSearch) ...[_searchField(), const SizedBox(height: 10)],
-            if (_phone && _searching && _results.isEmpty)
+            if (_searching && _results.isEmpty)
               const DialogEmptyState(icon: LucideIcons.search, message: '該当なし'),
             if (_searching)
               for (final result in _results) ...[
@@ -588,6 +605,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
                         child: FocusScope(
                           node: _sidebarRows,
                           child: ListView(
+                            key: ValueKey(_searchTerms),
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                             children: [
                               if (!_searching)
@@ -855,7 +873,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           ? _widePane(context, constraints.maxWidth)
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: _narrow(showSearch: _phone || constraints.maxWidth < 600),
+              child: _narrow(
+                showSearch: _phone || constraints.maxWidth < 600 ||
+                    _searching || _shortcutSearch,
+              ),
             );
     },
   );

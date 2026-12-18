@@ -23,6 +23,35 @@ void main() {
     expect(script, contains('sortByDate();'));
   });
 
+  test('reads each deadline once per sort even for a long table', () async {
+    await evaluatePageScriptLifecycle(
+      feature: 'report',
+      buildScript: '''
+(function() {
+  const table = document.querySelector('#enqListForm table:nth-of-type(2)');
+  let reads = 0;
+  const rows = Array.from({length: 120}, (_, i) => {
+    const cells = ['', '', '未提出', '', '', '', ''].map(innerText => ({innerText, style: {}}));
+    cells.push({get innerText() { reads++; return '2099/10/' + (1 + (i * 13) % 28); }});
+    return {cells};
+  });
+  table.rows = [table.rows[0], ...rows];
+  table.tBodies[0].appendChild = row => {
+    table.rows.splice(table.rows.indexOf(row), 1);
+    table.rows.push(row);
+  };
+  ${GakujoReportSorterScript.build()}
+  if (reads !== rows.length) throw new Error('deadline reads: ' + reads);
+  if (table.rows[1] !== rows[0] || table.rows[2] !== rows[28]) {
+    throw new Error('expected stable deadline order');
+  }
+})();
+''',
+      teardownScript: '',
+      runOnce: true,
+    );
+  });
+
   test('sorts expired reports by Japan time when the UTC date differs',
       () async {
     await evaluatePageScriptLifecycle(
@@ -103,6 +132,25 @@ void main() {
       );
     });
   }
+
+  test('orders exact seconds and leaves invalid deadlines undated', () async {
+    await _expectDeadlineOrder(
+      now: '2027-01-05T00:20:30Z',
+      reports: [
+        ['passed', '未提出', '2027/01/05 09:20:10'],
+        ['later', '未提出', '2027/01/05 09:20:58'],
+        ['invalid', '未提出', '2027/01/05 24:00:01'],
+        ['invalidDay', '未提出', '2027/02/29 12:00'],
+        ['soon', '未提出', '2026年12月28日 ～ 1月5日（火）9:20:45'],
+        ['dated', '未提出', '2027-03-10 9時20分'],
+        ['short', '未提出', '2026/12/20 10:00-2027/1/5 9:21'],
+        ['lines', '未提出', '2026/12/20 10:00\n2027/1/5 9:22'],
+      ],
+      expected: [
+        'soon', 'later', 'short', 'lines', 'dated', 'invalid', 'invalidDay', 'passed',
+      ],
+    );
+  });
 
   test('date-only closing times expire after 23:59 in Japan', () async {
     final reports = [

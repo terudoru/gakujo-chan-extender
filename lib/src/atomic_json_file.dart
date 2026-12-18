@@ -6,12 +6,21 @@ Future<void> writeAtomicJsonFile(
   Object value, {
   Future<void> Function(File temporary, File target)? atomicReplace,
 }) async {
+  await writeAtomicJsonText(file, jsonEncode(value), atomicReplace: atomicReplace);
+}
+
+/// Also accepts JSON that has already been formatted and size-checked.
+Future<void> writeAtomicJsonText(
+  File file,
+  String text, {
+  Future<void> Function(File temporary, File target)? atomicReplace,
+}) async {
   await file.parent.create(recursive: true);
   final temporaryFile = File(
     '${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
   );
   try {
-    await temporaryFile.writeAsString(jsonEncode(value), flush: true);
+    await temporaryFile.writeAsString(text, flush: true);
     if (atomicReplace == null) {
       await temporaryFile.rename(file.path);
     } else {

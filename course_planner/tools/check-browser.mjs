@@ -67,6 +67,36 @@ try {
   for (const code of ["261G3008", "261G7011"]) {
     await btn(a, "月曜2限の候補").click();
     await btn(a, "このコマの授業を探す").click();
+    if (code === "261G3008") {
+      await a.setViewportSize({ width: 390, height: 780 });
+      const row = a.locator(".result-list .title-link").nth(9);
+      const panel = a.locator(".disc-panel");
+      await row.click();
+      await panel.waitFor();
+      const top = (await panel.boundingBox()).y;
+      assert.ok(top >= 0 && top < 780, "selected course is off screen at " + top);
+      assert.ok(await panel.evaluate((el) => el.contains(document.activeElement)));
+      await btn(panel, "閉じる").click();
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await row.evaluate((el) => el === document.activeElement));
+      const y = (await row.boundingBox()).y;
+      assert.ok(y >= 0 && y < 780, "lost the result after closing at " + y);
+      await row.press("Enter");
+      await panel.waitFor();
+      await a.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await row.evaluate((el) => el === document.activeElement));
+      await row.click();
+      await panel.waitFor();
+      const searchBox = a.getByRole("searchbox");
+      await searchBox.fill("no-matching-course");
+      await a.locator(".result-list li").first().waitFor({ state: "detached" });
+      await btn(panel, "閉じる").click();
+      await panel.waitFor({ state: "detached" });
+      assert.ok(await searchBox.evaluate((el) => el === document.activeElement),
+        "closing details should return to search if the row disappeared");
+      await a.setViewportSize({ width: 1440, height: 930 });
+    }
     await a.getByRole("searchbox").fill(code);
     await btn(
       a.locator(".result-list li").filter({ hasText: code }),
@@ -93,9 +123,35 @@ try {
   await btn(a, "共有").click();
   const link = await a.getByLabel("共有リンク", { exact: true }).inputValue();
   await closeDialog(a);
+  const direct = await browser.newContext({ viewport: { width: 390, height: 780 } });
+  const mobileCopy = await open(direct, link);
+  await btn(mobileCopy, "自分用にコピー").click();
+  await mobileCopy.locator(".list-details h2").filter({ hasText: "履修候補（コピー）" }).waitFor();
+  assert.equal((await saved(mobileCopy)).lists.length, 2);
+  await direct.close();
+
   const p = await open(recipient, link);
-  await btn(p, "自分用にコピー").click();
+  // Model another tab holding the write lock while the user clicks twice.
+  await p.evaluate(() => new Promise((ready) => {
+    navigator.locks.request("mbg.course-planner.v1", () => new Promise((release) => {
+      window.releaseCopy = release;
+      ready();
+    }));
+  }));
+  await btn(p, "自分用にコピー").evaluate((button) => {
+    button.click();
+    button.click();
+  });
   await nav(p, "時間割").click();
+  await p.evaluate(async () => {
+    window.releaseCopy();
+    await navigator.locks.request("mbg.course-planner.v1", () => {});
+  });
+  await p.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("mbg.course-planner.v1"))?.lists.length >= 2);
+  assert.equal((await saved(p)).lists.length, 2, "duplicate copy while waiting for storage");
+  await p.getByRole("heading", { name: "時間割", exact: true }).waitFor();
+
   await btn(p, "月曜2限の候補").click();
   const row = (title) =>
     p.locator(".inspector .rows li").filter({ hasText: title });
@@ -109,12 +165,96 @@ try {
   await btn(replacement, "今の予定を残す").click();
   assert.deepEqual((await saved(p)).plan, ["261G3008"]);
   await btn(row("英語基礎 L"), "この授業を選ぶ").click();
+  const planPeer = await open(recipient, base);
+  const replacePlan = (code) => planPeer.evaluate((next) => {
+    const key = "mbg.course-planner.v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.plan = [next];
+    localStorage.setItem(key, JSON.stringify(state));
+  }, code);
+  await replacePlan("261A0002");
+  await btn(p, "月曜2限の候補").filter({ hasText: "農学入門II" }).waitFor();
+  assert.equal(await btn(replacement, "入れ替える").isDisabled(), true,
+    "a timetable change must not silently switch the course to be removed");
+  assert.match(await replacement.innerText(), /時間割が更新されました/);
+  await btn(replacement, "今の予定を残す").click();
+  assert.deepEqual((await saved(p)).plan, ["261A0002"]);
+  await replacePlan("261G3008");
+  await btn(p, "月曜2限の候補").filter({ hasText: "データサイエンス" }).waitFor();
+  await planPeer.close();
+  await btn(row("英語基礎 L"), "この授業を選ぶ").click();
   await btn(p, "入れ替える").click();
   await p.locator(".cap-body b").filter({ hasText: "1 /" }).waitFor();
   assert.deepEqual((await saved(p)).plan, ["261G7011"]);
   assert.match(await forecast.innerText(), /70 英語\s+履修予定 1単位/);
   assert.doesNotMatch(await forecast.innerText(), /10 情報/);
   assert.deepEqual((await saved(a)).plan, []);
+
+  // A second tab can replace a list while an edit or a share dialog is open.
+  const peer = await open(author, base);
+  const replaceLists = (lists) => peer.evaluate((next) => {
+    const key = "mbg.course-planner.v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.lists = next;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, lists);
+  const original = (await saved(a)).lists[0];
+  const fallback = { id: "other", name: "別の候補", codes: [] };
+  const nameField = a.getByLabel("リスト名", { exact: true });
+  await btn(a, "名前を変更").click();
+  await nameField.fill("編集途中");
+  await replaceLists([fallback]);
+  await a.locator(".list-details h2").filter({ hasText: fallback.name }).waitFor();
+  await btn(a, "保存").click();
+  await a.getByRole("dialog").getByRole("alert").filter({ hasText: "リストが見つかりません" }).waitFor();
+  assert.deepEqual((await saved(a)).lists, [fallback]);
+  await closeDialog(a);
+  await btn(a, "共有").click();
+  const shared = a.getByLabel("共有リンク", { exact: true });
+  const snapshot = await shared.inputValue();
+  const statuses = a.getByRole("dialog").getByRole("status");
+  const originalStatuses = await statuses.allTextContents();
+  await a.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+  });
+  await btn(a, "リンクをコピー").click();
+  const copyHint = statuses.filter({ hasText: "手動" });
+  await copyHint.waitFor();
+  assert.ok(await shared.evaluate((field) =>
+    field.selectionStart === 0 && field.selectionEnd === field.value.length));
+  await a.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => { window.testCopy = value; };
+  });
+  await btn(a, "リンクをコピー").click();
+  await btn(a, "コピーしました").waitFor();
+  assert.equal(await a.evaluate(() => window.testCopy), snapshot);
+  assert.equal(await copyHint.count(), 0);
+  assert.deepEqual(await statuses.allTextContents(), originalStatuses);
+  await a.evaluate(() => { delete navigator.clipboard; });
+  await replaceLists([original, fallback]);
+  await a.locator(".list-details h2").filter({ hasText: original.name }).waitFor();
+  assert.match(await a.getByRole("dialog").innerText(), /「別の候補」の0件/);
+  assert.equal(await shared.inputValue(), snapshot);
+  await closeDialog(a);
+  await btn(a, "リストを作成").click();
+  await nameField.fill("後期の候補");
+  await nameField.press("Enter");
+  await a.locator(".list-details h2").filter({ hasText: "後期の候補" }).waitFor();
+  assert.equal((await saved(a)).lists.filter((l) => l.name === "後期の候補").length, 1);
+  const created = (await saved(a)).lists.find((l) => l.name === "後期の候補");
+  await btn(a, "名前を変更").click();
+  await nameField.fill("古い画面の変更");
+  const renamed = { ...created, name: "別タブの変更" };
+  await replaceLists([original, fallback, renamed]);
+  await a.locator(".list-details h2").filter({ hasText: renamed.name }).waitFor();
+  await nameField.press("Enter");
+  await a.getByRole("dialog").getByRole("alert").filter({ hasText: "名前が変わりました" }).waitFor();
+  assert.deepEqual((await saved(a)).lists, [original, fallback, renamed]);
+  await closeDialog(a);
+  await peer.close();
   assert.match(await btn(p, "木曜2限の候補").innerText(), /英語基礎 L/);
   assert.doesNotMatch(
     await btn(p, "月曜1限の候補").innerText(),

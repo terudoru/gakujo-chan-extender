@@ -270,6 +270,24 @@ class GakujoCalendarEventBuilder {
     if (lastDay.isBefore(firstDay) || lastDay.difference(firstDay).inDays > 740 || courses.length > 1000) {
       throw const FormatException('カレンダーの期間または授業数が大きすぎます');
     }
+    final startDay = DateTime(rangeStart.year, rangeStart.month, rangeStart.day);
+    final endDay = DateTime(rangeEnd.year, rangeEnd.month, rangeEnd.day);
+    // Index the calendar once, only if there is a weekly class.
+    late final datesByWeekday = () {
+      final swaps = {
+        for (final swap in GakujoCalendarExport.classDaySwapsInRange(
+          classDaySwaps, rangeStart: startDay, rangeEnd: endDay,
+        ))
+          swap.date: swap.weekday,
+      };
+      final dates = <int, List<DateTime>>{};
+      for (var day = startDay;
+          !day.isAfter(endDay);
+          day = _calendarDateAfterDays(day, 1)) {
+        (dates[swaps[day] ?? day.weekday] ??= []).add(day);
+      }
+      return dates;
+    }();
     final noClassKeys = noClassDates
         .map((date) => DateTime(date.year, date.month, date.day))
         .toSet();
@@ -283,16 +301,24 @@ class GakujoCalendarEventBuilder {
           course.weekday > DateTime.sunday) {
         continue;
       }
-      final excludedKeys = <DateTime>{
-        if (course.recursWeekly) ...noClassKeys,
-        ...course.excludedDates.map(
-          (date) => DateTime(date.year, date.month, date.day),
-        ),
+      final excludedKeys = {
+        for (final date in course.excludedDates)
+          DateTime(date.year, date.month, date.day),
       };
 
+      late final title = GakujoCalendarExport.displayTitleForCourse(course);
+      late final location = GakujoCalendarExport.displayLocationForCourse(course);
+      late final notes = GakujoCalendarExport.descriptionForCourse(
+        course: course,
+        periodTime: time,
+        termLabel: termLabel,
+      );
+      late final idPrefix = _eventIdPrefix(
+        course, uidNamespace, courseCode, title, location,
+      );
       void addEvent(DateTime date) {
-        final dayKey = DateTime(date.year, date.month, date.day);
-        if (!excludedKeys.contains(dayKey)) {
+        if (!excludedKeys.contains(date) &&
+            !(course.recursWeekly && noClassKeys.contains(date))) {
           if (events.length >= 10000) throw const FormatException('カレンダーの予定数が大きすぎます');
           final start = DateTime(
             date.year,
@@ -311,17 +337,18 @@ class GakujoCalendarEventBuilder {
           events.add((
             courseCode: courseCode,
             event: GakujoCalendarEvent(
-              id: _eventInstanceId(course, uidNamespace, start),
-              title: GakujoCalendarExport.displayTitleForCourse(course),
+              id: [
+                idPrefix,
+                start.year,
+                start.month.toString().padLeft(2, '0'),
+                start.day.toString().padLeft(2, '0'),
+              ].join('|'),
+              title: title,
               start: start,
               end: end,
-              location: GakujoCalendarExport.displayLocationForCourse(course),
+              location: location,
               teacher: course.teacher.trim(),
-              notes: GakujoCalendarExport.descriptionForCourse(
-                course: course,
-                periodTime: time,
-                termLabel: termLabel,
-              ),
+              notes: notes,
             ),
           ));
         }
@@ -335,21 +362,15 @@ class GakujoCalendarEventBuilder {
             sourceDate.month,
             sourceDate.day,
           );
-          if (!date.isBefore(rangeStart) && !date.isAfter(rangeEnd)) {
+          if (!date.isBefore(startDay) && !date.isAfter(endDay)) {
             addEvent(date);
           }
         }
         continue;
       }
 
-      // Walk every day so that a 授業振替日 runs the timetable of the swapped
-      // weekday instead of its own.
-      for (var date =
-              DateTime(rangeStart.year, rangeStart.month, rangeStart.day);
-          !date.isAfter(rangeEnd);
-          date = _calendarDateAfterDays(date, 1)) {
-        if (GakujoCalendarExport.timetableWeekdayFor(date, classDaySwaps) ==
-            course.weekday) {
+      for (final date in datesByWeekday[course.weekday] ?? const <DateTime>[]) {
+        if (GakujoCalendarExport.inWeeklySeries(course, date)) {
           addEvent(date);
         }
       }
@@ -365,7 +386,7 @@ class GakujoCalendarEventBuilder {
             .add(courseCode);
       }
     }
-    final seen = <(DateTime, String, String)>{};
+    final seen = <(DateTime, String, String, String)>{};
     final unique = [
       for (final (:event, :courseCode) in events)
         // Missing optional metadata identifies a duplicate only when exactly
@@ -374,36 +395,38 @@ class GakujoCalendarEventBuilder {
         if (!(courseCode.isEmpty &&
                 knownCodes[(event.start, event.title, event.location)]?.length ==
                     1) &&
-            seen.add((event.start, event.title, courseCode)))
+            seen.add((
+              event.start,
+              event.title,
+              courseCode,
+              courseCode.isEmpty ? event.location : '',
+            )))
           event,
     ];
     unique.sort((a, b) => a.start.compareTo(b.start));
     return unique;
   }
 
-  static String _eventInstanceId(
+  static String _eventIdPrefix(
     GakujoCalendarCourse course,
     String uidNamespace,
-    DateTime start,
+    String normalizedCourseCode,
+    String title,
+    String location,
   ) {
     String normalize(String value) {
       return value.replaceAll(RegExp(r'\s+'), ' ').trim();
     }
 
-    final normalizedCourseCode =
-        GakujoCalendarExport.courseCodeFromText(course.courseCode);
     final stableCourseIdentity = normalizedCourseCode.isNotEmpty
         ? normalizedCourseCode
-        : normalize(GakujoCalendarExport.displayTitleForCourse(course));
+        : normalize(title);
     return [
       uidNamespace,
       stableCourseIdentity,
       course.weekday,
       course.period,
-      normalize(GakujoCalendarExport.displayLocationForCourse(course)),
-      start.year,
-      start.month.toString().padLeft(2, '0'),
-      start.day.toString().padLeft(2, '0'),
+      normalize(location),
     ].join('|');
   }
 }

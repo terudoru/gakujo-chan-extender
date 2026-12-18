@@ -921,6 +921,7 @@ class GakujoDeadlineNotificationCoordinator {
         collidingIds.add(assignment.notificationId);
       }
     }
+    late final index = GakujoAssignmentIndex(assignments);
     final isWholeList = await _activityStore.assignmentsAreWholeList();
     final latestSettings = currentSettings?.call();
     bool hasPassed(GakujoDeadlineEntry entry, GakujoAssignment? assignment) {
@@ -935,7 +936,7 @@ class GakujoDeadlineNotificationCoordinator {
       return _activityStore.isDeadlinePassed(entry, now: _now());
     }
 
-    final pending = <String, GakujoDeadlineEntry>{};
+    final pending = <String, (GakujoDeadlineEntry, GakujoAssignment?)>{};
     for (final entry in deadlines) {
       if (pending.length >= 5) {
         break;
@@ -949,7 +950,9 @@ class GakujoDeadlineNotificationCoordinator {
       )) {
         continue;
       }
-      final assignment = assignmentForDeadline(entry, assignments);
+      final assignment = entry.assignment.isEmpty || entry.source == '連絡通知'
+          ? null
+          : assignmentForDeadline(entry, index.forTitle(entry.assignment));
       // A whole list proves an unmatched list entry was withdrawn. Messages
       // and schedule-only entries do not make that promise.
       if (isWholeList && entry.source == 'レポート・小テスト' && assignment == null) {
@@ -973,7 +976,7 @@ class GakujoDeadlineNotificationCoordinator {
               notifiedKeys.contains('assignment|${assignment.id}'))) {
         continue;
       }
-      pending.putIfAbsent(key, () => entry);
+      pending.putIfAbsent(key, () => (entry, assignment));
     }
     if (pending.isEmpty) {
       return;
@@ -982,8 +985,7 @@ class GakujoDeadlineNotificationCoordinator {
       return;
     }
     final notifiedNow = <String>[];
-    for (final MapEntry(:key, value: entry) in pending.entries) {
-      final assignment = assignmentForDeadline(entry, assignments);
+    for (final MapEntry(:key, value: (entry, assignment)) in pending.entries) {
       // Permission and the preceding native send can both outlive a settings save.
       if (!stillAllowed(entry, assignment, currentSettings?.call())) {
         continue;

@@ -1,4 +1,4 @@
-import { draftDocuments, isRetainedDraft } from './storage_helpers.js';
+import { draftDocuments, isRetainedDraft, readStoredDraft } from './storage_helpers.js';
 
 function reportDraftExportAll() {
   var entries = Object.create(null);
@@ -15,8 +15,7 @@ function reportDraftExportAll() {
     for (var i = 0; i < store.length; i += 1) {
       var key = store.key(i)!;
       if (!/^mbg-report-draft:v2:/.test(key)) continue;
-      var draft;
-      try { draft = JSON.parse(store.getItem(key)!); } catch (_) { continue; }
+      var draft = readStoredDraft(store, key);
       if (!isRetainedDraft(draft, now)) continue;
       if (!entries[key] || entries[key].savedAt < draft.savedAt) entries[key] = draft;
     }

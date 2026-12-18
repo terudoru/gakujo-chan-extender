@@ -102,6 +102,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var doc = input.ownerDocument;
     var remote = input.type === 'hidden';
     var progress: Awaited<ReturnType<typeof loadPdfReadingProgress>> = null;
+    var progressRead: AbortController | null = null;
     var overlay = doc.createElement('div');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
@@ -214,8 +215,12 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       {close: cleanup, visible: initiallyVisible !== false, setVisible: setVisible};
     if (inheritedToken) preview.__mbgToken = inheritedToken;
     owner.__MBG_ACTIVE_UPLOAD_PREVIEW = preview;
+    function saveBeforeSuspend() {
+      if (doc.hidden) progress?.flush();
+    }
     function setVisible(visible: boolean) {
       if (closed) return;
+      if (!visible) progress?.flush();
       gestureGeneration++;
       preview.visible = visible;
       overlay.style.display = visible ? 'flex' : 'none';
@@ -227,6 +232,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     setVisible(preview.visible);
     function stopPdf() {
       pdfStopped = true;
+      progressRead?.abort();
+      progressRead = null;
       if (watchdog) { window.clearTimeout(watchdog); watchdog = null; }
       if (cancelLibrary) { cancelLibrary(); cancelLibrary = null; }
       if (reader) { try { reader.abort(); } catch (e) {} reader = null; }
@@ -249,7 +256,10 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     function cleanup() {
       if (closed) return;
       closed = true;
-      progress?.flush();
+      if (progress) {
+        sourceWindow.removeEventListener('visibilitychange', saveBeforeSuspend);
+        progress.flush();
+      }
       if (imageGestureCleanup) { imageGestureCleanup(); imageGestureCleanup = null; }
       stopPdf();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -435,8 +445,13 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         });
       }).then(async function(bytes) {
         if (closed || pdfStopped) return null;
-        if (remote && bytes) progress = await loadPdfReadingProgress(bytes);
+        if (remote && bytes) {
+          progressRead = new AbortController();
+          progress = await loadPdfReadingProgress(bytes, progressRead.signal);
+          progressRead = null;
+        }
         if (closed || pdfStopped) return null;
+        if (progress) sourceWindow.addEventListener('visibilitychange', saveBeforeSuspend);
         if (window.__MBG_PDF_PREVIEW_URL) {
           // The buffered copy is only needed for the reading position lookup.
           if (useRange) bytes = null;

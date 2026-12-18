@@ -57,31 +57,48 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         win.clearInterval(legacyTimer);
       };
     }
-    var entries = [];
+    var entries = /* @__PURE__ */ new Map();
     var state = win.__MBG_PAGE_WATCH_STATE || { running: 0, observers: [] };
     win.__MBG_PAGE_WATCH_STATE = state;
     var fallbacks = state.fallbacks || (state.fallbacks = {});
-    var timer;
+    var pending = state.pending || (state.pending = /* @__PURE__ */ new Set());
     var disposed = false;
     var running = false;
+    function runBatch(runs) {
+      var docs;
+      runs.forEach(function(registeredRun) {
+        if (!docs) docs = collectPageDocuments(win);
+        if (registeredRun(docs)) docs = void 0;
+      });
+    }
     function schedule() {
-      if (disposed || running || state.running || timer !== void 0) return;
-      timer = win.setTimeout(function() {
-        timer = void 0;
-        run();
+      if (disposed || running || state.running) return;
+      pending.add(run);
+      if (state.timer !== void 0) return;
+      state.timer = win.setTimeout(function() {
+        state.timer = void 0;
+        var runs = Array.from(pending);
+        pending.clear();
+        runBatch(runs);
       }, 100);
     }
-    function sync(docs) {
-      for (var i = entries.length - 1; i >= 0; i -= 1) {
-        if (docs.indexOf(entries[i].doc) < 0) {
-          remove(entries[i]);
-          entries.splice(i, 1);
-        }
+    function unschedule() {
+      pending.delete(run);
+      if (!pending.size && state.timer !== void 0) {
+        win.clearTimeout(state.timer);
+        state.timer = void 0;
       }
+    }
+    function sync(docs) {
+      const current = new Set(docs);
+      entries.forEach(function(entry, doc) {
+        if (!current.has(doc) || entry.root !== doc.documentElement) {
+          remove(entry);
+          entries.delete(doc);
+        }
+      });
       docs.forEach(function(doc) {
-        if (!doc.documentElement || entries.some(function(entry) {
-          return entry.doc === doc;
-        })) return;
+        if (!doc.documentElement || entries.has(doc)) return;
         try {
           var observer = new Observer(function() {
             if (options.onMutation) options.onMutation(doc);
@@ -91,7 +108,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
           doc.addEventListener("load", schedule, true);
           doc.addEventListener("input", schedule, true);
           doc.addEventListener("change", schedule, true);
-          entries.push({ doc, observer });
+          entries.set(doc, { doc, root: doc.documentElement, observer });
           state.observers.push(observer);
         } catch (_) {
         }
@@ -107,10 +124,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     }
     function run(docs) {
       if (disposed) return false;
-      if (timer !== void 0) {
-        win.clearTimeout(timer);
-        timer = void 0;
-      }
+      unschedule();
       sync(docs || collectPageDocuments(win));
       running = true;
       state.running += 1;
@@ -132,11 +146,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     var fallback = fallbacks[fallbackKey];
     if (!fallback) {
       fallback = { timer: win.setInterval(function() {
-        var docs;
-        fallback.runs.slice().forEach(function(registeredRun) {
-          if (!docs) docs = collectPageDocuments(win);
-          if (registeredRun(docs)) docs = void 0;
-        });
+        runBatch(fallback.runs.slice());
       }, options.fallbackMs), runs: [] };
       fallbacks[fallbackKey] = fallback;
     }
@@ -144,7 +154,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     return function() {
       if (disposed) return;
       disposed = true;
-      if (timer !== void 0) win.clearTimeout(timer);
+      unschedule();
       var index = fallback.runs.indexOf(run);
       if (index >= 0) fallback.runs.splice(index, 1);
       if (!fallback.runs.length) {
@@ -152,7 +162,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         delete fallbacks[fallbackKey];
       }
       entries.forEach(remove);
-      entries = [];
+      entries.clear();
       if (!state.observers.length && !Object.keys(fallbacks).length) delete win.__MBG_PAGE_WATCH_STATE;
     };
   }
@@ -427,7 +437,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/report_sorter/main.ts
   function reportSorter() {
-    var version = 8;
+    var version = 9;
     var pendingButtonId = "mbg-report-pending-button";
     var mobileButtonId = "mbg-report-mobile-pending-button";
     function normalizeInitialSort(value) {
@@ -451,43 +461,39 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     function textOf(element) {
       return (element && (element.innerText || element.textContent) || "").replace(/\s+/g, " ").trim();
     }
-    function normalizeDateNumber(text, opening = false) {
+    var reportDate = /(?:^|[^\d/.年-])(?:(\d{4})[/.年-])?(\d{1,2})[/.月-](\d{1,2})(?!\d)日?\s*(?:[（(][月火水木金土日][）)]\s*)?/;
+    var reportTime = /^(\d{1,2})(?::(\d{2})(?::(\d{2}))?|時(?:(\d{1,2})分)?)(?![\d:時分])/;
+    function reportPeriod(text, includeOpening = false) {
       var _a;
-      var normalized = (text || "").replace(/[０-９／：　]/g, function(character) {
+      var normalized = text.replace(/[０-９／：．－　−]/g, function(character) {
+        if (character === "−") return "-";
         return character === "　" ? " " : String.fromCharCode(character.charCodeAt(0) - 65248);
       });
-      var parts = normalized.split(/[～〜~]|\s+[-–]\s+/);
+      var parts = normalized.split(/[～〜~–]|から|\s+-\s+|[-\s](?=\s*(?:\d{4}[/.年-]|\d{1,2}[/月]))/);
       var end = parts.pop() || "";
-      var pattern = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/;
-      var match = end.match(pattern);
-      function dateNumber(value, closing = true) {
-        var _a2, _b;
-        var date = new Date(Date.UTC(
-          +value[1],
-          +value[2] - 1,
-          +value[3],
-          +((_a2 = value[4]) != null ? _a2 : closing ? 23 : 0),
-          +((_b = value[5]) != null ? _b : closing ? 59 : 0)
-        ));
-        function pad(value2) {
-          return ("0" + value2).slice(-2);
-        }
-        return Number(String(date.getUTCFullYear()) + pad(date.getUTCMonth() + 1) + pad(date.getUTCDate()) + pad(date.getUTCHours()) + pad(date.getUTCMinutes()));
+      var start = (_a = parts[0]) == null ? void 0 : _a.match(reportDate);
+      function timestamp(match, closing) {
+        if (!match) return Infinity;
+        var year = +(match[1] || (start == null ? void 0 : start[1]) || 0);
+        var month = +match[2], day = +match[3];
+        if (!year || month < 1 || month > 12 || day < 1) return Infinity;
+        if (!match[1] && start && month < +start[2]) year++;
+        var tail = match.input.slice(match.index + match[0].length);
+        var time = tail.match(reportTime);
+        if (!time && tail && tail !== "まで") return Infinity;
+        var hour = time ? +time[1] : closing ? 23 : 0;
+        var minute = time ? +(time[2] || time[4] || 0) : closing ? 59 : 0;
+        var second = +((time == null ? void 0 : time[3]) || 0);
+        if (hour > 24 || minute > 59 || second > 59 || hour === 24 && (minute || second)) return Infinity;
+        var date = new Date(Date.UTC(year, month - 1, day));
+        if (date.getUTCDate() !== day) return Infinity;
+        if (closing && !(time == null ? void 0 : time[3])) second = 59;
+        return date.getTime() + ((hour * 60 + minute) * 60 + second) * 1e3;
       }
-      if (opening) {
-        var start = (_a = parts[0]) == null ? void 0 : _a.match(pattern);
-        return start ? dateNumber(start, false) : Infinity;
-      }
-      if (!match && parts.length) {
-        var start = parts[0].match(pattern);
-        var shortEnd = end.match(/^\s*(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/);
-        if (start && shortEnd) {
-          match = [shortEnd[0], start[1]].concat(shortEnd.slice(1));
-          if (dateNumber(match) < dateNumber(start, false)) match[1] = +start[1] + 1;
-        }
-      }
-      if (match) return dateNumber(match);
-      return Infinity;
+      return {
+        opening: includeOpening ? timestamp(start, false) : Infinity,
+        deadline: timestamp(end.match(reportDate), true)
+      };
     }
     function statusRank(row) {
       var text = textOf(row.cells[2]);
@@ -502,26 +508,15 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       }
       return 9;
     }
-    function deadlineValue(row) {
-      return normalizeDateNumber(textOf(row.cells[7]));
-    }
     function japanNowValue() {
-      var now = new Date(Date.now() + 9 * 60 * 60 * 1e3);
-      return Number(
-        String(now.getUTCFullYear()) + String(now.getUTCMonth() + 1).padStart(2, "0") + String(now.getUTCDate()).padStart(2, "0") + String(now.getUTCHours()).padStart(2, "0") + String(now.getUTCMinutes()).padStart(2, "0")
-      );
-    }
-    function isExpired(row) {
-      var deadline = deadlineValue(row);
-      return deadline > 0 && deadline < japanNowValue();
+      return Math.floor(Date.now() / 1e3) * 1e3 + 9 * 60 * 60 * 1e3;
     }
     function pendingOrder(status, period, now) {
       if (!/未提出|未回答|未解答|一時保存|not\s+(?:submitted|answered)|temporarily saved/i.test(status)) {
         return { rank: 2, time: Infinity, deadline: Infinity };
       }
-      var deadline = normalizeDateNumber(period);
+      var { opening, deadline } = reportPeriod(period, true);
       if (deadline < now) return { rank: 3, time: Infinity, deadline: Infinity };
-      var opening = normalizeDateNumber(period, true);
       if (Number.isFinite(opening) && opening > now) return { rank: 1, time: opening, deadline };
       return { rank: 0, time: deadline, deadline };
     }
@@ -610,33 +605,27 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       if (!table) {
         return;
       }
-      var rows = bodyRows(table);
-      rows.sort(function(a, b) {
-        return (descending ? -1 : 1) * (Number(isExpired(a)) - Number(isExpired(b)) || statusRank(a) - statusRank(b) || deadlineValue(a) - deadlineValue(b));
+      var now = japanNowValue();
+      var rows = bodyRows(table).map((row) => {
+        var { deadline } = reportPeriod(textOf(row.cells[7]));
+        return { row, deadline, expired: Number(deadline > 0 && deadline < now), rank: statusRank(row) };
       });
-      rewriteRows(table, rows);
+      rows.sort((a, b) => (descending ? -1 : 1) * (a.expired - b.expired || a.rank - b.rank || a.deadline - b.deadline));
+      rewriteRows(table, rows.map((entry) => entry.row));
+    }
+    function sortByText(column, numeric) {
+      var table = reportTable();
+      if (!table) return;
+      var collator = new Intl.Collator("ja", { numeric });
+      var rows = bodyRows(table).map((row) => ({ row, value: textOf(row.cells[column]) }));
+      rows.sort((a, b) => (descending ? -1 : 1) * collator.compare(a.value, b.value));
+      rewriteRows(table, rows.map((entry) => entry.row));
     }
     function sortByNumber() {
-      var table = reportTable();
-      if (!table) {
-        return;
-      }
-      var rows = bodyRows(table);
-      rows.sort(function(a, b) {
-        return (descending ? -1 : 1) * textOf(a.cells[3]).localeCompare(textOf(b.cells[3]), "ja", { numeric: true });
-      });
-      rewriteRows(table, rows);
+      sortByText(3, true);
     }
     function sortByTitle() {
-      var table = reportTable();
-      if (!table) {
-        return;
-      }
-      var rows = bodyRows(table);
-      rows.sort(function(a, b) {
-        return (descending ? -1 : 1) * textOf(a.cells[1]).localeCompare(textOf(b.cells[1]), "ja");
-      });
-      rewriteRows(table, rows);
+      sortByText(1, false);
     }
     function addButton(id, label, handler) {
       var target = document.getElementById("tabmenutable");
@@ -679,8 +668,8 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       colorTemporarySaved(table);
       var rows = bodyRows(table);
       var previousRows = sortedTables.get(table);
-      if (!previousRows || previousRows.length !== rows.length || rows.some((row) => !previousRows.includes(row))) {
-        sortedTables.set(table, rows);
+      if (!previousRows || previousRows.size !== rows.length || rows.some((row) => !previousRows.has(row))) {
+        sortedTables.set(table, new Set(rows));
         manualSort.delete(table);
         descending = false;
         switch (initialSort) {

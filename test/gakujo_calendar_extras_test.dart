@@ -50,6 +50,43 @@ void main() {
           'room': room,
         })!;
 
+    test('ignores invalid dates and reads decorated class change rows', () {
+      GakujoClassChange? parse(String date, String kind) =>
+          GakujoClassChange.fromJson({
+            'kind': kind,
+            'date': date,
+            'period': '1',
+            'course': '英語',
+          });
+
+      expect(parse('2026-02-29', 'kyuko-kyuko'), isNull);
+      expect(parse('2026-13-01', 'kyuko-hoko'), isNull);
+      expect(parse('2028-02-29', 'odd kyuko-kyuko selected')?.date,
+          DateTime(2028, 2, 29));
+      expect(parse('2026-10-20', 'kyuko-kyuko kyuko-hoko'), isNull);
+      expect(parse('2026-10-20', 'not-kyuko-kyuko'), isNull);
+    });
+
+    test('duplicate notices add one make-up class and one exclusion', () {
+      final courses = GakujoCalendarExport.applyClassChanges(_weekly, [
+        for (var i = 0; i < 2; i++) ...[
+          change('kyuko-kyuko', '2026-10-20', '1', 'プログラミング基礎Ⅰ', ''),
+          change('kyuko-hoko', '2026-10-24', '3', 'プログラミング基礎Ⅰ', 'A-101'),
+        ],
+        change('kyuko-hoko', '2026-10-24', '4', 'プログラミング基礎Ⅰ', 'A-101'),
+      ]);
+      final ics = GakujoCalendarExport.buildIcs(
+        courses: courses,
+        rangeStart: _term.start,
+        rangeEnd: _term.end,
+      );
+      expect(RegExp('DTSTART;TZID=Asia/Tokyo:20261024T130000').allMatches(ics),
+          hasLength(1));
+      expect(courses.first.excludedDates, [DateTime(2026, 10, 20)]);
+      expect(_meetings(courses).where((m) => m.startsWith('10/24 ')),
+          hasLength(2));
+    });
+
     test('a cancelled class is left out and a make-up class added', () {
       final courses = GakujoCalendarExport.applyClassChanges(_weekly, [
         change('kyuko-kyuko', '2026-10-20', '1', 'プログラミング基礎Ⅰ', ''),

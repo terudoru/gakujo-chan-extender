@@ -64,7 +64,7 @@ class _Journey {
   var webViewBacks = 0;
   var viewDisposed = false;
 
-  Future<void> mount() async {
+  Future<void> mount({TargetPlatform? layout}) async {
     FlutterSecureStorage.setMockInitialValues(storage);
     final store = GakujoActivityStore();
     await store.replaceStarredMessages([
@@ -100,6 +100,7 @@ class _Journey {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: layout == null ? null : ThemeData(platform: layout),
         home: GakujoWebApp(
           localPrefsStore: _Prefs(),
           gakujoReachable: () async => false,
@@ -281,22 +282,83 @@ void main() {
       // Mount each scenario with fresh history and storage. The app's shared
       // storage queues must run on the same widget-test clock across mounts.
       var nextTextureId = 73;
-      Future<void> duringLookup(
-        Future<void> Function(_Journey) exercise,
-      ) async {
+      Future<void> withApp(
+        Future<void> Function(_Journey) exercise, {
+        TargetPlatform? layout,
+      }) async {
         final app = _Journey(tester, nextTextureId++);
         try {
-          await app.mount();
-          await app.select('Alpha');
-          await app.waitFor('first lookup', () => app.lookups.isNotEmpty);
+          await app.mount(layout: layout);
           await exercise(app);
-          expect(app.storage[_starsKey], app.savedRows);
         } finally {
           await app.unmount();
           messenger.setMockMethodCallHandler(app.view, null);
           messenger.setMockStreamHandler(app.eventChannel, null);
         }
       }
+
+      Future<void> duringLookup(
+        Future<void> Function(_Journey) exercise,
+      ) => withApp((app) async {
+        await app.select('Alpha');
+        await app.waitFor('first lookup', () => app.lookups.isNotEmpty);
+        await exercise(app);
+        expect(app.storage[_starsKey], app.savedRows);
+      });
+
+      await withApp((app) async {
+        await app.showStars();
+        await tester.enterText(find.byType(TextField), 'Beta');
+        await tester.pumpAndSettle();
+        expect(find.text('1 / 2 件'), findsOneWidget);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpAndSettle();
+        final field = find.widgetWithText(TextField, '通知を検索');
+        final context = tester.element(find.byType(TextField));
+        expect(field, findsOneWidget,
+            reason: '${MediaQuery.sizeOf(context)} ${Theme.of(context).platform}');
+        expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+            'Beta');
+        expect(find.text('Alpha'), findsNothing);
+        await app.tap(find.byTooltip('検索をクリア'));
+        expect(find.text('Alpha'), findsOneWidget);
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        await tester.pumpAndSettle();
+        expect(find.text('2 / 2 件'), findsOneWidget);
+        await app.tap(find.text('閉じる'));
+      }, layout: TargetPlatform.android);
+
+      // Filtering a scrolled list should show the first matching notification.
+      await withApp((app) async {
+        await GakujoActivityStore().replaceStarredMessages([
+          for (var i = 1; i <= 60; i++)
+            GakujoStarredMessage(
+              keijitype: '1',
+              genrecd: '40',
+              seqNo: '$i',
+              title: 'Notice $i',
+              body: i.isEven ? '講義' : '課題',
+              starredAt: DateTime.utc(2026, 12, 1, 10, i),
+            ),
+        ]);
+        await app.tap(find.byTooltip('スター付き連絡通知'));
+        expect(find.text('60 / 60 件'), findsOneWidget);
+        final list = find.ancestor(
+          of: find.text('Notice 60'),
+          matching: find.byType(ListView),
+        );
+        await tester.drag(list, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        expect(find.text('Notice 60').hitTestable(), findsNothing);
+        await tester.enterText(find.byType(TextField), '講義');
+        await tester.pumpAndSettle();
+        expect(find.text('30 / 60 件'), findsOneWidget);
+        expect(find.text('Notice 60').hitTestable(), findsOneWidget);
+      });
 
       // The toolbar remains available both for another message and for reselection.
       for (final id in ['2', '1']) {

@@ -72,7 +72,7 @@ Map<String, Object?> gakujoDiagnosticSettingsPayload({
 }
 
 extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
-  Future<void> _createErrorReportPackage() async {
+  Future<void> _saveDiagnostics() async {
     final includeStoredData = await _confirmDetailedErrorReport();
     if (includeStoredData == null) {
       return;
@@ -86,12 +86,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
         fileName: 'error-report-${DateTime.now().microsecondsSinceEpoch}.json',
         payload: payload,
       );
-      await Clipboard.setData(
-        ClipboardData(
-          text: const JsonEncoder.withIndent('  ').convert(payload),
-        ),
-      );
-      _showSnackBar('エラー報告パッケージを作成・コピーしました: ${file.path}');
+      _showSnackBar('診断情報を保存しました: ${file.path}');
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to create error report package',
@@ -99,7 +94,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
         error: error,
         stackTrace: stackTrace,
       );
-      _showSnackBar('エラー報告パッケージを作成できませんでした: $error');
+      _showSnackBar('診断情報を保存できませんでした');
     }
   }
 
@@ -111,9 +106,10 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
       context: context,
       builder: (dialogContext) {
         return GakujoAlertDialog(
-          title: const Text('エラー報告パッケージ'),
-          content: Text(
-            '軽量版は件数と設定状況のみ。詳細版は履歴・URL・失敗したダウンロード・保存済み課題一覧も含みます。',
+          title: const Text('診断情報を端末に保存'),
+          content: const Text(
+            '軽量版には件数と設定状況、詳細版には履歴・URL・保存済み課題一覧なども含まれます。'
+            'ファイルは GitHub に添付しないでください。',
           ),
           actions: [
             TextButton(
@@ -139,8 +135,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
   }) async {
     final hasTwoFactorSecret = await _secretStore.hasSecret();
     final historyCount = (await _downloadHistoryStore.load()).length;
-    final failedDownloadCount =
-        (await _downloadHistoryStore.loadFailedDownloads()).length;
+    final failedDownloads = await _downloadHistoryStore.loadFailedDownloads();
     final deadlines = await _activityStore.loadDeadlines();
     final favorites = await _activityStore.loadFavorites();
     final reportLists = await _activityStore.loadReportLists();
@@ -158,7 +153,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
       'twoFactorSecretConfigured': hasTwoFactorSecret,
       'desktopZoom': _desktopZoom,
       'downloadHistoryCount': historyCount,
-      'failedDownloadCount': failedDownloadCount,
+      'failedDownloadCount': failedDownloads.length,
       'deadlineCount': deadlines.length,
       'favoriteCount': favorites.length,
       'cachedReportListCount': reportLists.length,
@@ -168,9 +163,7 @@ extension _GakujoWebAppDiagnostics on _GakujoWebAppState {
       payload['lastAllowedUrl'] = sanitizeGakujoExternalUrl(_lastAllowedPageUrl ?? '');
       payload['backup'] = redactGakujoDiagnosticBackup(await _backupPayload());
       payload['failedDownloads'] =
-          (await _downloadHistoryStore.loadFailedDownloads())
-              .map((entry) => entry.toExternalJson())
-              .toList();
+          failedDownloads.map((entry) => entry.toExternalJson()).toList();
     }
     return payload;
   }

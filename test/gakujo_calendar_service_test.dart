@@ -4,6 +4,28 @@ import 'package:morebettergakujo_flutter/src/gakujo_academic_calendar.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_calendar_export.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_calendar_service.dart';
 
+class _CountingSwap extends GakujoClassDaySwap {
+  _CountingSwap() : super(date: DateTime(2026, 6, 16), weekday: DateTime.monday);
+  int reads = 0;
+
+  @override
+  DateTime get date {
+    reads++;
+    return super.date;
+  }
+}
+
+class _CountedCourse extends GakujoCalendarCourse {
+  _CountedCourse() : super(title: '演習', weekday: DateTime.monday, period: 2);
+  int reads = 0;
+
+  @override
+  String get officialDescription {
+    reads++;
+    return '演習の説明';
+  }
+}
+
 void main() {
   const channel = MethodChannel('net.yoshida.morebettergakujo/calendar');
 
@@ -150,6 +172,48 @@ void main() {
     );
     expect(events, hasLength(2));
     expect(events.map((event) => event.location), unorderedEquals(['A-101', 'B-202']));
+  });
+
+  test('weekly event descriptions are prepared once per course', () {
+    final course = _CountedCourse();
+    final events = GakujoCalendarEventBuilder.buildEvents(
+      courses: [course], rangeStart: DateTime(2026, 6, 1), rangeEnd: DateTime(2026, 6, 30),
+    );
+    expect(events, hasLength(5));
+    expect(events.every((event) => event.notes == '演習の説明'), isTrue);
+    expect(course.reads, 1);
+  });
+
+  test('same-title meetings without a code remain distinct by room', () {
+    final day = DateTime(2026, 6, 15);
+    final first = _officialCourses(
+      codes: ['262G5001'], dates: ['20260615', '20260622'],
+    ).firstWhere((course) => course.recursWeekly).copyWith(courseCode: '');
+    final other = first.copyWith(
+      location: 'B-202', officialLocation: 'B-202',
+      recursWeekly: false, sourceDate: day,
+    );
+    for (final courses in [[first, other], [other, first]]) {
+      final events = GakujoCalendarEventBuilder.buildEvents(
+        courses: courses, rangeStart: day, rangeEnd: day,
+      );
+      expect(events.map((e) => e.location), unorderedEquals(['A-101', 'B-202']));
+      expect(events.map((e) => e.id).toSet(), hasLength(2));
+    }
+  });
+
+  test('ICS only merges uncoded meetings with a unique match in the same room', () {
+    final day = DateTime(2026, 6, 15);
+    final course = _officialCourses(
+      codes: ['262G5001'], dates: ['20260615', '20260622'],
+    ).firstWhere((course) => course.recursWeekly);
+    final listed = course.copyWith(courseCode: '', recursWeekly: false, sourceDate: day);
+    int count(List<GakujoCalendarCourse> input) => RegExp('BEGIN:VEVENT').allMatches(
+      GakujoCalendarExport.buildIcs(courses: input, rangeStart: day, rangeEnd: day),
+    ).length;
+    expect(count([course, listed]), 1);
+    expect(count([course, listed.copyWith(location: 'B-202', officialLocation: 'B-202')]), 2);
+    expect(count([course, course.copyWith(courseCode: '262G5002'), listed]), 3);
   });
 
   test('event builder rejects invalid or excessively long ranges', () {
@@ -527,6 +591,79 @@ void main() {
         DateTime(2026, 7, 8, 8, 45),
       ],
     );
+  });
+
+  test('device calendar honors biweekly COUNT, clipping and swap weeks', () {
+    final parsed = GakujoCalendarExport.coursesFromOfficialScheduleExportText('''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:seminar@example.invalid
+SUMMARY:隔週ゼミ
+DTSTART;TZID=Asia/Tokyo:20261012T084500
+DTEND;TZID=Asia/Tokyo:20261012T101500
+RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3
+END:VEVENT
+END:VCALENDAR
+''');
+    List<DateTime> starts(DateTime start) => GakujoCalendarEventBuilder.buildEvents(
+      courses: parsed,
+      rangeStart: start,
+      rangeEnd: DateTime(2026, 11, 30),
+      classDaySwaps: [
+        for (final day in [19, 26])
+          GakujoClassDaySwap(date: DateTime(2026, 10, day), weekday: DateTime.friday),
+        for (final day in [20, 27])
+          GakujoClassDaySwap(date: DateTime(2026, 10, day), weekday: DateTime.monday),
+      ],
+    ).map((event) => event.start).toList();
+    final dates = [
+      DateTime(2026, 10, 12, 8, 45),
+      DateTime(2026, 10, 27, 8, 45),
+      DateTime(2026, 11, 9, 8, 45),
+    ];
+    expect(starts(DateTime(2026, 10, 1)), dates);
+    expect(starts(DateTime(2026, 10, 19)), dates.skip(1));
+  });
+
+  test('a calendar range includes all of its first and last civil days', () {
+    final events = GakujoCalendarEventBuilder.buildEvents(
+      courses: [
+        GakujoCalendarCourse(
+          title: '補講', weekday: DateTime.monday, period: 1,
+          recursWeekly: false, sourceDate: DateTime(2026, 6, 15),
+        ),
+        const GakujoCalendarCourse(title: '講義', weekday: DateTime.monday, period: 2),
+      ],
+      rangeStart: DateTime(2026, 6, 15, 12),
+      rangeEnd: DateTime(2026, 6, 15, 12),
+    );
+    expect(events.map((e) => e.title), ['補講', '講義']);
+  });
+
+  test('ICS starts on the first civil day even when a time was supplied', () {
+    final ics = GakujoCalendarExport.buildIcs(
+      courses: const [
+        GakujoCalendarCourse(title: '講義', weekday: DateTime.monday, period: 1),
+      ],
+      rangeStart: DateTime(2026, 6, 15, 12),
+      rangeEnd: DateTime(2026, 6, 15, 12),
+    );
+    expect(ics, contains('DTSTART;TZID=Asia/Tokyo:20260615T084500'));
+  });
+
+  test('weekly classes share the same swap calendar', () {
+    final swap = _CountingSwap();
+    final events = GakujoCalendarEventBuilder.buildEvents(
+      courses: [
+        for (var i = 0; i < 20; i++)
+          GakujoCalendarCourse(title: '講義$i', weekday: DateTime.monday, period: 1),
+      ],
+      rangeStart: DateTime(2026, 6, 15),
+      rangeEnd: DateTime(2026, 6, 21),
+      classDaySwaps: [swap],
+    );
+    expect(events, hasLength(40));
+    expect(swap.reads, 1);
   });
 
   test('buildEvents excludes an EXDATE and adds its moved exception once', () {

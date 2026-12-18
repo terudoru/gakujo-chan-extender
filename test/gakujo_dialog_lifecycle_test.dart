@@ -55,13 +55,14 @@ void main() {
       source.indexOf('Future<void> _openGakujoHome()'),
     );
 
+    expect(dialog, contains('_activityStore.loadFavoritesForBackup'));
     expect(
       dialog,
       matches(
         RegExp(
           r'refreshFavorites \?\?= \(\) async \{\s*'
-          r'final updatedFavorites = await _activityStore\.loadFavorites\(\);\s*'
-          r'if \(!dialogContext\.mounted\) return;\s*'
+          r'final updatedFavorites = await readFavorites\(\);\s*'
+          r'if \(updatedFavorites == null \|\| !dialogContext\.mounted\) return;\s*'
           r'setDialogState\(\(\) => favorites = updatedFavorites\);\s*\};\s*'
           r'_refreshOpenFavorites = refreshFavorites;',
         ),
@@ -101,13 +102,14 @@ void main() {
         ),
       ),
     );
+    expect(dialog, contains('_activityStore.loadStarredMessagesForBackup'));
     expect(
       dialog,
       matches(
         RegExp(
           r'refreshStarredMessages \?\?= \(\) async \{\s*'
-          r'final updatedEntries = await _activityStore\.loadStarredMessages\(\);\s*'
-          r'if \(!dialogContext\.mounted\) return;\s*'
+          r'final updatedEntries = await readStars\(\);\s*'
+          r'if \(updatedEntries == null \|\| !dialogContext\.mounted\) return;\s*'
           r'setDialogState\(\(\) => entries = updatedEntries\);\s*\};\s*'
           r'_refreshOpenStarredMessages = refreshStarredMessages;',
         ),

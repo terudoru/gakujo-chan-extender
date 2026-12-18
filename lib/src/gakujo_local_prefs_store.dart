@@ -41,7 +41,8 @@ class GakujoLocalPrefsStore {
       _atomicReplace;
   final _operations = Pool(1);
 
-  Future<GakujoLocalPrefs?> load() => _enqueue(_read);
+  Future<GakujoLocalPrefs?> load() =>
+      _enqueue(() async => (await _read(await _file()))?.prefs);
 
   Future<void> saveAppSettings(GakujoAppSettings settings) {
     return _enqueueUpdate((current) {
@@ -126,8 +127,11 @@ class GakujoLocalPrefsStore {
     GakujoLocalPrefs Function(GakujoLocalPrefs? current) update,
   ) {
     return _enqueue(() async {
-      final current = await _read();
-      await _write(update(current));
+      final file = await _file();
+      final current = await _read(file);
+      final text = jsonEncode(_encodePrefs(update(current?.prefs)));
+      if (text == current?.text) return;
+      await writeAtomicJsonText(file, text, atomicReplace: _atomicReplace);
     });
   }
 
@@ -138,14 +142,14 @@ class GakujoLocalPrefsStore {
     return result;
   }
 
-  Future<GakujoLocalPrefs?> _read() async {
-    final file = await _file();
+  Future<({String text, GakujoLocalPrefs prefs})?> _read(File file) async {
     if (!await file.exists()) {
       return null;
     }
 
     try {
-      final decoded = jsonDecode(await file.readAsString());
+      var text = await file.readAsString();
+      final decoded = jsonDecode(text);
       if (decoded is! Map<String, dynamic>) {
         return null;
       }
@@ -153,20 +157,13 @@ class GakujoLocalPrefsStore {
         // Remove the old plaintext navigation URL while preserving settings
         // and GPA. All reads and writes are serialized through _enqueue.
         decoded.remove('lastPageUrl');
-        await _writeJson(decoded);
+        text = jsonEncode(decoded);
+        await writeAtomicJsonText(file, text, atomicReplace: _atomicReplace);
       }
-      return _decodePrefs(decoded);
+      return (text: text, prefs: _decodePrefs(decoded));
     } on FormatException {
       return null;
     }
-  }
-
-  Future<void> _write(GakujoLocalPrefs prefs) async {
-    await _writeJson(_encodePrefs(prefs));
-  }
-
-  Future<void> _writeJson(Map<String, Object?> value) async {
-    await writeAtomicJsonFile(await _file(), value, atomicReplace: _atomicReplace);
   }
 
   Future<File> _file() async {
@@ -289,7 +286,8 @@ class GakujoLocalPrefsStore {
             )
           : null,
       lastUpdateCheckAt: checkedAtMillis is int &&
-              checkedAtMillis.abs() <= 8640000000000000
+              checkedAtMillis >= -8640000000000000 &&
+              checkedAtMillis <= 8640000000000000
           ? DateTime.fromMillisecondsSinceEpoch(checkedAtMillis)
           : null,
       dismissedUpdateVersion:

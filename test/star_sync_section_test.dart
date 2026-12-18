@@ -13,6 +13,7 @@ void main() {
   Widget section(
     ValueNotifier<StarSyncStatusSnapshot> status, {
     bool boundEmailMissing = false,
+    int Function()? accountGeneration,
     Future<void> Function()? onCreateFileBackup,
     Future<void> Function()? onImportBackupFile,
     bool Function(String)? collectionEnabled,
@@ -24,6 +25,8 @@ void main() {
     Future<List<StarSyncBackupInfo>> Function()? onListBackups,
     Future<void> Function(String)? onRestoreBackup,
     Future<void> Function()? onResetWithDrive,
+    Future<List<StarSyncDeviceInfo>> Function()? onListDevices,
+    Future<void> Function(String)? onDeleteDevice,
     Future<StarSyncDriveSetup> Function({
       required Map<String, String> clearLocalStars,
       required String expectedAccount,
@@ -83,7 +86,7 @@ void main() {
           onSnapshotLocalStars:
               onSnapshotLocalStars ?? () async => {'id': 'time'},
           onRequireAccount: () => 'account',
-          onAccountGeneration: () => 7,
+          onAccountGeneration: accountGeneration ?? () => 7,
           onSetUpWithDrive:
               onSetUpWithDrive ??
               ({
@@ -96,8 +99,8 @@ void main() {
           onSyncNow: () async {},
           onResumeKeepingLocal: onResumeKeepingLocal ?? () async {},
           onResumeDiscardingLocal: onResumeDiscardingLocal ?? () async {},
-          onListDevices: () async => <StarSyncDeviceInfo>[],
-          onDeleteDevice: (_) async {},
+          onListDevices: onListDevices ?? () async => <StarSyncDeviceInfo>[],
+          onDeleteDevice: onDeleteDevice ?? (_) async {},
           onDisable: ({deleteOwnRemoteFile = false}) async {},
         ),
       ),
@@ -191,6 +194,105 @@ void main() {
     await tester.tap(find.text('復元する'));
     await tester.pumpAndSettle();
     expect(selected, 'b');
+  });
+
+  for (final phase in ['load', 'confirm', 'disabled']) {
+    testWidgets('backup list expires when account changes during $phase',
+        (tester) async {
+      const enabled = StarSyncStatusSnapshot(enabled: true);
+      final status = ValueNotifier(enabled);
+      addTearDown(status.dispose);
+      var generation = 1;
+      var restores = 0;
+      final result = Completer<List<StarSyncBackupInfo>>();
+      await tester.pumpWidget(section(
+        status,
+        accountGeneration: () => generation,
+        onBackup: () async {},
+        onListBackups: () => result.future,
+        onRestoreBackup: (_) async => restores++,
+      ));
+      await tester.ensureVisible(find.text('バックアップから復元'));
+      await tester.tap(find.text('バックアップから復元'));
+      await tester.pump();
+      if (phase == 'load') generation++;
+      result.complete([
+        const StarSyncBackupInfo(deviceId: 'device-a', isThisDevice: false),
+      ]);
+      await tester.pumpAndSettle();
+      if (phase == 'confirm') {
+        await tester.ensureVisible(find.text('他の端末'));
+        await tester.tap(find.text('他の端末'));
+        await tester.pumpAndSettle();
+        generation++;
+        await tester.tap(find.text('復元する'));
+        await tester.pumpAndSettle();
+        expect(restores, 0);
+        expect(find.textContaining('バックアップを選び直してください'), findsOneWidget);
+      }
+      if (phase == 'disabled') {
+        expect(find.text('他の端末'), findsOneWidget);
+        status.value = const StarSyncStatusSnapshot();
+        status.value = enabled;
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('他の端末'), findsNothing);
+    });
+  }
+
+  testWidgets('device removal warns about the backup and expires its row',
+      (tester) async {
+    final status = ValueNotifier(const StarSyncStatusSnapshot(enabled: true));
+    addTearDown(status.dispose);
+    final removed = <String>[];
+    var reads = 0;
+    await tester.pumpWidget(section(
+      status,
+      onBackup: () async {},
+      onListBackups: () async => [
+        const StarSyncBackupInfo(deviceId: 'other', isThisDevice: false),
+      ],
+      onRestoreBackup: (_) async {},
+      onListDevices: () async {
+        if (++reads == 2) throw StateError('offline');
+        return [const StarSyncDeviceInfo(deviceId: 'other', isThisDevice: false)];
+      },
+      onDeleteDevice: (id) async => removed.add(id),
+    ));
+    for (final label in ['バックアップから復元', '同期の管理', '端末の一覧']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('削除'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('同期ファイルとバックアップ'), findsOneWidget);
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+    expect(removed, ['other']);
+    expect(find.byTooltip('削除'), findsNothing);
+    expect(find.text('再読み込み'), findsOneWidget);
+    await tester.tap(find.text('閉じる'));
+    await tester.pumpAndSettle();
+    expect(find.text('他の端末'), findsNothing);
+  });
+
+  testWidgets('new backup clears an old empty listing', (tester) async {
+    final status = ValueNotifier(const StarSyncStatusSnapshot(enabled: true));
+    addTearDown(status.dispose);
+    await tester.pumpWidget(section(
+      status,
+      onBackup: () async {},
+      onListBackups: () async => [],
+      onRestoreBackup: (_) async {},
+    ));
+    await tester.ensureVisible(find.text('バックアップから復元'));
+    await tester.tap(find.text('バックアップから復元'));
+    await tester.pumpAndSettle();
+    expect(find.text('バックアップはありません'), findsOneWidget);
+    await tester.tap(find.text('バックアップを作成'));
+    await tester.pumpAndSettle();
+    expect(find.text('バックアップはありません'), findsNothing);
   });
 
   for (final resetFails in [false, true]) {

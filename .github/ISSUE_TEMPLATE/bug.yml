@@ -1,0 +1,42 @@
+name: 不具合を報告する
+description: ボタンが反応しない、表示がおかしいなど、うまく動かないとき
+body:
+  - type: markdown
+    attributes:
+      value: |
+        上のタイトル欄には「保存したPDFが開かない」のように短く書いてください。
+        本文は日本語で一言でも大丈夫です。任意の欄は空欄にできます。
+
+        **投稿は誰でも読めます。** 氏名・学籍番号・パスワード・成績・学情の画面やURL・診断ファイルは載せないでください。
+  - type: textarea
+    id: details
+    attributes:
+      label: 何をしたら、どうなりましたか？
+      placeholder: ダウンロード履歴でPDFを押すと白い画面になります。昨日までは開けました。
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: どの端末で起きましたか？
+      multiple: true
+      options:
+        - iPhone・iPad
+        - Android
+        - Windows
+        - Mac
+        - Linux
+        - その他・わからない
+  - type: input
+    id: version
+    attributes:
+      label: アプリのバージョン
+      description: 「設定」→「このアプリについて」で確認できます。わからなければ空欄で大丈夫です。
+      placeholder: "例 0.71.0"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 投稿前の確認
+      options:
+        - label: 公開してもよい内容だけを書きました。
+          required: true
