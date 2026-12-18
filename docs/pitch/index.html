@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>More Better Gakujo ピッチ</title>
+<link rel="icon" href="img/icon.png">
+<style>
+:root{
+  --deep:#153a2b; --green:#276749; --sage:#e6f0ea; --line:#c9d9d0;
+  --ink:#16211b; --muted:#54645b; --yellow:#ffc53d; --cream:#fff4d3; --white:#fff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0c1511;overflow:hidden}
+body{font-family:"BIZ UDPGothic","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;color:var(--ink);
+  font-feature-settings:"palt";-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+.slide{position:absolute;inset:0;padding:92px 96px 84px;background:var(--white);display:none;flex-direction:column}
+.slide.on{display:flex}
+.slide.dark{background:var(--deep);color:#fff}
+h1,h2,b,strong{font-weight:700}
+h2{font-size:74px;line-height:1.3;letter-spacing:.005em;margin-bottom:56px}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.small{font-size:26px;line-height:1.6;color:var(--muted)}
+.no{position:absolute;right:48px;bottom:34px;font-size:24px;color:var(--muted)}
+.dark .no{color:#8fb3a1}
+
+/* 4つの手間の進み具合（4〜6枚目） */
+.track{display:flex;gap:44px;margin-top:auto}
+.track span{display:flex;align-items:center;gap:16px;font-size:32px;color:var(--muted)}
+.box{width:44px;height:44px;border:4px solid #9fb3a8;border-radius:9px;display:grid;place-items:center;color:transparent;font-size:34px;flex:none}
+.box svg{stroke-width:3.6}
+.done .box{background:var(--green);border-color:var(--green);color:#fff}
+.track .done{color:var(--ink);font-weight:700}
+.track .now .box{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.on .now .box{animation:pop .45s .25s cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+
+/* 1 */
+#s1{justify-content:center}
+#s1 h1{font-size:164px;line-height:1.28}
+#s1 .name{display:flex;align-items:center;gap:40px;margin-top:92px}
+#s1 .name img{width:180px;height:180px;border-radius:34px;background:#fff}
+#s1 .name b{display:block;font-size:56px;line-height:1.3}
+#s1 .name span{font-size:34px;color:#bdd5c9;line-height:1.6}
+#s1 .by{position:absolute;right:96px;top:92px;font-size:34px;color:#bdd5c9}
+
+/* 2 */
+.chores{display:grid;flex:1;grid-template-rows:repeat(4,1fr)}
+.chores li{list-style:none;display:grid;grid-template-columns:92px 470px 1fr;align-items:center;border-top:2px solid var(--line)}
+.chores li:last-child{border-bottom:2px solid var(--line)}
+.chores .box{width:62px;height:62px;border-width:5px;border-radius:12px}
+.chores b{font-size:62px}
+.chores p{font-size:42px;color:var(--muted)}
+
+/* 3 */
+.two{display:grid;grid-template-columns:1080px 1fr;gap:72px;flex:1;min-height:0}
+.win{border:2px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(21,58,43,.14);height:690px}
+.win img{display:block;width:100%}
+.win .page{flex:1;padding:44px 52px;background:#fff;display:grid;grid-template-columns:250px 1fr;grid-template-rows:auto 1fr;gap:30px 44px;position:relative}
+.sk{background:#eaf0ec;border-radius:10px}
+.win .head{grid-column:1/3;height:58px}
+.win .side{display:grid;gap:20px;align-content:start}.win .side i{height:40px}
+.win .rows{display:grid;gap:22px;align-content:start}.win .rows i{height:62px}
+.win .label{position:absolute;inset:0;display:grid;place-items:center}
+.win .label b{background:var(--deep);color:#fff;font-size:52px;padding:26px 48px;border-radius:18px}
+.pts{display:flex;flex-direction:column;justify-content:center;gap:52px}
+.pts p{font-size:46px;line-height:1.5;font-weight:700}
+.os{border-top:2px solid var(--line);padding-top:40px;font-size:36px;line-height:1.75;color:var(--muted)}
+
+/* 4 */
+.flow{display:grid;grid-template-columns:196px 1fr;row-gap:76px;align-items:center;margin-top:20px}
+.flow>b{font-size:40px;color:var(--muted)}
+.flow>b.app{color:var(--green)}
+.steps{display:flex;align-items:center;gap:14px}
+.step{font-size:33px;padding:30px 24px;border-radius:14px;background:#edf0ee;color:#3d4b43;white-space:nowrap}
+.steps .sep{color:#9fb3a8;font-size:34px;flex:1;display:grid;place-items:center}
+.goal{border:4px solid var(--green);color:var(--green);background:#fff;font-weight:700;padding:28px 40px;font-size:38px;width:176px;text-align:center}
+.app-row .step{font-size:46px;font-weight:700;padding:40px 48px;background:var(--green);color:#fff}
+.app-row .goal{background:var(--green);font-size:46px;padding:40px 0;color:#fff}
+.run{flex:1;height:8px;background:var(--green);position:relative;margin:0 22px 0 8px}
+.run::after{content:"";position:absolute;right:-2px;top:50%;width:26px;height:26px;border:solid var(--green);border-width:8px 8px 0 0;transform:translateY(-50%) rotate(45deg)}
+.extra{display:grid;gap:30px;margin-top:92px}
+.extra p{display:flex;align-items:center;gap:24px;font-size:46px;line-height:1.5}
+.extra svg{color:var(--green);font-size:54px}
+
+/* 5 */
+.sort{display:grid;grid-template-columns:500px 84px 1fr;align-items:stretch;height:500px;margin-top:-8px}
+.sort .arrow{display:grid;place-items:center;color:var(--green);font-size:72px}
+.cap{font-size:34px;font-weight:700;color:var(--muted);margin-bottom:24px}
+.cap.app{color:var(--green)}
+.col{display:flex;flex-direction:column}
+.mess{flex:1;background:#edf0ee;border-radius:20px;position:relative}
+.file{display:flex;align-items:center;gap:14px;font-size:32px;white-space:nowrap}
+.file svg{font-size:36px;color:var(--muted)}
+.mess .file{position:absolute;background:#fff;padding:16px 22px;border-radius:12px;box-shadow:0 4px 14px rgba(22,33,27,.13)}
+.folders{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.folder{background:var(--sage);border-radius:20px;padding:34px 28px}
+.folder b{display:flex;align-items:center;gap:14px;font-size:37px;margin-bottom:34px;white-space:nowrap}
+.folder b svg{font-size:48px;color:var(--green);fill:#bfe0cf}
+.folder .file{background:#fff;border-radius:12px;padding:28px 16px;margin-top:20px;font-size:30px;gap:10px}
+.after{margin-top:44px;font-size:42px}
+.after+.small{margin-top:10px}
+
+/* 6 */
+.due{display:grid;grid-template-columns:860px 1fr;gap:84px;align-items:stretch}
+.due .big{display:flex;flex-direction:column;justify-content:space-between;background:var(--sage);border-radius:26px;padding:48px 48px 50px}
+.due .big b{font-size:60px;line-height:1.45;display:block}
+.due .big figure{margin-top:30px;background:#f9f9f9;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(21,58,43,.12)}
+.due .big img{display:block;width:100%}
+.due .big p{margin-top:24px}
+.due ul{list-style:none;display:grid;gap:48px;padding:14px 0}
+.due li{display:grid;grid-template-columns:64px 1fr;gap:26px;font-size:40px;line-height:1.45;align-items:center}
+.due li svg{font-size:56px;color:var(--green)}
+
+/* 7 */
+.made{margin-top:-8px;display:grid;grid-template-columns:690px 1fr;gap:90px;flex:1;min-height:0}
+.from{font-size:36px;line-height:1.55}
+.from div{padding:22px 32px;border-radius:18px;background:#edf0ee}
+.from div.new{background:var(--green);color:#fff;font-weight:700}
+.from .dn{display:block;margin:12px 0 12px 36px;font-size:44px;color:var(--green)}
+.nums{margin-top:36px;display:grid;gap:4px}
+.nums p{display:grid;grid-template-columns:268px 1fr;align-items:baseline;font-size:34px}
+.nums b{font-size:78px;line-height:1.2;color:var(--green);font-variant-numeric:tabular-nums}
+.chart{display:flex;flex-direction:column}
+.chart svg{width:100%;height:612px}
+.chart text{font-family:inherit;fill:var(--ink)}
+
+/* 8 */
+.honest{display:grid;grid-template-columns:1fr 1fr;gap:44px;flex:1;margin-bottom:34px}
+.honest section{border-radius:26px;padding:50px 52px}
+.honest .ok{background:var(--sage)}.honest .ng{background:var(--cream)}
+.honest h3{display:flex;align-items:center;gap:20px;font-size:50px;margin-bottom:48px}
+.honest h3 svg{font-size:58px}
+.honest .ok h3 svg{color:var(--green)}.honest .ng h3 svg{color:#9a6a00}
+.honest ul{list-style:none;display:grid;gap:44px}
+.honest li{font-size:43px;line-height:1.5}
+.honest li small{display:block;font-size:30px;color:var(--muted);margin-top:4px}
+
+/* 9 */
+#s9 h2{font-size:104px;margin-bottom:56px}
+.ask{display:grid;grid-template-columns:600px 1fr;gap:96px;align-items:center}
+.qr{background:#fff;border-radius:30px;padding:34px 34px 30px;color:var(--ink);text-align:center}
+.qr img{display:block;width:100%}
+.qr p{font-size:30px;font-weight:700;margin-top:14px}
+.ask ol{list-style:none;display:grid;gap:50px;padding-top:24px}
+.ask li{display:grid;grid-template-columns:92px 1fr;gap:34px;align-items:center;font-size:48px;line-height:1.45;font-weight:700}
+.ask li i{width:92px;height:92px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-style:normal;font-size:50px}
+.ask .small{color:#bdd5c9;font-size:30px;margin-top:56px}
+
+@media (prefers-reduced-motion:reduce){.on .now .box{animation:none}}
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  html,body{height:auto;overflow:visible;background:none}
+  #stage{position:static;transform:none!important;height:auto}
+  .slide{display:flex;position:relative;inset:auto;width:1920px;height:1080px;break-after:page;overflow:hidden}
+  .slide:last-child{break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14m7-7-7 7-7-7"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="m3 8 4-4 4 4M7 4v16M14 6h7M14 12h5M14 18h3"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.500-7.660 8.950a1 1 0 0 1-.67-.01C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="m21.730 18-8-14a2 2 0 0 0-3.480 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.730-3M12 9v4M12 17h.01"/></symbol>
+</svg>
+
+<main id="stage">
+
+<section class="slide dark" id="s1">
+  <p class="by">terudoru</p>
+  <h1>学情のめんどくさいを、<br>アプリにやらせる</h1>
+  <div class="name">
+    <img src="img/icon.png" alt="More Better Gakujo のアイコン">
+    <p><b>More Better Gakujo</b><span>新潟大学の学務情報システム（学情）を開く、非公式アプリ</span></p>
+  </div>
+</section>
+
+<section class="slide" id="s2">
+  <h2>学情を開くたびに、同じ手間がかかる</h2>
+  <ul class="chores">
+    <li><span class="box"></span><b>ログイン</b><p>ID、パスワード、6桁の認証コードを入れる</p></li>
+    <li><span class="box"></span><b>タイムアウト</b><p>少し放っておくとログアウトされる</p></li>
+    <li><span class="box"></span><b>資料</b><p>ダウンロードフォルダに全部たまる</p></li>
+    <li><span class="box"></span><b>締切</b><p>自分で見に行かないと気づかない</p></li>
+  </ul>
+</section>
+
+<section class="slide" id="s3">
+  <h2>学情はそのまま、面倒な操作だけアプリがやる</h2>
+  <div class="two">
+    <div class="win">
+      <img src="img/toolbar.png" alt="アプリのツールバー（実際の画面）">
+      <div class="page">
+        <i class="sk head"></i>
+        <div class="side"><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i></div>
+        <div class="rows"><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i></div>
+        <div class="label"><b>いつもの学情</b></div>
+      </div>
+    </div>
+    <div class="pts">
+      <p>学情の画面を、<br>アプリの中でそのまま開く</p>
+      <p>操作を覚え直さなくていい</p>
+      <div class="os">Windows / macOS / Linux<br>Android / iPhone・iPad</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s4">
+  <h2>アプリを開けば、ログインは終わっている</h2>
+  <div class="flow">
+    <b>いままで</b>
+    <div class="steps">
+      <span class="step">学情を開く</span><span class="sep"><svg class="i"><use href="#right"/></svg></span>
+      <span class="step">ID</span><span class="sep"><svg class="i"><use href="#right"/></svg></span>
+      <span class="step">パスワード</span><span class="sep"><svg class="i"><use href="#right"/></svg></span>
+      <span class="step">認証アプリを開く</span><span class="sep"><svg class="i"><use href="#right"/></svg></span>
+      <span class="step">6桁を入力</span><span class="sep"><svg class="i"><use href="#right"/></svg></span>
+      <span class="step goal">学情</span>
+    </div>
+    <b class="app">アプリ</b>
+    <div class="steps app-row">
+      <span class="step">アプリを開く</span><i class="run"></i><span class="step goal">学情</span>
+    </div>
+  </div>
+  <div class="extra">
+    <p><svg class="i"><use href="#clock"/></svg>放っておいても、残り時間を自動で延長する</p>
+    <p><svg class="i"><use href="#undo"/></svg>ログインが切れたら、入り直して前のページに戻る</p>
+  </div>
+  <div class="track" data-done="2" data-now="1,2"></div>
+</section>
+
+<section class="slide" id="s5">
+  <h2>資料は、落とした時点で科目フォルダに入る</h2>
+  <div class="sort">
+    <div class="col">
+      <p class="cap">いままで：ダウンロード</p>
+      <div class="mess">
+        <span class="file" style="left:34px;top:34px;transform:rotate(-3deg)"><svg class="i"><use href="#file"/></svg>第3回.pdf</span>
+        <span class="file" style="left:222px;top:98px;transform:rotate(2deg)"><svg class="i"><use href="#file"/></svg>資料.pdf</span>
+        <span class="file" style="left:42px;top:178px;transform:rotate(1.500deg)"><svg class="i"><use href="#file"/></svg>資料 (1).pdf</span>
+        <span class="file" style="left:118px;top:262px;transform:rotate(-2deg)"><svg class="i"><use href="#file"/></svg>kadai_final.docx</span>
+        <span class="file" style="left:52px;top:346px;transform:rotate(2.500deg)"><svg class="i"><use href="#file"/></svg>slide05.pptx</span>
+      </div>
+    </div>
+    <div class="arrow"><svg class="i"><use href="#arrow"/></svg></div>
+    <div class="col">
+      <p class="cap app">アプリ：科目ごとに自動で仕分け</p>
+      <div class="folders">
+        <div class="folder"><b><svg class="i"><use href="#folder"/></svg>線形代数</b><span class="file"><svg class="i"><use href="#file"/></svg>第3回.pdf</span><span class="file"><svg class="i"><use href="#file"/></svg>kadai_final.docx</span></div>
+        <div class="folder"><b><svg class="i"><use href="#folder"/></svg>プログラミング</b><span class="file"><svg class="i"><use href="#file"/></svg>資料.pdf</span><span class="file"><svg class="i"><use href="#file"/></svg>slide05.pptx</span></div>
+        <div class="folder"><b><svg class="i"><use href="#folder"/></svg>英語</b><span class="file"><svg class="i"><use href="#file"/></svg>資料 (1).pdf</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="after">Google ドライブにも、同じように科目別で保存できる</p>
+  <p class="small">ファイル名と科目名は例。科目を判定できないものは「未分類」に入る</p>
+  <div class="track" data-done="3" data-now="3"></div>
+</section>
+
+<section class="slide" id="s6">
+  <h2>締切も提出も、アプリが先に動く</h2>
+  <div class="due">
+    <div class="big">
+      <b>締切が近づいたら、<br>OSの通知で知らせる</b>
+      <figure><img src="img/remind.png" alt="締切前のリマインドを選ぶ設定画面（実際の画面）"></figure>
+      <p class="small">実際の設定画面<br>Windows と Linux では、アプリを開いている間だけ通知する</p>
+    </div>
+    <ul>
+      <li><svg class="i"><use href="#save"/></svg><span>書きかけのレポートを、<br>自動で保存する</span></li>
+      <li><svg class="i"><use href="#list"/></svg><span>まだ出していない課題を、<br>一覧の上に並べる</span></li>
+      <li><svg class="i"><use href="#shrink"/></svg><span>5MBを超える添付は、<br>提出前に圧縮する</span></li>
+      <li><svg class="i"><use href="#camera"/></svg><span>答案をスマホで撮って、<br>1つのPDFにまとめる</span></li>
+    </ul>
+  </div>
+  <div class="track" data-done="4" data-now="4"></div>
+</section>
+
+<section class="slide" id="s7">
+  <h2>先人の拡張機能を引き継いで、AIと半年で作った</h2>
+  <div class="made">
+    <div>
+      <div class="from">
+        <div>koji-genba さんのブラウザ拡張<br>2024年4月以降はメンテナンス終了</div>
+        <svg class="i dn"><use href="#down"/></svg>
+        <div class="new">スマホでも使えるアプリに作り直し</div>
+      </div>
+      <div class="nums">
+        <p><b>1,414</b>コミット</p>
+        <p><b>871</b>うち、AIとの共著</p>
+        <p><b>21</b>回リリース（ベータ版を含む）</p>
+      </div>
+    </div>
+    <div class="chart">
+      <p class="cap">月ごとのコミット数（2026年）</p>
+      <svg viewBox="0 0 940 640" role="img" aria-label="月ごとのコミット数。6月36、7月43、8月23、9月20、10月297、11月898、12月97" id="bars"></svg>
+    </div>
+  </div>
+  <p class="small">2026年6月12日〜12月11日、v0.78.0 時点。AIとの共著は、コミットに Claude か Codex の共著表記があるもの</p>
+</section>
+
+<section class="slide" id="s8">
+  <h2>正直に言うと、まだ人を選ぶ</h2>
+  <div class="honest">
+    <section class="ok">
+      <h3><svg class="i"><use href="#shield"/></svg>安心していいところ</h3>
+      <ul>
+        <li>パスワードは端末の<br>安全な保存領域に置く。<br>開発者には送らない</li>
+        <li>機能は1つずつオフにできる</li>
+        <li>ソースコードは全部公開している</li>
+      </ul>
+    </section>
+    <section class="ng">
+      <h3><svg class="i"><use href="#alert"/></svg>覚悟してほしいところ</h3>
+      <ul>
+        <li>大学とは無関係の、非公式アプリ</li>
+        <li>学情の画面が変わると、<br>動かなくなることがある</li>
+        <li>iPhone・iPad は、<br>自分で署名して入れる<small>App Store にはない。<br>無料アカウントは通常7日ごとに署名し直す</small></li>
+      </ul>
+    </section>
+  </div>
+</section>
+
+<section class="slide dark" id="s9">
+  <h2>入れて、使って、文句をください</h2>
+  <div class="ask">
+    <div class="qr"><img src="img/qr.svg" alt="最新版のダウンロードページへのQRコード"><p>最新版のダウンロード（GitHub）</p></div>
+    <div>
+      <ol>
+        <li><i>1</i><span>QRから、自分のOS用のファイルを落とす</span></li>
+        <li><i>2</i><span>ふだんの学情の代わりに使ってみる</span></li>
+        <li><i>3</i><span>変なところがあったら、<br>アプリの設定から報告する</span></li>
+      </ol>
+      <p class="small">報告は、設定 →「このアプリについて」→「アプリから報告する」<br>GitHubのアカウントはいらない</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')],stage=document.getElementById('stage');
+slides.forEach((s,i)=>{if(i){const n=document.createElement('span');n.className='no';n.textContent=`${i+1} / ${slides.length}`;s.append(n)}});
+
+document.querySelectorAll('.track').forEach(t=>{
+  const done=+t.dataset.done,now=t.dataset.now.split(',').map(Number);
+  t.innerHTML=['ログイン','タイムアウト','資料','締切'].map((n,i)=>
+    `<span class="${i<done?'done':''} ${now.includes(i+1)?'now':''}"><i class="box"><svg class="i"><use href="#check"/></svg></i>${n}</span>`).join('');
+});
+
+const data=[['6月',36],['7月',43],['8月',23],['9月',20],['10月',297],['11月',898],['12月',97]];
+document.getElementById('bars').innerHTML='<line x1="0" x2="940" y1="572" y2="572" stroke="#9fb3a8" stroke-width="2"/>'+data.map(([m,v],i)=>{
+  const w=96,x=i*134+20,h=v/898*500,top=m==='11月';
+  return `<rect x="${x}" y="${572-h}" width="${w}" height="${h}" rx="5" fill="${top?'#276749':'#a9c9b8'}"/>
+  <text x="${x+w/2}" y="${572-h-16}" text-anchor="middle" font-size="${top?46:32}" font-weight="${top?700:400}">${v}</text>
+  <text x="${x+w/2}" y="620" text-anchor="middle" font-size="32">${m}</text>`}).join('');
+
+let cur=0;
+const show=n=>{cur=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>s.classList.toggle('on',i===cur));history.replaceState(null,'','#'+(cur+1))};
+const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`scale(${k}) translate(-50%,-50%)`};
+addEventListener('resize',fit);fit();
+addEventListener('hashchange',()=>show((parseInt(location.hash.slice(1))||1)-1));
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(cur+1)}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>show(cur+(e.clientX<innerWidth/3?-1:1)));
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>
