@@ -673,6 +673,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         driveFolderPicker.attach(flutterEngine.dartExecutor.binaryMessenger)
         incomingAttachments.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        AppInstaller(this).attach(flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
