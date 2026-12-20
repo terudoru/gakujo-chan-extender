@@ -237,6 +237,7 @@ PDF の Web リンクは、同じ保護を持つ `POST open-link` を経由し�
 | `package_ios_ipa.sh` / `generate_altstore_source.sh` | iOS の IPA と SideStore の source を作る（[release.md](release.md)） |
 | `package_windows_inno.ps1` | Windows のインストーラーを作る（[release.md](release.md)） |
 | `package_linux.sh` | Linux の tar.gz と deb を作る（[release.md](release.md)） |
+| `build_appimage.sh` / `check_appimage.sh` | Linux の AppImage を作り、起動を確かめる（[release.md](release.md)） |
 | `staged_release.py` | リリース workflow から GitHub Release を公開する |
 | `verify_android_signature.py` / `verify_macos_release.sh` | リリース workflow で、APK の署名と macOS アプリの起動を確かめる |
 | `test_darwin_secure_storage.sh` | 同梱の `flutter_secure_storage_darwin` のキーチェーン処理を、Swift のテストで確かめる |

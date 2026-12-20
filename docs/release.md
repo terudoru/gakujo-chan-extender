@@ -24,7 +24,7 @@ GitHub Releases に配布ファイルを出すメンテナー向けの資料で�
 | `android` | `.apk` | `flutter analyze`、Windows と Android の境界のテスト、APK の署名と版の番号（versionCode は 71 より大きいこと） |
 | `macos` | `.dmg` | macOS のキーチェーンのテスト、`flutter test`、アプリの構成と起動 |
 | `windows` | `.exe`（インストーラー）、`.zip`（ポータブル版） | インストーラーで旧版から更新できること |
-| `linux` | `-linux-x64.tar.gz`、`-linux-amd64.deb` | パッケージの内容、deb のインストール、実行ファイルとライブラリの依存関係 |
+| `linux` | `-linux-x64.tar.gz`、`-linux-amd64.deb`、`-linux-x86_64.AppImage` | パッケージの内容、deb のインストール、実行ファイルとライブラリの依存関係、AppImage の起動 |
 
 アプリの更新通知は、配布ファイルの拡張子で自分の OS 向けのファイルがあるかを判断するので、拡張子を変えるときは `AppUpdateInfo.hasInstallerFor` も直す。iOS 版は IPA を追加した時点で通知される。
 
@@ -113,6 +113,12 @@ https://raw.githubusercontent.com/terudoru/gakujo-chan-extender/main/distributio
 ## Linux のパッケージ
 
 リリース workflow は Ubuntu 22.04 コンテナーで Linux x64 のビルドと deb のインストール検証を行います。手元では `flutter build linux --release` のあとに `bash scripts/package_linux.sh` を実行すると、`dist/` に tar.gz と deb を作ります。出力先は `OUTPUT_DIR`、タグは `RELEASE_TAG` で変えられます。
+
+AppImage は `bash scripts/build_appimage.sh` で作ります。Ubuntu 22.04 の上で、`flutter build linux --release` の出力に GTK、WebKitGTK、libsoup などを同梱します。glibc と GPU ドライバー（libgbm、libGL など）は同梱せず、実行する環境のものを使います。そのため、ビルドに使った Ubuntu 22.04 より古い glibc の環境では動きません。
+
+WebKitGTK は補助プロセスの場所をライブラリに固定していて、環境変数では変えられません。そのため、スクリプトは `libwebkit2gtk` の中の `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1` を、同じ長さの相対パス `././/lib/x86_64-linux-gnu/webkit2gtk-4.1` に書き換え、`AppRun` が `AppDir/usr` に移ってから起動します。同梱ライブラリは `LD_LIBRARY_PATH` ではなく RPATH で見つけます。`LD_LIBRARY_PATH` は、アプリが起動する `gio` などに引き継がれて壊すためです。
+
+`bash scripts/check_appimage.sh dist/*.AppImage` は、仮想ディスプレイで AppImage を起動し、WebKit の補助プロセスが立ち上がることを確かめます。xvfb、dbus-x11、procps、GL ドライバーが要ります。ビルドに使うツール（linuxdeploy、appimagetool、type2-runtime）は、版とハッシュをスクリプトに固定しています。更新するときは、2つを一緒に書き換えます。
 
 deb はアプリを `/opt/morebettergakujo/` に配置し、`/usr/bin/morebettergakujo` のリンク、`/usr/share/applications/` のデスクトップ項目、`/usr/share/icons/hicolor/` のアイコンを登録します。
 
