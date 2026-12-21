@@ -850,6 +850,11 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     return platform is LinuxWebViewController && await platform.hasFocus();
   }
 
+  Future<void> setLinuxZoomFactor(double zoom) async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) await platform.setZoomFactor(zoom);
+  }
+
   Future<void> releaseLinuxFocus() async {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) await platform.releaseFocus();

@@ -129,7 +129,7 @@ import 'widgets/drive_save_folder_dialog.dart';
 import 'widgets/gakujo_gpa_taunt.dart';
 import 'widgets/gakujo_toolbar_actions.dart';
 import 'widgets/phone_dialog.dart';
-import 'widgets/linux_find_bar.dart';
+import 'widgets/linux_page_find.dart';
 import 'widgets/linux_download_strip.dart';
 import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
@@ -2083,12 +2083,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _downloadNotices = <_DownloadNotice>[];
   Timer? _downloadNoticeTimer;
   SnackBar? _linuxSnackBar;
+  final _linuxPlannerMessages = GlobalKey<LinuxSnackBarHostState>();
   final _linuxDownloads = <String, LinuxDownloadProgress>{};
-  bool _linuxFindOpen = false;
-  final _linuxFindController = TextEditingController();
-  final _linuxFindFocusNode = FocusNode();
-  int _linuxFindMatches = 0;
-  bool? _linuxFindFound;
+  LinuxPageFind? _linuxFind;
   bool _canGoBack = false;
   bool _canGoForward = false;
   String _previewNavigationState = 'none';
@@ -2375,15 +2372,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
           await _reloadPage(bypassCache: bypassCache);
         };
-        controller.onFindRequest = _openLinuxFind;
-        controller.onFindAgain = _findAgainLinux;
-        controller.onFindResult = (matches, found) {
-          if (!mounted || !_linuxFindOpen) return;
-          setState(() {
-            _linuxFindMatches = matches;
-            _linuxFindFound = found;
-          });
-        };
+        _linuxFind = LinuxPageFind(
+          controller,
+          enabled: () => mounted && !_isSettingsDialogOpen &&
+              ModalRoute.of(context)?.isCurrent != false,
+        );
       }
     }
     _offlineRetry = GakujoOfflineRetry(
@@ -2454,13 +2447,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       controller.onDownloadFailed = null;
       controller.onPinchZoom = null;
       controller.onWheelScroll = null;
-      controller.onFindRequest = null;
-      controller.onFindAgain = null;
-      controller.onFindResult = null;
+      controller.onLinuxPageRetained = null;
+      controller.onLinuxReloadRequest = null;
     }
     _linuxOverlayNavigation.dispose();
-    _linuxFindController.dispose();
-    _linuxFindFocusNode.dispose();
+    _linuxFind?.dispose();
     unawaited(_controller.dispose());
     _desktopHistorySwipe.dispose();
     _previewGestureTimer?.cancel();
@@ -2921,25 +2912,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         body: Column(
           children: [
             ...toolbarStrips,
-            if (defaultTargetPlatform == TargetPlatform.linux &&
-                _linuxFindOpen &&
-                !_isSettingsDialogOpen)
-              LinuxNativeToolbarTooltips(
-                child: LinuxFindBar(
-                  controller: _linuxFindController,
-                  focusNode: _linuxFindFocusNode,
-                  matches: _linuxFindMatches,
-                  found: _linuxFindFound,
-                  onRequestKeyboard: () {
-                    final controller = _controller;
-                    if (controller is WebViewFlutterGakujoWebViewController) {
-                      unawaited(controller.releaseLinuxFocus());
-                    }
-                  },
-                  onFind: _searchLinuxFind,
-                  onClose: () => _closeLinuxFind(focusPage: true),
-                ),
-              ),
+            if (!_isSettingsDialogOpen) ?_linuxFind?.buildBar(),
             Expanded(
               // Android 15+ draws edge to edge; without this the end of a
               // page (often a submit button) stays under the navigation bar.
@@ -2960,11 +2933,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       page = CallbackShortcuts(
         bindings: {
           ...GakujoKeyboardAction.bindings(_invokeKeyboardAction),
-          if (defaultTargetPlatform == TargetPlatform.linux) ...{
-            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-                _openLinuxFind,
-            ...LinuxFindBar.repeatShortcuts(_findAgainLinux),
-          },
+          ...?_linuxFind?.bindings,
         },
         child: page,
       );
@@ -3506,52 +3475,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   bool get _supportsDesktopZoom => GakujoKeyboardAction.supported;
 
-  void _openLinuxFind({bool forward = true}) {
-    if (!mounted || _isSettingsDialogOpen) return;
-    final wasOpen = _linuxFindOpen;
-    setState(() => _linuxFindOpen = true);
-    if (!wasOpen && _linuxFindController.text.isNotEmpty) {
-      _searchLinuxFind(_linuxFindController.text, forward: forward);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_linuxFindOpen || _isSettingsDialogOpen) return;
-      _linuxFindFocusNode.requestFocus();
-      _linuxFindController.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _linuxFindController.text.length,
-      );
-    });
-  }
-
-  void _searchLinuxFind(String text, {bool forward = true}) {
-    final controller = _controller;
-    if (controller is WebViewFlutterGakujoWebViewController) {
-      if (_linuxFindFound != null) setState(() => _linuxFindFound = null);
-      unawaited(controller.findText(text, forward: forward));
-    }
-  }
-
-  void _findAgainLinux(bool forward) {
-    if (!mounted || _isSettingsDialogOpen) return;
-    if (!_linuxFindOpen) {
-      _openLinuxFind(forward: forward);
-    } else if (_linuxFindController.text.isNotEmpty) {
-      _searchLinuxFind(_linuxFindController.text, forward: forward);
-    }
-  }
-
-  void _closeLinuxFind({bool focusPage = false}) {
-    if (!mounted || !_linuxFindOpen) return;
-    setState(() {
-      _linuxFindOpen = false;
-      _linuxFindMatches = 0;
-      _linuxFindFound = null;
-    });
-    final controller = _controller;
-    if (controller is WebViewFlutterGakujoWebViewController) {
-      unawaited(controller.finishFind(focusPage: focusPage));
-    }
-  }
 
   Future<void> _handleDesktopShortcutMessage(String message) async {
     if (!mounted ||
@@ -6705,6 +6628,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     switch (action) {
       case _ToolbarAction.hostedPlanner:
         await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HostedPlannerPage(
+          linuxMessagesKey: _linuxPlannerMessages,
           service: _webViewService,
           auth: _starSyncGoogleAuth,
           student: _confirmedPlannerStudentScope,
@@ -9831,7 +9755,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           if (_linuxRetainedPageUrl != null && mounted) {
             setState(() => _linuxRetainedPageUrl = null);
           }
-          _closeLinuxFind();
+          _linuxFind?.close();
           if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
           // Only a page that starts loading counts: blocked requests do not.
           _mainFrameNavigationStarts += 1;
@@ -11164,6 +11088,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     if (defaultTargetPlatform == TargetPlatform.linux) {
+      final planner = _linuxPlannerMessages.currentState;
+      if (planner != null && ModalRoute.of(planner.context)?.isCurrent == true) {
+        planner.show(buildTransientGakujoSnackBar(message, action: action, icon: icon));
+        return;
+      }
       // A closing menu still counts as covering the page, so the strip must be
       // set then too, or the message would end up behind the page.
       if (!_isSettingsDialogOpen) {

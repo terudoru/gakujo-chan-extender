@@ -116,6 +116,12 @@ enum GakujoKeyboardAction {
   ) => {
     for (final MapEntry(:key, :value) in _pageBindings.entries)
       key: () => invoke(value),
+    ...zoomBindings(invoke),
+  };
+
+  static Map<ShortcutActivator, VoidCallback> zoomBindings(
+    ValueChanged<GakujoKeyboardAction> invoke,
+  ) => {
     for (final meta in [false, true])
       for (final shift in [false, true])
         for (final (key, action) in const [

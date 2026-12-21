@@ -2,14 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:webview_flutter_linux/webview_flutter_linux.dart'
+    show LinuxKeyZoomAction;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import '../gakujo_keyboard_shortcuts.dart';
+import '../gakujo_startup_settings.dart';
+import '../linux_overlay_guard.dart';
 import '../star_sync/star_sync_google_auth.dart';
 import '../web_view_service.dart';
+import '../widgets/linux_page_find.dart';
+import '../widgets/linux_snack_bar_strip.dart';
 import 'planner_broker.dart';
 import 'planner_drive.dart';
 
@@ -24,6 +33,7 @@ class HostedPlannerPage extends StatefulWidget {
     required this.signIn,
     required this.signOut,
     required this.onExternalLink,
+    this.linuxMessagesKey,
     this.onAuthorized,
   });
   final GakujoWebViewService service;
@@ -32,6 +42,7 @@ class HostedPlannerPage extends StatefulWidget {
   final Future<void> Function() signIn;
   final Future<void> Function() signOut;
   final ValueChanged<Uri> onExternalLink;
+  final GlobalKey<LinuxSnackBarHostState>? linuxMessagesKey;
   final VoidCallback? onAuthorized;
   @override
   State<HostedPlannerPage> createState() => _HostedPlannerPageState();
@@ -39,6 +50,10 @@ class HostedPlannerPage extends StatefulWidget {
 
 class _HostedPlannerPageState extends State<HostedPlannerPage> {
   GakujoWebViewController? _controller;
+  LinuxPageFind? _find;
+  double _zoom = 1;
+  double _pinchStart = 1;
+  static const _zoomSettings = GakujoDesktopZoomSettings();
   late final NativePlannerDrive _drive;
   late final PlannerBroker _broker;
   Timer? _poll;
@@ -179,6 +194,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
 
   void _showError(String message) {
     if (!mounted) return;
+    _find?.close();
     _invalidate();
     setState(() => _error = message);
   }
@@ -226,7 +242,10 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       await controller.setNavigationDelegate(
         GakujoNavigationDelegate(
           onNavigationStarting: _navigationStarted,
-          onDocumentStarted: _invalidate,
+          onDocumentStarted: () {
+            _find?.close();
+            _invalidate();
+          },
           onPageStarted: _navigationStarted,
           onNavigationRequest: (request) {
             final uri = Uri.tryParse(request.url);
@@ -242,7 +261,8 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
           },
           onPageFinished: (url) async {
             final document = _document;
-            bool current() => mounted && document == _document && _error == null;
+            bool current() =>
+                mounted && document == _document && _error == null;
             try {
               if (!current() ||
                   !isHostedPlanner(Uri.parse(url)) ||
@@ -291,19 +311,67 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
         ),
       );
       if (!mounted) return;
+      if (defaultTargetPlatform == TargetPlatform.linux &&
+          controller is WebViewFlutterGakujoWebViewController) {
+        _find = LinuxPageFind(controller, enabled: () => _canUsePage);
+        controller.onKeyZoom = (action) => _zoomByKey(switch (action) {
+          LinuxKeyZoomAction.zoomIn => GakujoKeyboardAction.zoomIn,
+          LinuxKeyZoomAction.zoomOut => GakujoKeyboardAction.zoomOut,
+          LinuxKeyZoomAction.reset => GakujoKeyboardAction.zoomReset,
+        });
+        controller.onWheelZoom = (dy, _) =>
+            _setZoom(_zoom - dy * _zoomSettings.step);
+        controller.onPinchZoom = (phase, scale, _) {
+          if (phase == 'begin') _pinchStart = _zoom;
+          if (phase == 'update') _setZoom(_pinchStart * scale);
+        };
+      }
       setState(() => _configured = true);
       await _loadPage(controller);
     } on Object {
       if (!mounted) return;
       final failed = _controller;
+      _detachLinuxInput();
       _controller = null;
       _showError('履修手帖を開けませんでした。');
       if (failed != null) await failed.dispose();
     }
   }
 
+  bool get _canUsePage =>
+      mounted && _error == null && ModalRoute.isCurrentOf(context) != false;
+
+  void _zoomByKey(GakujoKeyboardAction action) {
+    _setZoom(switch (action) {
+      GakujoKeyboardAction.zoomIn => _zoomSettings.changeBy(_zoom, 1),
+      GakujoKeyboardAction.zoomOut => _zoomSettings.changeBy(_zoom, -1),
+      GakujoKeyboardAction.zoomReset => 1.0,
+      _ => _zoom,
+    });
+  }
+
+  void _setZoom(double factor) {
+    final page = _controller;
+    if (page is! WebViewFlutterGakujoWebViewController || !_canUsePage) return;
+    _zoom = GakujoDesktopZoomSettings.clamp(factor);
+    unawaited(page.setLinuxZoomFactor(_zoom));
+  }
+
+  void _detachLinuxInput() {
+    if (_find == null) return;
+    _find?.dispose();
+    _find = null;
+    final page = _controller;
+    if (page is WebViewFlutterGakujoWebViewController) {
+      page.onKeyZoom = null;
+      page.onWheelZoom = null;
+      page.onPinchZoom = null;
+    }
+  }
+
   @override
   void dispose() {
+    _detachLinuxInput();
     _invalidate();
     _broker.dispose();
     _drive.close();
@@ -324,7 +392,11 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
           : null,
       title: const Text('履修手帖'),
     ),
-    body: _error != null
+    body: _body(context),
+  );
+
+  Widget _body(BuildContext context) {
+    final body = _error != null
         ? Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
@@ -343,6 +415,40 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
         : ColoredBox(
             color: Theme.of(context).colorScheme.surface,
             child: widget.service.buildWidget(_controller!),
+          );
+    if (defaultTargetPlatform != TargetPlatform.linux) return body;
+    final page = _controller;
+    final native = page is WebViewFlutterGakujoWebViewController ? page : null;
+    final visible = _configured && _error == null;
+    return CallbackShortcuts(
+      bindings: {
+        if (visible) ...{
+          ...?_find?.bindings,
+          ...GakujoKeyboardAction.zoomBindings(_zoomByKey),
+          const SingleActivator(LogicalKeyboardKey.f5): () => page!.reload(),
+          const SingleActivator(LogicalKeyboardKey.keyR, control: true): () =>
+              page!.reload(),
+        },
+      },
+      child: Column(
+        children: [
+          if (visible) ?_find?.buildBar(),
+          Expanded(
+            child: !visible
+                ? body
+                : LinuxOverlayGuard(
+                    obscured: null,
+                    forceObscured: ModalRoute.isCurrentOf(context) == false,
+                    onObscuredChanged: native?.setLinuxPageObscured,
+                    takeSnapshot: native?.takeLinuxSnapshot,
+                    hasNativeFocus: native?.hasLinuxFocus,
+                    restoreNativeFocus: native?.restoreLinuxFocus,
+                    child: body,
+                  ),
           ),
-  );
+          LinuxSnackBarHost(key: widget.linuxMessagesKey),
+        ],
+      ),
+    );
+  }
 }

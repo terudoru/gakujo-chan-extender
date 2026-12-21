@@ -4,6 +4,28 @@ import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+/// Route-local messages must occupy space outside the GTK view.
+class LinuxSnackBarHost extends StatefulWidget {
+  const LinuxSnackBarHost({super.key});
+
+  @override
+  State<LinuxSnackBarHost> createState() => LinuxSnackBarHostState();
+}
+
+class LinuxSnackBarHostState extends State<LinuxSnackBarHost> {
+  SnackBar? _message;
+
+  void show(SnackBar message) => setState(() => _message = message);
+
+  @override
+  Widget build(BuildContext context) => _message == null
+      ? const SizedBox.shrink()
+      : LinuxSnackBarStrip(
+          snackBar: _message!,
+          onDismiss: () => setState(() => _message = null),
+        );
+}
+
 class LinuxSnackBarStrip extends StatefulWidget {
   const LinuxSnackBarStrip({
     super.key,

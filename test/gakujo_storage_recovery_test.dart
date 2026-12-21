@@ -11,7 +11,10 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/linux_overlay_guard.dart';
 import 'package:morebettergakujo_flutter/src/linux_session_settings.dart';
+import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
 import 'package:morebettergakujo_flutter/src/widgets/linux_download_strip.dart';
+import 'package:morebettergakujo_flutter/src/widgets/linux_find_bar.dart';
+import 'package:morebettergakujo_flutter/src/widgets/linux_snack_bar_strip.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
@@ -477,6 +480,113 @@ void main() {
       } finally {
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
+  testWidgets(
+    'Linux planner owns its messages, dialog focus, zoom and page search',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      setupCompleted = true;
+      await openLinuxPortal(tester);
+      const view = MethodChannel('com.abandoft.webview_all_linux/92');
+      const stream = EventChannel('com.abandoft.webview_all_linux/92/events');
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(LinuxWebViewController.rootChannel,
+          (call) async => call.method == 'createWebView' ? 92 : null);
+      messenger.setMockMethodCallHandler(view, (call) async {
+        calls.add(call);
+        return call.method == 'hasFocus' ? true : null;
+      });
+      messenger.setMockStreamHandler(stream, MockStreamHandler.inline(
+        onListen: (_, sink) {
+          eventSinks[stream.name] = sink;
+        },
+      ));
+      messenger.setMockMethodCallHandler(launcher, (call) async => false);
+      try {
+        await tester.tap(find.byTooltip('メニュー'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('履修手帖'));
+        await tester.tap(find.text('履修手帖'));
+        await tester.pumpAndSettle();
+        final planner = find.byType(HostedPlannerPage);
+        expect(planner, findsOneWidget);
+        final events = eventSinks[stream.name]!;
+        events.success({
+          'type': 'navigationRequest',
+          'requestId': 123,
+          'url': 'https://example.invalid/manual',
+        });
+        await tester.pumpAndSettle();
+        final strip = find.descendant(
+          of: planner, matching: find.byType(LinuxSnackBarStrip),
+        );
+        expect(find.descendant(
+          of: strip, matching: find.text('外部ブラウザで開けませんでした'),
+        ), findsOneWidget);
+        final guard = find.descendant(
+          of: planner, matching: find.byType(LinuxOverlayGuard),
+        );
+        expect(tester.getRect(strip).top, tester.getRect(guard).bottom);
+        events.success({'type': 'findRequested'});
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxFindBar), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '授業');
+        await tester.pump(const Duration(milliseconds: 180));
+        expect(calls.lastWhere((c) => c.method == 'findText').arguments,
+            {'text': '授業', 'forward': true});
+        events.success({'type': 'findResult', 'matches': 3, 'found': true});
+        await tester.pumpAndSettle();
+        expect(find.text('3件'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxFindBar), findsNothing);
+        expect(calls.lastWhere((c) => c.method == 'findFinish').arguments,
+            {'focusPage': true});
+        events.success({'type': 'keyZoom', 'action': 'in'});
+        events.success({'type': 'wheelZoom', 'dy': -1, 'x': 0, 'y': 0});
+        events.success({'type': 'keyZoom', 'action': 'reset'});
+        await tester.pump();
+        final zooms = calls.where((c) => c.method == 'setZoomFactor')
+            .map((c) => c.arguments['zoomFactor']);
+        expect(zooms, [1.1, closeTo(1.2, .001), 1.0]);
+        unawaited(showDialog<void>(
+          context: tester.element(planner),
+          builder: (context) => AlertDialog(actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ]),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.widget<LinuxOverlayGuard>(guard).forceObscured, isTrue);
+        expect(calls.any((c) => c.method == 'takeSnapshot'), isTrue);
+        events.success({'type': 'keyZoom', 'action': 'out'});
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(zooms.length, 3);
+        expect(calls.any((c) => c.method == 'requestFocus'), isTrue);
+        expect(tester.widget<LinuxOverlayGuard>(guard).forceObscured, isFalse);
+        Navigator.pop(tester.element(planner));
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxSnackBarStrip), findsNothing);
+        eventSinks[linuxEvents.name]!.success({'type': 'findRequested'});
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxFindBar), findsOneWidget);
+        expect(find.text('授業'), findsNothing);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        messenger.setMockMethodCallHandler(view, null);
+        messenger.setMockStreamHandler(stream, null);
+        messenger.setMockMethodCallHandler(launcher, null);
       }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
