@@ -846,6 +846,11 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     return platform is LinuxWebViewController && await platform.hasFocus();
   }
 
+  Future<void> releaseLinuxFocus() async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) await platform.releaseFocus();
+  }
+
   Future<void> restoreLinuxFocus() async {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) await platform.requestFocus();

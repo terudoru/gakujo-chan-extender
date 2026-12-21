@@ -499,13 +499,15 @@ static gboolean history_key_press_event_cb(GtkWidget *widget,
     return TRUE;
   }
   case BrowserKeyAction::kFind:
-    // The find strip is a Flutter text field; GTK focus must leave WebKit or
-    // the typed text would go to the page.
-    release_linux_webview_focus(webview);
-    send_event(webview, make_event("findRequested"));
-    return TRUE;
   case BrowserKeyAction::kFindNext:
   case BrowserKeyAction::kFindPrevious: {
+    // F3 and Ctrl+G can open the Flutter field just like Ctrl+F. Transfer
+    // focus before sending the event so typing cannot edit the page.
+    release_linux_webview_focus(webview);
+    if (action == BrowserKeyAction::kFind) {
+      send_event(webview, make_event("findRequested"));
+      return TRUE;
+    }
     FlValue *find_event = make_event("findAgain");
     fl_value_set_string_take(
         find_event, "forward",

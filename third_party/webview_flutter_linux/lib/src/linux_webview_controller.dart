@@ -859,6 +859,9 @@ class LinuxWebViewController extends PlatformWebViewController {
   /// Whether the native page currently owns the keyboard focus.
   Future<bool> hasFocus() async => await _invoke<bool>('hasFocus') ?? false;
 
+  /// Returns keyboard input to Flutter if this page currently owns it.
+  Future<void> releaseFocus() => _invoke<void>('releaseFocus');
+
   /// Gives the keyboard to the visible page in the active window.
   Future<void> requestFocus() => _invoke<void>('requestFocus');
 

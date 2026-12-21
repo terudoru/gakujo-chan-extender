@@ -2910,6 +2910,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   focusNode: _linuxFindFocusNode,
                   matches: _linuxFindMatches,
                   found: _linuxFindFound,
+                  onRequestKeyboard: () {
+                    final controller = _controller;
+                    if (controller is WebViewFlutterGakujoWebViewController) {
+                      unawaited(controller.releaseLinuxFocus());
+                    }
+                  },
                   onFind: _searchLinuxFind,
                   onClose: () => _closeLinuxFind(focusPage: true),
                 ),

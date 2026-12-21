@@ -189,7 +189,7 @@ void main() {
   );
 
   test(
-    'Linux focus queries and restoration use the native controller',
+    'Linux focus queries, release and restoration use the native controller',
     () async {
       messenger.setMockMethodCallHandler(instance, (call) async {
         calls.add(call);
@@ -199,8 +199,13 @@ void main() {
         WebViewController.fromPlatform(native),
       );
       expect(await controller.hasLinuxFocus(), isTrue);
+      await controller.releaseLinuxFocus();
       await controller.restoreLinuxFocus();
-      expect(calls.map((call) => call.method), ['hasFocus', 'requestFocus']);
+      expect(calls.map((call) => call.method), [
+        'hasFocus',
+        'releaseFocus',
+        'requestFocus',
+      ]);
     },
   );
 

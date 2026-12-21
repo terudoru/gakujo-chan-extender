@@ -485,6 +485,12 @@ void instance_method_call_cb(FlMethodChannel *channel,
     return;
   }
 
+  if (strcmp(method, "releaseFocus") == 0) {
+    release_linux_webview_focus(webview);
+    respond(method_call, success_response());
+    return;
+  }
+
   if (strcmp(method, "requestFocus") == 0) {
     GtkWidget *widget = GTK_WIDGET(webview->web_view);
     GtkWidget *toplevel = gtk_widget_get_toplevel(widget);

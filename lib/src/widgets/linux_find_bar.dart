@@ -13,6 +13,7 @@ class LinuxFindBar extends StatefulWidget {
     required this.focusNode,
     required this.onFind,
     required this.onClose,
+    this.onRequestKeyboard,
     this.matches = 0,
     this.found = false,
   });
@@ -21,6 +22,7 @@ class LinuxFindBar extends StatefulWidget {
   final FocusNode focusNode;
   final void Function(String text, {bool forward}) onFind;
   final VoidCallback onClose;
+  final VoidCallback? onRequestKeyboard;
   final int matches;
   final bool? found;
 
@@ -56,7 +58,14 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Listener(
+    // WebKit can own GTK input while Flutter still considers the field
+    // focused. Take it back at pointer down, including drag selections.
+    onPointerDown: (_) => widget.onRequestKeyboard?.call(),
+    child: _buildBar(context),
+  );
+
+  Widget _buildBar(BuildContext context) {
     final hasText = widget.controller.text.isNotEmpty;
     final found = _debounce?.isActive == true ? null : widget.found;
     return CallbackShortcuts(

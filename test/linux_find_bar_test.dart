@@ -10,6 +10,7 @@ void main() {
     String text = '',
     int matches = 0,
     bool found = false,
+    VoidCallback? onRequestKeyboard,
     void Function(String, bool)? onFind,
     VoidCallback? onClose,
   }) async {
@@ -30,6 +31,7 @@ void main() {
                 focusNode: focusNode,
                 matches: matches,
                 found: found,
+                onRequestKeyboard: onRequestKeyboard,
                 onFind: (text, {bool forward = true}) =>
                     onFind?.call(text, forward),
                 onClose: onClose ?? () {},
@@ -42,6 +44,26 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('clicks and drags reclaim GTK input even with Flutter focus', (
+    tester,
+  ) async {
+    var requests = 0;
+    await showBar(tester, text: 'English', onRequestKeyboard: () => requests++);
+    final field = find.byType(TextField);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    await tester.tap(field, kind: PointerDeviceKind.mouse);
+    expect(requests, 1);
+    await tester.pump(const Duration(milliseconds: 500));
+    final drag = await tester.startGesture(
+      tester.getCenter(field),
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(requests, 2);
+    await drag.moveTo(tester.getRect(field).centerLeft);
+    await drag.up();
+    expect(requests, 2);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('typing searches only the latest text after 150 ms', (
     tester,
