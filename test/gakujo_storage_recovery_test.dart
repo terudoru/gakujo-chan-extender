@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kForwardMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +103,7 @@ void main() {
   final failedSetupWrites = <String>[];
   final loadedUrls = <String>[];
   final navigationDecisions = <int, bool>{};
+  bool? menuBack;
   var previewVisible = false;
   var readPreviewMarker = false;
   String? previewResult(Object? script) {
@@ -127,6 +128,7 @@ void main() {
     eventSinks.clear();
     methodCalls.clear();
     navigationDecisions.clear();
+    menuBack = null;
     previewVisible = false;
     readPreviewMarker = false;
     channelGuardScripts = 0;
@@ -253,6 +255,9 @@ void main() {
     });
     messenger.setMockMethodCallHandler(linuxView, (call) async {
       methodCalls.add('linuxView.${call.method}');
+      if (call.method == 'setHistoryMenuState') {
+        menuBack = call.arguments['back'] as bool;
+      }
       if (call.method == 'holdFormResubmission') return true;
       if (call.method == 'completeNavigationRequest') {
         navigationDecisions[call.arguments['requestId'] as int] =
@@ -716,6 +721,23 @@ void main() {
           sink.success({'type': 'pageFinished', 'url': portal});
         }
         await tester.pumpAndSettle();
+        // A mouse history request reads the current preview marker even if
+        // startup scripts have not yet finished installing.
+        if (Platform.isWindows) {
+          await tester.tap(
+            find.byType(windows.Webview),
+            kind: PointerDeviceKind.mouse,
+            buttons: kForwardMouseButton,
+          );
+          await tester.pumpAndSettle();
+        } else {
+          eventSinks[linuxEvents.name]!.success({
+            'type': 'mouseHistoryNavigation',
+            'direction': 'forward',
+          });
+          await tester.pumpAndSettle();
+          expect(menuBack, isTrue);
+        }
         final back = find.byTooltip(RegExp(r'^前のページ'));
         expect(back, findsOneWidget);
         expect(readPreviewMarker, isTrue);
@@ -917,6 +939,7 @@ void main() {
           await tester.pump();
           events.success({'type': 'pageFinished', 'url': portal});
           await tester.pumpAndSettle();
+          expect(menuBack, isFalse);
           final previousInstalls = channelGuardScripts;
           events.success({'type': 'pageStarted', 'url': failed});
           await tester.pump();
@@ -925,6 +948,7 @@ void main() {
           expect(find.textContaining('オフライン'), findsOneWidget);
           loadedUrls.clear();
           methodCalls.clear();
+          expect(menuBack, isTrue);
           if (input == 'toolbar') {
             await tester.tap(find.byTooltip('前のページ (Alt+←)'));
           } else {
@@ -934,6 +958,7 @@ void main() {
           await tester.pump(const Duration(seconds: 10));
           expect(find.textContaining('オフライン'), findsNothing);
           expect(channelGuardScripts, greaterThan(previousInstalls));
+          expect(menuBack, isFalse);
           expect(methodCalls, isNot(contains('linuxView.goBack')));
           expect(loadedUrls, isEmpty);
           events.success({'type': 'reloadRequested', 'bypassCache': false});

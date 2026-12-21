@@ -2296,6 +2296,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     Future<void> onMouseHistoryNavigation(
       MouseHistoryNavigation direction,
     ) async {
+      if (defaultTargetPlatform == TargetPlatform.linux &&
+          _calendarOperationGate.isRunning) {
+        _showSnackBar('カレンダー連携・再検出後にページを移動してください');
+        return;
+      }
       if (direction == MouseHistoryNavigation.back) {
         await _goBackIfPossible();
       } else {
@@ -3171,18 +3176,21 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     ],
   );
 
-  bool get _toolbarCanGoBack =>
-      (_canGoBack ||
-          _linuxRetainedPageUrl != null ||
-          _returnDialogMarker != null ||
-          _previewNavigationState == 'visible') &&
-      !_calendarOperationGate.isRunning;
+  bool get _hasBackTarget =>
+      _canGoBack ||
+      _linuxRetainedPageUrl != null ||
+      _returnDialogMarker != null ||
+      _previewNavigationState == 'visible';
+
+  bool get _hasForwardTarget =>
+      _previewNavigationState == 'hidden' ||
+      (_previewNavigationState == 'none' &&
+          (_canGoForward || _virtualPreviewForward));
+
+  bool get _toolbarCanGoBack => _hasBackTarget && !_calendarOperationGate.isRunning;
 
   bool get _toolbarCanGoForward =>
-      (_previewNavigationState == 'hidden' ||
-          (_previewNavigationState == 'none' &&
-              (_canGoForward || _virtualPreviewForward))) &&
-      !_calendarOperationGate.isRunning;
+      _hasForwardTarget && !_calendarOperationGate.isRunning;
 
   Widget _buildNavigationActions({double iconSize = _toolbarIconSize}) =>
       GakujoNavigationActions(
@@ -3332,6 +3340,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
     if (defaultTargetPlatform == TargetPlatform.linux) {
       final controller = _controller;
+      if (controller is WebViewFlutterGakujoWebViewController) {
+        controller.setLinuxHistoryMenuState(
+          back: _hasBackTarget,
+          forward: _hasForwardTarget,
+        );
+      }
       content = LinuxOverlayGuard(
         key: _linuxOverlayGuardKey,
         obscured: widget.linuxOverlayObscured,

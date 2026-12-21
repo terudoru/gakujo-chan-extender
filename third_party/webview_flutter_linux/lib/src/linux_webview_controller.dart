@@ -866,6 +866,10 @@ class LinuxWebViewController extends PlatformWebViewController {
   /// Whether the native page currently owns the keyboard focus.
   Future<bool> hasFocus() async => await _invoke<bool>('hasFocus') ?? false;
 
+  /// Route the page menu through the same handlers as history keys and F5.
+  Future<void> setHistoryMenuState({required bool back, required bool forward}) =>
+      _invoke<void>('setHistoryMenuState', {'back': back, 'forward': forward});
+
   /// Returns keyboard input to Flutter if this page currently owns it.
   Future<void> releaseFocus() => _invoke<void>('releaseFocus');
 

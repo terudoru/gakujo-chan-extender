@@ -466,10 +466,41 @@ static void print_action_cb(GSimpleAction *, GVariant *, gpointer user_data) {
   print_webview(WEBKIT_WEB_VIEW(user_data));
 }
 
-// More Better Gakujo patch: hide unmanaged downloads and add page printing.
+static gboolean send_history_navigation(LinuxWebView *webview,
+                                        const gchar *direction);
+
+static void send_reload_request(LinuxWebView *webview, bool bypass) {
+  FlValue *event = make_event("reloadRequested");
+  fl_value_set_string_take(event, "bypassCache", fl_value_new_bool(bypass));
+  send_event(webview, event);
+}
+
+static void page_menu_action_cb(GSimpleAction *action, GVariant *,
+                                WebKitWebView *view) {
+  auto *webview = static_cast<LinuxWebView *>(
+      g_object_get_data(G_OBJECT(view), kLinuxWebViewInstanceKey));
+  if (!webview || !webview->event_listening) return;
+  const auto *name = g_action_get_name(G_ACTION(action));
+  if (g_str_equal(name, "mbg-reload")) {
+    send_reload_request(webview, false);
+  } else {
+    send_history_navigation(webview, g_str_equal(name, "mbg-back") ? "back"
+                                                                  : "forward");
+  }
+}
+
+// More Better Gakujo patch: route portal actions through the app's guards.
 static gboolean context_menu_cb(WebKitWebView *web_view, WebKitContextMenu *menu,
-                                 GdkEvent *, WebKitHitTestResult *hit, gpointer) {
+                                 GdkEvent *, WebKitHitTestResult *hit,
+                                 gpointer user_data) {
   remove_unmanaged_download_items(menu);
+  auto *webview = static_cast<LinuxWebView *>(user_data);
+  if (webview->event_listening && webview->app_history_menu) {
+    replace_page_menu_actions(menu, G_OBJECT(web_view),
+                              G_CALLBACK(page_menu_action_cb),
+                              webview->app_can_go_back,
+                              webview->app_can_go_forward);
+  }
 #if WEBKIT_CHECK_VERSION(2, 18, 0)
   if (hit != nullptr && webkit_hit_test_result_get_context(hit) ==
                             WEBKIT_HIT_TEST_RESULT_CONTEXT_DOCUMENT) {
@@ -561,9 +592,7 @@ static gboolean history_key_press_event_cb(GtkWidget *widget,
     // and whether a calendar operation is still using the document.
     const bool bypass = action == BrowserKeyAction::kReloadBypassCache;
     if (webview->event_listening) {
-      FlValue *event = make_event("reloadRequested");
-      fl_value_set_string_take(event, "bypassCache", fl_value_new_bool(bypass));
-      send_event(webview, event);
+      send_reload_request(webview, bypass);
     } else if (bypass) {
       webkit_web_view_reload_bypass_cache(web_view);
     } else {

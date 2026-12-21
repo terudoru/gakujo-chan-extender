@@ -471,6 +471,14 @@ void instance_method_call_cb(FlMethodChannel *channel,
     return;
   }
 
+  if (strcmp(method, "setHistoryMenuState") == 0) {
+    webview->app_history_menu = TRUE;
+    webview->app_can_go_back = map_lookup_bool(args, "back", FALSE);
+    webview->app_can_go_forward = map_lookup_bool(args, "forward", FALSE);
+    respond(method_call, success_response());
+    return;
+  }
+
   if (strcmp(method, "hasFocus") == 0) {
     GtkWidget *widget = GTK_WIDGET(webview->web_view);
     GtkWidget *toplevel = gtk_widget_get_toplevel(widget);

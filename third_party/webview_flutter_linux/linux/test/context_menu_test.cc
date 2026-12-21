@@ -104,6 +104,44 @@ static void page_menu_test() {
   assert_actions(menu, actions);
 }
 
+static void portal_actions_test() {
+  g_autoptr(WebKitContextMenu) menu = make_menu({
+      WEBKIT_CONTEXT_MENU_ACTION_GO_BACK,
+      WEBKIT_CONTEXT_MENU_ACTION_GO_FORWARD,
+      WEBKIT_CONTEXT_MENU_ACTION_STOP,
+      WEBKIT_CONTEXT_MENU_ACTION_RELOAD,
+      WEBKIT_CONTEXT_MENU_ACTION_NO_ACTION,
+      WEBKIT_CONTEXT_MENU_ACTION_COPY,
+  });
+  auto item = [&](guint i) {
+    return webkit_context_menu_get_item_at_position(menu, i);
+  };
+  auto action = [&](guint i) {
+    return webkit_context_menu_item_get_gaction(item(i));
+  };
+  auto *stop = item(2);
+  auto *separator = item(4);
+  auto *copy = item(5);
+  g_autoptr(GObject) target = G_OBJECT(g_object_new(G_TYPE_OBJECT, nullptr));
+  auto activate = +[](GSimpleAction *action, GVariant *, GObject *owner) {
+    g_object_set_data(owner, "selected", action);
+  };
+  replace_page_menu_actions(menu, target, G_CALLBACK(activate), true, false);
+  g_assert_cmpuint(webkit_context_menu_get_n_items(menu), ==, 6);
+  g_assert_true(item(2) == stop && item(4) == separator && item(5) == copy);
+  g_assert_cmpstr(g_action_get_name(action(0)), ==, "mbg-back");
+  g_assert_cmpstr(g_action_get_name(action(1)), ==, "mbg-forward");
+  g_assert_cmpstr(g_action_get_name(action(3)), ==, "mbg-reload");
+  g_assert_true(g_action_get_enabled(action(0)));
+  g_assert_false(g_action_get_enabled(action(1)));
+  g_action_activate(action(0), nullptr);
+  g_assert_true(g_object_get_data(target, "selected") == action(0));
+  g_action_activate(action(1), nullptr);
+  g_assert_true(g_object_get_data(target, "selected") == action(0));
+  g_action_activate(action(3), nullptr);
+  g_assert_true(g_object_get_data(target, "selected") == action(3));
+}
+
 static void media_menu_test() {
   g_autoptr(WebKitContextMenu) menu = make_menu({
       WEBKIT_CONTEXT_MENU_ACTION_OPEN_VIDEO_IN_NEW_WINDOW,
@@ -152,6 +190,7 @@ int main(int argc, char **argv) {
   g_test_add_func("/context-menu/image", image_menu_test);
   g_test_add_func("/context-menu/combined", combined_menu_test);
   g_test_add_func("/context-menu/page", page_menu_test);
+  g_test_add_func("/context-menu/portal", portal_actions_test);
   g_test_add_func("/context-menu/media", media_menu_test);
   g_test_add_func("/context-menu/empty", empty_menu_test);
   return g_test_run();

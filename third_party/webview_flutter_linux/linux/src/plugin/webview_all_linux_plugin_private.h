@@ -34,6 +34,10 @@ typedef struct {
   FlMethodChannel *method_channel;
   FlEventChannel *event_channel;
   gboolean event_listening;
+  // More Better Gakujo: only the portal opts into app-managed menu actions.
+  gboolean app_history_menu;
+  gboolean app_can_go_back;
+  gboolean app_can_go_forward;
   GHashTable *pending_nav_decisions;
   GHashTable *pending_auth_requests;
   GHashTable *pending_permission_requests;

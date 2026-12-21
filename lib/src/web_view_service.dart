@@ -872,6 +872,22 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     return platform is LinuxWebViewController ? platform.takeSnapshot() : null;
   }
 
+  (bool, bool)? _historyMenuState;
+
+  void setLinuxHistoryMenuState({required bool back, required bool forward}) {
+    final platform = _inner.platform;
+    final state = (back, forward);
+    if (platform is! LinuxWebViewController || _historyMenuState == state) return;
+    _historyMenuState = state;
+    unawaited(platform.setHistoryMenuState(back: back, forward: forward).catchError(
+      (Object error, StackTrace stackTrace) {
+        if (_historyMenuState == state) _historyMenuState = null;
+        developer.log('Failed to update Linux history menu',
+            name: 'MoreBetterGakujo', error: error, stackTrace: stackTrace);
+      },
+    ));
+  }
+
   void setLinuxPageObscured(bool obscured) {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) {
