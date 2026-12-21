@@ -11384,11 +11384,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  String? _nonEmptyOrNull(String? value) {
-    final trimmed = value?.trim();
-    return trimmed == null || trimmed.isEmpty ? null : trimmed;
-  }
-
   String _formatDateTime(DateTime value) {
     final local = value.toLocal();
     String two(int number) => number.toString().padLeft(2, '0');

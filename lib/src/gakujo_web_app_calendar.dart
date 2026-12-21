@@ -2260,40 +2260,41 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     String ics, {
     String fileName = 'more-better-gakujo-classes.ics',
   }) async {
+    final String? path;
     try {
-      final path = await pickGakujoCalendarSavePath(
+      path = await pickGakujoCalendarSavePath(
         initialDirectory: await _defaultExportDirectoryPath(),
         fileName: fileName,
-      );
-      return saveGakujoCalendarFile(
-        path,
-        ics,
-        confirmOverwrite: (target) async {
-          if (!mounted) return false;
-          return await showGakujoDialog<bool>(
-            context: context,
-            builder: (dialogContext) => GakujoAlertDialog(
-              title: const Text('カレンダーファイルを上書きしますか？'),
-              content: Text('同じ名前のファイルが既にあります。\n$target'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('キャンセル'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: const Text('上書き'),
-                ),
-              ],
-            ),
-          ) ?? false;
-        },
       );
     } on MissingPluginException {
       return _writeCalendarFileToDocuments(fileName: fileName, ics: ics);
     } on UnimplementedError {
       return _writeCalendarFileToDocuments(fileName: fileName, ics: ics);
     }
+    return saveGakujoCalendarFile(
+      path,
+      ics,
+      confirmOverwrite: (target) async {
+        if (!mounted) return false;
+        return await showGakujoDialog<bool>(
+          context: context,
+          builder: (dialogContext) => GakujoAlertDialog(
+            title: const Text('カレンダーファイルを上書きしますか？'),
+            content: Text('同じ名前のファイルが既にあります。\n$target'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('キャンセル'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('上書き'),
+              ),
+            ],
+          ),
+        ) ?? false;
+      },
+    );
   }
 
   Future<File> _writeCalendarFileToDocuments({
