@@ -18,10 +18,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart'
     show LinuxDownloadProgress, LinuxKeyZoomAction;
 
+import 'host_launcher.dart';
 import 'generated/assignment_attachment.g.dart';
 import 'generated/history_marker.g.dart';
 import 'generated/document_cookie.g.dart';
@@ -6192,7 +6192,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   Future<bool> _launchExternalUrl(Uri url) async {
     var launched = false;
     try {
-      launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+      launched = await launchHostUrl(url);
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to open an external URL: ${error.runtimeType}',
@@ -6221,10 +6221,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   Future<void> _openUpdateReleasePage(AppUpdateInfo info) async {
     var launched = false;
     try {
-      launched = await launchUrl(
-        Uri.parse(info.releaseUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      launched = await launchHostUrl(Uri.parse(info.releaseUrl));
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to open update release page',
@@ -9118,10 +9115,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     var launched = false;
     try {
-      launched = await launchUrl(
-        Uri.parse(akikoServiceUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      launched = await launchHostUrl(Uri.parse(akikoServiceUrl));
     } on Object {
       launched = false;
     }

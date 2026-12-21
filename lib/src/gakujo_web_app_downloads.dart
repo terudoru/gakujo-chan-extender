@@ -1581,8 +1581,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       location,
       platform: defaultTargetPlatform,
       openNative: _openSavedDownloadNatively,
-      openExternal: (uri) =>
-          launchUrl(uri, mode: LaunchMode.externalApplication),
+      openExternal: launchHostUrl,
       showSnackBar: _showSnackBar,
     );
   }

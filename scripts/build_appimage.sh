@@ -175,36 +175,7 @@ while IFS= read -r -d '' file; do
   fi
 done < <(find "$appdir/usr" -type f -print0)
 
-cat > "$appdir/AppRun" <<'EOF'
-#!/bin/sh
-here="$(dirname "$(readlink -f "$0")")"
-export GIO_MODULE_DIR="$here/usr/lib/gio/modules"
-export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
-export XDG_DATA_DIRS="$here/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-
-# Modules from the host (NixOS lists its own in GIO_EXTRA_MODULES) are built for
-# another GLib and fail to load here. GLib skips a module whose name is already
-# taken, so a failed host libgiognutls would also hide the bundled one.
-unset GIO_EXTRA_MODULES
-
-cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/morebettergakujo"
-mkdir -p "$cache_dir" || exit 1
-sed "s|@APPDIR@|$here|g" "$here/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" > "$cache_dir/loaders.cache" || exit 1
-sed "s|@APPDIR@|$here|g" "$here/usr/lib/gtk-3.0/3.0.0/immodules.cache.in" > "$cache_dir/immodules.cache" || exit 1
-export GDK_PIXBUF_MODULE_FILE="$cache_dir/loaders.cache"
-export GTK_IM_MODULE_FILE="$cache_dir/immodules.cache"
-export GST_PLUGIN_PATH_1_0= GST_PLUGIN_PATH=
-export GST_PLUGIN_SYSTEM_PATH_1_0="$here/usr/lib/gstreamer-1.0"
-export GST_PLUGIN_SYSTEM_PATH="$GST_PLUGIN_SYSTEM_PATH_1_0"
-export GST_PLUGIN_SCANNER_1_0="$here/usr/bin/gst-plugin-scanner"
-export GST_PLUGIN_SCANNER="$GST_PLUGIN_SCANNER_1_0"
-export GST_REGISTRY_1_0="$cache_dir/registry.bin"
-export GST_REGISTRY="$GST_REGISTRY_1_0"
-
-cd "$here/usr" || exit 1
-exec "$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@"
-EOF
-chmod 0755 "$appdir/AppRun"
+install -m 0755 scripts/appimage_run.sh "$appdir/AppRun"
 
 cat > "$appdir/net.yoshida.morebettergakujo.desktop" <<'EOF'
 [Desktop Entry]

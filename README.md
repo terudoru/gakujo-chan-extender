@@ -29,6 +29,8 @@
 - x64 の Ubuntu 22.04 以降 / Debian 12 以降を対象とする。`MoreBetterGakujo-vX.Y.Z-linux-amd64.deb` は `sudo apt install ./MoreBetterGakujo-vX.Y.Z-linux-amd64.deb` を実行して入れる
 - `MoreBetterGakujo-vX.Y.Z-linux-x64.tar.gz` は展開し、展開したフォルダの `morebettergakujo_flutter` を起動する。実行には `libgtk-3-0`、`libwebkit2gtk-4.1-0`、`libsecret-1-0` が必要
 - `MoreBetterGakujo-vX.Y.Z-linux-x86_64.AppImage` は、`chmod +x` で実行権限を付けて起動する。GTK と WebKitGTK は同梱している。glibc 2.35 以降（Ubuntu 22.04、Debian 12、Fedora など）が必要で、GPU ドライバー、日本語フォント、パスワード保存用の Secret Service は、お使いの環境のものを使う。FUSE がない環境では `--appimage-extract-and-run` を付けて起動する
+- AppImage 版の日本語入力には、OS 側で IBus または Fcitx 5 と日本語入力エンジンを設定する。音声出力には PulseAudio またはその互換サービスを使う。H.264 や AAC を使った MP4・M4V・M4A は再生できない
+- AppImage 版はデスクトップに自動登録されないため、終了後に通知からアプリを開くことはできない。同梱の WebKitGTK を更新するには、新しい AppImage に差し替える
 - tar.gz 版は、展開したフォルダで `bash install-desktop-entry.sh` を実行するとアプリ一覧とドックにアイコンを登録できる。フォルダを移動したらもう一度実行し、登録を消すときは `bash install-desktop-entry.sh --uninstall` を使う
 - Fedora と Arch Linux では tar.gz を使う。先に必要なライブラリを入れておく（Fedora: `sudo dnf install gtk3 webkit2gtk4.1 libsecret google-noto-sans-cjk-fonts`、Arch: `sudo pacman -S gtk3 webkit2gtk-4.1 libsecret noto-fonts-cjk`）。日本語フォントがないと文字が表示されない
 - WebKit を起動できないときは、原因（必要なライブラリの不足や、アプリのデータフォルダに書き込めないこと）を説明する画面が出て、「再試行」でやり直せる

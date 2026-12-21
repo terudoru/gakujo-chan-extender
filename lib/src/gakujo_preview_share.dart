@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'gakujo_edited_attachment.dart';
+import 'host_launcher.dart';
 
 /// Stage a single copy for the OS picker. No destination is ever supplied by
 /// the viewer. A receiving app can open the file after the picker returns.
@@ -107,7 +108,10 @@ class GakujoPreviewShare {
         await present!(params);
       } else if (Platform.isLinux) {
         // share_plus cannot attach files on Linux. Open an unaddressed draft.
-        final result = await Process.run('xdg-email', ['--attach', file.path]);
+        final result = await runHostProgram('xdg-email', [
+          '--attach',
+          file.path,
+        ]);
         if (result.exitCode != 0) return HttpStatus.serviceUnavailable;
       } else {
         final result = await SharePlus.instance.share(params);

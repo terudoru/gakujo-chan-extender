@@ -118,7 +118,9 @@ AppImage は `bash scripts/build_appimage.sh` で作ります。Ubuntu 22.04 の
 
 WebKitGTK は補助プロセスの場所をライブラリに固定していて、環境変数では変えられません。そのため、スクリプトは `libwebkit2gtk` の中の `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1` を、同じ長さの相対パス `././/lib/x86_64-linux-gnu/webkit2gtk-4.1` に書き換え、`AppRun` が `AppDir/usr` に移ってから起動します。同梱ライブラリは `LD_LIBRARY_PATH` ではなく RPATH で見つけます。`LD_LIBRARY_PATH` は、アプリが起動する `gio` などに引き継がれて壊すためです。
 
-`bash scripts/check_appimage.sh dist/*.AppImage` は、仮想ディスプレイで AppImage を起動し、WebKit の補助プロセスが立ち上がることを確かめます。xvfb、dbus-x11、procps、GL ドライバーが要ります。ビルドに使うツール（linuxdeploy、appimagetool、type2-runtime）は、版とハッシュをスクリプトに固定しています。更新するときは、2つを一緒に書き換えます。
+AppImage にはビルド環境の GTK 入力モジュールと、Ogg、Opus、WebM、WAV、MP3 向けの GStreamer プラグインを収録します。起動ごとに専用のキャッシュを作り、ブラウザーやメールソフトを開くときは元の環境に戻します。展開先の `usr/share/doc/ubuntu-packages.tsv` で同梱パッケージのバージョンを、同じ階層の各パッケージの `copyright` でライセンスを確認できます。
+
+`bash scripts/check_appimage.sh dist/*.AppImage` は、仮想ディスプレイで AppImage を起動し、起動したアプリの子孫プロセスに同梱の WebKitWebProcess と WebKitNetworkProcess があることを確かめます。xvfb、dbus-x11、Python 3.10 以降、GL ドライバーが要ります。ビルドに使うツール（linuxdeploy、appimagetool、type2-runtime）は、版とハッシュをスクリプトに固定しています。更新するときは、2つを一緒に書き換えます。
 
 deb はアプリを `/opt/morebettergakujo/` に配置し、`/usr/bin/morebettergakujo` のリンク、`/usr/share/applications/` のデスクトップ項目、`/usr/share/icons/hicolor/` のアイコンを登録します。
 

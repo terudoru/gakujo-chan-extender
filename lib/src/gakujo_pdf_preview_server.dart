@@ -7,8 +7,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
-import 'package:url_launcher/url_launcher.dart';
 
+import 'host_launcher.dart';
 import 'generated/popup_relay.g.dart';
 import 'gakujo_edited_attachment.dart';
 import 'gakujo_external_url.dart';
@@ -64,9 +64,7 @@ class GakujoPdfPreviewServer {
        _writeClipboard =
            writeClipboard ??
            ((text) => Clipboard.setData(ClipboardData(text: text))),
-       _openExternalLink =
-           openExternalLink ??
-           ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
+       _openExternalLink = openExternalLink ?? launchHostUrl;
 
   final AssetBundle _bundle;
   final bool linuxScheme;

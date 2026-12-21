@@ -6,8 +6,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../host_launcher.dart';
 import '../secure_storage_transaction.dart';
 import 'star_sync_config.dart';
 import 'star_sync_google_auth.dart';
@@ -100,8 +100,7 @@ class StarSyncGoogleDesktopAuth implements StarSyncGoogleAuth {
     }
   }
 
-  static Future<bool> _launch(Uri uri) =>
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+  static Future<bool> _launch(Uri uri) => launchHostUrl(uri);
 
   Future<bool> _openBrowser(Uri uri) async {
     try {

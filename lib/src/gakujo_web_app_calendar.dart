@@ -1280,10 +1280,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           return false;
         }
         if (isAllowedGakujoGoogleCalendarUrl(integration.url)) {
-          final launched = await launchUrl(
-            uri,
-            mode: LaunchMode.externalApplication,
-          );
+          final launched = await launchHostUrl(uri);
           if (waitForNavigation) {
             _nextPageFinishedCompleter = null;
           }
