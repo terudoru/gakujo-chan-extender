@@ -35,6 +35,10 @@ void main() {
       'PATH': '/usr/bin',
     });
     expect(input['GST_REGISTRY'], '/image/registry');
+    expect(
+      hostEnvironment({...input, 'MBG_HOST_GTK_PATH': '0'}),
+      isNot(contains('GTK_PATH')),
+    );
   });
 
   test('AppImage launches do not wait for a browser to close', () async {

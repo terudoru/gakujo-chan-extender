@@ -12,6 +12,7 @@
 #include "webview/webview_navigation_policy.h"
 #include "webview/webview_permission_dialog.h"
 #include "webview/webview_pinch_zoom.h"
+#include "webview/webview_print.h"
 #include "webview/webview_wheel_scroll.h"
 
 #include <libsoup/soup.h>
@@ -457,8 +458,16 @@ static void web_process_terminated_cb(WebKitWebView *widget,
   send_event(webview, event);
 }
 
+static gboolean page_print_cb(WebKitWebView *, WebKitPrintOperation *operation,
+                              gpointer) {
+  webview_print::PrepareOutput(operation);
+  // WebKit retains the requesting frame for window.print().
+  return FALSE;
+}
+
 static void print_webview(WebKitWebView *web_view) {
   WebKitPrintOperation *operation = webkit_print_operation_new(web_view);
+  webview_print::PrepareOutput(operation);
   GtkWidget *toplevel = gtk_widget_get_toplevel(GTK_WIDGET(web_view));
   webkit_print_operation_run_dialog(
       operation, GTK_IS_WINDOW(toplevel) ? GTK_WINDOW(toplevel) : nullptr);
@@ -1215,6 +1224,7 @@ LinuxWebView *create_linux_webview(WebviewAllLinuxPlugin *self, GError **error,
                    G_CALLBACK(decide_policy_cb), webview);
   g_signal_connect(webview->web_view, "context-menu",
                    G_CALLBACK(context_menu_cb), webview);
+  g_signal_connect(webview->web_view, "print", G_CALLBACK(page_print_cb), nullptr);
   g_signal_connect(webview->web_view, "create", G_CALLBACK(create_web_view_cb),
                    webview);
   g_signal_connect(webview->web_view, "load-changed",
