@@ -749,6 +749,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   final Stopwatch _contentProcessRecoveryClock = Stopwatch()..start();
   final List<Duration> _contentProcessRecoveries = [];
   bool _disposed = false;
+  ValueChanged<String>? onLinuxPageRetained;
 
   set onMouseHistoryNavigation(
     Future<void> Function(MouseHistoryNavigation)? handler,
@@ -941,6 +942,8 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   @override
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate) async {
     var mainFrameLoadFailed = false;
+    String? committedLinuxUrl;
+    String? failedLinuxUrl;
     await _inner.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) async {
@@ -959,7 +962,18 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
         },
         onPageFinished: (url) async {
           // Error documents also finish loading; preserve failed-load status.
-          if (!mainFrameLoadFailed) {
+          final retained = mainFrameLoadFailed &&
+              onLinuxPageRetained != null &&
+              url == committedLinuxUrl &&
+              url != failedLinuxUrl;
+          if (!mainFrameLoadFailed || retained) {
+            if (retained) {
+              // WebKit kept the committed page. Its channel guard was rotated
+              // at load start, but the old document must not run startup again.
+              onLinuxPageRetained?.call(url);
+            } else if (_inner.platform is LinuxWebViewController) {
+              committedLinuxUrl = url;
+            }
             if (AllowedWebOrigins.canLoad(url, debugAllowed: kDebugMode)) {
               try {
                 if (await _inner.currentUrl() == url) {
@@ -970,6 +984,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
                     name: 'MoreBetterGakujo', error: error, stackTrace: stackTrace);
               }
             }
+            if (retained) return;
             try {
               await delegate.onPageFinished?.call(url);
             } on Object catch (error, stackTrace) {
@@ -985,6 +1000,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
         onWebResourceError: (error) {
           if (error.errorType ==
               WebResourceErrorType.webContentProcessTerminated) {
+            committedLinuxUrl = null;
             if (consumeContentProcessRecoveryAttempt(
               _contentProcessRecoveries,
               _contentProcessRecoveryClock.elapsed,
@@ -1006,6 +1022,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
               (mapped.isConnectivityError ||
                   _inner.platform is LinuxWebViewController)) {
             mainFrameLoadFailed = true;
+            failedLinuxUrl = mapped.url;
           }
           delegate.onWebResourceError?.call(mapped);
         },

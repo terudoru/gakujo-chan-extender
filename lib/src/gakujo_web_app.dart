@@ -2075,6 +2075,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   late final bool _debugAllowed;
   String? _currentPageUrl;
   String? _linuxFailedPageUrl;
+  String? _linuxRetainedPageUrl;
   String? _lastAllowedPageUrl;
   final _status = ValueNotifier<
     ({_StatusKind kind, String message, _StatusKind? mainFrameError})
@@ -2360,6 +2361,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             Offset(dxNotches, dyNotches) * kLinuxWheelNotchPixels,
             positiveIsBack: false,
           );
+        };
+        controller.onLinuxPageRetained = (url) {
+          if (!mounted ||
+              _linuxFailedPageUrl == null ||
+              _linuxFailedPageUrl == url ||
+              !AllowedWebOrigins.canNavigate(url, debugAllowed: _debugAllowed)) {
+            return;
+          }
+          setState(() => _linuxRetainedPageUrl = url);
         };
         controller.onLinuxReloadRequest = (bypassCache) async {
           if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
@@ -3216,6 +3226,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   bool get _toolbarCanGoBack =>
       (_canGoBack ||
+          _linuxRetainedPageUrl != null ||
           _returnDialogMarker != null ||
           _previewNavigationState == 'visible') &&
       !_calendarOperationGate.isRunning;
@@ -6703,8 +6714,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             ? _currentPageUrl
             : null);
     final controller = _controller;
-    if (failedUrl != null &&
-        AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
+    if (failedUrl != null && _canRetryPage(failedUrl)) {
       await controller.loadUrl(failedUrl);
     } else if (bypassCache && controller is WebViewFlutterGakujoWebViewController) {
       await controller.reloadBypassCache();
@@ -7142,6 +7152,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (!_appInBackground) _offlineRetry.start();
   }
 
+  bool _canRetryPage(String url) => _linuxFailedPageUrl != null
+      ? AllowedWebOrigins.canNavigate(url, debugAllowed: _debugAllowed)
+      : AllowedWebOrigins.canLoad(url, debugAllowed: _debugAllowed);
+
   void _cancelOfflineRetry() {
     _offlineRetryNavigationRevision = null;
     _offlineRetry.cancel();
@@ -7171,8 +7185,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       // Android's reload() keeps the error page's 1:1 scale, so the desktop
       // page would not fit the width; a fresh load resets the overview.
       final failedUrl = _linuxFailedPageUrl ?? _currentPageUrl;
-      if (failedUrl != null &&
-          AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
+      if (failedUrl != null && _canRetryPage(failedUrl)) {
         final deferred = _deferredPageNavigation;
         if (deferred != null && deferred.url == failedUrl) {
           // This retry can finish without another SourceChanged. Keep the
@@ -9837,6 +9850,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         },
         onPageStarted: (url) {
           _linuxFailedPageUrl = null;
+          if (_linuxRetainedPageUrl != null && mounted) {
+            setState(() => _linuxRetainedPageUrl = null);
+          }
           _closeLinuxFind();
           if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
           // Only a page that starts loading counts: blocked requests do not.
@@ -10083,10 +10099,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           if (!mounted) {
             return;
           }
-          if (error.isForMainFrame && defaultTargetPlatform == TargetPlatform.linux) {
-            _linuxFailedPageUrl = AllowedWebOrigins.canLoad(error.url, debugAllowed: _debugAllowed)
-                ? error.url
-                : _currentPageUrl;
+          if (error.isForMainFrame &&
+              defaultTargetPlatform == TargetPlatform.linux) {
+            _linuxFailedPageUrl = AllowedWebOrigins.canNavigate(
+              error.url,
+              debugAllowed: _debugAllowed,
+            ) ? error.url : _currentPageUrl;
           }
           // A login request that could not load proves nothing; a later page
           // must not promote its candidate. Aborted loads are left to the
@@ -10913,6 +10931,24 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     final revision = _navigationRevision;
     bool stillCurrent() => mounted && revision == _navigationRevision;
+    // Failed provisional loads don't add a WebKit history item. A native
+    // goBack here would skip the document that is still on screen.
+    final retained = _linuxRetainedPageUrl;
+    if (retained != null) {
+      final current = await _controller.currentUrl();
+      if (!stillCurrent()) return true;
+      if (current == retained && _linuxRetainedPageUrl == retained) {
+        _beginNavigation();
+        setState(() {
+          _currentPageUrl = _mainFrameNavigationUrl = retained;
+          _linuxFailedPageUrl = _linuxRetainedPageUrl = null;
+          _offlineAutoReloads = 0;
+        });
+        _setStatus('', kind: _StatusKind.hidden, clearMainFrameError: true);
+        await _refreshNavigationState(revision: _navigationRevision);
+        return true;
+      }
+    }
     final markers = _previewNavigationState == 'visible'
         ? <String, dynamic>{}
         : await _syncHistoryState(revision: revision);
