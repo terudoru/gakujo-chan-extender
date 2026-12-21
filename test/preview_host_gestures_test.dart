@@ -80,7 +80,7 @@ void main() {
     testWidgets('editing protects the document on $action and releases it after close', (tester) async {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       await showApp(tester);
-      final home = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)'));
+      final home = find.byTooltip(RegExp(r'^学情のHOMEへ(?: \(|$)'));
       Future<AppExitResponse?> navigate() async {
         if (action == 'exit') return tester.binding.handleRequestAppExit();
         if (action == 'home') {
