@@ -348,7 +348,11 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
       return await result.retainUpload(downloaded.openRead());
     } on PlatformException {
       rethrow;
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
+      if (Platform.isLinux && error is FileSystemException) {
+        developer.log('Failed to save a download',
+            name: 'MoreBetterGakujo', error: error, stackTrace: stackTrace);
+      }
       throw PlatformException(
         code: 'download_failed',
         message: '保存できませんでした: $error',

@@ -668,10 +668,44 @@ void main() {
     },
   );
 
+  test('Linux explains storage failures without exposing temporary paths', () {
+    for (final (type, errno, reason) in [
+      ('FileSystemException', 28, '空き容量'),
+      ('PathAccessException', 13, '権限'),
+      ('FileSystemException', 1, '権限'),
+      ('FileSystemException', 30, '読み取り専用'),
+      ('PathNotFoundException', 2, '見つかりません'),
+    ]) {
+      final raw = "$type: Cannot create file, path = '/tmp/授業\n.tmp' "
+          '(OS Error: failed, errno = $errno)';
+      final message = '保存できませんでした: $raw';
+      for (final prefix in ['', '保存エラー: ', '保存できませんでした: ']) {
+        final text = gakujoUserFacingMessage(
+          '$prefix$message',
+          platform: TargetPlatform.linux,
+        );
+        expect(text, contains(reason));
+        expect(text, isNot(contains('/tmp')));
+        expect(text, isNot(contains('errno')));
+      }
+      const queued = '保存できませんでした。「失敗したダウンロード」に追加しました: ';
+      expect(
+        gakujoUserFacingMessage('$queued$message', platform: TargetPlatform.linux),
+        allOf(contains(reason), contains('「失敗したダウンロード」に追加しました')),
+      );
+      expect(
+        gakujoUserFacingMessage(message, platform: TargetPlatform.windows),
+        message,
+      );
+    }
+  });
+
   test('Linux preserves the same error details as Windows', () {
     for (final message in [
       '保存できませんでした: PlatformException(io_error, native failure)',
       'FileSystemException: permission denied',
+      'FileSystemException: failed (OS Error: unknown, errno = 128)',
+      'SocketException: failed (OS Error: permission denied, errno = 13)',
       'StateError: failed',
       '保存しました: report.pdf',
     ]) {

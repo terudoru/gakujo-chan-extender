@@ -611,12 +611,37 @@ Future<XFile?> pickGakujoBackupFile() async {
   return openFile(acceptedTypeGroups: types);
 }
 
+// The retry queue keeps the original exception. Match the OS error at the
+// end, since even a newline or "errno = ..." can be part of a Linux path.
+final _linuxSaveError = RegExp(
+  r'^(?:保存エラー: |保存できませんでした。「失敗したダウンロード」に追加しました: |'
+  r'カレンダー用ファイルを作成できませんでした: )?(?:保存できませんでした: ){0,2}'
+  r'(?:FileSystem|PathAccess|PathNotFound)Exception: .*'
+  r'\(OS Error: [^\n]*, errno = (\d+)\)$',
+  dotAll: true,
+);
+
 @visibleForTesting
 String gakujoUserFacingMessage(
   String message, {
   required TargetPlatform platform,
 }) {
   if (platform != TargetPlatform.linux) return message;
+  final error = _linuxSaveError.firstMatch(message);
+  if (error != null) {
+    final reason = switch (error[1]) {
+      '28' => '保存先の空き容量が足りません。',
+      '1' || '13' => '保存先に書き込む権限がありません。',
+      '30' => '保存先が読み取り専用です。',
+      '2' => '保存先のフォルダーが見つかりません。',
+      _ => null,
+    };
+    if (reason != null) {
+      return message.startsWith('保存できませんでした。「失敗したダウンロード」')
+          ? '$reason「失敗したダウンロード」に追加しました。'
+          : reason;
+    }
+  }
   if (message.contains('KeyringLocked')) {
     return 'キーリングがロック中です。'
         'キーリング管理アプリでロックを解除し、再起動してください。';
