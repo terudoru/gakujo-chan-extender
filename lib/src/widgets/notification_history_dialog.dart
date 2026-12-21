@@ -114,7 +114,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
           if (!signedIn) {
             const state = DialogEmptyState(
               icon: LucideIcons.logIn,
-              message: '学務にログインしてください。',
+              message: '学情にログインしてください。',
             );
             if (!phone) return state;
             return Center(

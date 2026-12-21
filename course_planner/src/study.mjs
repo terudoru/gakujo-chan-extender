@@ -43,7 +43,7 @@ export function sameConflicts(collisions, reviewed) {
 
 export function chooseCourse(state, course, byCode, replace = false, reviewed = null) {
   if (state.status[course.code] === "不許可")
-    throw Error("学務で不許可となった授業です。別の候補を選んでください。");
+    throw Error("学情で不許可となった授業です。別の候補を選んでください。");
   const collisions = conflicts(course, state, byCode);
   if (reviewed && !sameConflicts(collisions, reviewed))
     throw Error("時間割が更新されました。重なる授業をもう一度確認してください。");
@@ -53,7 +53,7 @@ export function chooseCourse(state, course, byCode, replace = false, reviewed = 
     )
   ) {
     throw Error(
-      "学務で申請済みの授業と重なります。学務の登録状況を確認してください。",
+      "学情で申請済みの授業と重なります。学情の登録状況を確認してください。",
     );
   }
   if (collisions.length && !replace)

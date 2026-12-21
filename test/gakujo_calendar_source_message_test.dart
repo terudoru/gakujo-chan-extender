@@ -10,7 +10,7 @@ void main() {
         GakujoPortalAuthState.login,
         fallback: fallback,
       ),
-      contains('学務に再ログイン'),
+      contains('学情に再ログイン'),
     );
     expect(
       gakujoCalendarSourceMissingMessage(

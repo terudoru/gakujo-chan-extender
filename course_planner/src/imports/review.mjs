@@ -88,7 +88,7 @@ function registrationRow(
     value: { code, title: v.title || course.title, year, status },
     reason:
       status === "要確認"
-        ? "結果を区別できません。学務の登録状況を確認してください。"
+        ? "結果を区別できません。学情の登録状況を確認してください。"
         : "",
   };
 }
@@ -175,7 +175,7 @@ export function reviewPlannerImport(packet, options = {}) {
         if (row.value && outcomes.get(row.value.code).size > 1) {
           row.value.status = "要確認";
           row.reason =
-            "同じ開講番号に異なる結果があります。学務で確認してください。";
+            "同じ開講番号に異なる結果があります。学情で確認してください。";
         }
       }
     }

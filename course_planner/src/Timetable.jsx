@@ -381,7 +381,7 @@ export function Timetable({
             </span>
             <CourseLine course={c} />
             <small>{c.code}</small>
-            <External href={GAKUJO}>学務で申請</External>
+            <External href={GAKUJO}>学情で申請</External>
             <ActionLink onClick={() => openCourse(c)}>
               詳細・登録状況 <ChevronRight size={13} />
             </ActionLink>
@@ -475,7 +475,7 @@ export function Timetable({
     const warning = changed
       ? "時間割が更新されました。重なる授業をもう一度確認してください。"
       : state.status[course.code] === "不許可"
-        ? "学務で不許可となった授業です。別の候補を選んでください。"
+        ? "学情で不許可となった授業です。別の候補を選んでください。"
         : protectedCourse ? "申請中・許可済みの授業は入れ替えられません。" : "";
     return (
       <Modal title="重なる授業を確認" close={() => setReplacement(null)}>

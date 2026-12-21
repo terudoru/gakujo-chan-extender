@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 enum GakujoStartupPage {
   previous('前回のページ'),
-  home('学務のHOME'),
+  home('学情のHOME'),
   reports('課題一覧'),
   messages('連絡通知');
 

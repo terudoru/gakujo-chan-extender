@@ -728,7 +728,7 @@ void main() {
 
     await closeRoute();
     await tap(find.byTooltip('通知履歴'));
-    expect(find.text('学務にログインしてください。'), findsOneWidget);
+    expect(find.text('学情にログインしてください。'), findsOneWidget);
     await capture('03-notification-history');
     await closeRoute();
 
