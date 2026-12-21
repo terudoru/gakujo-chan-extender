@@ -279,8 +279,10 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
       webkit_navigation_action_get_request(navigation_action);
   const gchar *uri = webkit_uri_request_get_uri(request);
 
+  const auto navigation_type =
+      webkit_navigation_action_get_navigation_type(navigation_action);
   const bool resubmission = is_form_resubmission(
-      webkit_navigation_action_get_navigation_type(navigation_action),
+      navigation_type,
       webkit_uri_request_get_http_method(request),
       webkit_navigation_action_is_redirect(navigation_action));
   if (resubmission && !webview->event_listening) {
@@ -324,6 +326,11 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
   pending->decision = WEBKIT_POLICY_DECISION(g_object_ref(decision));
   pending->uri = g_strdup(uri);
   pending->form_resubmission = resubmission;
+  const bool main_frame = navigation_is_main_frame(navigation_decision, type);
+  pending->main_frame_reload =
+      main_frame && (resubmission ||
+                     (navigation_type == WEBKIT_NAVIGATION_TYPE_RELOAD &&
+                      !webkit_navigation_action_is_redirect(navigation_action)));
   pending->open_in_place =
       type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION;
   g_hash_table_insert(webview->pending_nav_decisions,
@@ -337,9 +344,7 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
   fl_value_set_string_take(event, "requestId", fl_value_new_int(request_id));
   fl_value_set_string_take(event, "url",
                            fl_value_new_string(uri != nullptr ? uri : ""));
-  fl_value_set_string_take(
-      event, "isMainFrame",
-      fl_value_new_bool(navigation_is_main_frame(navigation_decision, type)));
+  fl_value_set_string_take(event, "isMainFrame", fl_value_new_bool(main_frame));
   send_event(webview, event);
   return TRUE;
 }

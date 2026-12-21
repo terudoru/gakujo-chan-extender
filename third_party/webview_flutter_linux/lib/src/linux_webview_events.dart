@@ -91,6 +91,9 @@ extension LinuxWebViewControllerEventHandling on LinuxWebViewController {
           () => _handleHistoryNavigationRequestEvent(event),
         );
         break;
+      case 'reloadAccepted':
+        onReloadAccepted?.call();
+        break;
       case 'reloadRequested':
         final bypass = event['bypassCache'];
         if (bypass is bool) {
@@ -320,7 +323,8 @@ extension LinuxWebViewControllerEventHandling on LinuxWebViewController {
       try {
         final NavigationDecision? decision = await _navigationDelegate!
             .decideNavigation(
-              NavigationRequest(
+              LinuxNavigationRequest(
+                isFormResubmission: event['isFormResubmission'] == true,
                 url: '${event['url'] ?? ''}',
                 isMainFrame: event['isMainFrame'] != false,
               ),

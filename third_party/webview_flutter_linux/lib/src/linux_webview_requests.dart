@@ -2,6 +2,18 @@ import 'dart:async';
 
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
+// More Better Gakujo: allow the app to check the URL without discarding
+// current page state before the user has confirmed a POST.
+class LinuxNavigationRequest extends NavigationRequest {
+  const LinuxNavigationRequest({
+    required super.url,
+    required super.isMainFrame,
+    required this.isFormResubmission,
+  });
+
+  final bool isFormResubmission;
+}
+
 class LinuxWebResourceRequest extends WebResourceRequest {
   const LinuxWebResourceRequest({
     required super.uri,

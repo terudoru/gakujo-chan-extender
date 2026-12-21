@@ -142,7 +142,7 @@ class Webview {
 
   typedef std::function<void(const std::string&)> UrlChangedCallback;
   typedef std::function<void(const std::string&)> NavigationBlockedCallback;
-  typedef std::function<void(const std::string&)> NavigationStartingCallback;
+  using NavigationStartingCallback = std::function<void(const std::string&, bool)>;
   using FormResubmissionCallback = std::function<void(std::function<void(bool)>)>;
   typedef std::function<void(COREWEBVIEW2_PROCESS_FAILED_KIND)>
       ProcessFailedCallback;

@@ -3753,6 +3753,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     )) {
       return GakujoNavigationDecision.navigate;
     }
+    // WebKit asks for policy before the POST confirmation. Nothing on the
+    // original page should change until the user actually agrees to reload.
+    if (request.isFormResubmission) {
+      return AllowedWebOrigins.canNavigate(request.url, debugAllowed: _debugAllowed)
+          ? GakujoNavigationDecision.navigate
+          : GakujoNavigationDecision.prevent;
+    }
     if (request.isMainFrame) _invalidateLoginUrl(request.url);
     if (_isInternalBlankUrl(request.url)) {
       return GakujoNavigationDecision.navigate;
@@ -6608,7 +6615,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
       return;
     }
-    _beginNavigation();
     // WebKitGTK can still be displaying the previous page after a failure.
     final failedUrl = _linuxFailedPageUrl ??
         (_phoneToolbar && _status.value.mainFrameError != null
@@ -6616,8 +6622,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             : null);
     final controller = _controller;
     if (failedUrl != null && _canRetryPage(failedUrl)) {
+      _beginNavigation();
       await controller.loadUrl(failedUrl);
-    } else if (bypassCache && controller is WebViewFlutterGakujoWebViewController) {
+      return;
+    }
+    // Windows and Linux report accepted reloads after the POST guard.
+    if (defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.linux) {
+      _beginNavigation();
+    }
+    if (bypassCache && controller is WebViewFlutterGakujoWebViewController) {
       await controller.reloadBypassCache();
     } else {
       await controller.reload();
@@ -9738,6 +9752,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _controller.setNavigationDelegate(
       GakujoNavigationDelegate(
         onNavigationRequest: _handleNavigationRequest,
+        onReloadAccepted: () {
+          if (mounted) _beginNavigation();
+        },
         onConfirmFormResubmission: () async {
           if (!mounted || _calendarOperationGate.isRunning) return false;
           final revision = _navigationRevision;

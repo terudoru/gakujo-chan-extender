@@ -333,10 +333,11 @@ void WebviewBridge::RegisterEventHandlers() {
             [complete]() { complete(false); }));
   });
 
-  webview_->OnNavigationStarting([this](const std::string& url) {
+  webview_->OnNavigationStarting([this](const std::string& url, bool reload) {
     const auto event = flutter::EncodableValue(flutter::EncodableMap{
         {flutter::EncodableValue(kEventType),
          flutter::EncodableValue("navigationStarting")},
+        {flutter::EncodableValue("isReload"), flutter::EncodableValue(reload)},
         {flutter::EncodableValue(kEventValue), flutter::EncodableValue(url)},
     });
     EmitEvent(event);

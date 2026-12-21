@@ -37,6 +37,7 @@ class GakujoNavigationRequest {
   const GakujoNavigationRequest({
     required this.url,
     this.isMainFrame = true,
+    this.isFormResubmission = false,
   });
 
   factory GakujoNavigationRequest.fromWebViewFlutter(
@@ -44,11 +45,14 @@ class GakujoNavigationRequest {
     return GakujoNavigationRequest(
       url: request.url,
       isMainFrame: request.isMainFrame,
+      isFormResubmission:
+          request is LinuxNavigationRequest && request.isFormResubmission,
     );
   }
 
   final String url;
   final bool isMainFrame;
+  final bool isFormResubmission;
 }
 
 class GakujoWebResourceError {
@@ -156,6 +160,7 @@ class GakujoNavigationDelegate {
   const GakujoNavigationDelegate({
     this.onNavigationRequest,
     this.onConfirmFormResubmission,
+    this.onReloadAccepted,
     this.onNavigationStarting,
     this.onPageStarted,
     this.onDocumentStarted,
@@ -167,6 +172,7 @@ class GakujoNavigationDelegate {
   final FutureOr<GakujoNavigationDecision> Function(GakujoNavigationRequest)?
       onNavigationRequest;
   final Future<bool> Function()? onConfirmFormResubmission;
+  final VoidCallback? onReloadAccepted;
 
   /// Windows reports allowed, non-redirect main-frame requests before the
   /// committed URL changes. This observes intent without changing page state.
@@ -982,6 +988,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) {
       platform.onConfirmFormResubmission = delegate.onConfirmFormResubmission;
+      platform.onReloadAccepted = delegate.onReloadAccepted;
     }
     var mainFrameLoadFailed = false;
     String? committedLinuxUrl;
@@ -1750,6 +1757,7 @@ class WindowsGakujoWebViewController implements GakujoWebViewController {
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate) async {
     _delegate = delegate;
     _inner.onConfirmFormResubmission = delegate.onConfirmFormResubmission;
+    _inner.onReloadAccepted = delegate.onReloadAccepted;
   }
 
   Future<void> setDownloadInterceptionEnabled(bool enabled) async {

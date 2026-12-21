@@ -58,6 +58,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
   });
 
   var prompts = 0;
+  var accepted = 0;
   var finished = 0;
   var approve = false;
   Completer<bool>? pending;
@@ -85,6 +86,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
     });
     c.onLoadError.listen((e) => errors.add('$e'));
     c.onConfirmFormResubmission = confirm;
+    c.onReloadAccepted = () => accepted++;
     dispose = c.dispose;
     navigate = c.loadUrl;
     reload = c.reload;
@@ -104,6 +106,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
       ),
     );
     native.onConfirmFormResubmission = confirm;
+    native.onReloadAccepted = () => accepted++;
     dispose = native.dispose;
     navigate = (url) => c.loadRequest(Uri.parse(url));
     reload = c.reload;
@@ -121,6 +124,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
     bool allow = false,
   }) async {
     final before = requests.length;
+    final initialAccepted = accepted;
     final pages = finished;
     final target = prompts + (prompt ? 1 : 0);
     approve = allow;
@@ -135,13 +139,19 @@ Future<void> runFixture(String dir, void Function(String) log) async {
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));
     final actual = requests.skip(before).join(', ');
+    final reloads = accepted - initialAccepted;
+    final expectedReloads =
+        expected.isNotEmpty &&
+        (action == reload || Platform.isLinux && action == bypassCache);
     if (errors.isNotEmpty ||
         actual != expected ||
+        (expected.isEmpty && reloads != 0) ||
+        (expectedReloads && reloads != 1) ||
         prompts != target ||
         (expected.isNotEmpty && pages == finished)) {
       throw StateError(
         'Expected "$expected" and $target prompts, got "$actual", '
-        '$prompts prompts, $finished finished, errors $errors',
+        '$prompts prompts, $finished finished, $reloads reloads, errors $errors',
       );
     }
   }

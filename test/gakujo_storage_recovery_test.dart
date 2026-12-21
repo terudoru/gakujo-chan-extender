@@ -10,9 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
+import 'package:morebettergakujo_flutter/src/generated/preview_navigate.g.dart';
 import 'package:morebettergakujo_flutter/src/linux_overlay_guard.dart';
 import 'package:morebettergakujo_flutter/src/linux_session_settings.dart';
 import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
+import 'package:morebettergakujo_flutter/src/widgets/gakujo_toolbar_actions.dart';
 import 'package:morebettergakujo_flutter/src/widgets/linux_download_strip.dart';
 import 'package:morebettergakujo_flutter/src/widgets/linux_find_bar.dart';
 import 'package:morebettergakujo_flutter/src/widgets/linux_snack_bar_strip.dart';
@@ -100,6 +103,20 @@ void main() {
   final failedSetupWrites = <String>[];
   final loadedUrls = <String>[];
   final navigationDecisions = <int, bool>{};
+  var previewVisible = false;
+  var readPreviewMarker = false;
+  String? previewResult(Object? script) {
+    if (!previewVisible) return null;
+    if (script == gakujoHistoryMarkerJs({'action': 'read'}) && !readPreviewMarker) {
+      readPreviewMarker = true;
+      return jsonEncode({'active': 'visible', 'activeToken': 'fixture-preview'});
+    }
+    if (script == gakujoPreviewNavigateJs({'direction': 'back'})) {
+      methodCalls.add('preview.back');
+      return 'true';
+    }
+    return null;
+  }
   Completer<void>? popupPause;
 
   setUp(() {
@@ -110,6 +127,8 @@ void main() {
     eventSinks.clear();
     methodCalls.clear();
     navigationDecisions.clear();
+    previewVisible = false;
+    readPreviewMarker = false;
     channelGuardScripts = 0;
     retrying = false;
     setupCompleted = false;
@@ -184,6 +203,14 @@ void main() {
       if (call.method == 'loadUrl') {
         loadedUrls.add(call.arguments as String);
       }
+      if (call.method == 'executeScript' && previewVisible) {
+        final result = previewResult(call.arguments);
+        if (result != null) return jsonEncode(result);
+        if (call.arguments == gakujoPortalAuthStateProbeScript) {
+          return jsonEncode(loginProbeResult);
+        }
+        return jsonEncode('');
+      }
       if (call.method == 'executeScript' && popupPause != null) {
         final script = call.arguments as String;
         if (script == gakujoPortalAuthStateProbeScript) {
@@ -244,6 +271,8 @@ void main() {
       }
       if (call.method == 'runJavaScriptReturningResult') {
         final script = (call.arguments as Map)['script'];
+        final result = previewResult(script);
+        if (result != null) return result;
         if (script == gakujoPortalAuthStateProbeScript) {
           loginProbes++;
           return linuxAuthResult;
@@ -656,6 +685,99 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
     skip: !Platform.isLinux,
+  );
+
+  testWidgets(
+    'cancelling a form reload keeps Back attached to the open preview',
+    (tester) async {
+      setupCompleted = true;
+      previewVisible = true;
+      if (Platform.isWindows) {
+        messenger.setMockStreamHandler(windowsEvents, MockStreamHandler.inline(
+          onListen: (_, sink) {
+            eventSinks[windowsEvents.name] = sink;
+          },
+        ));
+      }
+      await openLinuxPortal(tester);
+      try {
+        if (Platform.isWindows) {
+          final sink = eventSinks[windowsEvents.name]!;
+          sink.success({'type': 'urlChanged', 'value': portal});
+          await tester.pump();
+          sink.success({
+            'type': 'loadingStateChanged',
+            'value': windows.LoadingState.navigationCompleted.index,
+          });
+        } else {
+          final sink = eventSinks[linuxEvents.name]!;
+          sink.success({'type': 'pageStarted', 'url': portal});
+          await tester.pump();
+          sink.success({'type': 'pageFinished', 'url': portal});
+        }
+        await tester.pumpAndSettle();
+        final back = find.byTooltip(RegExp(r'^前のページ'));
+        expect(back, findsOneWidget);
+        expect(readPreviewMarker, isTrue);
+        bool backEnabled() => tester.widget<GakujoNavigationActions>(
+          find.byType(GakujoNavigationActions),
+        ).canGoBack;
+        expect(backEnabled(), isTrue);
+        await tester.tap(find.byTooltip(RegExp(r'^再読み込み')));
+        await tester.pump();
+        Future<ByteData?>? reply;
+        if (Platform.isWindows) {
+          reply = messenger.handlePlatformMessage(
+            windowsView.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('confirmFormResubmission'),
+            ),
+            null,
+          );
+        } else {
+          eventSinks[linuxEvents.name]!.success({
+            'type': 'navigationRequest',
+            'requestId': 27,
+            'url': portal,
+            'isFormResubmission': true,
+          });
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('キャンセル'));
+        await tester.pumpAndSettle();
+        if (reply != null) {
+          expect(const StandardMethodCodec().decodeEnvelope((await reply)!), isFalse);
+        } else {
+          expect(navigationDecisions[27], isFalse);
+        }
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(backEnabled(), isTrue);
+        methodCalls.clear();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(methodCalls, contains('preview.back'));
+
+        // Only a subsequent accepted reload may discard this page's state.
+        if (Platform.isWindows) {
+          eventSinks[windowsEvents.name]!.success({
+            'type': 'navigationStarting',
+            'value': portal,
+            'isReload': true,
+          });
+        } else {
+          eventSinks[linuxEvents.name]!.success({'type': 'reloadAccepted'});
+        }
+        await tester.pumpAndSettle();
+        expect(backEnabled(), isFalse);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(
+      Platform.isWindows ? TargetPlatform.windows : TargetPlatform.linux,
+    ),
+    skip: !Platform.isLinux && !Platform.isWindows,
   );
 
   testWidgets(

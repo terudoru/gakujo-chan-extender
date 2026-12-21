@@ -1165,6 +1165,10 @@ void instance_method_call_cb(FlMethodChannel *channel,
     if (pending != nullptr) {
       pending->form_resubmission = FALSE;
       if (allow) {
+        // Report only live decisions, never a late answer for an old page.
+        if (pending->main_frame_reload) {
+          send_event(webview, make_event("reloadAccepted"));
+        }
         if (pending->open_in_place && pending->uri != nullptr) {
           webkit_web_view_load_uri(webview->web_view, pending->uri);
           webkit_policy_decision_ignore(pending->decision);

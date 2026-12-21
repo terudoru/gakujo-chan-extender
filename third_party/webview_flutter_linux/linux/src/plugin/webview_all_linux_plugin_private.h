@@ -91,6 +91,7 @@ typedef struct {
   gchar *uri;
   gboolean open_in_place;
   gboolean form_resubmission;
+  gboolean main_frame_reload;
 } PendingNavigationDecision;
 
 LinuxWebView *create_linux_webview(WebviewAllLinuxPlugin *self,

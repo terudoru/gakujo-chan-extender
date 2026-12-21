@@ -269,6 +269,9 @@ class WebviewController extends ValueNotifier<WebviewValue> {
   /// A form reload is cancelled unless explicitly confirmed.
   Future<bool> Function()? onConfirmFormResubmission;
 
+  /// Called only after WebView2 accepts the reload, including a confirmed POST.
+  VoidCallback? onReloadAccepted;
+
   MethodChannel? _methodChannel;
   StreamSubscription<dynamic>? _eventStreamSubscription;
 
@@ -456,6 +459,7 @@ class WebviewController extends ValueNotifier<WebviewValue> {
         _navigationBlockedStreamController.add(map['value']);
         break;
       case 'navigationStarting':
+        if (map['isReload'] == true) onReloadAccepted?.call();
         _navigationStartingStreamController.add(map['value']);
         break;
       case 'processFailed':
@@ -570,6 +574,7 @@ class WebviewController extends ValueNotifier<WebviewValue> {
     }
     _isDisposed = true;
     onConfirmFormResubmission = null;
+    onReloadAccepted = null;
 
     // Wait for an in-flight initialization to settle so a native instance
     // created concurrently with dispose() cannot be orphaned.

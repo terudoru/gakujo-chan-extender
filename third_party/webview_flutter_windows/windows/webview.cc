@@ -20,15 +20,18 @@ namespace {
 // NavigationStarting has no HTTP method or deferral. WebView2 supplies a
 // Content-Type for HTML form POSTs (including empty forms), but not for GET
 // reloads after a 303. Never inspect or retain the submitted fields.
-bool IsFormReload(ICoreWebView2NavigationStartingEventArgs* args) {
+bool IsReload(ICoreWebView2NavigationStartingEventArgs* args) {
   auto details = wil::com_ptr<ICoreWebView2NavigationStartingEventArgs>(args)
                      .try_query<ICoreWebView2NavigationStartingEventArgs3>();
   COREWEBVIEW2_NAVIGATION_KIND kind;
+  return details && SUCCEEDED(details->get_NavigationKind(&kind)) &&
+         kind == COREWEBVIEW2_NAVIGATION_KIND_RELOAD;
+}
+
+bool HasFormContentType(ICoreWebView2NavigationStartingEventArgs* args) {
   wil::com_ptr<ICoreWebView2HttpRequestHeaders> headers;
   BOOL has_content_type = FALSE;
-  return details && SUCCEEDED(details->get_NavigationKind(&kind)) &&
-         kind == COREWEBVIEW2_NAVIGATION_KIND_RELOAD &&
-         SUCCEEDED(args->get_RequestHeaders(headers.put())) && headers &&
+  return SUCCEEDED(args->get_RequestHeaders(headers.put())) && headers &&
          SUCCEEDED(headers->Contains(L"Content-Type", &has_content_type)) &&
          has_content_type;
 }
@@ -344,7 +347,8 @@ void Webview::RegisterEventHandlers() {
             if (FAILED(args->get_IsRedirected(&is_redirect)) || is_redirect) {
               return S_OK;
             }
-            if (IsFormReload(args) && approved != uri) {
+            const bool reload = IsReload(args);
+            if (reload && HasFormContentType(args) && approved != uri) {
               args->put_Cancel(TRUE);
               UINT64 id;
               if (SUCCEEDED(args->get_NavigationId(&id))) {
@@ -367,7 +371,9 @@ void Webview::RegisterEventHandlers() {
               }
               return S_OK;
             }
-            if (navigation_starting_callback_) navigation_starting_callback_(uri);
+            if (navigation_starting_callback_) {
+              navigation_starting_callback_(uri, reload);
+            }
             return S_OK;
           })
           .Get(),
