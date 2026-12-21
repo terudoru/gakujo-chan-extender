@@ -2357,6 +2357,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         controller.onDownloadSaved = (url, path) {
           _showWebKitDownloadSavedNotice(path);
         };
+        controller.onPrintFailed = () => _showSnackBar('印刷できませんでした');
         controller.onDownloadFailed = (url, description) {
           _showWebKitDownloadFailedSnackBar(url);
         };
@@ -2480,6 +2481,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       controller.onKeyZoom = null;
       controller.onDownloadProgress = null;
       controller.onDownloadSaved = null;
+      controller.onPrintFailed = null;
       controller.onDownloadFailed = null;
       controller.onPinchZoom = null;
       controller.onWheelScroll = null;

@@ -176,6 +176,7 @@ class LinuxWebViewController extends PlatformWebViewController {
   /// A form reload is cancelled unless explicitly confirmed.
   Future<bool> Function()? onConfirmFormResubmission;
   VoidCallback? onReloadAccepted;
+  VoidCallback? onPrintFailed;
 
   /// Handles mouse side buttons and browser history keys instead of WebKitGTK.
   /// Passing null restores navigation through the WebView's own history.
@@ -929,6 +930,7 @@ class LinuxWebViewController extends PlatformWebViewController {
     onReloadRequest = null;
     onConfirmFormResubmission = null;
     onReloadAccepted = null;
+    onPrintFailed = null;
     _onWheelZoom = null;
     _onKeyZoom = null;
     _onDownloadProgress = null;

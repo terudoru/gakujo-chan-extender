@@ -738,6 +738,19 @@ void main() {
     expect(progress, hasLength(5));
   });
 
+  test('print failures reach only the attached view handler', () async {
+    final controller = WebViewFlutterGakujoWebViewController(
+      WebViewController.fromPlatform(native),
+    );
+    var failures = 0;
+    controller.onPrintFailed = () => failures++;
+    await emitEvent({'type': 'printFailed'});
+    expect(failures, 1);
+    controller.onPrintFailed = null;
+    await emitEvent({'type': 'printFailed'});
+    expect(failures, 1);
+  });
+
   test('app adapter forwards WebKit download outcomes', () async {
     final controller = WebViewFlutterGakujoWebViewController(
       WebViewController.fromPlatform(native),

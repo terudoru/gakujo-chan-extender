@@ -350,6 +350,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
             ),
           );
         };
+        controller.onPrintFailed = () => _downloadError('印刷できませんでした');
         controller.onDownloadFailed = (_, _) =>
             _downloadError('ファイルを保存できませんでした');
         _find = LinuxPageFind(controller, enabled: () => _canUsePage);
@@ -434,6 +435,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       page.onPinchZoom = null;
       page.onDownloadProgress = null;
       page.onDownloadSaved = null;
+      page.onPrintFailed = null;
       page.onDownloadFailed = null;
     }
   }

@@ -845,6 +845,11 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     }
   }
 
+  set onPrintFailed(VoidCallback? handler) {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) platform.onPrintFailed = handler;
+  }
+
   set onDownloadFailed(
     void Function(String url, String description)? handler,
   ) {

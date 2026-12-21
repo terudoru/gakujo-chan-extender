@@ -26,4 +26,62 @@ inline void PrepareOutput(WebKitPrintOperation *operation) {
   webkit_print_operation_set_print_settings(operation, copy);
 }
 
+// The page route runs its own nested loop after the print signal returns.
+// Cancellation does not emit "finished", so only a live dialog blocks a
+// second request. The window's owner tag is used for identity only.
+constexpr char kOwner[] = "mbg-print-owner";
+
+inline GtkDialog *FindDialog(GtkWindow *parent, GType type) {
+  if (!type) return nullptr;
+  g_autoptr(GList) windows = gtk_window_list_toplevels();
+  for (auto *item = windows; item; item = item->next) {
+    auto *window = GTK_WINDOW(item->data);
+    if (G_TYPE_CHECK_INSTANCE_TYPE(window, type) &&
+        gtk_widget_get_visible(GTK_WIDGET(window)) &&
+        gtk_window_get_transient_for(window) == parent) {
+      return GTK_DIALOG(window);
+    }
+  }
+  return nullptr;
+}
+
+inline GtkDialog *PrintDialog(GtkWindow *parent) {
+  return FindDialog(parent, g_type_from_name("GtkPrintUnixDialog"));
+}
+
+inline GtkWindow *Begin(GtkWidget *view) {
+  auto *top = gtk_widget_get_toplevel(view);
+  if (!GTK_IS_WINDOW(top) || PrintDialog(GTK_WINDOW(top))) return nullptr;
+  g_object_set_data(G_OBJECT(top), kOwner, view);
+  return GTK_WINDOW(top);
+}
+
+using FailedCallback = void (*)(WebKitPrintOperation *, GError *, WebKitWebView *);
+
+inline GtkWindow *Prepare(WebKitWebView *view, WebKitPrintOperation *operation,
+                          FailedCallback failed) {
+  auto *parent = Begin(GTK_WIDGET(view));
+  if (!parent) return nullptr;
+  PrepareOutput(operation);
+  g_signal_connect_object(operation, "failed", G_CALLBACK(failed), view,
+                          GConnectFlags(0));
+  return parent;
+}
+
+inline void CancelDialog(GtkDialog *dialog) {
+  // A file chooser or replace confirmation has its own gtk_dialog_run().
+  // Let the caller unwind each loop and destroy its own dialog.
+  if (auto *child = FindDialog(GTK_WINDOW(dialog), GTK_TYPE_DIALOG)) {
+    CancelDialog(child);
+  }
+  gtk_dialog_response(dialog, GTK_RESPONSE_CANCEL);
+}
+
+inline void Cancel(GtkWidget *view) {
+  auto *top = gtk_widget_get_toplevel(view);
+  if (g_object_get_data(G_OBJECT(top), kOwner) != view) return;
+  g_object_set_data(G_OBJECT(top), kOwner, nullptr);
+  if (auto *dialog = PrintDialog(GTK_WINDOW(top))) CancelDialog(dialog);
+}
+
 }  // namespace webview_print

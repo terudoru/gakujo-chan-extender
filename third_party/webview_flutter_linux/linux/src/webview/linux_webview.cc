@@ -384,6 +384,9 @@ static void load_changed_cb(WebKitWebView *widget, WebKitLoadEvent load_event,
     send_event(webview, event);
     break;
   }
+  case WEBKIT_LOAD_COMMITTED:
+    webview_print::Cancel(GTK_WIDGET(widget));
+    break;
   case WEBKIT_LOAD_FINISHED: {
     FlValue *event = make_event("pageFinished");
     fl_value_set_string_take(event, "url",
@@ -437,6 +440,7 @@ static gboolean load_failed_cb(WebKitWebView *widget,
 static void web_process_terminated_cb(WebKitWebView *widget,
                                       WebKitWebProcessTerminationReason reason,
                                       gpointer user_data) {
+  webview_print::Cancel(GTK_WIDGET(widget));
   preview_scheme::Clear(widget);
   const gchar *description = web_process_termination_description(reason);
   if (description == nullptr) {
@@ -458,20 +462,28 @@ static void web_process_terminated_cb(WebKitWebView *widget,
   send_event(webview, event);
 }
 
-static gboolean page_print_cb(WebKitWebView *, WebKitPrintOperation *operation,
-                              gpointer) {
-  webview_print::PrepareOutput(operation);
-  // WebKit retains the requesting frame for window.print().
-  return FALSE;
+static void print_failed_cb(WebKitPrintOperation *, GError *error,
+                            WebKitWebView *view) {
+  auto *webview = static_cast<LinuxWebView *>(
+      g_object_get_data(G_OBJECT(view), kLinuxWebViewInstanceKey));
+  if (!webview) return;
+  g_message("Print failed (%s, %d)", g_quark_to_string(error->domain),
+            error->code);
+  send_event(webview, make_event("printFailed"));
+}
+
+static gboolean page_print_cb(WebKitWebView *view,
+                              WebKitPrintOperation *operation, gpointer) {
+  // Leave the dialog to WebKit so window.print() prints the calling frame.
+  return !webview_print::Prepare(view, operation, print_failed_cb);
 }
 
 static void print_webview(WebKitWebView *web_view) {
-  WebKitPrintOperation *operation = webkit_print_operation_new(web_view);
-  webview_print::PrepareOutput(operation);
-  GtkWidget *toplevel = gtk_widget_get_toplevel(GTK_WIDGET(web_view));
-  webkit_print_operation_run_dialog(
-      operation, GTK_IS_WINDOW(toplevel) ? GTK_WINDOW(toplevel) : nullptr);
-  g_object_unref(operation);
+  g_autoptr(WebKitWebView) view = WEBKIT_WEB_VIEW(g_object_ref(web_view));
+  g_autoptr(WebKitPrintOperation) operation = webkit_print_operation_new(view);
+  if (auto *parent = webview_print::Prepare(view, operation, print_failed_cb)) {
+    webkit_print_operation_run_dialog(operation, parent);
+  }
 }
 
 static void print_action_cb(GSimpleAction *, GVariant *, gpointer user_data) {
@@ -1067,6 +1079,7 @@ void destroy_linux_webview(gpointer data) {
       schedule_flutter_view_input_region_update(webview->plugin);
     }
     resolve_all_pending_requests(webview);
+    webview_print::Cancel(GTK_WIDGET(webview->web_view));
     preview_scheme::Clear(webview->web_view);
     g_object_set_data(G_OBJECT(webview->web_view), kLinuxWebViewInstanceKey,
                       nullptr);

@@ -91,6 +91,9 @@ extension LinuxWebViewControllerEventHandling on LinuxWebViewController {
           () => _handleHistoryNavigationRequestEvent(event),
         );
         break;
+      case 'printFailed':
+        onPrintFailed?.call();
+        break;
       case 'reloadAccepted':
         onReloadAccepted?.call();
         break;
