@@ -2052,6 +2052,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _driveUploads = DriveDownloadQueue();
   bool _driveDownloadsSuspended = false;
   bool _driveSwitchSigningIn = false;
+  final _googleLoginRunning = ValueNotifier(false);
   bool get _driveDownloadsEnabled => !_driveDownloadsSuspended && _appSettingsLoaded &&
       _driveDownloadPreference.matches(_driveAccountHash, _starSyncGoogleAuth.currentEmail);
   late final _loginIdentity = GakujoLoginIdentity(
@@ -2503,6 +2504,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _backgroundRefreshTimer?.cancel();
     _collectionSyncScheduler.dispose();
     _starSyncEngine.dispose();
+    _googleLoginRunning.dispose();
     _pendingMessageOpenTimer?.cancel();
     _pendingReturnDialogTimer?.cancel();
     unawaited(_saveCurrentPageUrl());
@@ -4195,14 +4197,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final googleAvailable = const StarSyncGoogleAuthConfig().isAvailable;
     final workspace = GlobalKey<SettingsWorkspaceState>();
     final calendarSettingsKey = GlobalKey();
-    final syncSettingsKey = GlobalKey();
-    final driveDownloadsKey = GlobalKey();
-    var googleChoiceOpen = false;
+    VoidCallback? refreshDialog;
+    void onGoogleLoginChanged() => refreshDialog?.call();
+    _googleLoginRunning.addListener(onGoogleLoginChanged);
     var starSyncBusy = false;
     var downloadRootRevision = 0;
     var downloadRootUpdating = false;
     String? downloadRootCheckError;
-    var googleSetupHadDriveSession = false;
+    var googleSetupHadSession = false;
     int? googleSetupAuthGeneration;
     final messageExcludeKeywordFocusNode = FocusNode(
       debugLabel: 'message-exclude-keyword',
@@ -4422,41 +4424,79 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 }
               }
 
-              Future<void> showGoogleChoices() async {
-                if (googleChoiceOpen ||
-                    starSyncBusy ||
-                    _driveSwitchSigningIn ||
-                    _starSyncGoogleAuth.currentEmail != null) {
-                  return;
-                }
-                googleChoiceOpen = true;
-                try {
-                  final choice = await chooseSettingsAction(
-                    dialogContext,
-                    title: 'Google を使う機能',
-                    actions: [
-                      SettingsAction(
-                        label: '端末間の同期',
-                        icon: LucideIcons.refreshCw,
-                        run: () async => workspace.currentState?.reveal(
-                          SettingsSectionId.sync,
-                          syncSettingsKey,
-                        ),
-                      ),
-                      SettingsAction(
-                        label: 'ダウンロードの Google ドライブ保存',
-                        icon: LucideIcons.cloudUpload,
-                        run: () async => workspace.currentState?.reveal(
-                          SettingsSectionId.downloads,
-                          driveDownloadsKey,
-                        ),
-                      ),
-                    ],
+              refreshDialog = () {
+                if (dialogContext.mounted) setDialogState(() {});
+              };
+
+              Future<void> showGoogleAccount(String email) async {
+                final choice = await chooseSettingsAction(
+                  dialogContext,
+                  title: email,
+                  actions: [
+                    SettingsAction(
+                      label: 'ログアウト',
+                      icon: LucideIcons.logOut,
+                      run: () async {
+                        await _signOutGoogle();
+                        _starSyncGoogleEmail = null;
+                        refreshDialog?.call();
+                      },
+                    ),
+                  ],
+                );
+                await choice?.run();
+              }
+
+              Widget googleAccountButton() {
+                if (_googleLoginRunning.value) {
+                  return GakujoIconButton(
+                    tooltip: 'Google へのログインをキャンセル',
+                    onPressed:
+                        Platform.isWindows ||
+                            Platform.isMacOS ||
+                            Platform.isLinux
+                        ? _cancelGoogleSignIn
+                        : null,
+                    icon: const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   );
-                  await choice?.run();
-                } finally {
-                  googleChoiceOpen = false;
                 }
+                final busy = starSyncBusy || _driveSwitchSigningIn;
+                final email = _starSyncGoogleAuth.currentEmail;
+                // On phones an expired login can still name its account.
+                if (email == null ||
+                    _starSyncEngine.status.value.status ==
+                        StarSyncStatus.needsGoogleSignIn) {
+                  return GakujoIconButton(
+                    tooltip: 'Google にログイン',
+                    onPressed: busy ? null : () => unawaited(_logInToGoogle()),
+                    // Google Identity's official icon-only buttons.
+                    icon: Image.asset(
+                      Theme.of(dialogContext).brightness == Brightness.dark
+                          ? 'assets/google_signin_dark.png'
+                          : 'assets/google_signin_light.png',
+                      width: 32,
+                      height: 32,
+                      excludeFromSemantics: true,
+                    ),
+                  );
+                }
+                // Sync and Drive saving are tied to the account and have their
+                // own way out; without them this is the only one.
+                if (_starSyncEngine.config != null ||
+                    _driveDownloadPreference.enabled) {
+                  return const SizedBox.shrink();
+                }
+                return GakujoIconButton(
+                  tooltip: email,
+                  onPressed: busy
+                      ? null
+                      : () => unawaited(showGoogleAccount(email)),
+                  icon: const Icon(LucideIcons.circleUser),
+                  iconSize: _toolbarIconSize,
+                );
               }
 
               final sections = [
@@ -4871,10 +4911,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (googleAvailable) ...[
                         settingsGroupDivider,
                         DriveDownloadSwitch(
-                          key: driveDownloadsKey,
                           value: _driveDownloadsEnabled,
                           signingIn: _driveSwitchSigningIn,
-                          enabled: !starSyncBusy,
+                          enabled: !starSyncBusy && !_googleLoginRunning.value,
                           subtitle:
                               _driveDownloadsEnabled &&
                                   _starSyncGoogleEmail != null
@@ -5105,8 +5144,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       const SettingsSubheading('端末間の同期'),
                       const SizedBox(height: 8),
                         StarSyncSection(
-                          key: syncSettingsKey,
                           status: _starSyncEngine.status,
+                          signingInElsewhere: _googleLoginRunning.value,
                           onBusyChanged: (busy) {
                             starSyncBusy = busy;
                             if (dialogContext.mounted) setDialogState(() {});
@@ -5162,10 +5201,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 required onSignedIn,
                               }) async {
                             final cancelGeneration = _googleCancelGeneration;
-                            googleSetupHadDriveSession = _driveDownloadsEnabled &&
+                            googleSetupHadSession = _driveDownloadsEnabled &&
                                 _starSyncGoogleAuth.currentEmail != null;
                             SecureStorageFactory.reopenLinuxKeyringGate();
-                            _starSyncGoogleEmail = await _signInGoogle();
+                            // Already logged in: do not send the student to the browser again.
+                            final current = await _liveGoogleEmail();
+                            if (current != null) googleSetupHadSession = true;
+                            if (cancelGeneration != _googleCancelGeneration) {
+                              throw const StarSyncGoogleAuthException(StarSyncGoogleAuthErrorKind.cancelled);
+                            }
+                            _starSyncGoogleEmail = current ?? await _signInGoogle();
                             final authGeneration = _starSyncGoogleAuth.generation;
                             googleSetupAuthGeneration = authGeneration;
                             try {
@@ -5180,7 +5225,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             } on Object {
                               await _driveDownloadQueue.runExclusive(() async {
                                 if (_starSyncGoogleAuth.generation != authGeneration ||
-                                    googleSetupHadDriveSession || _starSyncEngine.status.value.enabled) {
+                                    googleSetupHadSession || _starSyncEngine.status.value.enabled) {
                                   return;
                                 }
                                 await _setDriveDownloadsEnabled(false);
@@ -5191,7 +5236,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             }
                           },
                           onGoogleSetupAbandoned: () => _driveDownloadQueue.runExclusive(() async {
-                            if (googleSetupHadDriveSession ||
+                            if (googleSetupHadSession ||
                                 googleSetupAuthGeneration != _starSyncGoogleAuth.generation) {
                               return;
                             }
@@ -5383,27 +5428,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (googleAvailable)
                         FutureBuilder<void>(
                           future: _driveDownloadsLoad,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState != ConnectionState.done ||
-                                _starSyncGoogleAuth.currentEmail != null) {
-                              return const SizedBox.shrink();
-                            }
-                            return GakujoIconButton(
-                              tooltip: 'Google ログイン・連携',
-                              onPressed: starSyncBusy || _driveSwitchSigningIn
-                                  ? null
-                                  : showGoogleChoices,
-                              // Google Identity's official icon-only buttons.
-                              icon: Image.asset(
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? 'assets/google_signin_dark.png'
-                                    : 'assets/google_signin_light.png',
-                                width: 32,
-                                height: 32,
-                                excludeFromSemantics: true,
-                              ),
-                            );
-                          },
+                          builder: (context, snapshot) =>
+                              snapshot.connectionState != ConnectionState.done
+                              ? const SizedBox.shrink()
+                              : ListenableBuilder(
+                                  listenable: _starSyncEngine.status,
+                                  builder: (_, _) => googleAccountButton(),
+                                ),
                         ),
                       AppSupportButton(onOpenUrl: _launchExternalUrl),
                     ],
@@ -5427,6 +5458,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       );
       await navigator.push(settingsPage);
     } finally {
+      _googleLoginRunning.removeListener(onGoogleLoginChanged);
       // A sign-in left waiting would hold the Drive queue for its full timeout.
       _cancelGoogleSignIn();
       await gakujoWaitForDialogDismissal(dialogRoute);
@@ -8471,6 +8503,58 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _googleCancelGeneration++;
     _starSyncGoogleAuth.cancelPendingSignIn();
   }
+
+  /// The account in use if its login still works, or null if it needs a new one.
+  Future<String?> _liveGoogleEmail() async {
+    if (_starSyncGoogleAuth.currentEmail == null) return null;
+    try {
+      await _starSyncGoogleAuth.accessToken(forceRefresh: true);
+      return _starSyncGoogleAuth.currentEmail;
+    } on StarSyncGoogleAuthException catch (error) {
+      if (starSyncNeedsSignIn(error)) return null;
+      rethrow;
+    }
+  }
+
+  /// Logs in without turning any Google feature on.
+  Future<void> _logInToGoogle() async {
+    if (!mounted || _googleLoginRunning.value) return;
+    _googleLoginRunning.value = true;
+    final cancelGeneration = _googleCancelGeneration;
+    try {
+      SecureStorageFactory.reopenLinuxKeyringGate();
+      // The account sync is bound to decides which login is accepted.
+      await _ensureStarSyncLoaded();
+      if (cancelGeneration != _googleCancelGeneration) return;
+      _starSyncGoogleEmail = await _signInGoogle();
+      if (_starSyncEngine.config != null) {
+        unawaited(_syncStarsInBackground(StarSyncTrigger.manual));
+      }
+    } on StarSyncGoogleAuthException catch (error) {
+      if (error.kind != StarSyncGoogleAuthErrorKind.cancelled) {
+        _showSnackBar(starSyncErrorMessage(error));
+      }
+    } on StateError {
+      // _signInGoogle has already said which account is needed.
+    } on Object catch (error) {
+      developer.log('Failed to log in to Google: ${error.runtimeType}',
+          name: 'MoreBetterGakujo');
+      _showSnackBar('Google へのログインに失敗しました');
+    } finally {
+      if (mounted) {
+        _googleLoginRunning.value = false;
+        setState(() {});
+      }
+    }
+  }
+
+  void _showDriveLoginNeeded() => _showSnackBar(
+    'Google ドライブに保存できません。Google に再ログインしてください',
+    action: SnackBarAction(
+      label: '再ログイン',
+      onPressed: () => unawaited(_logInToGoogle()),
+    ),
+  );
 
   Future<String> _signInGoogle({bool enablingDriveSaving = false}) {
     final cancelGeneration = _googleCancelGeneration;

@@ -1029,6 +1029,58 @@ void main() {
     });
   }
 
+  testWidgets('a login lost during a backup offers re-login beside the error', (
+    tester,
+  ) async {
+    final status = ValueNotifier(const StarSyncStatusSnapshot(
+      enabled: true, status: StarSyncStatus.ok));
+    addTearDown(status.dispose);
+    var calls = 0;
+    await tester.pumpWidget(section(status, google: true,
+      onBackup: () async {},
+      onRestoreBackup: (_) async {},
+      onListBackups: () async => throw const StarSyncGoogleAuthException(
+        StarSyncGoogleAuthErrorKind.revoked),
+      onGoogleReSignIn: () async => calls++,
+    ));
+    expect(find.text('Google に再ログイン'), findsNothing);
+    final list = find.text('バックアップから復元');
+    await tester.ensureVisible(list);
+    await tester.tap(list);
+    await tester.pumpAndSettle();
+    final error = find.text('Google へのログインが切れました');
+    final button = find.widgetWithText(FilledButton, 'Google に再ログイン');
+    expect(tester.getTopLeft(button).dy - tester.getBottomLeft(error).dy,
+        inInclusiveRange(0, 16));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(error, findsNothing);
+    expect(button, findsNothing);
+  });
+
+  testWidgets('a device list that needs a login offers re-login', (tester) async {
+    final status = ValueNotifier(const StarSyncStatusSnapshot(
+      enabled: true, status: StarSyncStatus.ok));
+    addTearDown(status.dispose);
+    var calls = 0;
+    await tester.pumpWidget(section(status, google: true,
+      onListDevices: () async => throw const StarSyncGoogleAuthException(
+        StarSyncGoogleAuthErrorKind.notSignedIn),
+      onGoogleReSignIn: () async => calls++,
+    ));
+    await tester.ensureVisible(find.text('同期の管理'));
+    await tester.tap(find.text('同期の管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('端末の一覧'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google に再ログイン'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('端末の一覧'), findsNothing);
+  });
+
   testWidgets('lost Google sign in names the account sync uses', (tester) async {
     final status = ValueNotifier(
       const StarSyncStatusSnapshot(

@@ -1179,7 +1179,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       // Saving is still on, but the Google sign-in behind it has gone.
       if (_driveDownloadPreference.enabled && !_driveDownloadsSuspended &&
           _appSettingsLoaded && _starSyncGoogleAuth.currentEmail == null && mounted) {
-        _showSnackBar('Google ドライブに保存できません。設定から Google に再ログインしてください');
+        _showDriveLoginNeeded();
       }
       return false;
     }
@@ -1305,7 +1305,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             error.kind == StarSyncGoogleAuthErrorKind.notSignedIn) {
           // `allowed()` is already false here: the revoked token cleared the account.
           if (_driveUploads.isCurrent(generation) && mounted) {
-            _showSnackBar('Google ドライブに保存できません。設定から Google に再ログインしてください');
+            _showDriveLoginNeeded();
           }
         } else if (error.kind == StarSyncGoogleAuthErrorKind.permissionDenied) {
           if (allowed() && mounted) _showSnackBar('Google ドライブの保存権限がありません。設定で再度オンにしてください');

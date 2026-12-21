@@ -47,8 +47,33 @@ class _GoogleAuth extends Fake implements StarSyncGoogleAuth {
   @override
   Future<String?> restore({String? expectedEmail}) async => currentEmail;
 
+  var signIns = 0;
+  Completer<String>? pendingSignIn;
+
   @override
-  void cancelPendingSignIn() {}
+  Future<String> signIn({
+    List<String> optionalScopes = const [],
+    String? loginHint,
+  }) async {
+    signIns++;
+    pendingSignIn = Completer<String>();
+    return currentEmail = await pendingSignIn!.future;
+  }
+
+  @override
+  Future<void> signOut() async => currentEmail = null;
+
+  @override
+  void cancelPendingSignIn() {
+    final pending = pendingSignIn;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(
+        const StarSyncGoogleAuthException(
+          StarSyncGoogleAuthErrorKind.cancelled,
+        ),
+      );
+    }
+  }
 }
 
 class _Observer extends NavigatorObserver {
@@ -341,7 +366,7 @@ void checkSettingsShortcuts(double width) {
         await tap(find.text('キャンセル'));
         final google = find.descendant(
           of: find.byType(AppBar),
-          matching: find.byTooltip('Google ログイン・連携'),
+          matching: find.byTooltip('Google にログイン'),
         );
         if (const StarSyncGoogleAuthConfig().isAvailable) {
           // The Drive preference's file read completes outside fake time.
@@ -352,33 +377,37 @@ void checkSettingsShortcuts(double width) {
             await tester.pump();
           }
           expect(google.hitTestable(), findsOneWidget);
-          await tap(google);
-          await tap(find.text('キャンセル'));
-          expect(google.hitTestable(), findsOneWidget);
-          for (final (option, control) in [
-            (
-              '端末間の同期',
-              find.widgetWithText(FilledButton, 'Google ドライブで同期'),
-            ),
-            (
-              'ダウンロードの Google ドライブ保存',
-              find.widgetWithText(
-                SwitchListTile,
-                'Google ドライブにも保存',
-              ),
-            ),
-          ]) {
-            await tap(google);
-            await tap(find.widgetWithText(ListTile, option));
-            expect(control.hitTestable(), findsOneWidget);
-            await tap(close);
-            await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+          // Sign-in and its queue finish outside fake time.
+          Future<void> until(bool Function() done) async {
+            for (var i = 0; i < 150 && !done(); i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+              await tester.pump();
+            }
+            expect(done(), isTrue);
+            await tester.pump();
           }
-          await tap(close);
-          googleAuth.currentEmail = 'fixture@example.test';
-          await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+
+          final cancel = find.byTooltip('Google へのログインをキャンセル');
+          await tester.tap(google);
+          await until(() => googleAuth.signIns == 1);
+          await tester.tap(cancel.hitTestable());
+          await until(() => google.evaluate().isNotEmpty);
+          expect(cancel, findsNothing);
+
+          await tester.tap(google);
+          await until(() => googleAuth.signIns == 2);
+          googleAuth.pendingSignIn!.complete('fixture@example.test');
+          final account = find.byTooltip('fixture@example.test');
+          await until(() => account.evaluate().isNotEmpty);
           expect(google, findsNothing);
-          googleAuth.currentEmail = null;
+
+          await tap(account);
+          await tap(find.text('ログアウト'));
+          await until(() => google.evaluate().isNotEmpty);
+          expect(googleAuth.currentEmail, isNull);
+          expect(account, findsNothing);
         } else {
           expect(google, findsNothing);
         }

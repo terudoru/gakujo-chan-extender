@@ -4,11 +4,13 @@ import 'package:morebettergakujo_flutter/src/gakujo_backup_import.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_transport.dart';
 
 import 'support/memory_secure_storage.dart';
 
 class _Transport implements StarSyncTransport {
+  Object? error;
   final files = <String, List<int>>{};
 
   @override
@@ -28,6 +30,7 @@ class _Transport implements StarSyncTransport {
     String path, {
     int maxBytes = starSyncDefaultMaxBytes,
   }) async {
+    if (error case final error?) throw error;
     final bytes = files[path];
     if (bytes != null && bytes.length > maxBytes) {
       throw const StarSyncTransportException(
@@ -68,6 +71,34 @@ void main() {
   });
 
   const config = StarSyncConfig();
+  test('a login lost during a backup asks for a new login until sync works', () async {
+    final remote = _Transport();
+    final storage = MemorySecureStorage();
+    final engine = StarSyncEngine(
+      loginId: () => 'account',
+      activityStore: GakujoActivityStore(secureStorage: storage),
+      secureStorage: storage,
+      googleDriveTransport: () => remote,
+    );
+    addTearDown(engine.dispose);
+    await engine.setUpWithDrive(config);
+    remote.error = StateError('offline');
+    await expectLater(engine.uploadBackup([1]), throwsStateError);
+    expect(engine.status.value.status, StarSyncStatus.ok);
+    remote.error = const StarSyncGoogleAuthException(
+      StarSyncGoogleAuthErrorKind.revoked,
+    );
+    await expectLater(
+      engine.uploadBackup([1]),
+      throwsA(isA<StarSyncGoogleAuthException>()),
+    );
+    expect(engine.status.value.status, StarSyncStatus.needsGoogleSignIn);
+    remote.error = null;
+    await engine.syncNow(trigger: StarSyncTrigger.manual);
+    expect(engine.status.value.status, StarSyncStatus.ok);
+    expect(engine.status.value.lastError, isNull);
+  });
+
   test('backups round trip across devices, enforce account and kind', () async {
     final remote = _Transport();
     var now = DateTime.utc(2026, 1, 1);

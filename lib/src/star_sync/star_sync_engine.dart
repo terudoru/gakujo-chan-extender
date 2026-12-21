@@ -2574,6 +2574,15 @@ class StarSyncEngine {
     return (changed: changed, skipped: skipped);
   }
 
+  bool _needsGoogleSignIn(Object error) => switch (error) {
+    StarSyncGoogleAuthException(:final kind) =>
+      kind == StarSyncGoogleAuthErrorKind.notSignedIn ||
+          kind == StarSyncGoogleAuthErrorKind.revoked,
+    StarSyncTransportException(:final kind) =>
+      kind == StarSyncTransportErrorKind.auth,
+    _ => false,
+  };
+
   String _errorMessage(Object error) {
     if (error is StarSyncQuotaExceeded) return starSyncGoogleQuotaMessage;
     if (error is StateError && error.message == 'missing keyring') {
@@ -2974,8 +2983,17 @@ class StarSyncEngine {
           _publish();
         } on _AutomaticBackupCancelled {
           rethrow;
-        } on Object {
-          state.lastError ??= 'バックアップを保存できませんでした';
+        } on Object catch (error) {
+          if (_needsGoogleSignIn(error) &&
+              (state.status == StarSyncStatus.ok ||
+                  state.status == StarSyncStatus.error)) {
+            state.status = StarSyncStatus.needsGoogleSignIn;
+            state.lastError = 'Google へのログインが必要です';
+            state.cooldownUntil = null;
+            await _saveState();
+          } else {
+            state.lastError ??= 'バックアップを保存できませんでした';
+          }
           _publish();
           rethrow;
         } finally {

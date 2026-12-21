@@ -21,6 +21,16 @@ String _units(int value) => value.toString().replaceAllMapped(
   (_) => ',',
 );
 
+/// Whether only a new Google login can clear [error].
+bool starSyncNeedsSignIn(Object error) => switch (error) {
+  StarSyncGoogleAuthException(:final kind) =>
+    kind == StarSyncGoogleAuthErrorKind.revoked ||
+        kind == StarSyncGoogleAuthErrorKind.notSignedIn,
+  StarSyncTransportException(:final kind) =>
+    kind == StarSyncTransportErrorKind.auth,
+  _ => false,
+};
+
 String starSyncErrorMessage(Object error) => _errorText(error);
 
 String _errorText(Object error) {
@@ -37,7 +47,7 @@ String _errorText(Object error) {
   }
   if (error is StarSyncGoogleAuthException) {
     return switch (error.kind) {
-      StarSyncGoogleAuthErrorKind.revoked => 'Google に再ログイン',
+      StarSyncGoogleAuthErrorKind.revoked => 'Google へのログインが切れました',
       StarSyncGoogleAuthErrorKind.permissionDenied => '同意画面で Google ドライブの利用を許可',
       StarSyncGoogleAuthErrorKind.browserUnavailable => '既定のブラウザを確認',
       StarSyncGoogleAuthErrorKind.storageUnavailable => defaultTargetPlatform == TargetPlatform.linux
@@ -71,6 +81,7 @@ class StarSyncSection extends StatefulWidget {
   const StarSyncSection({
     super.key,
     required this.status,
+    this.signingInElsewhere = false,
     this.onBusyChanged,
     this.onCreateFileBackup,
     this.onImportBackupFile,
@@ -102,6 +113,8 @@ class StarSyncSection extends StatefulWidget {
   });
 
   final ValueListenable<StarSyncStatusSnapshot> status;
+  /// A Google login started outside this section is still running.
+  final bool signingInElsewhere;
   /// The Drive switch elsewhere on the screen must wait while this section
   /// signs in or sets up, or turning it off could sign out mid-setup.
   final ValueChanged<bool>? onBusyChanged;
@@ -153,7 +166,7 @@ class StarSyncSection extends StatefulWidget {
 
 class _StarSyncSectionState extends State<StarSyncSection> {
   bool _busyValue = false;
-  bool get _busy => _busyValue;
+  bool get _busy => _busyValue || widget.signingInElsewhere;
   set _busy(bool value) {
     if (value != _busyValue) widget.onBusyChanged?.call(value);
     _busyValue = value;
@@ -163,6 +176,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   bool _googleSigningIn = false;
   bool _choosingGoogleSetup = false;
   String? _error;
+  bool _needsSignIn = false;
   List<StarSyncBackupInfo>? _backups;
   int _driveRevision = 0;
   (int, String?, int)? _listedFor;
@@ -179,6 +193,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   @override
   void didUpdateWidget(StarSyncSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.signingInElsewhere && !oldWidget.signingInElsewhere) {
+      _error = null;
+      _needsSignIn = false;
+    }
     if (widget.status != oldWidget.status) {
       oldWidget.status.removeListener(_checkDriveAccess);
       widget.status.addListener(_checkDriveAccess);
@@ -204,6 +222,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   void _showBackupChange() {
     setState(() {
       _invalidateBackups();
+      _needsSignIn = false;
       _error = '同期の状態が変わりました。バックアップを選び直してください';
     });
   }
@@ -226,13 +245,19 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     setState(() {
       _busy = true;
       _error = null;
+      _needsSignIn = false;
     });
     try {
       await action();
     } on Object catch (error) {
       if (error is! StarSyncGoogleAuthException ||
           error.kind != StarSyncGoogleAuthErrorKind.cancelled) {
-        if (mounted) setState(() => _error = _errorText(error));
+        if (mounted) {
+          setState(() {
+            _error = _errorText(error);
+            _needsSignIn = starSyncNeedsSignIn(error);
+          });
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -247,6 +272,16 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       if (mounted) setState(() => _googleSigningIn = false);
     }
   });
+
+  Widget _errorLine(String message) => Text(
+    message,
+    style: TextStyle(color: Theme.of(context).colorScheme.error),
+  );
+
+  Widget _reSignInButton() => FilledButton(
+    onPressed: _busy ? null : _reSignInGoogle,
+    child: const SettingsSearchLabel('Google に再ログイン'),
+  );
 
   Widget _googleProgress() => Row(
     children: [
@@ -311,6 +346,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       _busy = true;
       _choosingGoogleSetup = true;
       _error = null;
+      _needsSignIn = false;
     });
     var needsCleanup = false;
     try {
@@ -475,7 +511,10 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   Future<void> _showDisable() => showGakujoDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _DisableDialog(onDisable: widget.onDisable),
+    builder: (_) => _DisableDialog(
+      onDisable: widget.onDisable,
+      onReSignIn: widget.googleEmail() == null ? null : _reSignInGoogle,
+    ),
   );
 
   Future<void> _showDevices() => showGakujoDialog<void>(
@@ -483,6 +522,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     barrierDismissible: false,
     builder: (_) => _DevicesDialog(
       onList: widget.onListDevices,
+      onReSignIn: widget.googleEmail() == null ? null : _reSignInGoogle,
       onDelete: (id) async {
         try {
           await widget.onDeleteDevice(id);
@@ -705,21 +745,18 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       return SettingsSearchColumn(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Google へのログインが切れました。'),
-          if (widget.googleEmail() != null)
+          _errorLine('Google へのログインが切れました。'),
+          if (_error != null && !_needsSignIn) _errorLine(_error!),
+          if (widget.googleEmail() != null) ...[
             Text('同期に使うアカウント: ${widget.googleEmail()!}'),
+            _reSignInButton(),
+          ],
           // Settings from before accounts were recorded can never match one.
           if (widget.googleEmail() == null)
             const Text(
               'アカウント不明。同期を無効にして再設定。端末内のスターは残ります。',
             ),
-          if (_error != null) Text(_error!),
           if (_busy) _googleProgress(),
-          if (widget.googleEmail() != null)
-            OutlinedButton(
-              onPressed: _busy ? null : _reSignInGoogle,
-              child: const SettingsSearchLabel('Google に再ログイン'),
-            ),
           OutlinedButton(
             onPressed: _busy ? null : _showDisable,
             child: const SettingsSearchLabel('同期を無効にする'),
@@ -750,10 +787,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         if (status.googleQuotaSoftLimited)
           const Text('24時間の上限に達したため一時停止中'),
         if (warning != null)
-          Text(
-            warning,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          _errorLine(warning),
         if (cooldown != null && cooldown.isAfter(DateTime.now()))
           Text(
             '混雑のため、${cooldown.hour.toString().padLeft(2, '0')}:${cooldown.minute.toString().padLeft(2, '0')} まで同期を控えています',
@@ -800,7 +834,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
               ),
             ),
         ],
-        if (_error != null) Text(_error!),
+        if (_error != null) _errorLine(_error!),
+        if (_needsSignIn && widget.googleEmail() != null) _reSignInButton(),
         if (_busy && !_choosingGoogleSetup) _googleProgress(),
         SettingsSearchColumn(
           spacing: 8,
@@ -826,8 +861,23 @@ class _StarSyncSectionState extends State<StarSyncSection> {
   }
 }
 
+/// Closes the dialog, because the login's progress shows in the section.
+Widget _reSignInAction(
+  BuildContext context,
+  Future<void> Function()? onReSignIn,
+) => TextButton(
+  onPressed: onReSignIn == null
+      ? null
+      : () {
+          Navigator.pop(context);
+          unawaited(onReSignIn());
+        },
+  child: const Text('Google に再ログイン'),
+);
+
 class _DisableDialog extends StatefulWidget {
-  const _DisableDialog({required this.onDisable});
+  const _DisableDialog({required this.onDisable, this.onReSignIn});
+  final Future<void> Function()? onReSignIn;
   final Future<void> Function({required bool deleteOwnRemoteFile}) onDisable;
   @override
   State<_DisableDialog> createState() => _DisableDialogState();
@@ -837,6 +887,7 @@ class _DisableDialogState extends State<_DisableDialog> {
   bool _delete = false;
   bool _busy = false;
   String? _error;
+  bool _needsSignIn = false;
   Future<void> _submit() async {
     setState(() {
       _busy = true;
@@ -846,7 +897,12 @@ class _DisableDialogState extends State<_DisableDialog> {
       await widget.onDisable(deleteOwnRemoteFile: _delete);
       if (mounted) Navigator.pop(context);
     } on Object catch (error) {
-      if (mounted) setState(() => _error = _errorText(error));
+      if (mounted) {
+        setState(() {
+          _error = _errorText(error);
+          _needsSignIn = starSyncNeedsSignIn(error);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -874,6 +930,8 @@ class _DisableDialogState extends State<_DisableDialog> {
       ],
     ),
     actions: [
+      if (_error != null && _needsSignIn && widget.onReSignIn != null)
+        _reSignInAction(context, _busy ? null : widget.onReSignIn),
       TextButton(
         onPressed: _busy ? null : () => Navigator.pop(context),
         child: const Text('キャンセル'),
@@ -887,7 +945,12 @@ class _DisableDialogState extends State<_DisableDialog> {
 }
 
 class _DevicesDialog extends StatefulWidget {
-  const _DevicesDialog({required this.onList, required this.onDelete});
+  const _DevicesDialog({
+    required this.onList,
+    required this.onDelete,
+    this.onReSignIn,
+  });
+  final Future<void> Function()? onReSignIn;
   final Future<List<StarSyncDeviceInfo>> Function() onList;
   final Future<void> Function(String) onDelete;
   @override
@@ -898,6 +961,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
   List<StarSyncDeviceInfo> _devices = [];
   bool _busy = true;
   String? _error;
+  bool _needsSignIn = false;
   @override
   void initState() {
     super.initState();
@@ -913,7 +977,12 @@ class _DevicesDialogState extends State<_DevicesDialog> {
       final devices = await widget.onList();
       if (mounted) setState(() => _devices = devices);
     } on Object catch (error) {
-      if (mounted) setState(() => _error = _errorText(error));
+      if (mounted) {
+        setState(() {
+          _error = _errorText(error);
+          _needsSignIn = starSyncNeedsSignIn(error);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -952,6 +1021,7 @@ class _DevicesDialogState extends State<_DevicesDialog> {
       if (mounted) {
         setState(() {
           _error = _errorText(error);
+          _needsSignIn = starSyncNeedsSignIn(error);
           _busy = false;
         });
       }
@@ -1005,6 +1075,8 @@ class _DevicesDialogState extends State<_DevicesDialog> {
       ),
     ),
     actions: [
+      if (_error != null && _needsSignIn && widget.onReSignIn != null)
+        _reSignInAction(context, _busy ? null : widget.onReSignIn),
       if (_error != null)
         TextButton(onPressed: _busy ? null : _load, child: const Text('再読み込み')),
       TextButton(
