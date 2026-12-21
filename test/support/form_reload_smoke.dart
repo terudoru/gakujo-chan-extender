@@ -1,5 +1,7 @@
 // Run with flutter run -d windows (or linux) -t test/support/form_reload_smoke.dart.
 // Uses real browser engines and a private loopback fixture. No account needed.
+// Set MBG_SLOW_FORM_REPLY=1 to outwait the Linux navigation timeout.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -58,15 +60,17 @@ Future<void> runFixture(String dir, void Function(String) log) async {
   var prompts = 0;
   var finished = 0;
   var approve = false;
+  Completer<bool>? pending;
   Future<bool> confirm() async {
     prompts++;
-    log('Confirm $prompts -> $approve');
-    return approve;
+    log('Confirm $prompts ${pending == null ? approve : "pending"}');
+    return pending?.future ?? approve;
   }
 
   late final Widget child;
   late final Future<void> Function(String) navigate;
   late final Future<void> Function() reload;
+  late final Future<void> Function() dispose;
   late final Future<void> Function() bypassCache;
   late final Future<void> Function(String) script;
   final errors = <String>[];
@@ -81,6 +85,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
     });
     c.onLoadError.listen((e) => errors.add('$e'));
     c.onConfirmFormResubmission = confirm;
+    dispose = c.dispose;
     navigate = c.loadUrl;
     reload = c.reload;
     script = (js) async {
@@ -99,6 +104,7 @@ Future<void> runFixture(String dir, void Function(String) log) async {
       ),
     );
     native.onConfirmFormResubmission = confirm;
+    dispose = native.dispose;
     navigate = (url) => c.loadRequest(Uri.parse(url));
     reload = c.reload;
     bypassCache = native.reloadBypassCache;
@@ -160,11 +166,41 @@ Future<void> runFixture(String dir, void Function(String) log) async {
   await check(reload, '', prompt: true);
   await check(reload, 'POST /result', prompt: true, allow: true);
   for (final encoding in ['multipart/form-data', 'text/plain', '']) {
-    await script(encoding.isEmpty
-        ? 'document.forms[0].innerHTML=""'
-        : 'document.forms[0].enctype="$encoding"');
+    await script(
+      encoding.isEmpty
+          ? 'document.forms[0].innerHTML=""'
+          : 'document.forms[0].enctype="$encoding"',
+    );
     await check(() => submit('result'), 'POST /result');
     await check(reload, '', prompt: true);
   }
+  if (Platform.environment['MBG_SLOW_FORM_REPLY'] == '1') {
+    for (final allow in [true, false]) {
+      pending = Completer<bool>();
+      await check(reload, '', prompt: true);
+      final count = requests.length;
+      await Future<void>.delayed(const Duration(seconds: 32));
+      if (requests.length != count)
+        throw StateError('Sent before confirmation');
+      await check(
+        () async => pending!.complete(allow),
+        allow ? 'POST /result' : '',
+      );
+      pending = null;
+    }
+  }
+  pending = Completer<bool>();
+  await check(reload, '', prompt: true);
+  await check(() => navigate('$origin/changed'), 'GET /changed');
+  await check(() async => pending!.complete(true), '');
+  pending = null;
+  await check(reload, 'GET /changed');
+  await check(() => submit('result'), 'POST /result');
+  pending = Completer<bool>();
+  await check(reload, '', prompt: true);
+  runApp(const SizedBox.shrink());
+  await WidgetsBinding.instance.endOfFrame;
+  await dispose();
+  await check(() async => pending!.complete(true), '');
   await server.close(force: true);
 }

@@ -226,6 +226,7 @@ void main() {
     });
     messenger.setMockMethodCallHandler(linuxView, (call) async {
       methodCalls.add('linuxView.${call.method}');
+      if (call.method == 'holdFormResubmission') return true;
       if (call.method == 'completeNavigationRequest') {
         navigationDecisions[call.arguments['requestId'] as int] =
             call.arguments['allow'] as bool;

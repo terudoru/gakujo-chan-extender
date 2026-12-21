@@ -1142,6 +1142,19 @@ void instance_method_call_cb(FlMethodChannel *channel,
     return;
   }
 
+  // More Better Gakujo: only suspend the deadline when Dart is ready to
+  // ask the user. An expired request must not open a useless dialog.
+  if (strcmp(method, "holdFormResubmission") == 0) {
+    const gint id = static_cast<gint>(map_lookup_int(args, "requestId", -1));
+    auto *pending = static_cast<PendingNavigationDecision *>(
+        g_hash_table_lookup(webview->pending_nav_decisions, GINT_TO_POINTER(id)));
+    const bool held = pending && pending->form_resubmission;
+    if (held) cancel_pending_request_timeout(webview, id);
+    g_autoptr(FlValue) value = fl_value_new_bool(held);
+    respond(method_call, success_response(value));
+    return;
+  }
+
   if (strcmp(method, "completeNavigationRequest") == 0) {
     gint request_id = static_cast<gint>(map_lookup_int(args, "requestId", -1));
     cancel_pending_request_timeout(webview, request_id);
@@ -1150,6 +1163,7 @@ void instance_method_call_cb(FlMethodChannel *channel,
         static_cast<PendingNavigationDecision *>(g_hash_table_lookup(
             webview->pending_nav_decisions, GINT_TO_POINTER(request_id)));
     if (pending != nullptr) {
+      pending->form_resubmission = FALSE;
       if (allow) {
         if (pending->open_in_place && pending->uri != nullptr) {
           webkit_web_view_load_uri(webview->web_view, pending->uri);

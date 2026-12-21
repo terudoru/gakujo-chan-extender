@@ -90,6 +90,7 @@ typedef struct {
   WebKitPolicyDecision *decision;
   gchar *uri;
   gboolean open_in_place;
+  gboolean form_resubmission;
 } PendingNavigationDecision;
 
 LinuxWebView *create_linux_webview(WebviewAllLinuxPlugin *self,

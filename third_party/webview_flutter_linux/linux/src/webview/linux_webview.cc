@@ -323,6 +323,7 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
   PendingNavigationDecision *pending = g_new0(PendingNavigationDecision, 1);
   pending->decision = WEBKIT_POLICY_DECISION(g_object_ref(decision));
   pending->uri = g_strdup(uri);
+  pending->form_resubmission = resubmission;
   pending->open_in_place =
       type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION;
   g_hash_table_insert(webview->pending_nav_decisions,
@@ -349,7 +350,19 @@ static void load_changed_cb(WebKitWebView *widget, WebKitLoadEvent load_event,
   const gchar *uri = webkit_web_view_get_uri(widget);
   switch (load_event) {
   case WEBKIT_LOAD_STARTED: {
-    GList *requests = g_hash_table_get_keys(webview->pending_permission_requests);
+    // More Better Gakujo: a held form question belongs to the old page.
+    GList *requests = g_hash_table_get_keys(webview->pending_nav_decisions);
+    for (GList *item = requests; item != nullptr; item = item->next) {
+      auto *pending = static_cast<PendingNavigationDecision *>(
+          g_hash_table_lookup(webview->pending_nav_decisions, item->data));
+      if (!pending || !pending->form_resubmission) continue;
+      const gint id = GPOINTER_TO_INT(item->data);
+      cancel_pending_request_timeout(webview, id);
+      resolve_pending_request_with_safe_default(
+          webview, id, PendingRequestType::kNavigation);
+    }
+    g_list_free(requests);
+    requests = g_hash_table_get_keys(webview->pending_permission_requests);
     for (GList *item = requests; item != nullptr; item = item->next) {
       const gint id = GPOINTER_TO_INT(item->data);
       cancel_pending_request_timeout(webview, id);

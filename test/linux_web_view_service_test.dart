@@ -21,6 +21,7 @@ void main() {
   late LinuxWebViewController native;
   late List<MethodCall> calls;
   late MockStreamHandlerEventSink? eventSink;
+  var canHoldForm = true;
   var canGoBack = false;
   var canGoForward = false;
 
@@ -28,6 +29,7 @@ void main() {
     WebViewPlatform.instance = _FakeWebViewPlatform();
     calls = [];
     eventSink = null;
+    canHoldForm = true;
     canGoBack = false;
     canGoForward = false;
     messenger.setMockMethodCallHandler(LinuxWebViewController.rootChannel, (
@@ -38,6 +40,7 @@ void main() {
     });
     messenger.setMockMethodCallHandler(instance, (call) async {
       calls.add(call);
+      if (call.method == 'holdFormResubmission') return canHoldForm;
       if (call.method == 'canGoBack') return canGoBack;
       if (call.method == 'canGoForward') return canGoForward;
       return null;
@@ -245,7 +248,12 @@ void main() {
     await request(4);
     decision = GakujoNavigationDecision.prevent;
     await request(5);
+    decision = GakujoNavigationDecision.navigate;
+    canHoldForm = false;
+    await request(6);
     expect(prompts, 2);
+    expect(calls.where((c) => c.method == 'holdFormResubmission')
+        .map((c) => c.arguments['requestId']), [3, 4, 6]);
     expect(
       calls.where((call) => call.method == 'completeNavigationRequest')
           .map((call) => call.arguments),
@@ -255,6 +263,7 @@ void main() {
         {'requestId': 3, 'allow': false},
         {'requestId': 4, 'allow': true},
         {'requestId': 5, 'allow': false},
+        {'requestId': 6, 'allow': false},
       ],
     );
   });
