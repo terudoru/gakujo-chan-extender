@@ -663,8 +663,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           }, fallback);
         } else fallback();
       }).catch(fail);
-    } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) ||
-        /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) ||
+    } else if (/^(txt|csv|tsv|md|markdown|log|json|xml|yaml|yml)$/i.test(extension) ||
+        /^text\/(plain|csv|tab-separated-values|(?:x-)?markdown)(?:;|$)/i.test(file.type) ||
         /^application\/(json|xml)$/i.test(file.type)) {
       if (file.size > 4 * 1024 * 1024) { fail(new Error('テキストが大きすぎます')); return; }
       reader = new FileReader();
@@ -880,7 +880,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     }
     url.searchParams.forEach(inspect);
     Object.keys(fields).forEach(function(key) { inspect(fields[key], key); });
-    if (/\.(pdf|png|jpe?g|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp3|m4a|wav|ogg|opus|mp4|m4v|webm|docx|docm|xlsx|xlsm|pptx|pptm)(?:$|[?#])/i.test(url.pathname)) strong = true;
+    if (/\.(pdf|png|jpe?g|webp|txt|csv|tsv|md|markdown|log|json|xml|ya?ml|mp3|m4a|wav|ogg|opus|mp4|m4v|webm|docx|docm|xlsx|xlsm|pptx|pptm)(?:$|[?#])/i.test(url.pathname)) strong = true;
     if (fileRefer && fileId) strong = true;
     if (!strong || workflow) return false;
     var keys = Object.keys(fields);

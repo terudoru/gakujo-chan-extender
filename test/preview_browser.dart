@@ -84,6 +84,8 @@ void main() {
     expect(opened, ['https://example.org/test', 'https://example.com/qr']);
     expect(edits, ['answer.txt', '画像.png']);
     expect(shared, [
+      '課題.MARKDOWN',
+      '回答.csv',
       'two.csv',
       'two.csv',
       'landscape.png',
@@ -92,6 +94,10 @@ void main() {
       'answer.txt',
       'lecture.pdf',
     ]);
-    expect(csv, [utf8.encode('\uFEFF日本語,2\r\n'), utf8.encode('\uFEFF提出用')]);
+    expect(csv, [
+      utf8.encode('項目,備考\r\n001,"1行目\n2行目"\r\n002,ABC\r\n003,DEF'),
+      utf8.encode('\uFEFF日本語,2\r\n'),
+      utf8.encode('\uFEFF提出用'),
+    ]);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

@@ -22,6 +22,7 @@ let name = '';
 let replacing = false;
 let endpoint = '';
 let original: File | undefined;
+let originalType = '';
 let sharing = false;
 let shareEdit: (() => void) | undefined;
 
@@ -175,13 +176,14 @@ window.addEventListener('message', event => {
   if (msg?.type === 'mbg-preview-title' && typeof msg.name === 'string') {
     name = msg.name.trim();
     if (linux) (window as Window & {mbgActions?: MessagePort}).mbgActions = event.ports[0];
+    originalType = msg.original instanceof File ? msg.original.type : '';
     original = msg.original instanceof File && canShareFile(name, msg.original.size, linux) ? msg.original : undefined;
     replacing = msg.replacing === true;
     endpoint = typeof msg.endpoint === 'string' && /^edited-[\w-]{43}$/.test(msg.endpoint) ? msg.endpoint : '';
     document.title = name.slice(0, 250) || 'ファイルプレビュー';
     if ((msg.destination === 'local' || (msg.destination === 'remote' && endpoint)) &&
         name.length <= 250 && !/[\x00-\x1f\x7f/\\:\u202a-\u202e\u2066-\u2069]/.test(name) &&
-        /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name)) {
+        /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|markdown|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name)) {
       preview.destination = msg.destination;
     }
     return;
@@ -201,7 +203,7 @@ window.addEventListener('message', event => {
     const {text, note = ''} = msg;
     if (typeof text !== 'string' || text.length > 4000000 ||
         typeof note !== 'string' || note.length > 4000000) return fail();
-    void import('./text.js').then(module => module.show(text, note, msg.bom === true)).catch(fail);
+    void import('./text.js').then(module => module.show(text, note, msg.bom === true, originalType)).catch(fail);
   } else if (msg?.type === 'mbg-preview-image') {
     received = true;
     const {data, mime} = msg;

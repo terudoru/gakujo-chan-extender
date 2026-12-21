@@ -187,6 +187,102 @@ async function structuredPreview() {
   await page.close();
 }
 
+async function textRoundTrip() {
+  const source = '学籍番号,備考\r001,"1,2"\r002,日本語\r';
+  const {page, picker, frame} = await openSelection([
+    {name: '出席.csv', mimeType: 'text/csv', buffer: Buffer.from(source)},
+  ]);
+  const button = name => frame.getByRole('button', {name, exact: true});
+  const editor = frame.locator('.cm-content');
+  await button('編集').click();
+  await editor.press('Control+End');
+  await editor.pressSequentially('003,OK');
+  await button('表で表示').click();
+  assert.equal(await frame.locator('.delimited td').last().textContent(), 'OK');
+  await button('編集に戻る').click();
+  await editor.press('Control+z');
+  const undone = !(await editor.textContent()).includes('003');
+  await editor.press('Control+Shift+z');
+  await button('表で表示').click();
+  await frame.locator('.delimited').waitFor();
+  await button('添付欄に反映').click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const saved = await picker.evaluate(input => input.files[0].text());
+  assert.equal(await page.evaluate(() => submitted), false);
+  await page.close();
+
+  assert(undone);
+  assert.equal(saved, source + '003,OK');
+  for (const [name, mimeType, content, selector] of [
+    ['課題.MARKDOWN', 'text/markdown', '# 課題', 'h1'],
+    ['資料', 'text/markdown', '# 資料', 'h1'],
+    ['出席', 'text/csv', '001,002', 'td'],
+    ['集計', 'text/tab-separated-values', '001\t002', 'td'],
+    ['集計.tsv', 'text/markdown', '001\t002', 'td'],
+  ]) {
+    const item = await openSelection([{name, mimeType, buffer: Buffer.from(content)}]);
+    await item.frame.locator('.cm-content').waitFor();
+    const action = label => item.frame.getByRole('button', {name: label, exact: true});
+    const editable = name.includes('.');
+    assert.equal(await action('編集').count(), Number(editable));
+    assert.equal(await action('共有').count(), Number(editable));
+    await action(selector === 'td' ? '表で表示' : 'プレビュー').click();
+    const output = item.frame.locator('.markdown-body');
+    await output.waitFor();
+    assert.deepEqual(await output.locator(selector).allTextContents(),
+      selector === 'td' ? ['001', '002'] : [content.slice(2)]);
+    if (name.endsWith('.MARKDOWN')) {
+      await share(item.frame);
+      await action('編集').click();
+      await item.frame.locator('.cm-content').fill('# 修正版');
+      await action('プレビュー').click();
+      assert.equal(await output.locator('h1').textContent(), '修正版');
+      await action('添付欄に反映').click();
+    } else await action('閉じる').click();
+    await item.page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+    assert.equal(await item.picker.evaluate(el => el.files[0].text()), name.endsWith('.MARKDOWN') ? '# 修正版' : content);
+    await item.page.close();
+  }
+}
+
+async function mixedBreaksAndReselection() {
+  const name = '回答.csv';
+  const source = '項目,備考\r\n001,"1行目\n2行目"\r\n002,ABC';
+  const file = text => ({name, mimeType: 'text/csv', buffer: Buffer.from(text)});
+  const {page, picker, frame} = await openSelection([file(source)]);
+  const button = label => frame.getByRole('button', {name: label, exact: true});
+  await button('編集').click();
+  const raw = frame.locator('.cm-content');
+  // Delete and undo the embedded LF before appending another CRLF record.
+  await raw.press('Control+Home');
+  await raw.press('ArrowDown');
+  await raw.press('End');
+  await raw.press('Delete');
+  assert.equal(await raw.locator('.cm-line').count(), 3);
+  await raw.press('Control+z');
+  assert.equal(await raw.locator('.cm-line').count(), 4);
+  await raw.press('Control+End');
+  await raw.press('Enter');
+  await raw.pressSequentially('003,DEF');
+  assert.deepEqual(await raw.locator('.cm-line').allTextContents(),
+    ['項目,備考', '001,"1行目', '2行目"', '002,ABC', '003,DEF']);
+  await button('表で表示').click();
+  await frame.locator('.delimited').waitFor();
+  assert.deepEqual(await frame.locator('.delimited td').allTextContents(),
+    ['項目', '備考', '001', '1行目\n2行目', '002', 'ABC', '003', 'DEF']);
+  await share(frame);
+  await picker.setInputFiles([file('同名の別ファイル')]);
+  await button('添付欄に反映').click();
+  await frame.getByText('元の添付欄を確認してください').waitFor();
+  assert.equal(await picker.evaluate(el => el.files[0].text()), '同名の別ファイル');
+  assert.equal(await frame.locator('.delimited td').last().textContent(), 'DEF');
+  assert.equal(await page.evaluate(() => submitted), false);
+  await button('編集を破棄').click();
+  await button('破棄して閉じる').click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  await page.close();
+}
+
 async function fitWorksheet() {
   const Zip = createRequire(import.meta.url)('../../assets/js/upload_compression/jszip.min.js');
   const zip = new Zip();
@@ -397,6 +493,8 @@ async function resubmitCopy() {
 
 try {
   await structuredPreview();
+  await textRoundTrip();
+  await mixedBreaksAndReselection();
   await fitWorksheet();
   await localEdit();
   await rotatePhoto();

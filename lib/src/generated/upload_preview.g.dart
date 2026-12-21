@@ -450,7 +450,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/shared/preview_share.ts
   function canShareFile(name, size, linux = false) {
-    return name.trim() === name && name.length <= 250 && new TextEncoder().encode(name).length <= 255 && !/[\x00-\x1f\x7f/\\:<>?"|*\u202a-\u202e\u2066-\u2069]/.test(name) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]) *\./i.test(name) && /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name) && size > 0 && size <= (!linux && /\.pdf$/i.test(name) ? 512 : 64) * 1024 * 1024;
+    return name.trim() === name && name.length <= 250 && new TextEncoder().encode(name).length <= 255 && !/[\x00-\x1f\x7f/\\:<>?"|*\u202a-\u202e\u2066-\u2069]/.test(name) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]) *\./i.test(name) && /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|markdown|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name) && size > 0 && size <= (!linux && /\.pdf$/i.test(name) ? 512 : 64) * 1024 * 1024;
   }
   async function shareFile(base, name, data, signal) {
     const url = new URL("share-file/" + encodeURIComponent(name), base);
@@ -1674,7 +1674,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             }, fallback);
           } else fallback();
         }).catch(fail);
-      } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) || /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) || /^application\/(json|xml)$/i.test(file.type)) {
+      } else if (/^(txt|csv|tsv|md|markdown|log|json|xml|yaml|yml)$/i.test(extension) || /^text\/(plain|csv|tab-separated-values|(?:x-)?markdown)(?:;|$)/i.test(file.type) || /^application\/(json|xml)$/i.test(file.type)) {
         if (file.size > 4 * 1024 * 1024) {
           fail(new Error("テキストが大きすぎます"));
           return;
@@ -1934,7 +1934,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       Object.keys(fields).forEach(function(key) {
         inspect(fields[key], key);
       });
-      if (/\.(pdf|png|jpe?g|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp3|m4a|wav|ogg|opus|mp4|m4v|webm|docx|docm|xlsx|xlsm|pptx|pptm)(?:$|[?#])/i.test(url.pathname)) strong = true;
+      if (/\.(pdf|png|jpe?g|webp|txt|csv|tsv|md|markdown|log|json|xml|ya?ml|mp3|m4a|wav|ogg|opus|mp4|m4v|webm|docx|docm|xlsx|xlsm|pptx|pptm)(?:$|[?#])/i.test(url.pathname)) strong = true;
       if (fileRefer && fileId) strong = true;
       if (!strong || workflow) return false;
       var keys = Object.keys(fields);

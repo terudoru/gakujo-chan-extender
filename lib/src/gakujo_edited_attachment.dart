@@ -24,6 +24,7 @@ class EditedAttachment {
     'csv': 'text/csv',
     'tsv': 'text/tab-separated-values',
     'md': 'text/markdown',
+    'markdown': 'text/markdown',
     'log': 'text/plain',
     'json': 'application/json',
     'xml': 'application/xml',

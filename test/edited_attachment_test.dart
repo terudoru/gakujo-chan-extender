@@ -20,6 +20,7 @@ void main() {
     expect(copy.name, '講義1.docx');
     expect(copy.mime, endsWith('wordprocessingml.document'));
     expect(copy.bytes, [80, 75, 0, 255]);
+    expect(EditedAttachment.mimeForName('課題.MARKDOWN'), 'text/markdown');
     for (final name in [
       '../a.txt',
       r'a\b.txt',

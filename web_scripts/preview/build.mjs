@@ -69,8 +69,8 @@ const entries = await Promise.all([
   licenseEntry('EmbedPDF', notices),
   licenseEntry('PhotoSwipe', ['photoswipe/LICENSE']),
   licenseEntry('CodeMirror', [
-    '@codemirror/view', '@codemirror/state', '@codemirror/search',
-    '@marijn/find-cluster-break', 'crelt', 'style-mod', 'w3c-keyname',
+    '@codemirror/view', '@codemirror/state', '@codemirror/search', '@codemirror/commands',
+    '@lezer/common', '@marijn/find-cluster-break', 'crelt', 'style-mod', 'w3c-keyname',
   ].map(pkg => pkg + '/LICENSE')),
 ]);
 const packages = new Set();

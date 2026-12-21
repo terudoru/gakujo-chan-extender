@@ -1,4 +1,6 @@
-import {Compartment, EditorState} from '@codemirror/state';
+import {Compartment, EditorState, RangeSetBuilder, RangeValue, StateEffect, StateField,
+  type RangeSet} from '@codemirror/state';
+import {history, historyKeymap, insertNewline, invertedEffects, redo} from '@codemirror/commands';
 import {Decoration, EditorView, keymap, MatchDecorator, showPanel, ViewPlugin} from '@codemirror/view';
 import {closeSearchPanel, openSearchPanel, search, searchKeymap} from '@codemirror/search';
 import {copy, httpLink, openLink} from './actions.js';
@@ -19,12 +21,72 @@ const links = ViewPlugin.define(view => ({
   update(update) { this.marks = urls.updateDeco(update, this.marks); },
 }), {decorations: plugin => plugin.marks});
 
-export function show(text: string, note: string, bom: boolean) {
+function textFormat(name: string, type: string) {
+  const ext = name.match(/\.(csv|tsv|md|markdown)$/i)?.[1].toLowerCase();
+  if (ext) return ext === 'markdown' ? 'md' : ext;
+  // Some download links only supply a label. MIME can choose a view but
+  // cannot authorize editing or sharing a file without a known suffix.
+  switch (type.split(';', 1)[0].trim().toLowerCase()) {
+    case 'text/csv': return 'csv';
+    case 'text/tab-separated-values': return 'tsv';
+    case 'text/markdown':
+    case 'text/x-markdown': return 'md';
+  }
+}
+
+// CodeMirror normalizes line breaks. A CSV can use CRLF for records and LF
+// inside quoted fields. Mark only exceptions and track them through undo.
+class LineBreak extends RangeValue {
+  override startSide = 1;
+  override endSide = -1;
+  constructor(readonly value: string) { super(); }
+}
+
+function lineEndings(text: string) {
+  const separator = text.match(/\r\n?|\n/)?.[0] ?? '\n';
+  if (!text.includes('\r') || !/[\r\n]/.test(text.replaceAll(separator, ''))) {
+    return {extension: [], serialize: (view: EditorView) => view.state.doc.sliceString(0, undefined, separator)};
+  }
+  const restore = StateEffect.define<RangeSet<LineBreak>>();
+  const field = StateField.define<RangeSet<LineBreak>>({
+    create() {
+      const builder = new RangeSetBuilder<LineBreak>();
+      let skipped = 0;
+      for (const match of text.matchAll(/\r\n?|\n/g)) {
+        const pos = match.index - skipped;
+        if (match[0] !== separator) builder.add(pos, pos + 1, new LineBreak(match[0]));
+        skipped += match[0].length - 1;
+      }
+      return builder.finish();
+    },
+    update(ranges, transaction) {
+      for (let i = transaction.effects.length - 1; i >= 0; i--) {
+        const effect = transaction.effects[i];
+        if (effect.is(restore)) return effect.value;
+      }
+      return ranges.map(transaction.changes);
+    },
+  });
+  return {
+    extension: [field, invertedEffects.of(tr => tr.docChanged ? [restore.of(tr.startState.field(field))] : [])],
+    serialize(view: EditorView) {
+      const breaks = view.state.field(field).iter();
+      return view.state.doc.toString().replace(/\n/g, (_, pos) => {
+        if (!breaks.value || breaks.from !== pos) return separator;
+        const value = breaks.value.value;
+        breaks.next();
+        return value;
+      });
+    },
+  };
+}
+
+export function show(text: string, note: string, bom: boolean, type: string) {
   signal.throwIfAborted();
   const status = document.createElement('div');
   const mode = new Compartment();
   status.setAttribute('role', 'status');
-  const format = !note && document.title.match(/\.(csv|tsv|md)$/i)?.[1].toLowerCase();
+  const format = !note && textFormat(document.title, type);
   const output = document.createElement('section');
   output.className = 'markdown-body';
   output.tabIndex = 0;
@@ -138,10 +200,20 @@ export function show(text: string, note: string, bom: boolean) {
             edit.remove();
             share?.remove();
             close.remove();
-            view.dispatch({effects: mode.reconfigure([])});
+            const endings = lineEndings(text);
+            // WebKit's native contenteditable inserts an extra blank line at
+            // EOF. Keep the edit and its undo history in CodeMirror instead.
+            view.dispatch({effects: mode.reconfigure([
+              endings.extension, history(),
+              keymap.of([
+                {key: 'Enter', run: insertNewline, shift: insertNewline},
+                ...historyKeymap,
+                {key: 'Ctrl-Shift-z', run: redo, preventDefault: true},
+              ]),
+            ])});
             beginEdit(async () => new Blob([
               bom ? '\uFEFF' : '',
-              view.state.doc.sliceString(0, undefined, text.includes('\r\n') ? '\r\n' : '\n'),
+              endings.serialize(view),
             ], {type: 'text/plain;charset=utf-8'}), 'UTF-8で保存します');
             view.focus();
           });
