@@ -84,6 +84,7 @@ import 'gakujo_notification_history.dart';
 import 'gakujo_notification_service.dart';
 import 'gakujo_offline_retry.dart';
 import 'gakujo_pdf_preview_server.dart';
+import 'gakujo_preview_share.dart';
 import 'gakujo_linux_preview.dart';
 import 'gakujo_edited_attachment.dart';
 import 'gakujo_pdf_reading_progress.dart';
@@ -2231,7 +2232,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final GakujoDownloadOperationGate _downloadOperationGate =
       GakujoDownloadOperationGate();
   final GakujoUploadLibraryGate _uploadLibraryGate = GakujoUploadLibraryGate();
-  final _pdfPreviewServer = GakujoPdfPreviewServer(linuxScheme: Platform.isLinux);
+  late final _pdfPreviewServer = GakujoPdfPreviewServer(
+    linuxScheme: Platform.isLinux,
+    share: GakujoPreviewShare(linuxNotice: _showSnackBar),
+  );
   final _linuxPreview = GakujoLinuxPreview();
   int? _editNavigation;
   late final _editedAttachment = EditedAttachmentSlot(

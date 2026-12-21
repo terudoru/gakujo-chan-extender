@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Rect;
 
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -16,10 +16,12 @@ class GakujoPreviewShare {
   GakujoPreviewShare({
     this.cacheDirectory = getApplicationCacheDirectory,
     this.present,
+    this.linuxNotice,
   });
 
   final Future<Directory> Function() cacheDirectory;
   final Future<void> Function(ShareParams)? present;
+  final void Function(String)? linuxNotice;
   static const _lease = Duration(hours: 1);
   bool _busy = false;
 
@@ -107,12 +109,9 @@ class GakujoPreviewShare {
       if (present != null) {
         await present!(params);
       } else if (Platform.isLinux) {
-        // share_plus cannot attach files on Linux. Open an unaddressed draft.
-        final result = await runHostProgram('xdg-email', [
-          '--attach',
-          file.path,
-        ]);
-        if (result.exitCode != 0) return HttpStatus.serviceUnavailable;
+        final notice = await shareLinuxFile(file, active);
+        if (notice == null) return HttpStatus.serviceUnavailable;
+        if (active()) linuxNotice?.call(notice);
       } else {
         final result = await SharePlus.instance.share(params);
         // Android hands out a URI for the plugin's own cache copy.
@@ -129,4 +128,38 @@ class GakujoPreviewShare {
       if (staging != null) await _remove(staging);
     }
   }
+}
+
+Future<bool> _windowRequest(String method, [String? uri]) async {
+  const channel = MethodChannel('net.yoshida.morebettergakujo/window');
+  try {
+    return await channel.invokeMethod<bool>(method, uri) ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+Future<String?> shareLinuxFile(
+  File file,
+  bool Function() active, {
+  Future<ProcessResult> Function(String, List<String>) run = runHostProgram,
+  Future<bool> Function(Uri) open = launchHostUrl,
+}) async {
+  // xdg-email can embed the full path in a quoted, comma-separated list.
+  // Its choice of mail client can differ from GIO's, particularly on KDE.
+  final useMail = !file.path.contains(RegExp("[',]")) &&
+      await _windowRequest('hasMailClient');
+  if (!active()) return null;
+  if (useMail) {
+    final result = await run('xdg-email', ['--attach', file.path]);
+    if (result.exitCode != 0) return null;
+    return 'メールの下書きを開きました。ファイルが添付されているか確認してください';
+  }
+  if (await _windowRequest('showFile', file.uri.toString()) ||
+      (active() && await open(file.parent.uri))) {
+    return '共有するファイルを表示しました。メールなどに添付してください';
+  }
+  return null;
 }

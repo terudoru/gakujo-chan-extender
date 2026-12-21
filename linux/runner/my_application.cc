@@ -609,6 +609,25 @@ static void file_handler_cb(GObject* source, GAsyncResult* result,
   fl_method_call_respond_success(call, found, nullptr);
 }
 
+static gboolean has_mail_client() {
+  g_autoptr(GAppInfo) mail = g_app_info_get_default_for_uri_scheme("mailto");
+  if (!mail) return FALSE;
+  // A browser can accept mailto: while losing the local attachment.
+  const gchar* const* types = g_app_info_get_supported_types(mail);
+  if (types && g_strv_contains(types, "x-scheme-handler/https")) return FALSE;
+  g_autoptr(GAppInfo) browser = g_app_info_get_default_for_uri_scheme("https");
+  return !browser || !g_app_info_equal(mail, browser);
+}
+
+static void show_item_cb(GObject* source, GAsyncResult* result,
+                         gpointer user_data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(user_data);
+  g_autoptr(GVariant) reply = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source), result, nullptr);
+  g_autoptr(FlValue) shown = fl_value_new_bool(reply != nullptr);
+  fl_method_call_respond_success(call, shown, nullptr);
+}
+
 static void window_method_call_cb(FlMethodChannel* channel,
                                   FlMethodCall* method_call,
                                   gpointer user_data) {
@@ -617,6 +636,25 @@ static void window_method_call_cb(FlMethodChannel* channel,
   if (g_strcmp0(method, "secretServiceStatus") == 0) {
     g_bus_get(G_BUS_TYPE_SESSION, nullptr, secret_service_bus_cb,
               g_object_ref(method_call));
+  } else if (g_strcmp0(method, "hasMailClient") == 0) {
+    g_autoptr(FlValue) found = fl_value_new_bool(has_mail_client());
+    fl_method_call_respond_success(method_call, found, nullptr);
+  } else if (g_strcmp0(method, "showFile") == 0) {
+    FlValue* arg = fl_method_call_get_args(method_call);
+    GDBusConnection* bus = g_application_get_dbus_connection(G_APPLICATION(self));
+    if (!bus || !arg || fl_value_get_type(arg) != FL_VALUE_TYPE_STRING ||
+        !g_str_has_prefix(fl_value_get_string(arg), "file:///")) {
+      g_autoptr(FlValue) shown = fl_value_new_bool(FALSE);
+      fl_method_call_respond_success(method_call, shown, nullptr);
+      return;
+    }
+    const gchar* uris[] = {fl_value_get_string(arg), nullptr};
+    g_dbus_connection_call(
+        bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+        "org.freedesktop.FileManager1", "ShowItems",
+        g_variant_new("(^ass)", uris, ""), G_VARIANT_TYPE_UNIT,
+        G_DBUS_CALL_FLAGS_NONE, 3000, nullptr, show_item_cb,
+        g_object_ref(method_call));
   } else if (g_strcmp0(method, "hasFileHandler") == 0) {
     FlValue* arg = fl_method_call_get_args(method_call);
     if (!arg || fl_value_get_type(arg) != FL_VALUE_TYPE_STRING ||
