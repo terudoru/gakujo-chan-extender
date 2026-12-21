@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -208,6 +210,40 @@ void main() {
     await tester.pump(const Duration(seconds:2));
     debugDefaultTargetPlatformOverride = null;
   }, skip: !Platform.isWindows);
+
+  for (final forward in [false, true]) {
+    testWidgets('late history read cannot navigate past a new edit (forward: $forward)', (tester) async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await showApp(tester);
+      final pending = Completer<String>();
+      final read = gakujoHistoryMarkerJs({'action': 'read'});
+      messenger.setMockMethodCallHandler(view, (call) async {
+        calls.add(call);
+        if (call.method == 'executeScript' && call.arguments == read) return pending.future;
+        return call.method == 'executeScript' ? '{}' : null;
+      });
+      final mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: forward ? kForwardMouseButton : kBackMouseButton,
+      );
+      await mouse.down(tester.getCenter(find.byType(Texture)));
+      await mouse.up();
+      await tester.pump();
+      expect(scripts(), contains(read));
+      await preview(tester, 'visible');
+      await preview(tester, 'editing');
+      pending.complete(jsonEncode(jsonEncode({'active': 'none'})));
+      await tester.pump();
+      final exit = await tester.binding.handleRequestAppExit();
+      final moves = history();
+      await preview(tester, 'none');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+      debugDefaultTargetPlatformOverride = null;
+      expect(moves, isEmpty, reason: 'a late history read must not close the new editor');
+      expect(exit, AppExitResponse.cancel);
+    }, skip: !Platform.isWindows);
+  }
 
   testWidgets('explicit mouse back still navigates an open preview', (tester) async {
     await showApp(tester);

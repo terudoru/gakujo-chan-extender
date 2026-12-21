@@ -17,7 +17,7 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
   var tokenPattern = /^[A-Za-z0-9_-]{8,64}$/;
   var kinds = ["starred", "favorites", "cachedReports"];
   function historyMarker(win, config) {
-    var _a, _b;
+    var _a, _b, _c, _d;
     function documents(onVisit) {
       const docs = [];
       let visited = 0;
@@ -115,10 +115,10 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
             if (!tag || /^(?:i?frame|object)$/i.test(tag)) attach2();
           }, true);
           doc.addEventListener("click", (event) => {
-            var _a2, _b2;
+            var _a2, _b2, _c2;
             const target = event.target;
             const button = (_a2 = target == null ? void 0 : target.closest) == null ? void 0 : _a2.call(target, selector);
-            if (!button || !doc.defaultView) return;
+            if (!button || !doc.defaultView || ((_b2 = win.__MBG_ACTIVE_UPLOAD_PREVIEW) == null ? void 0 : _b2.requestDiscard)) return;
             const buttons = Array.from(doc.querySelectorAll(selector));
             const index = buttons.indexOf(button);
             const sourceName = name(button);
@@ -126,15 +126,17 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
             const random = new Uint8Array(16);
             win.crypto.getRandomValues(random);
             const token = Array.from(random, (byte) => byte.toString(16).padStart(2, "0")).join("");
+            button.__mbgHistoryToken = token;
+            const duplicate = buttons.some((other) => other !== button && name(other) === sourceName);
             doc.defaultView.history.replaceState(Object.assign({}, doc.defaultView.history.state, {
-              __mbgPreview: { token, index, name: sourceName }
+              __mbgPreview: { token, index, name: sourceName, duplicate }
             }), "");
             win.setTimeout(() => {
               const active = win.__MBG_ACTIVE_UPLOAD_PREVIEW;
               if (active) active.__mbgToken = token;
             }, 0);
             try {
-              (_b2 = win.MbgPreviewNavigation) == null ? void 0 : _b2.postMessage("token:" + token);
+              (_c2 = win.MbgPreviewNavigation) == null ? void 0 : _c2.postMessage("token:" + token);
             } catch (_) {
             }
           }, true);
@@ -153,13 +155,12 @@ const String _gakujoHistoryMarkerJsPrefix = r'''(function(__mbgConfig) {
       return "ok";
     }
     if (config.action === "reopen-preview") {
-      if (!config.token || !tokenPattern.test(config.token)) return false;
+      if (!config.token || !tokenPattern.test(config.token) || ((_c = win.__MBG_ACTIVE_UPLOAD_PREVIEW) == null ? void 0 : _c.requestDiscard)) return false;
       for (const doc of documents()) {
         const saved = marker(doc);
         if (!saved || saved.token !== config.token) continue;
-        const buttons = Array.from(doc.querySelectorAll(selector));
-        const indexed = buttons[saved.index];
-        const button = indexed && name(indexed) === saved.name ? indexed : buttons.find((item) => name(item) === saved.name);
+        const matches = Array.from(doc.querySelectorAll(selector)).filter((item) => name(item) === saved.name);
+        const button = (_d = matches.find((item) => item.__mbgHistoryToken === saved.token)) != null ? _d : !saved.duplicate && matches.length === 1 ? matches[0] : void 0;
         if (!button) return false;
         button.click();
         return true;

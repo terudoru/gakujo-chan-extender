@@ -2108,6 +2108,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _canGoForward = false;
   String _previewNavigationState = 'none';
   bool _editingPreview = false;
+  // WebView messages can overtake an outstanding history read on the same page.
+  int _previewEventRevision = 0;
   String? _activePreviewToken;
   String? _detachedPreviewToken;
   bool _virtualPreviewForward = false;
@@ -9823,7 +9825,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     await _addGakujoJavaScriptChannel(
       'MbgPreviewNavigation',
-      onMessageReceived: _handlePreviewNavigationState,
+      onMessageReceived: (state) {
+        _previewEventRevision++;
+        _handlePreviewNavigationState(state);
+      },
     );
     if (Platform.isLinux) {
       await _addGakujoJavaScriptChannel(
@@ -10787,8 +10792,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<Map<String, dynamic>> _syncHistoryState({int? revision}) async {
     final expectedRevision = revision ?? _navigationRevision;
+    final previewRevision = _previewEventRevision;
     final markers = await _readHistoryMarkers();
-    if (!mounted || expectedRevision != _navigationRevision) return {};
+    if (!mounted || expectedRevision != _navigationRevision ||
+        previewRevision != _previewEventRevision) {
+      return {};
+    }
     final active = markers['active'];
     if (active is! String ||
         !const {'visible', 'hidden', 'none'}.contains(active)) {
@@ -10958,7 +10967,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       return false;
     }
     final revision = _navigationRevision;
-    bool stillCurrent() => mounted && revision == _navigationRevision;
+    final previewRevision = _previewEventRevision;
+    bool stillCurrent() => mounted && revision == _navigationRevision &&
+        previewRevision == _previewEventRevision;
     // Failed provisional loads don't add a WebKit history item. A native
     // goBack here would skip the document that is still on screen.
     final retained = _linuxRetainedPageUrl;
@@ -11035,7 +11046,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       return false;
     }
     final revision = _navigationRevision;
-    bool stillCurrent() => mounted && revision == _navigationRevision;
+    final previewRevision = _previewEventRevision;
+    bool stillCurrent() => mounted && revision == _navigationRevision &&
+        previewRevision == _previewEventRevision;
     final markers = _previewNavigationState == 'visible'
         ? <String, dynamic>{}
         : await _syncHistoryState(revision: revision);
@@ -11066,7 +11079,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             'token': _detachedPreviewToken,
           }),
         );
-        if (!stillCurrent()) return true;
+        // A successful reopen itself emits a new preview event.
+        if (!mounted || revision != _navigationRevision) return true;
         if (_boolFromJavaScriptResult(result)) {
           _detachedPreviewToken = null;
           if (mounted) setState(() => _virtualPreviewForward = false);
