@@ -197,7 +197,13 @@ Future<File> saveGakujoCalendarFile(
           !await confirmOverwrite(path))) {
     throw PlatformException(code: 'cancelled', message: '保存をキャンセルしました');
   }
-  await writeDownloadFileAtomically(path, Stream.value(utf8.encode(ics)));
+  final bytes = utf8.encode(ics);
+  // The macOS sandbox grants access to the selected file only. Creating a
+  // sibling for the atomic rename can require a separate directory grant.
+  if (defaultTargetPlatform == TargetPlatform.macOS) {
+    return File(path).writeAsBytes(bytes, flush: true);
+  }
+  await writeDownloadFileAtomically(path, Stream.value(bytes));
   return File(path);
 }
 

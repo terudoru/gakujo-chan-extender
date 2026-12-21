@@ -63,6 +63,19 @@ void main() {
     });
   }
 
+  test('macOS writes to the selected file without replacing its link', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final target = await File('${dir.path}/original.ics').writeAsString('old');
+    final link = await Link('${dir.path}/授業.ics').create(target.path);
+    await saveGakujoCalendarFile(
+      link.path,
+      ics,
+      confirmOverwrite: (_) => fail('the picker already confirmed this file'),
+    );
+    expect(await link.target(), target.path);
+    expect(await target.readAsBytes(), utf8.encode(ics));
+  }, skip: Platform.isWindows);
+
   test('a slow or missing handler never hides the saved path', () async {
     final file = File('${dir.path}/授業.ics');
     await file.writeAsString(ics);
