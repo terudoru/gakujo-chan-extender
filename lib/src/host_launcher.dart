@@ -42,27 +42,42 @@ Future<ProcessResult> runHostProgram(String program, List<String> args) {
   if (!Platform.isLinux || !env.containsKey(_cwd)) {
     return Process.run(program, args);
   }
-  return Process.run(
-    program,
-    args,
-    environment: hostEnvironment(env),
-    includeParentEnvironment: false,
-    workingDirectory: env[_cwd],
-  );
+  return runAppImageHostProgram(program, args, env);
 }
+
+// A browser can inherit gio's pipes and keep Process.run waiting until the
+// last window closes. Redirect before exec, keeping paths and URLs as argv.
+Future<ProcessResult> runAppImageHostProgram(
+  String program,
+  List<String> args,
+  Map<String, String> env,
+) => Process.run(
+  '/bin/sh',
+  ['-c', r'exec "$0" "$@" </dev/null >/dev/null 2>&1', program, ...args],
+  environment: hostEnvironment(env),
+  includeParentEnvironment: false,
+  workingDirectory: env[_cwd],
+);
 
 Future<bool> launchHostUrl(Uri url) async {
   if (!Platform.isLinux || !Platform.environment.containsKey(_cwd)) {
     return launchUrl(url, mode: LaunchMode.externalApplication);
   }
+  return openAppImageUrl(url, Platform.environment);
+}
+
+Future<bool> openAppImageUrl(Uri url, Map<String, String> env) async {
   // url_launcher_linux uses GTK in-process, with no per-launch environment.
-  // Ask the host's GIO to use the same desktop associations.
   if (!url.hasScheme) return false;
   try {
-    return (await runHostProgram('gio', ['open', url.toString()])).exitCode ==
-        0;
-  } on ProcessException catch (error) {
-    if (error.errorCode != 2) rethrow;
-    return (await runHostProgram('xdg-open', [url.toString()])).exitCode == 0;
+    final args = [url.toString()];
+    final gio = await runAppImageHostProgram('gio', ['open', ...args], env);
+    if (gio.exitCode != 127) return gio.exitCode == 0;
+    // Some desktops run the browser in the foreground from xdg-open.
+    return await runAppImageHostProgram('xdg-open', args, env)
+        .then((result) => result.exitCode == 0)
+        .timeout(const Duration(seconds: 2), onTimeout: () => true);
+  } on ProcessException {
+    return false;
   }
 }

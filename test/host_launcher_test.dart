@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/host_launcher.dart';
 
@@ -31,4 +33,44 @@ void main() {
     });
     expect(input['GST_REGISTRY'], '/image/registry');
   });
+
+  test('AppImage launches do not wait for a browser to close', () async {
+    final dir = await Directory.systemTemp.createTemp('host launcher ');
+    addTearDown(() => dir.delete(recursive: true));
+    final env = {
+      'PATH': dir.path,
+      'MBG_APPIMAGE_CWD': dir.path,
+      'GIO_MODULE_DIR': '/image/gio',
+      'MBG_HOST_GIO_MODULE_DIR': '1/host/gio',
+    };
+    Future<File> stub(String name, String body) async {
+      final file = File('${dir.path}/$name');
+      await file.writeAsString('#!/bin/sh\n$body\n');
+      expect((await Process.run('chmod', ['+x', file.path])).exitCode, 0);
+      return file;
+    }
+
+    final link = Uri.parse('https://example.invalid/?a=1&b=2');
+    final gio = await stub('gio', r'''
+printf '%s\n' "$GIO_MODULE_DIR" "$PWD" "$1" "$2" > seen
+/bin/sleep 3 &
+exit 0''');
+    expect(
+      await openAppImageUrl(link, env).timeout(const Duration(seconds: 2)),
+      isTrue,
+    );
+    expect(await File('${dir.path}/seen').readAsLines(), [
+      '/host/gio',
+      dir.path,
+      'open',
+      link.toString(),
+    ]);
+    await stub('xdg-open', 'exit 0');
+    await stub('gio', 'exit 1');
+    expect(await openAppImageUrl(link, env), isFalse);
+    await gio.delete();
+    expect(await openAppImageUrl(link, env), isTrue);
+    await File('${dir.path}/xdg-open').delete();
+    expect(await openAppImageUrl(link, env), isFalse);
+  }, skip: !Platform.isLinux);
 }

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -eu
 here="$(dirname "$(readlink -f "$0")")"
 
@@ -26,8 +26,7 @@ if [[ -z "$cache_dir" ]]; then
   mkdir -p -- "$parent"
   cache_dir="$(mktemp -d "$parent/mbg.XXXXXXXX")"
 fi
-# Wait for the foreground application before removing its private files.
-trap 'exit 143' TERM
+# Keep the cache until the application has stopped.
 trap 'rm -rf -- "$cache_dir"' EXIT
 
 # Escape the quoted GTK path first, then the sed replacement.
@@ -55,4 +54,7 @@ export GST_REGISTRY_1_0="$cache_dir/registry.bin"
 export GST_REGISTRY="$GST_REGISTRY_1_0"
 
 cd "$here/usr"
-"$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@"
+"$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@" &
+app=$!
+trap 'kill -TERM "$app" 2>/dev/null || :; wait "$app" || :; exit 143' TERM
+wait "$app"
