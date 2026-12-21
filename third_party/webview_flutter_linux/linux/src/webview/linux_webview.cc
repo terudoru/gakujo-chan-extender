@@ -516,11 +516,21 @@ static gboolean history_key_press_event_cb(GtkWidget *widget,
     return TRUE;
   }
   case BrowserKeyAction::kReload:
-    webkit_web_view_reload(web_view);
+  case BrowserKeyAction::kReloadBypassCache: {
+    // More Better Gakujo patch: the app knows which failed URL to retry
+    // and whether a calendar operation is still using the document.
+    const bool bypass = action == BrowserKeyAction::kReloadBypassCache;
+    if (webview->event_listening) {
+      FlValue *event = make_event("reloadRequested");
+      fl_value_set_string_take(event, "bypassCache", fl_value_new_bool(bypass));
+      send_event(webview, event);
+    } else if (bypass) {
+      webkit_web_view_reload_bypass_cache(web_view);
+    } else {
+      webkit_web_view_reload(web_view);
+    }
     return TRUE;
-  case BrowserKeyAction::kReloadBypassCache:
-    webkit_web_view_reload_bypass_cache(web_view);
-    return TRUE;
+  }
   case BrowserKeyAction::kPrint:
     print_webview(web_view);
     return TRUE;

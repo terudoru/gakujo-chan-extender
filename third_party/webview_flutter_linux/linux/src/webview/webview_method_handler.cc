@@ -690,6 +690,12 @@ void instance_method_call_cb(FlMethodChannel *channel,
     return;
   }
 
+  if (strcmp(method, "reloadBypassCache") == 0) {
+    webkit_web_view_reload_bypass_cache(webview->web_view);
+    respond(method_call, success_response());
+    return;
+  }
+
   // More Better Gakujo patch: native page search for the Flutter find strip.
   if (strcmp(method, "findText") == 0) {
     WebKitFindController *fc =

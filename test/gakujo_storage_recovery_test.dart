@@ -385,7 +385,11 @@ void main() {
     );
   }
 
-  Future<void> openLinuxPortal(WidgetTester tester, {bool locked = false}) async {
+  Future<void> openLinuxPortal(
+    WidgetTester tester, {
+    bool locked = false,
+    Future<bool> Function()? reachable,
+  }) async {
     retrying = !locked;
     unlock.complete();
     messenger.setMockStreamHandler(
@@ -399,6 +403,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: GakujoWebApp(
+          gakujoReachable: reachable,
           localPrefsStore: _StartupLocalPrefsStore(
             onObservation: methodCalls.add,
           ),
@@ -406,6 +411,86 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  const portal = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
+  const failed = '${portal}offline';
+
+  Future<void> linuxFailure(WidgetTester tester, {String url = failed}) async {
+    final events = eventSinks[linuxEvents.name]!;
+    events.success({
+      'type': 'webResourceError',
+      'errorType': 'connect',
+      'description': 'Connection refused',
+      'isForMainFrame': true,
+      'url': url,
+    });
+    await tester.pump();
+    // WebKitGTK can finish at the URL of the previous document.
+    events.success({'type': 'pageFinished', 'url': portal});
+    await tester.pump();
+  }
+
+  for (final action in ['toolbar', 'reload', 'bypass']) {
+    testWidgets(
+      'Linux $action retries the failed address, then reloads normally',
+      (tester) async {
+        setupCompleted = true;
+        await openLinuxPortal(tester, reachable: () async => false);
+        try {
+          final events = eventSinks[linuxEvents.name]!;
+          Future<void> reload() async {
+            if (action == 'toolbar') {
+              await tester.tap(find.byTooltip('再読み込み (Ctrl+R)'));
+            } else {
+              events.success({
+                'type': 'reloadRequested',
+                'bypassCache': action == 'bypass',
+              });
+            }
+            await tester.pump();
+          }
+
+          for (final previous in [false, true]) {
+            if (previous) {
+              events.success({'type': 'pageStarted', 'url': portal});
+              await tester.pump();
+              events.success({'type': 'pageFinished', 'url': portal});
+              await tester.pumpAndSettle();
+            }
+            events.success({
+              'type': 'pageStarted',
+              'url': previous ? '${portal}redirect' : failed,
+            });
+            await tester.pump();
+            await linuxFailure(tester);
+            expect(find.textContaining('オフライン'), findsOneWidget);
+            loadedUrls.clear();
+            methodCalls.clear();
+            await reload();
+            expect(loadedUrls, [failed]);
+            expect(methodCalls, isNot(contains('linuxView.reload')));
+          }
+          events.success({'type': 'pageStarted', 'url': failed});
+          await tester.pump();
+          events.success({'type': 'pageFinished', 'url': failed});
+          await tester.pumpAndSettle();
+          expect(find.textContaining('オフライン'), findsNothing);
+          loadedUrls.clear();
+          methodCalls.clear();
+          await reload();
+          expect(loadedUrls, isEmpty);
+          expect(methodCalls.where((c) => c.startsWith('linuxView.reload')), [
+            action == 'bypass' ? 'linuxView.reloadBypassCache' : 'linuxView.reload',
+          ]);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+      skip: !Platform.isLinux,
+    );
   }
 
   testWidgets(

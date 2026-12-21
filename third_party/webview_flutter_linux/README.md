@@ -13,6 +13,8 @@ Local changes, marked "More Better Gakujo patch":
   remains available for the supported WebView operations.
 - Adapt JavaScript channel messages to the standard interface and return
   structured JavaScript results as JSON strings for app callers.
+- Forward reload shortcuts to the app for failed navigation recovery, keeping
+  WebKit's normal and cache-bypassing reloads for views without a handler.
 
 When upgrading, re-apply these changes or drop the vendored copy if upstream
 covers them.

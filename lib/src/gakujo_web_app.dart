@@ -2074,6 +2074,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   late final MacosInputFocusService _macosInputFocusService;
   late final bool _debugAllowed;
   String? _currentPageUrl;
+  String? _linuxFailedPageUrl;
   String? _lastAllowedPageUrl;
   final _status = ValueNotifier<
     ({_StatusKind kind, String message, _StatusKind? mainFrameError})
@@ -2359,6 +2360,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             Offset(dxNotches, dyNotches) * kLinuxWheelNotchPixels,
             positiveIsBack: false,
           );
+        };
+        controller.onLinuxReloadRequest = (bypassCache) async {
+          if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+          await _reloadPage(bypassCache: bypassCache);
         };
         controller.onFindRequest = _openLinuxFind;
         controller.onFindAgain = _findAgainLinux;
@@ -6685,6 +6690,28 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
+  Future<void> _reloadPage({bool bypassCache = false}) async {
+    if (_calendarOperationGate.isRunning) {
+      _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
+      return;
+    }
+    _beginNavigation();
+    // WebKitGTK can still be displaying the previous page after a failure.
+    final failedUrl = _linuxFailedPageUrl ??
+        (_phoneToolbar && _status.value.mainFrameError != null
+            ? _currentPageUrl
+            : null);
+    final controller = _controller;
+    if (failedUrl != null &&
+        AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
+      await controller.loadUrl(failedUrl);
+    } else if (bypassCache && controller is WebViewFlutterGakujoWebViewController) {
+      await controller.reloadBypassCache();
+    } else {
+      await controller.reload();
+    }
+  }
+
   Future<void> _handleToolbarAction(_ToolbarAction action) async {
     switch (action) {
       case _ToolbarAction.hostedPlanner:
@@ -6727,20 +6754,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         await _showNotificationHistory();
         return;
       case _ToolbarAction.reload:
-        if (_calendarOperationGate.isRunning) {
-          _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
-          return;
-        }
-        _beginNavigation();
-        final failedUrl = _currentPageUrl;
-        if (_phoneToolbar &&
-            _status.value.mainFrameError != null &&
-            failedUrl != null &&
-            AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
-          await _controller.loadUrl(failedUrl);
-        } else {
-          await _controller.reload();
-        }
+        await _reloadPage();
         return;
       case _ToolbarAction.addFavorite:
       case _ToolbarAction.copyUrl:
@@ -7155,7 +7169,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     try {
       // Android's reload() keeps the error page's 1:1 scale, so the desktop
       // page would not fit the width; a fresh load resets the overview.
-      final failedUrl = _currentPageUrl;
+      final failedUrl = _linuxFailedPageUrl ?? _currentPageUrl;
       if (failedUrl != null &&
           AllowedWebOrigins.canLoad(failedUrl, debugAllowed: _debugAllowed)) {
         final deferred = _deferredPageNavigation;
@@ -9821,6 +9835,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _setStatus('', kind: _StatusKind.loading);
         },
         onPageStarted: (url) {
+          _linuxFailedPageUrl = null;
           _closeLinuxFind();
           if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
           // Only a page that starts loading counts: blocked requests do not.
@@ -9904,6 +9919,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             _mainFrameNavigationUrl = url;
           }
           if (stillCurrent()) {
+            _linuxFailedPageUrl = null;
             _pendingPageFinishedNavigationRevision = null;
             if (_status.value.kind == _StatusKind.loading ||
                 _status.value.mainFrameError != null) {
@@ -10065,6 +10081,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         onWebResourceError: (error) {
           if (!mounted) {
             return;
+          }
+          if (error.isForMainFrame && defaultTargetPlatform == TargetPlatform.linux) {
+            _linuxFailedPageUrl = AllowedWebOrigins.canLoad(error.url, debugAllowed: _debugAllowed)
+                ? error.url
+                : _currentPageUrl;
           }
           // A login request that could not load proves nothing; a later page
           // must not promote its candidate. Aborted loads are left to the

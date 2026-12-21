@@ -91,6 +91,16 @@ extension LinuxWebViewControllerEventHandling on LinuxWebViewController {
           () => _handleHistoryNavigationRequestEvent(event),
         );
         break;
+      case 'reloadRequested':
+        final bypass = event['bypassCache'];
+        if (bypass is bool) {
+          _dispatchEventHandler(
+            'reload request',
+            () => onReloadRequest?.call(bypass) ??
+                (bypass ? reloadBypassCache() : reload()),
+          );
+        }
+        break;
       case 'wheelZoom':
         final zoomDy = event['dy'];
         final x = event['x'];

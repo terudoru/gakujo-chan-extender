@@ -54,6 +54,7 @@ class GakujoNavigationRequest {
 class GakujoWebResourceError {
   const GakujoWebResourceError({
     required this.description,
+    this.url,
     this.isForMainFrame = true,
     this.isConnectivityError = false,
     this.isRendererRecoveryStopped = false,
@@ -83,6 +84,7 @@ class GakujoWebResourceError {
     };
     return GakujoWebResourceError(
       description: error.description,
+      url: error.url,
       isForMainFrame: error.isForMainFrame ?? true,
       isConnectivityError: isConnectivityError,
     );
@@ -106,6 +108,7 @@ class GakujoWebResourceError {
   }
 
   final String description;
+  final String? url;
   final bool isForMainFrame;
   final bool isConnectivityError;
   final bool isRendererRecoveryStopped;
@@ -868,6 +871,18 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     if (platform is LinuxWebViewController) {
       await platform.finishFind(focusPage: focusPage);
     }
+  }
+
+  set onLinuxReloadRequest(Future<void> Function(bool bypassCache)? handler) {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) platform.onReloadRequest = handler;
+  }
+
+  Future<void> reloadBypassCache() {
+    final platform = _inner.platform;
+    return platform is LinuxWebViewController
+        ? platform.reloadBypassCache()
+        : reload();
   }
 
   set onFindRequest(void Function()? handler) {

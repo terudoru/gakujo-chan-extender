@@ -214,6 +214,13 @@ void main() {
     expect(calls.map((call) => call.method), ['takeSnapshot']);
   });
 
+  test('Linux reload shortcuts fall back to WebKit without an app handler', () async {
+    for (final bypass in [false, true, null, 'false']) {
+      await emitEvent({'type': 'reloadRequested', 'bypassCache': bypass});
+    }
+    expect(calls.map((call) => call.method), ['reload', 'reloadBypassCache']);
+  });
+
   test('Linux navigation events preserve main-frame classification', () async {
     final controller = WebViewFlutterGakujoWebViewController(
       WebViewController.fromPlatform(native),

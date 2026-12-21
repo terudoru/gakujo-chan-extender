@@ -171,6 +171,7 @@ class LinuxWebViewController extends PlatformWebViewController {
 
   // More Better Gakujo patch: route native history input through app history.
   Future<void> Function(bool back)? _onHistoryNavigationRequest;
+  Future<void> Function(bool bypassCache)? onReloadRequest;
 
   /// Handles mouse side buttons and browser history keys instead of WebKitGTK.
   /// Passing null restores navigation through the WebView's own history.
@@ -505,6 +506,8 @@ class LinuxWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> reload() => _invoke<void>('reload');
+
+  Future<void> reloadBypassCache() => _invoke<void>('reloadBypassCache');
 
   @override
   Future<void> clearCache() => _invoke<void>('clearCache');
@@ -900,6 +903,7 @@ class LinuxWebViewController extends PlatformWebViewController {
     _onJavaScriptConfirmDialog = null;
     _onJavaScriptTextInputDialog = null;
     _onHistoryNavigationRequest = null;
+    onReloadRequest = null;
     _onWheelZoom = null;
     _onKeyZoom = null;
     _onDownloadProgress = null;
