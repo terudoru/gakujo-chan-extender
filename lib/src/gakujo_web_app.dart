@@ -2479,9 +2479,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _offlineRetry.cancel();
     } else if (state == AppLifecycleState.resumed ||
         (_appInBackground &&
-            defaultTargetPlatform == TargetPlatform.windows &&
+            (defaultTargetPlatform == TargetPlatform.windows ||
+                defaultTargetPlatform == TargetPlatform.linux) &&
             state == AppLifecycleState.inactive)) {
-      // Windows can restore a minimized window without giving it focus.
+      // Windows and Linux can restore a window without giving it focus.
       _appInBackground = false;
       if (_offlineRetryNavigationRevision == _navigationRevision) {
         _offlineRetry.start();

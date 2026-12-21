@@ -493,6 +493,49 @@ void main() {
     );
   }
 
+  for (final beforeHide in [true, false]) {
+    testWidgets(
+      'Linux retries without focus (failure before hiding: $beforeHide)',
+      (tester) async {
+        setupCompleted = true;
+        var probes = 0;
+        await openLinuxPortal(tester, reachable: () async {
+          probes++;
+          return true;
+        });
+        final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+        try {
+          eventSinks[linuxEvents.name]!.success({'type': 'pageStarted', 'url': failed});
+          await tester.pump();
+          loadedUrls.clear();
+          if (beforeHide) await linuxFailure(tester);
+          lifecycle(AppLifecycleState.inactive);
+          lifecycle(AppLifecycleState.hidden);
+          await tester.pump(const Duration(seconds: 10));
+          expect(probes, 0);
+          expect(loadedUrls, isEmpty);
+          lifecycle(AppLifecycleState.inactive);
+          if (!beforeHide) await linuxFailure(tester);
+          await tester.pump(const Duration(seconds: 10));
+          expect(probes, 1);
+          expect(loadedUrls, [failed]);
+          lifecycle(AppLifecycleState.resumed);
+          await tester.pump(const Duration(seconds: 10));
+          expect(probes, 1);
+          expect(loadedUrls, [failed]);
+        } finally {
+          if (tester.binding.lifecycleState != AppLifecycleState.resumed) {
+            lifecycle(AppLifecycleState.resumed);
+          }
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+      skip: !Platform.isLinux,
+    );
+  }
+
   testWidgets(
     'Linux distinguishes first sign-in and logout from an expired session',
     (tester) async {
