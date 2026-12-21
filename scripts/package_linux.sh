@@ -63,9 +63,13 @@ cat > "$work_dir/archive/$name/share/net.yoshida.morebettergakujo.desktop.in" <<
 [Desktop Entry]
 Type=Application
 Name=More Better Gakujo
+Comment=Open Niigata University's student information system
+Comment[ja]=新潟大学の学務情報システムを開きます
+Keywords=Gakujo;MBG;Niigata University;学情;学務;
+Keywords[ja]=学情;学務;新潟大学;Gakujo;MBG;
 Exec=morebettergakujo_flutter
 Icon=net.yoshida.morebettergakujo
-Categories=Education;Network;
+Categories=Education;
 StartupWMClass=net.yoshida.morebettergakujo
 DBusActivatable=true
 X-GNOME-UsesNotifications=true
@@ -100,7 +104,7 @@ Maintainer: Teruhiko Yoshida <gakujo@terudoru.com>
 Section: education
 Priority: optional
 Depends: libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0, libsecret-1-0, libglib2.0-0 | libglib2.0-0t64
-Recommends: fonts-noto-cjk | fonts-ipafont-gothic | fonts-vlgothic
+Recommends: fonts-noto-cjk | fonts-ipafont-gothic | fonts-vlgothic, gnome-keyring | kwallet6 | libkf5wallet-bin (>= 5.100.0)
 Homepage: https://github.com/terudoru/gakujo-chan-extender
 Description: 学務情報システムを使うための非公式アプリ
  An unofficial desktop app for the Gakujo student information system.
