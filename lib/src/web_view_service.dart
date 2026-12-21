@@ -783,6 +783,11 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   bool _disposed = false;
   ValueChanged<String>? onLinuxPageRetained;
 
+  Future<void> bindLinuxPreview(Uri url) async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) await platform.bindPreview(url);
+  }
+
   set onMouseHistoryNavigation(
     Future<void> Function(MouseHistoryNavigation)? handler,
   ) {

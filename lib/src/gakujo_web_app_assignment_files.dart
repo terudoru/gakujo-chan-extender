@@ -32,6 +32,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
   }
 
   void _onAttachmentAccountChanged() {
+    _linuxPreview.cancel();
     _pdfPreviewServer.keepEdit = null;
     _editNavigation = null;
     final cleared = _editedAttachment.clear();
@@ -246,6 +247,20 @@ extension _AssignmentFileActions on _GakujoWebAppState {
       _receivingAssignmentAttachment = false;
       if (scanned != null) await discardGakujoPhotoPdf(scanned);
     }
+  }
+
+  Future<void> _handleLinuxPreviewAction(String message) {
+    final revision = _navigationRevision;
+    final account = _activeLoginAccount;
+    return _linuxPreview.handle(
+      message,
+      server: _pdfPreviewServer,
+      current: () => mounted && _canRunPageScripts &&
+          revision == _navigationRevision && account == _activeLoginAccount,
+      evaluate: (script) async => _stringFromJavaScriptResult(
+        await _controller.runJavaScriptReturningResult(script),
+      ),
+    );
   }
 
   Future<void> _handlePdfReadingProgress(String message) async {

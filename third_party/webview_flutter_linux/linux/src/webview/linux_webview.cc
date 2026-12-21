@@ -1,6 +1,7 @@
 #include "common/method_channel_utils.h"
 #include "plugin/webview_all_linux_plugin_private.h"
 #include "webview/download_policy.h"
+#include "webview/preview_scheme.h"
 #include "webview/webview_context_menu.h"
 #include "webview/webview_environment.h"
 #include "webview/webview_find.h"
@@ -355,6 +356,7 @@ static void load_changed_cb(WebKitWebView *widget, WebKitLoadEvent load_event,
   const gchar *uri = webkit_web_view_get_uri(widget);
   switch (load_event) {
   case WEBKIT_LOAD_STARTED: {
+    preview_scheme::Clear(widget);
     // More Better Gakujo: a held form question belongs to the old page.
     GList *requests = g_hash_table_get_keys(webview->pending_nav_decisions);
     for (GList *item = requests; item != nullptr; item = item->next) {
@@ -434,6 +436,7 @@ static gboolean load_failed_cb(WebKitWebView *widget,
 static void web_process_terminated_cb(WebKitWebView *widget,
                                       WebKitWebProcessTerminationReason reason,
                                       gpointer user_data) {
+  preview_scheme::Clear(widget);
   const gchar *description = web_process_termination_description(reason);
   if (description == nullptr) {
     return;
@@ -1055,6 +1058,7 @@ void destroy_linux_webview(gpointer data) {
       schedule_flutter_view_input_region_update(webview->plugin);
     }
     resolve_all_pending_requests(webview);
+    preview_scheme::Clear(webview->web_view);
     g_object_set_data(G_OBJECT(webview->web_view), kLinuxWebViewInstanceKey,
                       nullptr);
     if (webview->clip_container != nullptr) {
@@ -1103,6 +1107,7 @@ LinuxWebView *create_linux_webview(WebviewAllLinuxPlugin *self, GError **error,
     return nullptr;
   }
   g_object_ref_sink(webview->web_view);
+  preview_scheme::Register(webkit_web_view_get_context(webview->web_view));
   g_object_set_data(G_OBJECT(webview->web_view), kLinuxWebViewInstanceKey,
                     webview);
   webview->pending_nav_decisions =

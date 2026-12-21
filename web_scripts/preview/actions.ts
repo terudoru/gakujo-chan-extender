@@ -1,3 +1,5 @@
+import {linuxAction} from './linux_action.js';
+
 // esbuild injects these bindings into the isolated bundle only. Never modify
 // the host page's globals or give the sandbox clipboard / popup permissions.
 export function httpLink(value: string): string | null {
@@ -15,6 +17,10 @@ async function post(action: 'clipboard' | 'open-link', text: string) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 10000);
   try {
+    if (location.protocol === 'mbg-preview:') {
+      await linuxAction(action, '', text, abort.signal);
+      return;
+    }
     const response = await fetch(new URL(action, document.baseURI), {
       method: 'POST', credentials: 'omit', cache: 'no-store', signal: abort.signal,
       headers: {'Content-Type': 'text/plain; charset=utf-8'}, body: text,

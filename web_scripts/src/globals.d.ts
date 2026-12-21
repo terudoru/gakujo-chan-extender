@@ -270,6 +270,11 @@ interface Window {
   __MBG_PDF_STANDARD_FONTS?: Record<string, string>;
   '__MBG_UPLOAD_LIBRARY_READY_preview-office'?: boolean;
   MbgPreviewNavigation?: {postMessage(state: string): void};
+  MbgPreviewAction?: {postMessage(state: string): void};
+  __MBG_PREVIEW_ACTION?: {
+    read(id: string, index: number): string;
+    finish(id: string, ok: boolean): void;
+  };
   MbgUploadCompression?: {postMessage(state: string): void};
   pdfjsLib?: MbgPdfJsLib;
   pdfjsViewer?: MbgPdfJsViewer;

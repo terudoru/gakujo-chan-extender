@@ -17,7 +17,7 @@ import 'gakujo_preview_share.dart';
 typedef _PackagedAssetLayout = ({String package, String assets});
 
 /// Only static viewer resources can be read. Explicit edits and share requests
-/// are handed to the native app via write-only, capability-protected POSTs.
+/// use a guarded script channel on Linux and capability-protected POSTs elsewhere.
 class GakujoPdfPreviewServer {
   Future<bool> Function(EditedAttachment)? _keepEdit;
   String? _editEndpoint;
@@ -30,6 +30,7 @@ class GakujoPdfPreviewServer {
   }
   bool _receivingEdit = false;
   GakujoPdfPreviewServer({
+    bool linuxScheme = false,
     AssetBundle? bundle,
     GakujoPreviewShare? share,
     Future<void> Function(String)? writeClipboard,
@@ -37,6 +38,7 @@ class GakujoPdfPreviewServer {
   }) : this._(
          bundle ?? rootBundle,
          bundle == null ? _desktopAssetLayout() : null,
+         linuxScheme: linuxScheme,
          share: share,
          writeClipboard: writeClipboard,
          openExternalLink: openExternalLink,
@@ -54,6 +56,7 @@ class GakujoPdfPreviewServer {
   GakujoPdfPreviewServer._(
     this._bundle,
     this._packagedLayout, {
+    this.linuxScheme = false,
     GakujoPreviewShare? share,
     Future<void> Function(String)? writeClipboard,
     Future<bool> Function(Uri)? openExternalLink,
@@ -66,6 +69,8 @@ class GakujoPdfPreviewServer {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   final AssetBundle _bundle;
+  final bool linuxScheme;
+  Uri viewerUrl(Uri local) => linuxScheme ? local.replace(scheme: 'mbg-preview') : local;
   final GakujoPreviewShare _share;
   final _PackagedAssetLayout? _packagedLayout;
   final Future<void> Function(String) _writeClipboard;
@@ -133,7 +138,7 @@ class GakujoPdfPreviewServer {
   bool isViewerUrl(String url) {
     final server = _server;
     if (server == null) return false;
-    return url == 'http://127.0.0.1:${server.port}/$_token/index.html';
+    return url == viewerUrl(Uri.parse('http://127.0.0.1:${server.port}/$_token/index.html')).toString();
   }
 
   Future<void> close() async {
@@ -179,7 +184,7 @@ class GakujoPdfPreviewServer {
       if ((name == 'clipboard' || name == 'open-link' ||
               (segments.length == 3 && segments[1] == 'share-file') ||
               name == _editEndpoint) &&
-          request.method == 'POST') {
+          request.method == 'POST' && !linuxScheme) {
         await _handleViewerAction(request, name);
         return;
       }
@@ -212,7 +217,7 @@ class GakujoPdfPreviewServer {
         }
       }
       final length = data?.length ?? await packagedFile!.length();
-      final origin = 'http://127.0.0.1:${server.port}';
+      final origin = viewerUrl(Uri.parse('http://127.0.0.1:${server.port}')).toString();
       response.headers
         ..set(HttpHeaders.contentTypeHeader, _contentType(name))
         ..set(HttpHeaders.cacheControlHeader, 'no-store')
@@ -326,79 +331,90 @@ class GakujoPdfPreviewServer {
       response.statusCode = HttpStatus.forbidden;
       return;
     }
-    if (sharing) {
-      response.statusCode = await _share.receive(
-        request, request.uri.pathSegments.last, () => !_closed,
-      );
-      return;
+    response.statusCode = await _performAction(
+      sharing ? 'share-file' : action, request.uri.pathSegments.last,
+      request, request.contentLength, () => !_closed,
+    );
+  }
+
+  Future<bool> linuxAction(String action, String name, Stream<List<int>> input,
+      int length, bool Function() active) async {
+    if (!linuxScheme || _closed || !active() || length < 1 ||
+        length > EditedAttachment.maxBytes ||
+        (action != 'clipboard' && action != 'open-link' &&
+         action != 'share-file' && action != _editEndpoint)) {
+      return false;
+    }
+    return await _performAction(action, name, input, length,
+        () => !_closed && active()) == HttpStatus.noContent;
+  }
+
+  Future<int> _performAction(String action, String name, Stream<List<int>> input,
+      int length, bool Function() active) async {
+    if (action == 'share-file') {
+      return _share.receiveStream(input, length, name, active);
     }
     if (action == _editEndpoint) {
       if (_receivingEdit) {
-        response.statusCode = HttpStatus.conflict;
-        return;
+        return HttpStatus.conflict;
       }
       _receivingEdit = true;
       try {
         final handler = _keepEdit;
         const limit = EditedAttachment.maxBytes + 1025;
-        if (request.contentLength < 1 || request.contentLength > limit) {
-          response.statusCode = HttpStatus.requestEntityTooLarge;
-          return;
+        if (length < 1 || length > limit) {
+          return HttpStatus.requestEntityTooLarge;
         }
         final bytes = BytesBuilder(copy: false);
-        await for (final chunk in request.timeout(const Duration(seconds: 10))) {
+        if (linuxScheme) {
+          if (EditedAttachment.mimeForName(name) == null) return HttpStatus.badRequest;
+          bytes.add(utf8.encode('$name\n'));
+        }
+        await for (final chunk in input.timeout(Duration(seconds: linuxScheme ? 15 : 10))) {
           if (bytes.length + chunk.length > limit) {
-            response.statusCode = HttpStatus.requestEntityTooLarge;
-            return;
+            return HttpStatus.requestEntityTooLarge;
           }
           bytes.add(chunk);
         }
         final copy = EditedAttachment.parse(bytes.takeBytes());
-        if (copy == null || _closed || handler == null ||
+        if (copy == null || !active() || handler == null ||
             action != _editEndpoint || !identical(handler, _keepEdit)) {
-          response.statusCode = HttpStatus.badRequest;
-          return;
+          return HttpStatus.badRequest;
         }
-        response.statusCode = await handler(copy)
+        return await handler(copy)
             ? HttpStatus.noContent
             : HttpStatus.conflict;
       } finally {
         _receivingEdit = false;
       }
-      return;
     }
     final maxBytes = action == 'clipboard' ? 16 * 1024 * 1024 : 8192;
-    if (request.contentLength > maxBytes) {
-      response.statusCode = HttpStatus.requestEntityTooLarge;
-      return;
+    if (length > maxBytes) {
+      return HttpStatus.requestEntityTooLarge;
     }
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in request.timeout(const Duration(seconds: 10))) {
+    await for (final chunk in input.timeout(Duration(seconds: linuxScheme ? 15 : 10))) {
       if (bytes.length + chunk.length > maxBytes) {
-        response.statusCode = HttpStatus.requestEntityTooLarge;
-        return;
+        return HttpStatus.requestEntityTooLarge;
       }
       bytes.add(chunk);
     }
     final text = utf8.decode(bytes.takeBytes());
-    if (text.isEmpty || text.length > 4000000 || _closed) {
-      response.statusCode = HttpStatus.badRequest;
-      return;
+    if (text.isEmpty || text.length > 4000000 || !active()) {
+      return HttpStatus.badRequest;
     }
     if (action == 'clipboard') {
       await _writeClipboard(text);
     } else {
       final url = parseExternalHttpUrl(text);
       if (url == null) {
-        response.statusCode = HttpStatus.badRequest;
-        return;
+        return HttpStatus.badRequest;
       }
       if (!await _openExternalLink(url)) {
-        response.statusCode = HttpStatus.serviceUnavailable;
-        return;
+        return HttpStatus.serviceUnavailable;
       }
     }
-    response.statusCode = HttpStatus.noContent;
+    return HttpStatus.noContent;
   }
 
   // The isolated viewer expects its PDF from its parent frame. A macOS

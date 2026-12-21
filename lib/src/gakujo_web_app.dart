@@ -82,6 +82,7 @@ import 'gakujo_notification_history.dart';
 import 'gakujo_notification_service.dart';
 import 'gakujo_offline_retry.dart';
 import 'gakujo_pdf_preview_server.dart';
+import 'gakujo_linux_preview.dart';
 import 'gakujo_edited_attachment.dart';
 import 'gakujo_pdf_reading_progress.dart';
 import 'gakujo_photo_pdf_scan.dart';
@@ -2199,7 +2200,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final GakujoDownloadOperationGate _downloadOperationGate =
       GakujoDownloadOperationGate();
   final GakujoUploadLibraryGate _uploadLibraryGate = GakujoUploadLibraryGate();
-  final GakujoPdfPreviewServer _pdfPreviewServer = GakujoPdfPreviewServer();
+  final _pdfPreviewServer = GakujoPdfPreviewServer(linuxScheme: Platform.isLinux);
+  final _linuxPreview = GakujoLinuxPreview();
   int? _editNavigation;
   late final _editedAttachment = EditedAttachmentSlot(
     () {
@@ -2457,6 +2459,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _deferredPageNavigation?.disposed.complete();
     _status.dispose();
     _editedAttachment.dispose();
+    _linuxPreview.cancel();
     unawaited(_pdfPreviewServer.close());
     _cancelOfflineRetry();
     _incomingAttachments.pending.removeListener(_onIncomingAttachmentChanged);
@@ -7100,6 +7103,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   });
 
   void _beginNavigation({bool preservesPendingMessageOpen = false, bool pageStarted = false}) {
+    _linuxPreview.cancel();
     _setRegistrationAvailable(false);
     if (!pageStarted) _finishRegistration('別の画面への操作があったため終了しました。');
     if (mounted && (_virtualPreviewForward || _returnDialogMarker != null)) {
@@ -9802,6 +9806,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       'MbgPreviewNavigation',
       onMessageReceived: _handlePreviewNavigationState,
     );
+    if (Platform.isLinux) {
+      await _addGakujoJavaScriptChannel(
+        GakujoLinuxPreview.channel,
+        onMessageReceived: _handleLinuxPreviewAction,
+      );
+    }
     await _addGakujoJavaScriptChannel(
       'MbgSessionExpired',
       onMessageReceived: _handleSessionExpiredMessage,
@@ -10099,6 +10109,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           }
           if (error.isForMainFrame &&
               defaultTargetPlatform == TargetPlatform.linux) {
+            _linuxPreview.cancel();
             _linuxFailedPageUrl = AllowedWebOrigins.canNavigate(
               error.url,
               debugAllowed: _debugAllowed,

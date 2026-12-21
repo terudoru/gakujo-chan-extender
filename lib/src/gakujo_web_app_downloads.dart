@@ -757,6 +757,10 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             if (!mounted || !_canRunPageScripts || revision != _navigationRevision) {
               return false;
             }
+            if (Platform.isLinux && _controller is WebViewFlutterGakujoWebViewController) {
+              await _controller.bindLinuxPreview(url);
+              if (!mounted || !_canRunPageScripts || revision != _navigationRevision) return false;
+            }
             if (Platform.isMacOS || Platform.isIOS) {
               await const MethodChannel('net.yoshida.morebettergakujo/pdf_preview')
                   .invokeMethod<void>('setViewerURL', url.toString());
@@ -764,7 +768,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             }
             final result = await _controller.runJavaScriptReturningResult(
               gakujoPdfPreviewReadyJs({
-                'url': url.toString(),
+                'url': _pdfPreviewServer.viewerUrl(url).toString(),
                 'popup': Platform.isMacOS || Platform.isIOS,
               }),
             );

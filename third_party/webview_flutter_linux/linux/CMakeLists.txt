@@ -16,6 +16,7 @@ add_library(${PLUGIN_NAME} SHARED
   "src/plugin/webview_all_linux_plugin.cc"
   "src/plugin/root_channel.cc"
   "src/webview/linux_webview.cc"
+  "src/webview/preview_scheme.cc"
   "src/webview/download_policy.cc"
   "src/webview/webview_environment.cc"
   "src/webview/webview_javascript.cc"

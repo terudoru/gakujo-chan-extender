@@ -54,6 +54,13 @@ class GakujoPreviewShare {
     HttpRequest request,
     String name,
     bool Function() active,
+  ) => receiveStream(request, request.contentLength, name, active);
+
+  Future<int> receiveStream(
+    Stream<List<int>> bytes,
+    int length,
+    String name,
+    bool Function() active,
   ) async {
     final mime = EditedAttachment.mimeForName(name);
     if (mime == null ||
@@ -68,7 +75,7 @@ class GakujoPreviewShare {
     final limit = mime == 'application/pdf'
         ? 512 * 1024 * 1024
         : EditedAttachment.maxBytes;
-    if (request.contentLength < 1 || request.contentLength > limit) {
+    if (length < 1 || length > limit) {
       return HttpStatus.requestEntityTooLarge;
     }
     if (_busy) return HttpStatus.conflict;
@@ -83,11 +90,11 @@ class GakujoPreviewShare {
       // in the Flutter heap or passing a base64 string over a JS channel.
       final sink = file.openWrite();
       try {
-        await sink.addStream(request.timeout(const Duration(seconds: 15)));
+        await sink.addStream(bytes.timeout(const Duration(seconds: 15)));
       } finally {
         await sink.close();
       }
-      if (await file.length() != request.contentLength || !active()) {
+      if (await file.length() != length || !active()) {
         return HttpStatus.badRequest;
       }
       final params = ShareParams(

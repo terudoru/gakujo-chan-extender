@@ -97,6 +97,31 @@ class _TruncatedAsset extends Fake implements RandomAccessFile {
 }
 
 void main() {
+  test('Linux viewer uses only the private origin and HTTP is read-only', () async {
+    final server = GakujoPdfPreviewServer(bundle: _ViewerBundle(), linuxScheme: true);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close();
+    });
+    final local = await server.start();
+    final viewer = server.viewerUrl(local);
+    expect(viewer.scheme, 'mbg-preview');
+    expect(server.isViewerUrl(viewer.toString()), isTrue);
+    expect(server.isViewerUrl(local.toString()), isFalse);
+    expect(server.isViewerUrl('$viewer?x'), isFalse);
+    final response = await (await client.getUrl(local)).close();
+    final csp = response.headers.value('content-security-policy')!;
+    expect(csp, contains('mbg-preview://127.0.0.1:${local.port}'));
+    expect(csp, isNot(contains('http:')));
+    await response.drain<void>();
+    final request = await client.postUrl(local.resolve('clipboard'));
+    request.headers.set('origin', 'null');
+    request.headers.contentType = ContentType.text;
+    request.write('ignore');
+    expect((await request.close()).statusCode, HttpStatus.notFound);
+  });
+
   test('share stages only the requested file and never serves it back', () async {
     final temp = await Directory.systemTemp.createTemp('preview-share-');
     final shown = <String>[];

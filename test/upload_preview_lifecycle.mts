@@ -264,6 +264,27 @@ assert.equal(iframe.isConnected,true,'another frame cannot close the preview');
 for(const fn of [...(windowListeners.message||[])])fn({source:iframe.contentWindow,data:'mbg-preview-close'});
 assert.equal((windowListeners.message||[]).length,0,'closing removes the message listener');
 assert.equal(iframe.isConnected,false);
+// An HTTPS parent can silently lose its iframe before the first ready event.
+const httpViewer = window.__MBG_PDF_PREVIEW_URL;
+window.__MBG_PDF_PREVIEW_URL = httpViewer.replace('http:', 'mbg-preview:');
+window.MbgPreviewAction = {postMessage() {}};
+for (const extra of [0, 1]) {
+  inputs[0].files = [{...largePdf, size:64 * 1024 * 1024 + extra}];
+  controls[0].fire('click'); await ticks();
+  const timed = doc.body.children.find((x: any) => x.attributes.role === 'dialog');
+  const frame = timed.children[1].children.find((x: any) => x.tagName === 'iframe');
+  assert.equal(frame.src,window.__MBG_PDF_PREVIEW_URL);
+  assert.equal(timers.size,1);
+  [...timers.values()][0](); await ticks();
+  assert.equal(frame.isConnected,false);
+  assert.equal(timed.children[0].style.display,'flex');
+  assert.match(timed.children[1].children[0].textContent,/PDF.*時間/);
+  assert.equal(timed.children[0].children.some((x: any) => x.attributes['aria-label']==='共有'),extra===0);
+  timed.children[0].children.at(-1).fire('click');
+}
+delete window.MbgPreviewAction;
+window.__MBG_PDF_PREVIEW_URL = httpViewer;
+inputs[0].files = [largePdf];
 const popup: any={messages:[],closed:false,postMessage(...args: any[]){this.messages.push(args);},close(){this.closed=true;}};
 window.__MBG_PDF_PREVIEW_POPUP=true;
 window.open=(url: any,target: any)=>{assert.equal(url,window.__MBG_PDF_PREVIEW_URL);assert.equal(target,'_blank');return popup;};

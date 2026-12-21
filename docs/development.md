@@ -233,10 +233,12 @@ flutter test test/preview_browser.dart
 ### ファイルとメモリの扱い
 
 - アプリはランダムなトークンで保護したループバック URL から同梱資産だけを配信します。文書は `postMessage` で渡します。ビューアは外部の文書サービスや CDN を使いません。
+- Linux では HTTPS ページ内の HTTP フレームを WebKitGTK がブロックするため、専用の `mbg-preview:` スキームを使います。ポータルの WebView に登録した URL 配下の GET だけをループバックに転送します。フレームの権限は `sandbox="allow-scripts"` のままです。
+- Linux のコピー、外部リンク、共有、再提出用の保持はスクリプトチャネルを使います。Dart が最大 1 MiB ずつデータを取得し、画面やアカウントが変わったら中止します。Linux の共有は PDF も含めて 64 MiB までです。
 - 編集対象と保存結果の上限は64 MiBです。Office は32 MiB、テキストは4 MiBまで読み込めます。
 - PDF の上限は 512 MiB、2,000ページ、1回の描画は1,600万画素です。16 MiB 以上では親画面から File を渡します。EmbedPDF で開くときに全体をメモリに読み込み、ArrayBuffer の所有権を描画用 worker に渡します。プロセス全体のメモリ使用量はこの上限を超えます。閲覧位置の保存は従来どおり 64 MiB 以下の配布 PDF が対象です。
 - 日本語の代替フォントは同梱の `NotoSansCJK-Regular.ttc` の先頭の JP フェイスをメモリ上で取り出し、GNU Unifont と併用します。フォントが埋め込まれていない文書では、元の字形や組版と異なることがあります。
-- 選択したテキストのコピーは `POST clipboard`、外部リンクは `POST open-link` を経由します。トークンと Origin を検証し、コピーできるのは UTF-8 で16 MiB、400万 UTF-16 コード単位までです。リンクはユーザー情報のない絶対 HTTP・HTTPS URL に限ります。
+- Linux 以外では、選択したテキストのコピーは `POST clipboard`、外部リンクは `POST open-link` を経由し、トークンと Origin を検証します。全環境でコピーできるのは UTF-8 で16 MiB、400万 UTF-16 コード単位までです。リンクはユーザー情報のない絶対 HTTP・HTTPS URL に限ります。
 
 ## 端末間同期のテスト
 

@@ -16,6 +16,12 @@ target_compile_options(download_policy_test PRIVATE -Wall -Wextra -Werror
   -Wno-unused-parameter)
 
 enable_testing()
+add_executable(preview_scheme_test preview_scheme_test.cc ../src/webview/preview_scheme.cc)
+target_include_directories(preview_scheme_test PRIVATE ../src)
+target_link_libraries(preview_scheme_test PRIVATE PkgConfig::WEBKIT)
+target_compile_options(preview_scheme_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME preview_scheme COMMAND preview_scheme_test)
+set_tests_properties(preview_scheme PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 45)
 add_test(NAME download_policy COMMAND download_policy_test)
 add_executable(message_bridge_test message_bridge_test.cc)
 target_link_libraries(message_bridge_test PRIVATE PkgConfig::WEBKIT)

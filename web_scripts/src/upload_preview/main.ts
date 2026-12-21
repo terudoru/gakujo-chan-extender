@@ -7,6 +7,7 @@ import { attachmentInputSelector, setAssignmentAttachment, snapshotAttachment } 
 import { canShareFile, shareFile } from '../shared/preview_share.js';
 import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
+import { linuxActions } from './linux_actions.js';
 
 const MAX_PREVIEW_SCALE = 16;
 const MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
@@ -202,14 +203,20 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     imageZoomLabel.setAttribute('aria-label', '表示倍率');
     var count = doc.createElement('span');
     bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn);
-    if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) && canShareFile(displayName, file.size)) {
+    const actions = linuxActions();
+    if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) &&
+        canShareFile(displayName, file.size, !!window.MbgPreviewAction)) {
       const share = previewIconButton(doc, '共有', Share2);
       share.onclick = async event => {
         if (!event.isTrusted || share.disabled) return;
         share.disabled = true;
         try {
           await pdfLibrary(cancel => { cancelLibrary = cancel; });
-          if (!closed) await shareFile(window.__MBG_PDF_PREVIEW_URL!, displayName, file);
+          if (!closed) {
+            if (window.__MBG_PDF_PREVIEW_URL?.startsWith('mbg-preview:')) {
+              await actions.send('share-file', displayName, file);
+            } else await shareFile(window.__MBG_PDF_PREVIEW_URL!, displayName, file);
+          }
         } catch {
           status.textContent = '共有画面を開けませんでした';
         } finally {
@@ -257,6 +264,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     }
     setVisible(preview.visible);
     function stopPdf() {
+      actions.cancel();
       pdfStopped = true;
       progressRead?.abort();
       progressRead = null;
@@ -271,13 +279,16 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       if (worker) { worker.terminate(); worker = null; }
       pdf = null;
     }
+    function previewTimedOut() {
+      stopPdf();
+      bundledViewerActive = false; resizeToolbar();
+      if (!closed) status.textContent = extension === 'pdf' || file.type === 'application/pdf'
+        ? 'PDFの読み込みが時間切れになりました。閉じてもう一度お試しください。'
+        : 'プレビューが時間切れ';
+    }
     function armWatchdog() {
       if (watchdog) window.clearTimeout(watchdog);
-      watchdog = window.setTimeout(function() {
-        stopPdf();
-        bundledViewerActive = false; resizeToolbar();
-        if (!closed) status.textContent = 'プレビューが時間切れ';
-      }, 30000);
+      watchdog = window.setTimeout(previewTimedOut, 30000);
     }
     function cleanup() {
       if (closed) return;
@@ -336,6 +347,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var popup = !!window.__MBG_PDF_PREVIEW_POPUP;
       var frame = popup ? null : doc.createElement('iframe');
       var viewer: Window | null = null, popupTimer: number | null = null;
+      let actionPort: MessagePort | undefined;
       var sent = false;
       if (frame) {
         frame.setAttribute('title', 'ファイルプレビュー');
@@ -352,9 +364,22 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           if (watchdog) window.clearTimeout(watchdog);
           watchdog = window.setTimeout(onTimeout || onFailure, 30000);
           const endpoint = remote ? window.__MBG_ASSIGNMENT_ATTACHMENT?.editEndpoint() : undefined;
+          const ports: MessagePort[] = [];
+          if (window.__MBG_PDF_PREVIEW_URL?.startsWith('mbg-preview:')) {
+            const pair = new MessageChannel();
+            ports.push(pair.port2);
+            actionPort = pair.port1;
+            actionPort.onmessage = e => {
+              const reply = e.ports[0];
+              if (!reply || !e.data || closed || pdfStopped) return;
+              actions.send(e.data.action, e.data.name, e.data.data)
+                .then(() => reply.postMessage(true), () => reply.postMessage(false))
+                .finally(() => reply.close());
+            };
+          }
           viewer!.postMessage({type: 'mbg-preview-title', name: displayName, original: file,
             replacing: remote && window.__MBG_ASSIGNMENT_ATTACHMENT?.hasEdit(),
-            endpoint, destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*');
+            endpoint, destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*', ports);
           send(viewer!);
         } else if (sent && event.data === 'mbg-preview-editing') {
           preview.requestDiscard = () => viewer!.postMessage('mbg-request-discard', '*');
@@ -386,6 +411,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       }
       sourceWindow.addEventListener('message', onViewerMessage);
       pdfViewerCleanup = function() {
+        actionPort?.close();
+        actions.cancel();
         preview.zoomBy = undefined;
         sourceWindow.removeEventListener('message', onViewerMessage);
         if (popupTimer) window.clearInterval(popupTimer);
@@ -513,11 +540,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
                 type: 'mbg-preview-pdf', data: file, initialPage: progress?.initialPage,
               }, '*');
             }
-          },
-            function() { fail(new Error('PDFを開けません')); }, function() {
-              stopPdf(); bundledViewerActive = false; resizeToolbar();
-              if (!closed) status.textContent = 'プレビューが時間切れ';
-            });
+          }, function() { fail(new Error('PDFを開けません')); }, previewTimedOut);
           return null;
         }
         if (!bytes) return null;

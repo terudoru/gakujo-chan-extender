@@ -782,6 +782,9 @@ class LinuxWebViewController extends PlatformWebViewController {
     });
   }
 
+  Future<void> bindPreview(Uri url) =>
+      _invoke<void>('bindPreview', <String, Object?>{'url': url.toString()});
+
   /// Sets whether JavaScript may open windows automatically.
   Future<void> setJavaScriptCanOpenWindowsAutomatically(bool enabled) {
     return _invoke<void>(

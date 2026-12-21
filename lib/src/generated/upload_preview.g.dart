@@ -449,8 +449,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/shared/preview_share.ts
-  function canShareFile(name, size) {
-    return name.trim() === name && name.length <= 250 && new TextEncoder().encode(name).length <= 255 && !/[\x00-\x1f\x7f/\\:<>?"|*\u202a-\u202e\u2066-\u2069]/.test(name) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]) *\./i.test(name) && /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name) && size > 0 && size <= (/\.pdf$/i.test(name) ? 512 : 64) * 1024 * 1024;
+  function canShareFile(name, size, linux = false) {
+    return name.trim() === name && name.length <= 250 && new TextEncoder().encode(name).length <= 255 && !/[\x00-\x1f\x7f/\\:<>?"|*\u202a-\u202e\u2066-\u2069]/.test(name) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]) *\./i.test(name) && /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name) && size > 0 && size <= (!linux && /\.pdf$/i.test(name) ? 512 : 64) * 1024 * 1024;
   }
   async function shareFile(base, name, data, signal) {
     const url = new URL("share-file/" + encodeURIComponent(name), base);
@@ -763,6 +763,80 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     return button;
   }
 
+  // web_scripts/src/upload_preview/linux_actions.ts
+  function linuxActions() {
+    const piece = 1024 * 1024;
+    let cancel;
+    function send(action, name, data) {
+      const channel = window.MbgPreviewAction;
+      if (!channel || window.__MBG_PREVIEW_ACTION || typeof name !== "string" || name.length > 250 || typeof action !== "string" || action.length > 64) return Promise.reject();
+      let file = typeof data === "string" ? new Blob([data]) : data;
+      if (!(file instanceof Blob) || file.size < 1 || file.size > 64 * piece) {
+        return Promise.reject();
+      }
+      const size = file.size;
+      const id = Array.from(
+        crypto.getRandomValues(new Uint8Array(16)),
+        (n) => n.toString(16).padStart(2, "0")
+      ).join("");
+      return new Promise((resolve, reject) => {
+        let index = 0;
+        let pending = false;
+        let encoded;
+        const reader = new FileReader();
+        let timer = window.setTimeout(abort, 15e3);
+        function finish(key, ok) {
+          if (id !== key || cancel !== abort) return;
+          window.clearTimeout(timer);
+          delete window.__MBG_PREVIEW_ACTION;
+          cancel = void 0;
+          file = void 0;
+          reader.abort();
+          if (ok) resolve();
+          else reject();
+        }
+        function abort() {
+          if (cancel !== abort) return;
+          finish(id, false);
+          channel == null ? void 0 : channel.postMessage(JSON.stringify({ id, cancel: true }));
+        }
+        cancel = abort;
+        reader.onerror = abort;
+        reader.onload = () => {
+          encoded = String(reader.result).split(",")[1];
+        };
+        window.__MBG_PREVIEW_ACTION = {
+          read(key, i) {
+            if (key !== id || cancel !== abort) return "";
+            if (!file || i !== index || i * piece >= size) {
+              abort();
+              return "";
+            }
+            if (!pending) {
+              pending = true;
+              reader.readAsDataURL(file.slice(i * piece, (i + 1) * piece));
+            }
+            if (!encoded) return "pending";
+            window.clearTimeout(timer);
+            const result = id + ":" + index++ + ":" + encoded;
+            encoded = void 0;
+            pending = false;
+            if (index * piece >= size) file = void 0;
+            if (file || action !== "share-file") timer = window.setTimeout(abort, 15e3);
+            return result;
+          },
+          finish
+        };
+        try {
+          channel.postMessage(JSON.stringify({ id, action, name, size }));
+        } catch (e) {
+          finish(id, false);
+        }
+      });
+    }
+    return { send, cancel: () => cancel == null ? void 0 : cancel() };
+  }
+
   // web_scripts/src/upload_preview/main.ts
   var MAX_PREVIEW_SCALE = 16;
   var MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
@@ -956,16 +1030,22 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       imageZoomLabel.setAttribute("aria-label", "表示倍率");
       var count = doc.createElement("span");
       bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn);
-      if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) && canShareFile(displayName, file.size)) {
+      const actions = linuxActions();
+      if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) && canShareFile(displayName, file.size, !!window.MbgPreviewAction)) {
         const share = previewIconButton(doc, "共有", Share2);
         share.onclick = async (event) => {
+          var _a2;
           if (!event.isTrusted || share.disabled) return;
           share.disabled = true;
           try {
             await pdfLibrary((cancel) => {
               cancelLibrary = cancel;
             });
-            if (!closed) await shareFile(window.__MBG_PDF_PREVIEW_URL, displayName, file);
+            if (!closed) {
+              if ((_a2 = window.__MBG_PDF_PREVIEW_URL) == null ? void 0 : _a2.startsWith("mbg-preview:")) {
+                await actions.send("share-file", displayName, file);
+              } else await shareFile(window.__MBG_PDF_PREVIEW_URL, displayName, file);
+            }
           } catch (e) {
             status.textContent = "共有画面を開けませんでした";
           } finally {
@@ -1018,6 +1098,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       }
       setVisible(preview.visible);
       function stopPdf() {
+        actions.cancel();
         pdfStopped = true;
         progressRead == null ? void 0 : progressRead.abort();
         progressRead = null;
@@ -1065,14 +1146,15 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         }
         pdf = null;
       }
+      function previewTimedOut() {
+        stopPdf();
+        bundledViewerActive = false;
+        resizeToolbar();
+        if (!closed) status.textContent = extension === "pdf" || file.type === "application/pdf" ? "PDFの読み込みが時間切れになりました。閉じてもう一度お試しください。" : "プレビューが時間切れ";
+      }
       function armWatchdog() {
         if (watchdog) window.clearTimeout(watchdog);
-        watchdog = window.setTimeout(function() {
-          stopPdf();
-          bundledViewerActive = false;
-          resizeToolbar();
-          if (!closed) status.textContent = "プレビューが時間切れ";
-        }, 3e4);
+        watchdog = window.setTimeout(previewTimedOut, 3e4);
       }
       function cleanup() {
         if (closed) return;
@@ -1147,6 +1229,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         var popup = !!window.__MBG_PDF_PREVIEW_POPUP;
         var frame = popup ? null : doc.createElement("iframe");
         var viewer = null, popupTimer = null;
+        let actionPort;
         var sent = false;
         if (frame) {
           frame.setAttribute("title", "ファイルプレビュー");
@@ -1157,27 +1240,38 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         status.style.cssText = "position:absolute;z-index:1;top:0;left:0;right:0;text-align:center;pointer-events:none";
         zoomOut.hidden = zoomIn.hidden = true;
         function onViewerMessage(event) {
-          var _a2, _b2, _c, _d;
+          var _a2, _b2, _c, _d, _e;
           if (closed || pdfStopped || event.source !== viewer) return;
           if (event.data === "mbg-preview-ready" && !sent) {
             sent = true;
             if (watchdog) window.clearTimeout(watchdog);
             watchdog = window.setTimeout(onTimeout || onFailure, 3e4);
             const endpoint = remote ? (_a2 = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _a2.editEndpoint() : void 0;
+            const ports = [];
+            if ((_b2 = window.__MBG_PDF_PREVIEW_URL) == null ? void 0 : _b2.startsWith("mbg-preview:")) {
+              const pair = new MessageChannel();
+              ports.push(pair.port2);
+              actionPort = pair.port1;
+              actionPort.onmessage = (e) => {
+                const reply = e.ports[0];
+                if (!reply || !e.data || closed || pdfStopped) return;
+                actions.send(e.data.action, e.data.name, e.data.data).then(() => reply.postMessage(true), () => reply.postMessage(false)).finally(() => reply.close());
+              };
+            }
             viewer.postMessage({
               type: "mbg-preview-title",
               name: displayName,
               original: file,
-              replacing: remote && ((_b2 = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _b2.hasEdit()),
+              replacing: remote && ((_c = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _c.hasEdit()),
               endpoint,
               destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && "remote" : "local" : void 0
-            }, "*");
+            }, "*", ports);
             send(viewer);
           } else if (sent && event.data === "mbg-preview-editing") {
             preview.requestDiscard = () => viewer.postMessage("mbg-request-discard", "*");
             if (!preview.visible) setVisible(true);
             mbgPreviewReport("editing");
-          } else if (sent && current && ((_c = event.data) == null ? void 0 : _c.type) === "mbg-preview-edited") {
+          } else if (sent && current && ((_d = event.data) == null ? void 0 : _d.type) === "mbg-preview-edited") {
             const blob = event.data.data;
             if (blob instanceof Blob && blob.size && blob.size <= 64 * 1024 * 1024 && current() && setAssignmentAttachment(input, new File([blob], file.name, { type: file.type || blob.type }), file)) {
               cleanup();
@@ -1198,7 +1292,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
               watchdog = null;
             }
             status.textContent = "";
-          } else if (sent && ((_d = event.data) == null ? void 0 : _d.type) === "mbg-preview-page") {
+          } else if (sent && ((_e = event.data) == null ? void 0 : _e.type) === "mbg-preview-page") {
             progress == null ? void 0 : progress.pageChanged(event.data.page);
           } else if (event.data === "mbg-preview-close") {
             cleanup();
@@ -1208,6 +1302,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         }
         sourceWindow.addEventListener("message", onViewerMessage);
         pdfViewerCleanup = function() {
+          actionPort == null ? void 0 : actionPort.close();
+          actions.cancel();
           preview.zoomBy = void 0;
           sourceWindow.removeEventListener("message", onViewerMessage);
           if (popupTimer) window.clearInterval(popupTimer);
@@ -1387,30 +1483,21 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           if (progress) sourceWindow.addEventListener("visibilitychange", saveBeforeSuspend);
           if (window.__MBG_PDF_PREVIEW_URL) {
             if (sendBlob) bytes = null;
-            openBundledViewer(
-              function(viewer) {
-                if (bytes) {
-                  const payload = progress ? { type: "mbg-preview-pdf", data: bytes, initialPage: progress.initialPage } : bytes;
-                  viewer.postMessage(payload, "*", [bytes]);
-                  bytes = null;
-                } else {
-                  viewer.postMessage({
-                    type: "mbg-preview-pdf",
-                    data: file,
-                    initialPage: progress == null ? void 0 : progress.initialPage
-                  }, "*");
-                }
-              },
-              function() {
-                fail(new Error("PDFを開けません"));
-              },
-              function() {
-                stopPdf();
-                bundledViewerActive = false;
-                resizeToolbar();
-                if (!closed) status.textContent = "プレビューが時間切れ";
+            openBundledViewer(function(viewer) {
+              if (bytes) {
+                const payload = progress ? { type: "mbg-preview-pdf", data: bytes, initialPage: progress.initialPage } : bytes;
+                viewer.postMessage(payload, "*", [bytes]);
+                bytes = null;
+              } else {
+                viewer.postMessage({
+                  type: "mbg-preview-pdf",
+                  data: file,
+                  initialPage: progress == null ? void 0 : progress.initialPage
+                }, "*");
               }
-            );
+            }, function() {
+              fail(new Error("PDFを開けません"));
+            }, previewTimedOut);
             return null;
           }
           if (!bytes) return null;

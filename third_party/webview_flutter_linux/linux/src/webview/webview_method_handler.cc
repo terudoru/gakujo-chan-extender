@@ -1,5 +1,6 @@
 #include "common/method_channel_utils.h"
 #include "webview/download_policy.h"
+#include "webview/preview_scheme.h"
 #include "webview/webview_internal.h"
 #include "webview/webview_permission_dialog.h"
 #include "webview/webview_snapshot.h"
@@ -656,6 +657,14 @@ void instance_method_call_cb(FlMethodChannel *channel,
     webkit_web_view_load_request(webview->web_view, request);
     g_object_unref(request);
     respond(method_call, success_response());
+    return;
+  }
+
+  if (strcmp(method, "bindPreview") == 0) {
+    const bool bound = preview_scheme::Bind(webview->web_view,
+                                            map_lookup_string(args, "url"));
+    respond(method_call, bound ? success_response()
+                               : error_response("invalid_preview", "Invalid preview URL"));
     return;
   }
 

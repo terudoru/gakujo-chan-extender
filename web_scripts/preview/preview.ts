@@ -1,5 +1,12 @@
 import '../src/pdf_preview_orientation/main.js';
-import {canShareFile, shareFile} from '../src/shared/preview_share.js';
+import {canShareFile, shareFile as shareHttpFile} from '../src/shared/preview_share.js';
+import {linuxAction} from './linux_action.js';
+
+const linux = location.protocol === 'mbg-preview:';
+function shareFile(base: string, name: string, data: Blob, signal: AbortSignal) {
+  if (!canShareFile(name, data.size, linux)) return Promise.reject();
+  return linux ? linuxAction('share-file', name, data, signal) : shareHttpFile(base, name, data, signal);
+}
 
 // Shared by the sandboxed iframe and the Apple popup (via popup_relay.js).
 // Consume one file and load only its viewer. Never take a URL from a message.
@@ -114,7 +121,9 @@ export function beginEdit(save: () => Promise<Blob>, hint = '') {
       }
       cancel.disabled = true;
       if (remote) {
-        const response = await fetch(new URL(endpoint, document.baseURI), {
+        const response = linux ? await linuxAction(endpoint, name, blob, signal).then(
+          () => ({ok: true}), () => ({ok: false}),
+        ) : await fetch(new URL(endpoint, document.baseURI), {
           method: 'POST', credentials: 'omit', cache: 'no-store', signal,
           body: new Blob([name, '\n', blob], {type: 'text/plain'}),
         });
@@ -165,7 +174,8 @@ window.addEventListener('message', event => {
   if (received) return;
   if (msg?.type === 'mbg-preview-title' && typeof msg.name === 'string') {
     name = msg.name.trim();
-    original = msg.original instanceof File && canShareFile(name, msg.original.size) ? msg.original : undefined;
+    if (linux) (window as Window & {mbgActions?: MessagePort}).mbgActions = event.ports[0];
+    original = msg.original instanceof File && canShareFile(name, msg.original.size, linux) ? msg.original : undefined;
     replacing = msg.replacing === true;
     endpoint = typeof msg.endpoint === 'string' && /^edited-[\w-]{43}$/.test(msg.endpoint) ? msg.endpoint : '';
     document.title = name.slice(0, 250) || 'ファイルプレビュー';
