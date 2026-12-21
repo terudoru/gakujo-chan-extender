@@ -68,6 +68,9 @@ static void reload_keys_test() {
     event.state = GDK_SHIFT_MASK | lock;
     g_assert_true(browser_key_action(&event) ==
                   BrowserKeyAction::kReloadBypassCache);
+    event.state = GDK_CONTROL_MASK | lock;
+    g_assert_true(browser_key_action(&event) ==
+                  BrowserKeyAction::kReloadBypassCache);
     for (guint key : {GDK_KEY_r, GDK_KEY_R}) {
       event.keyval = key;
       event.state = GDK_CONTROL_MASK | lock;
@@ -216,7 +219,6 @@ static void unhandled_browser_keys_test() {
       {GDK_KEY_p, GDK_CONTROL_MASK | GDK_MOD1_MASK},
       {GDK_KEY_P, GDK_CONTROL_MASK | GDK_SHIFT_MASK},
       {GDK_KEY_p, GDK_CONTROL_MASK | GDK_SUPER_MASK},
-      {GDK_KEY_F5, GDK_CONTROL_MASK},
       {GDK_KEY_F5, GDK_MOD1_MASK},
       {GDK_KEY_F5, GDK_SUPER_MASK},
       {GDK_KEY_F5, GDK_SHIFT_MASK | GDK_CONTROL_MASK},

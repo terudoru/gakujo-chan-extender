@@ -111,7 +111,7 @@ inline BrowserKeyAction browser_key_action(const GdkEventKey *event) {
     if (modifiers == 0) {
       return BrowserKeyAction::kReload;
     }
-    if (modifiers == GDK_SHIFT_MASK) {
+    if (modifiers == GDK_SHIFT_MASK || modifiers == GDK_CONTROL_MASK) {
       return BrowserKeyAction::kReloadBypassCache;
     }
     break;

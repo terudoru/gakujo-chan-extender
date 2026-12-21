@@ -22,7 +22,6 @@ struct _MyApplication {
   gint normal_window_y;
   gboolean normal_window_position_valid;
   GdkWindowState window_state;
-  gboolean window_state_saved;
   FlMethodChannel* notification_channel;
   FlMethodChannel* window_channel;
   GPtrArray* pending_window_calls;
@@ -778,7 +777,6 @@ static void restore_window_state(GtkWindow* window, MyApplication* self) {
   gint height;
   gtk_window_get_default_size(window, &width, &height);
   self->window_state = static_cast<GdkWindowState>(0);
-  self->window_state_saved = FALSE;
   self->normal_window_position_valid = FALSE;
 
   g_autofree gchar* path = g_build_filename(
@@ -860,12 +858,6 @@ static void restore_window_state(GtkWindow* window, MyApplication* self) {
 }
 
 static void save_window_state(MyApplication* self) {
-  // Both delete-event and destroy can run for the same close.
-  if (self->window_state_saved) {
-    return;
-  }
-  self->window_state_saved = TRUE;
-
   g_autofree gchar* dir =
       g_build_filename(g_get_user_config_dir(), APPLICATION_ID, nullptr);
   if (g_mkdir_with_parents(dir, 0700) != 0) {
@@ -918,14 +910,8 @@ static gboolean window_state_cb(GtkWidget* window,
   return FALSE;
 }
 
-static gboolean window_delete_cb(GtkWidget* window,
-                                 GdkEvent* event,
-                                 MyApplication* self) {
-  save_window_state(self);
-  return FALSE;
-}
-
 static void window_destroy_cb(GtkWidget* window, MyApplication* self) {
+  // Flutter can veto a delete-event while a preview is being edited.
   save_window_state(self);
   self->window = nullptr;
 }
@@ -988,8 +974,6 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect_object(window, "configure-event",
                           G_CALLBACK(window_configure_cb), self,
                           static_cast<GConnectFlags>(0));
-  g_signal_connect_object(window, "delete-event", G_CALLBACK(window_delete_cb),
-                          self, static_cast<GConnectFlags>(0));
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
