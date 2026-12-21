@@ -109,6 +109,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     ModalRoute<void>? dialogRoute;
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
+    var syncing = false;
+    String? syncError;
     await showGakujoPhoneDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -124,12 +126,67 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 setDialogState(() => entries = updatedEntries);
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
+              Future<void> syncStars() async {
+                if (syncing) return;
+                setDialogState(() {
+                  syncing = true;
+                  syncError = null;
+                });
+                String? error;
+                try {
+                  final result = await _syncStarsNow();
+                  error = starSyncIncompleteMessage(
+                    _starSyncEngine.status.value, result,
+                  );
+                } on Object catch (caught) {
+                  error = starSyncErrorMessage(caught);
+                }
+                if (!dialogContext.mounted) return;
+                setDialogState(() {
+                  syncing = false;
+                  syncError = error;
+                });
+              }
+
+              final phone = isGakujoPhone(context);
+              // Without sync set up there is nothing newer to fetch.
+              final syncButton = ValueListenableBuilder(
+                valueListenable: _starSyncEngine.status,
+                builder: (_, status, _) => status.enabled
+                    ? IconButton(
+                        tooltip: '今すぐ同期',
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(48),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: syncing ? null : syncStars,
+                        icon: syncing
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  semanticsLabel: '同期中',
+                                ),
+                              )
+                            : const Icon(LucideIcons.refreshCw, size: 18),
+                      )
+                    : const SizedBox.shrink(),
+              );
+              Widget pullToSync(Widget child) => ValueListenableBuilder(
+                valueListenable: _starSyncEngine.status,
+                child: child,
+                builder: (_, status, child) => RefreshIndicator(
+                  onRefresh: syncStars,
+                  notificationPredicate: (notification) =>
+                      phone && status.enabled && notification.depth == 0,
+                  child: child!,
+                ),
+              );
               final query = searchController.text;
               final visible = queryStarredMessages(
                 entries, query, sort, search: searchIndex,
               );
               final size = MediaQuery.sizeOf(context);
-              final phone = isGakujoPhone(context);
               final searchHeight =
                   64 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
@@ -191,6 +248,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 ),
                 appBarActions: phone
                     ? [
+                        syncButton,
                         SizedBox.square(
                           dimension: 48,
                           child: PopupMenuButton<GakujoStarredMessageSort>(
@@ -244,16 +302,45 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                           children: [
                             Text('${visible.length} / ${entries.length} 件'),
                             sortControl,
+                            syncButton,
                           ],
                         ),
                       ],
                       if (!phone) const Divider(),
+                      if (syncError != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            syncError!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
                       if (visible.isEmpty)
-                        phone ? Expanded(child: emptyState) : emptyState
+                        phone
+                            ? Expanded(
+                                child: pullToSync(
+                                  CustomScrollView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    slivers: [
+                                      SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: emptyState,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : emptyState
                       else
                         Expanded(
-                          child: ListView.separated(
+                          child: pullToSync(ListView.separated(
                             key: ValueKey((query, sort)),
+                            physics: phone
+                                ? const AlwaysScrollableScrollPhysics()
+                                : null,
                             itemCount: visible.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
@@ -352,7 +439,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                 ),
                               );
                             },
-                          ),
+                          )),
                         ),
                     ],
                   ),

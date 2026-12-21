@@ -2818,6 +2818,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
+  Future<StarSyncResult> _syncStarsNow() async {
+    SecureStorageFactory.reopenLinuxKeyringGate();
+    await _ensureStarSyncLoaded();
+    return _starSyncEngine.syncNow(trigger: StarSyncTrigger.manual);
+  }
+
   Future<void> _restorePlannerGoogleSession() async {
     final epoch = _plannerShareEpoch;
     try {
@@ -5280,11 +5286,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                 resetExisting: resetExisting, clearLocalStars: clearLocalStars, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration,
                               ),
                           onResetWithDrive: _starSyncEngine.resetRemoteWithDrive,
-                          onSyncNow: () async {
-                            SecureStorageFactory.reopenLinuxKeyringGate();
-                            await _ensureStarSyncLoaded();
-                            await _starSyncEngine.syncNow(trigger: StarSyncTrigger.manual);
-                          },
+                          onSyncNow: _syncStarsNow,
                           onResumeKeepingLocal: _starSyncEngine.resumeKeepingLocal,
                           onResumeDiscardingLocal: _starSyncEngine.resumeDiscardingLocal,
                           onListDevices: () async {

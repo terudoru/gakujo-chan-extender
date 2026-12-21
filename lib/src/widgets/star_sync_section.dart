@@ -33,6 +33,23 @@ bool starSyncNeedsSignIn(Object error) => switch (error) {
 
 String starSyncErrorMessage(Object error) => _errorText(error);
 
+/// Why a manual sync that did not throw still could not fetch every star.
+String? starSyncIncompleteMessage(
+  StarSyncStatusSnapshot status,
+  StarSyncResult result,
+) => switch (status.status) {
+  StarSyncStatus.ok => result.skippedFiles > 0 ? status.lastError : null,
+  StarSyncStatus.accountMismatch =>
+    status.activeAccountUnknown
+        ? '同期停止中。学情にログインすると再開'
+        : 'ログインIDが異なるため同期停止中',
+  StarSyncStatus.accountReturned => '設定から同期を再開してください',
+  StarSyncStatus.needsGoogleSignIn => '設定から Google に再ログインしてください',
+  StarSyncStatus.needsLegacyReset => '設定から同期データをリセットしてください',
+  StarSyncStatus.error ||
+  StarSyncStatus.disabled => status.lastError ?? '同期できませんでした',
+};
+
 String _errorText(Object error) {
   if (error is StarSyncQuotaExceeded) return starSyncGoogleQuotaMessage;
   if (error is StarSyncActiveAccountRequiredException) {

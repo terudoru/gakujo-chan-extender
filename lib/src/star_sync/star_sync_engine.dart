@@ -389,7 +389,7 @@ class StarSyncEngine {
   Future<StarSyncResult>? _running;
   bool _followUp = false;
   StarSyncTrigger _followUpTrigger = StarSyncTrigger.localChange;
-  bool _wakeForLocal = false;
+  StarSyncTrigger? _wakeTrigger;
   Timer? _timer;
   Timer? _cooldownTimer;
   Timer? _applyRetryTimer;
@@ -1330,8 +1330,10 @@ class StarSyncEngine {
   }) async {
     _noteUnmatchedLocalChange(trigger);
     if (_running != null) {
-      if (trigger == StarSyncTrigger.localChange && _backgroundWake != null) {
-        _wakeForLocal = true;
+      if ((trigger == StarSyncTrigger.localChange ||
+              trigger == StarSyncTrigger.manual) &&
+          _backgroundWake != null) {
+        _wakeTrigger = trigger;
         _backgroundWake!.complete();
         _backgroundWake = null;
       } else if (trigger == StarSyncTrigger.localChange ||
@@ -1428,9 +1430,10 @@ class StarSyncEngine {
         wake.future,
       ]);
       if (identical(_backgroundWake, wake)) _backgroundWake = null;
-      if (_wakeForLocal) {
-        _wakeForLocal = false;
-        trigger = StarSyncTrigger.localChange;
+      final wakeTrigger = _wakeTrigger;
+      if (wakeTrigger != null) {
+        _wakeTrigger = null;
+        trigger = wakeTrigger;
       }
     }
     return _queue.run(() async {
@@ -1485,7 +1488,8 @@ class StarSyncEngine {
         }
         return const StarSyncResult();
       }
-      if (background && trigger != StarSyncTrigger.localChange) {
+      if (trigger == StarSyncTrigger.startup ||
+          trigger == StarSyncTrigger.resume) {
         final date = '${current.year}-${current.month}-${current.day}';
         if (state.backgroundDate != date) {
           state.backgroundDate = date;

@@ -12,6 +12,8 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
@@ -285,8 +287,22 @@ void main() {
       Future<void> withApp(
         Future<void> Function(_Journey) exercise, {
         TargetPlatform? layout,
+        bool syncEnabled = false,
       }) async {
         final app = _Journey(tester, nextTextureId++);
+        if (syncEnabled) {
+          app.storage[starSyncConfigKey] = jsonEncode(
+            const StarSyncConfig(googleEmail: 'a@example.com').toJson(),
+          );
+          app.storage[starSyncStateKey] = jsonEncode(
+            StarSyncState(
+              deviceId: 'device',
+              dataKey: base64Encode(List.filled(32, 0)),
+              keyId: 'key',
+              boundAccount: 'account',
+            ).toJson(),
+          );
+        }
         try {
           await app.mount(layout: layout);
           await exercise(app);
@@ -331,6 +347,40 @@ void main() {
         expect(find.text('2 / 2 件'), findsOneWidget);
         await app.tap(find.text('閉じる'));
       }, layout: TargetPlatform.android);
+
+      // Syncing from the list reports why it could not fetch.
+      const paused = '同期停止中。学情にログインすると再開';
+      await withApp((app) async {
+        await app.showStars();
+        expect(find.byTooltip('今すぐ同期'), findsNothing);
+      });
+      for (final layout in [TargetPlatform.windows, TargetPlatform.android]) {
+        await withApp((app) async {
+          await app.tap(find.byTooltip('スター付き連絡通知'));
+          expect(find.text(paused), findsNothing);
+          if (layout == TargetPlatform.android) {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = const Size(390, 844);
+            await tester.binding.setSurfaceSize(const Size(390, 844));
+            await tester.pumpAndSettle();
+            await tester.fling(find.text('Beta'), const Offset(0, 400), 1000);
+            await tester.pumpAndSettle();
+          } else {
+            await app.tap(find.byTooltip('今すぐ同期'));
+          }
+          await app.waitFor(
+            'sync result',
+            () => find.text(paused).evaluate().isNotEmpty,
+          );
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('今すぐ同期').hitTestable(), findsOneWidget);
+          expect(find.text('Alpha'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }, layout: layout, syncEnabled: true);
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      await tester.binding.setSurfaceSize(const Size(1400, 1800));
 
       // Filtering a scrolled list should show the first matching notification.
       await withApp((app) async {
