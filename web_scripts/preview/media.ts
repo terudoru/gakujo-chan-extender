@@ -1,10 +1,12 @@
 import {
-  ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp3OutputFormat,
+  ALL_FORMATS, BlobSource, BufferTarget, Input, Mp3OutputFormat,
   Mp4OutputFormat, OggOutputFormat, Output, WavOutputFormat, WebMOutputFormat,
 } from 'mediabunny';
 import {beginEdit, button, fail, notify, signal} from './preview.js';
 
-export async function show(file: File) {
+import {checkPackets, trimMedia} from './media_trim.js';
+
+export async function show(file: File, linux: boolean) {
   signal.throwIfAborted();
   const ext = file.name.split('.').pop()!.toLowerCase();
   const format = ext === 'wav' ? new WavOutputFormat() : ext === 'mp3' ? new Mp3OutputFormat() :
@@ -60,13 +62,10 @@ export async function show(file: File) {
     if (!(start >= 0 && end <= duration && start < end)) throw Error();
     const target = new BufferTarget();
     const output = new Output({target, format});
-    const job = await Conversion.init({input, output, trim: {start, end}});
-    if (!job.isValid || job.discardedTracks.length) throw Error();
-    const cancel = () => { void job.cancel(); };
-    signal.throwIfAborted();
-    signal.addEventListener('abort', cancel, {once: true});
-    try { await job.execute(); } finally { signal.removeEventListener('abort', cancel); }
-    return new Blob([target.buffer!], {type: file.type || format.mimeType});
+    const tracks = await trimMedia(input, output, start, end, linux, signal);
+    const blob = new Blob([target.buffer!], {type: file.type || format.mimeType});
+    if (tracks) await checkPackets(blob, tracks);
+    return blob;
   }, (playable ? '' : '再生できないため秒数を指定してください。') +
     '指定した範囲を残します。端末やコーデックによっては保存できません');
   notify('mbg-preview-loaded');

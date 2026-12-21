@@ -195,7 +195,7 @@ window.addEventListener('message', event => {
   } else if (msg?.type === 'mbg-preview-media') {
     received = true;
     if (!preview.destination || !(msg.file instanceof File) || !msg.file.size || msg.file.size > limit) return fail();
-    void import('./media.js').then(module => module.show(msg.file)).catch(fail);
+    void import('./media.js').then(module => module.show(msg.file, linux)).catch(fail);
   } else if (msg?.type === 'mbg-preview-text') {
     received = true;
     const {text, note = ''} = msg;
