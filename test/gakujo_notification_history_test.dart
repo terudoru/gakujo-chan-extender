@@ -160,6 +160,9 @@ void main() {
         bookings.add(List.of(nativeBookings));
         return true;
       });
+      // The real activity store drops assignments 30 days past their due
+      // date, independently of the notification service's injected clock.
+      final bookingNow = DateTime.now();
       store = _AssignmentStore();
       await store.mergeAssignments([
         for (final owner in ['a', 'b'])
@@ -168,8 +171,8 @@ void main() {
             title: '架空の課題 $owner',
             course: 'テスト科目',
             status: '未提出',
-            dueAt: now.add(const Duration(days: 1)),
-            capturedAt: now,
+            dueAt: bookingNow.add(const Duration(days: 1)),
+            capturedAt: bookingNow,
             notificationAccount: owner,
           ),
       ]);
@@ -177,9 +180,9 @@ void main() {
         activityStore: store,
         notificationService: GakujoNotificationService(
           activeAccount: () => account,
-          now: () => now,
+          now: () => bookingNow,
         ),
-        now: () => now,
+        now: () => bookingNow,
       );
     });
 
