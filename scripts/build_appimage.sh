@@ -5,7 +5,7 @@
 # workflow uses Ubuntu 22.04), after `flutter build linux --release`, with these
 # packages installed: libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0
 # glib-networking libglib2.0-bin librsvg2-common libgdk-pixbuf2.0-0 libgdk-pixbuf2.0-bin
-# file wget patchelf desktop-file-utils squashfs-tools.
+# ibus-gtk3 fcitx5-frontend-gtk3 file wget patchelf desktop-file-utils squashfs-tools.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -101,6 +101,24 @@ cp -a "$lib_dir/gio/modules/libgiognutls.so" "$appdir/usr/lib/gio/modules/"
 LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" \
   --library "$appdir/usr/lib/gio/modules/libgiognutls.so"
 
+# GTK must load modules built for this GLib, even on hosts with a different
+# multiarch layout. Fcitx 5 supplies both the fcitx and fcitx5 module IDs.
+im_src="$lib_dir/gtk-3.0/3.0.0/immodules"
+im_dst="$appdir/usr/lib/gtk-3.0/3.0.0/immodules"
+mkdir -p "$im_dst"
+im_args=()
+for module in "$im_src"/*.so; do
+  [[ ${module##*/} == im-fcitx.so ]] && continue
+  cp -L "$module" "$im_dst/"
+  im_args+=(--library "$im_dst/${module##*/}")
+done
+for module in ibus fcitx5 xim wayland; do
+  test -f "$im_dst/im-$module.so" || { echo "Missing GTK module: $module" >&2; exit 1; }
+done
+"$lib_dir/libgtk-3-0/gtk-query-immodules-3.0" "$im_dst"/*.so |
+  sed "s|$appdir|@APPDIR@|g" > "$im_dst/../immodules.cache.in"
+LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" "${im_args[@]}"
+
 # Image loaders GTK uses for icons, and the GSettings schemas it refuses to
 # start without.
 pixbuf_src="$lib_dir/gdk-pixbuf-2.0/2.10.0"
@@ -149,13 +167,11 @@ export XDG_DATA_DIRS="$here/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/sha
 unset GIO_EXTRA_MODULES
 
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/morebettergakujo"
-cache="$cache_dir/loaders.cache"
-if mkdir -p "$cache_dir" 2>/dev/null &&
-  sed "s|@APPDIR@|$here|g" "$here/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" > "$cache" 2>/dev/null; then
-  export GDK_PIXBUF_MODULE_FILE="$cache"
-else
-  unset GDK_PIXBUF_MODULE_FILE
-fi
+mkdir -p "$cache_dir" || exit 1
+sed "s|@APPDIR@|$here|g" "$here/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" > "$cache_dir/loaders.cache" || exit 1
+sed "s|@APPDIR@|$here|g" "$here/usr/lib/gtk-3.0/3.0.0/immodules.cache.in" > "$cache_dir/immodules.cache" || exit 1
+export GDK_PIXBUF_MODULE_FILE="$cache_dir/loaders.cache"
+export GTK_IM_MODULE_FILE="$cache_dir/immodules.cache"
 
 cd "$here/usr" || exit 1
 exec "$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@"
