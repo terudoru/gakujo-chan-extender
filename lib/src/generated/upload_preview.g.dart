@@ -679,7 +679,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   // web_scripts/src/upload_preview/main.ts
   var MAX_PREVIEW_SCALE = 16;
   var MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
-  var MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
+  var MIN_PDF_BLOB_BYTES = 16 * 1024 * 1024;
   function uploadPreview() {
     var mbgCompactAndroid = __mbgConfig.compactAndroid;
     if (window.__MBG_UPLOAD_PREVIEW_INSTALLED) return;
@@ -789,7 +789,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var bar = doc.createElement("div");
       bar.className = "mbg-preview-bar mbg-design-glass";
       bar.style.cssText = "display:flex;gap:4px;align-items:center;box-sizing:border-box;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)";
-      var flutterViewerActive = false;
+      var bundledViewerActive = false;
       var sourceWindow = doc.defaultView || window;
       bar.style.height = bar.style.minHeight = ((_a = sourceWindow.matchMedia) == null ? void 0 : _a.call(sourceWindow, "(pointer: coarse)").matches) ? "48px" : "40px";
       var viewport = sourceWindow.visualViewport;
@@ -822,7 +822,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         bar.style.zoom = String(scale > 0 ? Math.min(3, Math.max(1, 1 / scale)) : 1);
         var screen = sourceWindow.screen;
         var compact = !!(mbgCompactAndroid && previewFrame && viewport && screen && screen.width > screen.height && viewport.height * scale < 180);
-        bar.style.display = flutterViewerActive || compact ? "none" : "flex";
+        bar.style.display = bundledViewerActive || compact ? "none" : "flex";
         if (visual && textZoom) visual.style.zoom = bar.style.zoom;
         if (previewFrame) {
           var frameScale = scale > 0 ? Math.max(0.1, Math.min(5, scale)) : 1;
@@ -956,7 +956,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         if (watchdog) window.clearTimeout(watchdog);
         watchdog = window.setTimeout(function() {
           stopPdf();
-          flutterViewerActive = false;
+          bundledViewerActive = false;
           resizeToolbar();
           if (!closed) status.textContent = "プレビューが時間切れ";
         }, 3e4);
@@ -1000,7 +1000,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       previous.hidden = next.hidden = true;
       function fail(error) {
         stopPdf();
-        flutterViewerActive = false;
+        bundledViewerActive = false;
         resizeToolbar();
         if (!closed) status.textContent = "プレビューできません: " + (error.message || error);
       }
@@ -1025,15 +1025,15 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         imageGestureCleanup = gestures;
         preview.zoomBy = gestures.zoomBy;
       }
-      function openFlutterViewer(send, onFailure, onTimeout) {
-        flutterViewerActive = true;
+      function openBundledViewer(send, onFailure, onTimeout) {
+        bundledViewerActive = true;
         resizeToolbar();
         var popup = !!window.__MBG_PDF_PREVIEW_POPUP;
         var frame = popup ? null : doc.createElement("iframe");
         var viewer = null, popupTimer = null;
         var sent = false;
         if (frame) {
-          frame.setAttribute("title", "PDFプレビュー");
+          frame.setAttribute("title", "ファイルプレビュー");
           frame.setAttribute("sandbox", "allow-scripts");
           frame.style.cssText = "width:100%;height:100%;border:0;display:block";
         }
@@ -1133,7 +1133,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             pdfViewerCleanup = null;
             dispose();
           }
-          flutterViewerActive = false;
+          bundledViewerActive = false;
           resizeToolbar();
           body.style.cssText = "overflow:auto;flex:1;text-align:center;padding:12px";
           status.style.cssText = "";
@@ -1153,7 +1153,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           return payload();
         }).then(function(message) {
           if (!message || closed || pdfStopped || finished) return;
-          openFlutterViewer(function(viewer) {
+          openBundledViewer(function(viewer) {
             var image = message;
             if (image.data) viewer.postMessage(message, "*", [image.data]);
             else viewer.postMessage(message, "*");
@@ -1215,16 +1215,16 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           fail(new Error("PDFが大きすぎます"));
           return;
         }
-        const useRange = file.size >= MIN_PDF_RANGE_BYTES;
+        const sendBlob = file.size >= MIN_PDF_BLOB_BYTES;
         armWatchdog();
         pdfLibrary(function(cancel) {
           cancelLibrary = cancel;
         }).then(function() {
           if (closed || pdfStopped) return null;
           if (window.__MBG_PDF_PREVIEW_URL) {
-            flutterViewerActive = true;
+            bundledViewerActive = true;
             resizeToolbar();
-            if (useRange && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
+            if (sendBlob && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
           }
           return new Promise(function(resolve, reject) {
             reader = new FileReader();
@@ -1253,8 +1253,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           if (closed || pdfStopped) return null;
           if (progress) sourceWindow.addEventListener("visibilitychange", saveBeforeSuspend);
           if (window.__MBG_PDF_PREVIEW_URL) {
-            if (useRange) bytes = null;
-            openFlutterViewer(
+            if (sendBlob) bytes = null;
+            openBundledViewer(
               function(viewer) {
                 if (bytes) {
                   const payload = progress ? { type: "mbg-preview-pdf", data: bytes, initialPage: progress.initialPage } : bytes;
@@ -1273,7 +1273,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
               },
               function() {
                 stopPdf();
-                flutterViewerActive = false;
+                bundledViewerActive = false;
                 resizeToolbar();
                 if (!closed) status.textContent = "プレビューが時間切れ";
               }

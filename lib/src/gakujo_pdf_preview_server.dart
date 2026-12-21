@@ -68,31 +68,16 @@ class GakujoPdfPreviewServer {
   // This allowlist intentionally cannot name files outside the viewer bundle.
   static const _resources = <String>{
     'index.html',
-    'orientation.js',
-    'flutter_bootstrap.js',
+    'image.js',
+    'text.js',
+    'photoswipe.css',
+    'preview.js',
+    'embedpdf.js',
+    'embedpdf-worker.js',
+    'encoder-worker.js',
+    'embedpdf.wasm',
     'popup_relay.js',
-    'main.dart.js',
-    'canvaskit/canvaskit.js',
-    'canvaskit/canvaskit.wasm',
-    'canvaskit/chromium/canvaskit.js',
-    'canvaskit/chromium/canvaskit.wasm',
-    'canvaskit/webparagraph/canvaskit.js',
-    'canvaskit/webparagraph/canvaskit.wasm',
-    'assets/AssetManifest.bin',
-    'assets/FontManifest.json',
-    'assets/NOTICES',
-    'assets/fonts/fallback/Roboto-Regular.ttf',
-    'assets/fonts/MaterialIcons-Regular.otf',
-    'assets/fonts/lucide.ttf',
-    'assets/packages/cupertino_icons/assets/CupertinoIcons.ttf',
-    'assets/packages/material_ui/shaders/ink_sparkle.frag',
-    'assets/packages/pdfrx/assets/pdfium_client.js',
-    'assets/packages/pdfrx/assets/pdfium_worker.js',
-    'assets/packages/pdfrx/assets/pdfium.wasm',
-    'assets/shaders/ink_sparkle.frag',
-    'assets/shaders/stretch_effect.frag',
     'assets/assets/NotoSansCJK-Regular.ttc',
-    'assets/assets/MBGPreviewUI.otf',
     'assets/assets/unifont.otf',
   };
 
@@ -139,23 +124,15 @@ class GakujoPdfPreviewServer {
   }
 
   Future<List<int>> _loadEntryPoint() async {
-    final bytes = await _bundle.load('assets/pdf_preview/web/index.html');
+    final bytes = await _bundle.load('assets/preview/index.html');
     final html = utf8.decode(
       bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
     );
     const base = '<base href="/">';
-    const bootstrap = '<script src="flutter_bootstrap.js"';
-    if (!html.contains(base) || !html.contains(bootstrap)) {
+    if (!html.contains(base) || !html.contains('src="preview.js"')) {
       throw StateError('Invalid viewer entry point');
     }
-    return utf8.encode(
-      html
-          .replaceFirst(base, '<base href="/$_token/">')
-          .replaceFirst(
-            bootstrap,
-            '<script src="popup_relay.js"></script><script src="flutter_bootstrap.js"',
-          ),
-    );
+    return utf8.encode(html.replaceFirst(base, '<base href="/$_token/">'));
   }
 
   Future<void> _serve(HttpRequest request) async {
@@ -200,7 +177,7 @@ class GakujoPdfPreviewServer {
       } else {
         final asset = name.startsWith('assets/assets/')
             ? 'tools/pdf_preview/${name.substring('assets/'.length)}'
-            : 'assets/pdf_preview/web/$name';
+            : 'assets/preview/$name';
         packagedFile = await _openPackagedAsset(asset);
         if (packagedFile == null) {
           final bytes = await _bundle.load(asset);
@@ -364,9 +341,8 @@ class GakujoPdfPreviewServer {
   static String _contentType(String name) {
     if (name.endsWith('.html')) return 'text/html; charset=utf-8';
     if (name.endsWith('.js')) return 'application/javascript; charset=utf-8';
-    if (name.endsWith('.json')) return 'application/json';
+    if (name.endsWith('.css')) return 'text/css; charset=utf-8';
     if (name.endsWith('.wasm')) return 'application/wasm';
-    if (name.endsWith('.ttf')) return 'font/ttf';
     if (name.endsWith('.otf')) return 'font/otf';
     if (name.endsWith('.ttc')) return 'font/collection';
     return 'application/octet-stream';

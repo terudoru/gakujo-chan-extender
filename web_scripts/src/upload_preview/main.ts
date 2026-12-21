@@ -8,7 +8,7 @@ import { applyPreviewChrome, previewIconButton } from './chrome.js';
 
 const MAX_PREVIEW_SCALE = 16;
 const MAX_PDF_PREVIEW_BYTES = 512 * 1024 * 1024;
-const MIN_PDF_RANGE_BYTES = 16 * 1024 * 1024;
+const MIN_PDF_BLOB_BYTES = 16 * 1024 * 1024;
 
 declare const __mbgConfig: { compactAndroid: boolean };
 
@@ -112,7 +112,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var bar = doc.createElement('div');
     bar.className = 'mbg-preview-bar mbg-design-glass';
     bar.style.cssText = 'display:flex;gap:4px;align-items:center;box-sizing:border-box;padding:0 8px;flex-wrap:nowrap;font:14px var(--mbg-preview-font)';
-    var flutterViewerActive = false;
+    var bundledViewerActive = false;
     // CampusSquare can use a desktop-sized layout viewport on a phone. Keep
     // controls readable even when the WebView scales that viewport down.
     var sourceWindow = doc.defaultView || window;
@@ -150,11 +150,11 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var screen = sourceWindow.screen;
       var compact = !!(mbgCompactAndroid && previewFrame && viewport && screen && screen.width > screen.height &&
         viewport.height * scale < 180);
-      bar.style.display = flutterViewerActive || compact ? 'none' : 'flex';
+      bar.style.display = bundledViewerActive || compact ? 'none' : 'flex';
       if (visual && textZoom) visual.style.zoom = bar.style.zoom;
       if (previewFrame) {
         // A desktop-width page on a phone can be scaled below 100%. Give the
-        // embedded Flutter viewer the physical viewport size and scale its
+        // embedded viewer the physical viewport size and scale its
         // frame back up, so its toolbar and hit targets stay on screen.
         var frameScale = scale > 0 ? Math.max(.1, Math.min(5, scale)) : 1;
         previewFrame.style.width = (frameScale * 100) + '%';
@@ -249,7 +249,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       if (watchdog) window.clearTimeout(watchdog);
       watchdog = window.setTimeout(function() {
         stopPdf();
-        flutterViewerActive = false; resizeToolbar();
+        bundledViewerActive = false; resizeToolbar();
         if (!closed) status.textContent = 'プレビューが時間切れ';
       }, 30000);
     }
@@ -287,7 +287,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     window.addEventListener('pagehide', cleanup);
     if (sourceWindow !== window) sourceWindow.addEventListener('pagehide', cleanup);
     previous.hidden = next.hidden = true;
-    function fail(error: Error) { stopPdf(); flutterViewerActive = false; resizeToolbar(); if (!closed) status.textContent = 'プレビューできません: ' + (error.message || error); }
+    function fail(error: Error) { stopPdf(); bundledViewerActive = false; resizeToolbar(); if (!closed) status.textContent = 'プレビューできません: ' + (error.message || error); }
     function enableVisualZoom(element: HTMLElement, isText: boolean) {
       visual = element; textZoom = isText;
       resizeToolbar();
@@ -300,14 +300,14 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       imageGestureCleanup = gestures;
       preview.zoomBy = gestures.zoomBy;
     }
-    function openFlutterViewer(send: (viewer: Window) => void, onFailure: () => void, onTimeout?: () => void) {
-      flutterViewerActive = true; resizeToolbar();
+    function openBundledViewer(send: (viewer: Window) => void, onFailure: () => void, onTimeout?: () => void) {
+      bundledViewerActive = true; resizeToolbar();
       var popup = !!window.__MBG_PDF_PREVIEW_POPUP;
       var frame = popup ? null : doc.createElement('iframe');
       var viewer: Window | null = null, popupTimer: number | null = null;
       var sent = false;
       if (frame) {
-        frame.setAttribute('title', 'PDFプレビュー');
+        frame.setAttribute('title', 'ファイルプレビュー');
         frame.setAttribute('sandbox', 'allow-scripts');
         frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
       }
@@ -374,7 +374,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         if (watchdog) { window.clearTimeout(watchdog); watchdog = null; }
         if (cancelLibrary) { var cancel = cancelLibrary; cancelLibrary = null; cancel(); }
         if (pdfViewerCleanup) { var dispose = pdfViewerCleanup; pdfViewerCleanup = null; dispose(); }
-        flutterViewerActive = false; resizeToolbar();
+        bundledViewerActive = false; resizeToolbar();
         body.style.cssText = 'overflow:auto;flex:1;text-align:center;padding:12px';
         status.style.cssText = ''; zoomOut.hidden = zoomIn.hidden = false;
         fallback();
@@ -387,7 +387,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         return payload();
       }).then(function(message) {
         if (!message || closed || pdfStopped || finished) return;
-        openFlutterViewer(function(viewer) {
+        openBundledViewer(function(viewer) {
           var image = message as {data?: ArrayBuffer};
           if (image.data) viewer.postMessage(message, '*', [image.data]);
           else viewer.postMessage(message, '*');
@@ -428,13 +428,13 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       }).catch(fail);
     } else if (file.type === 'application/pdf' || extension === 'pdf') {
       if (file.size > MAX_PDF_PREVIEW_BYTES) { fail(new Error('PDFが大きすぎます')); return; }
-      const useRange = file.size >= MIN_PDF_RANGE_BYTES;
+      const sendBlob = file.size >= MIN_PDF_BLOB_BYTES;
       armWatchdog();
       pdfLibrary(function(cancel) { cancelLibrary = cancel; }).then(function() {
         if (closed || pdfStopped) return null;
         if (window.__MBG_PDF_PREVIEW_URL) {
-          flutterViewerActive = true; resizeToolbar();
-          if (useRange && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
+          bundledViewerActive = true; resizeToolbar();
+          if (sendBlob && (!remote || !canLoadPdfReadingProgress(file.size))) return null;
         }
         return new Promise<ArrayBuffer | null>(function(resolve, reject) {
           reader = new FileReader();
@@ -454,8 +454,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         if (progress) sourceWindow.addEventListener('visibilitychange', saveBeforeSuspend);
         if (window.__MBG_PDF_PREVIEW_URL) {
           // The buffered copy is only needed for the reading position lookup.
-          if (useRange) bytes = null;
-          openFlutterViewer(function(viewer) {
+          if (sendBlob) bytes = null;
+          openBundledViewer(function(viewer) {
             if (bytes) {
               const payload = progress
                 ? {type: 'mbg-preview-pdf', data: bytes, initialPage: progress.initialPage}
@@ -469,7 +469,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
             }
           },
             function() { fail(new Error('PDFを開けません')); }, function() {
-              stopPdf(); flutterViewerActive = false; resizeToolbar();
+              stopPdf(); bundledViewerActive = false; resizeToolbar();
               if (!closed) status.textContent = 'プレビューが時間切れ';
             });
           return null;

@@ -19,14 +19,15 @@ class _ViewerBundle extends CachingAssetBundle {
       failNextLoad = false;
       throw StateError('Temporary read failure');
     }
-    if (key != 'assets/pdf_preview/web/index.html') {
+    if (key != 'assets/preview/index.html') {
       throw StateError('Unexpected asset');
     }
     return ByteData.sublistView(
       Uint8List.fromList(
         utf8.encode(
           '<html><head><base href="/"></head><body>'
-          '<script src="flutter_bootstrap.js" async></script></body></html>',
+          '<script src="popup_relay.js"></script>'
+          '<script type="module" src="preview.js"></script></body></html>',
         ),
       ),
     );
@@ -295,18 +296,42 @@ void main() {
     final url = await server.start();
     for (final name in [
       'index.html',
-      'orientation.js',
-      'flutter_bootstrap.js',
-      'assets/packages/pdfrx/assets/pdfium.wasm',
+      'preview.js',
+      'embedpdf.js',
+      'embedpdf-worker.js',
+      'encoder-worker.js',
+      'embedpdf.wasm',
+      'image.js',
+      'photoswipe.css',
+      'text.js',
       'assets/assets/NotoSansCJK-Regular.ttc',
-      'assets/assets/MBGPreviewUI.otf',
       'assets/assets/unifont.otf',
-      'assets/fonts/lucide.ttf',
     ]) {
       final target = url.replace(path: '/${url.pathSegments.first}/$name');
       final response = await (await client.getUrl(target)).close();
       expect(response.statusCode, HttpStatus.ok, reason: name);
       expect(response.contentLength, greaterThan(0), reason: name);
+      if (name.endsWith('.js')) {
+        expect(
+          response.headers.contentType?.mimeType,
+          'application/javascript',
+        );
+      }
+      if (name.endsWith('.wasm')) {
+        expect(response.headers.contentType?.mimeType, 'application/wasm');
+      }
+      if (name.endsWith('.css')) {
+        expect(response.headers.contentType?.mimeType, 'text/css');
+      }
+      await response.drain<void>();
+    }
+    for (final name in [
+      'flutter_bootstrap.js',
+      'main.dart.js',
+      'document.pdf',
+    ]) {
+      final response = await (await client.getUrl(url.resolve(name))).close();
+      expect(response.statusCode, HttpStatus.notFound);
       await response.drain<void>();
     }
   });
@@ -329,7 +354,7 @@ void main() {
         await response.expand((chunk) => chunk).toList(),
         method == 'GET' ? [1, 2, 3] : isEmpty,
       );
-      final missing = url.resolve('assets/assets/MBGPreviewUI.otf');
+      final missing = url.resolve('assets/assets/unifont.otf');
       final error = await (await client.openUrl(method, missing)).close();
       expect(error.statusCode, HttpStatus.internalServerError);
       await error.drain<void>();
@@ -400,7 +425,7 @@ void main() {
         );
       }
       final attachment = File(
-        path.join(assets.path, 'assets', 'pdf_preview', 'web', 'document.pdf'),
+        path.join(assets.path, 'assets', 'preview', 'document.pdf'),
       );
       await attachment.parent.create(recursive: true);
       await attachment.writeAsString('synthetic forbidden attachment');

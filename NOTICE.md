@@ -45,12 +45,11 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
 - `third_party/flutter_secure_storage_windows`: flutter_secure_storage_windows 4.2.2
   （BSD 3-Clause）。Windows でのデータ消失を防ぐ修正をしています。
   ライセンスは同ディレクトリの `LICENSE` を参照してください。
-- `tools/pdf_preview/` と `assets/pdf_preview/web/`: PDFプレビュー用の Flutter Web ビューア。
-  pdfrx 2.10.1（MIT、`pdfium_worker.patch` と `pdfium_client.patch` で修正）、
-  PDFium とその同梱ライブラリ（`tools/pdf_preview/licenses/pdfium/`）、
-  Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1、`tools/pdf_preview/licenses/`）を使用しています。
-  `MBGPreviewUI.otf` は Noto Sans CJK のサブセットを改名したものです。
-  ビルドに含まれる Flutter Web / CanvasKit などのライセンスは
-  `assets/pdf_preview/web/assets/NOTICES` を参照してください。
+- `assets/preview/` は EmbedPDF 3.8.0（Apache-2.0、PDFium ベースの WebAssembly を含む）、
+  PhotoSwipe 5.4.4（MIT）、CodeMirror 6（MIT）を使用しています。
+  EmbedPDF のリンクとコピーの処理はアプリの機能に接続し、永続ストレージを無効にしています。
+  ライセンスと第三者の告知は `assets/preview/NOTICES` と `tools/pdf_preview/licenses/pdfium/` にあります。
+- PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
+  ライセンスは `tools/pdf_preview/licenses/` にあります。
 
 アプリ内では「設定 > このアプリについて > オープンソースライセンス」でこれらと依存パッケージのライセンスを表示できます。

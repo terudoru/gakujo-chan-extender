@@ -218,7 +218,7 @@ const list: any=parent.children.find((node: any) =>node.tagName==='div');assert.
 list.children[1].fire('click');await ticks();assert.equal(readers,1);inputs[0].fire('change');assert.equal(readers,0);
 assert.equal(workers,0);assert.equal(activeViewers,0);
 inputs[0].files=[file];window.__MBG_PDF_PREVIEW_URL='http://127.0.0.1:1234/secret/index.html';
-// Exercise the range handoff without allocating a large fixture in this VM test.
+// Exercise the Blob handoff without allocating a large fixture in this VM test.
 const largePdf = {...file, size:16 * 1024 * 1024};
 inputs[0].files=[largePdf];
 controls[0].fire('click');await ticks();
@@ -232,7 +232,7 @@ assert.equal(iframe.style.height,'40%');
 assert.equal(iframe.style.transform,'scale(2.5)','viewer fills the scaled parent viewport');
 window.screen={width:914,height:411};
 window.visualViewport.height=350;for(const listener of viewportListeners)listener();
-assert.equal(sandboxOverlay.children[0].style.display,'none','Flutter viewer owns the toolbar even with the keyboard open');
+assert.equal(sandboxOverlay.children[0].style.display,'none','EmbedPDF owns the toolbar even with the keyboard open');
 window.visualViewport.height=500;for(const listener of viewportListeners)listener();
 assert.equal(sandboxOverlay.children[0].style.display,'none','resizing must not restore the HTML header');
 delete window.screen;

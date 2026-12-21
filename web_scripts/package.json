@@ -6,20 +6,26 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "node build.ts",
-    "typecheck": "tsc -p . && tsc -p tsconfig.worker.json && tsc -p tsconfig.tests.json",
-    "check": "npm run typecheck && node build.ts --check"
+    "build": "node build.ts && node preview/build.mjs",
+    "typecheck": "tsc -p . && tsc -p tsconfig.worker.json && tsc -p tsconfig.tests.json && tsc -p preview",
+    "check": "npm run typecheck && node build.ts --check && node preview/build.mjs --check"
   },
   "devDependencies": {
     "@types/node": "22.18.6",
     "esbuild": "0.25.12",
     "linkedom": "0.18.15",
     "lucide": "1.80.0",
+    "playwright-core": "1.65.1",
     "pngjs": "7.0.0",
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@embedpdf/viewer": "3.8.0",
     "jsqr": "1.4.0",
-    "linkifyjs": "4.4.0"
+    "linkifyjs": "4.4.0",
+    "photoswipe": "5.4.4"
   }
 }

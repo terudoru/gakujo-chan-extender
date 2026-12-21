@@ -192,38 +192,34 @@ flutter build apk --debug
 | データ管理画面 | 履歴、失敗キュー、お気に入り、期限、課題のキャッシュの件数を見て、まとめて削除できる | `lib/src/gakujo_web_app.dart` |
 | 端末間の同期 | 設計は [star-sync.md](star-sync.md) | `lib/src/star_sync/`, `lib/src/widgets/star_sync_section.dart` |
 
-## PDF ビューア
+## ファイルプレビュー
 
-`tools/pdf_preview/` は、[pdfrx 2.10.1](https://github.com/espresso3389/pdfrx)（MIT）のビューアの例をもとにした Flutter Web アプリです。生成したファイルを `assets/pdf_preview/web` に入れてアプリに埋め込みます。アプリは、推測できないトークンで守ったループバックのアドレスでこの静的ファイルを配信し、選ばれた PDF を、sandbox を付けたフレームにメモリ上で渡します。ビューアは任意の URL を開かず、文書のデータを保存もしません。
+`web_scripts/preview/preview.ts` がメッセージを1件受け取り、形式に合ったビューアを読み込みます。PDF は EmbedPDF、JPEG・PNG・WebP は PhotoSwipe、テキストと Office から抽出した本文は読み取り専用の CodeMirror で表示します。Office の書式・画像・数式は再現しません。音声・動画は WebView 標準の再生コントロールを使います。
 
-選択したテキストのコピーは、ブラウザーの Clipboard API を使わず、同じトークンで保護した `POST clipboard` に渡してアプリ側で OS のクリップボードへ書き込みます。受け付けるのはビューアの Origin と sandbox の不透明な Origin のみで、本文の上限は UTF-8 で 16 MiB、文字列で400万 UTF-16 コード単位です。クリップボードを読み取る API はなく、コピーしたテキストをファイルやログには残しません。PDF のコピーでは、書き込みの完了を待ってから選択を解除します。
+### ビルドと動作確認
 
-PDF の Web リンクは、同じ保護を持つ `POST open-link` を経由して外部ブラウザーで開きます。受け付ける URL は `http` / `https` のみで、ユーザー情報を含む URL や相対 URL は拒否します。PDF 内のページへのリンクはビューア内で移動します。
+```sh
+npm --prefix web_scripts ci
+npm --prefix web_scripts run build
+npm --prefix web_scripts run check
+```
 
-上流 2.10.1 に当てているパッチは次の2つです。どちらも上流のファイルのハッシュに合わせて作っているので、pdfrx を更新するときは見直してください。ブラウザのプロセス全体の使用量までは制限しません。
+入口は `assets/preview/index.html` です。同じディレクトリの JS、CSS、WebAssembly、ライセンスは `web_scripts/preview/build.mjs` が生成します。依存パッケージを更新したら、生成物とライセンスもコミットしてください。旧 Flutter Web ビューアの `assets/pdf_preview/web/` はアプリに同梱しません。
 
-- `pdfium_worker.patch`：同梱の代替フォントを永続ストレージなしで読み込む。ページと描画の大きさ、WebAssembly のヒープに上限を付ける。固定した版の PDFium のバイナリに対応する
-- `pdfium_client.patch`：プレビューのページを閉じたときに worker を終了する
+実際のループバックサーバーとブラウザーで確認するには、初回に `web_scripts/` で `npx playwright-core install chromium webkit` を実行し、リポジトリのルートから次のテストを実行します。
 
-### 再ビルドの手順
+```sh
+flutter test test/preview_browser.dart
+```
 
-1. Flutter 3.47.8 を使い、`tools/pdf_preview/` で `flutter pub get` を実行する
-2. [PDFium 158.0.8125.0](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8125) の `pdfium-wasm.tgz` をダウンロードする
-3. アーカイブの SHA-256 が `77db4ef8c9ab0ecef2af659fe7d407279a0ebacff4cfcc1b3cc28160be2abfbd` であることを確かめる
-4. アーカイブから `lib/pdfium.wasm` を取り出す
-5. `python build_viewer.py --pdfium-wasm PATH` を実行する。スクリプトはバイナリと worker のハッシュを確かめてから、同梱するファイルを生成する
+既定は Chromium の sandbox 付き iframe です。環境変数 `PREVIEW_BROWSER=webkit` で Apple 版と同じポップアップ経路を確認できます。テキストの検索、リンク、画像の QR、PDF の閲覧位置復元と最終ページの描画を検証します。PDF は各ページに 1 MiB のグレースケール画像を含み、既定で100ページです。`PREVIEW_PAGES` は4～511の整数で、上限付近の検証には数 GiB の空きメモリが必要です。
 
-確かめていないアーカイブのバイナリはコミットしないでください。この版の固定を変えるときは、PDFium のセキュリティ更新も確かめてください。
+### ファイルとメモリの扱い
 
-### 代替フォント
-
-- 代替フォントは Noto Sans CJK と GNU Unifont 18.0.01
-- `MBGPreviewUI.otf` は、画面のラベルに使う Noto Sans CJK のサブセットを改名したもの。操作部品の表示に要るメモリを減らすために使う
-- `MBGPreviewUI.otf` は、`subset_ui_font.py` と fontTools 4.60.1 で作り直す。Flutter SDK の `packages/flutter_localizations/lib/src/l10n/` にある `generated_material_localizations.dart` と `generated_cupertino_localizations.dart` を、それぞれ `--material-localizations` と `--cupertino-localizations` に渡す
-- ASCII・Latin-1、ビューアのソースとそのローカライズから文字を収録する。ラベルを追加したら作り直す。元フォントのハッシュを検証し、出力の SHA-256 を表示する
-- UI の第1代替フォントとファイル名のタイトルは、既存の `NotoSansCJK-Regular.ttc` を `MBGPreviewNoto` として直接使う。タイトルの日英の字体を揃え、大きな JP フォントの複製を追加しない。Unifont は最後の代替フォントにする。CanvasKit で TTC を読み込むための実行時メモリは必要になる
-- 代替フォントがあっても、フォントを埋め込んでいない文書の字形や組版が意図どおりになるとは限らない。フォントを埋め込んだ文書のほうが確実
-- ライセンスと PDFium の第三者の告知は `tools/pdf_preview/licenses/` にある
+- アプリはランダムなトークンで保護したループバック URL から同梱資産だけを配信します。文書は `postMessage` で渡します。ビューアは外部の文書サービスや CDN を使いません。
+- PDF の上限は 512 MiB、2,000ページ、1回の描画は1,600万画素です。16 MiB 以上では親画面から File を渡します。EmbedPDF で開くときに全体をメモリに読み込み、ArrayBuffer の所有権を描画用 worker に渡します。プロセス全体のメモリ使用量はこの上限を超えます。閲覧位置の保存は従来どおり 64 MiB 以下の配布 PDF が対象です。
+- 日本語の代替フォントは同梱の `NotoSansCJK-Regular.ttc` の先頭の JP フェイスをメモリ上で取り出し、GNU Unifont と併用します。フォントが埋め込まれていない文書では、元の字形や組版と異なることがあります。
+- 選択したテキストのコピーは `POST clipboard`、外部リンクは `POST open-link` を経由します。トークンと Origin を検証し、コピーできるのは UTF-8 で16 MiB、400万 UTF-16 コード単位までです。リンクはユーザー情報のない絶対 HTTP・HTTPS URL に限ります。
 
 ## 端末間同期のテスト
 

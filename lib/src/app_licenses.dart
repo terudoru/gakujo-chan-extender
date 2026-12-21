@@ -105,9 +105,7 @@ void registerBundledLicenses({AssetBundle? bundle}) {
       }
     }
     try {
-      final viewer = await assets.loadString(
-        'assets/pdf_preview/web/assets/NOTICES',
-      );
+      final viewer = await assets.loadString('assets/preview/NOTICES');
       Uint8List? appBytes;
       try {
         final data = await assets.load('NOTICES.Z');

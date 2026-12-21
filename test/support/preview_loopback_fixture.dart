@@ -6,14 +6,15 @@ import 'package:flutter/services.dart';
 class PreviewTestAssetBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
-    if (key != 'assets/pdf_preview/web/index.html') {
+    if (key != 'assets/preview/index.html') {
       throw StateError('Unexpected asset: $key');
     }
     return ByteData.sublistView(
       Uint8List.fromList(
         utf8.encode(
           '<html><head><base href="/"></head><body>'
-          '<script src="flutter_bootstrap.js" async></script></body></html>',
+          '<script src="popup_relay.js"></script>'
+          '<script type="module" src="preview.js"></script></body></html>',
         ),
       ),
     );

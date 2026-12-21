@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    // @embedpdf/engine-core 3.8.0 ships an unresolved 'infer' in its .d.ts.
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"]
+}

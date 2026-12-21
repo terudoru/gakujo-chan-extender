@@ -28,7 +28,7 @@ class _LicenseBundle extends CachingAssetBundle {
   @override
   Future<String> loadString(String key, {bool cache = true}) async {
     switch (key) {
-      case 'assets/pdf_preview/web/assets/NOTICES':
+      case 'assets/preview/NOTICES':
         return 'shared\n\nShared license\n$_separator\nviewer\n\nViewer license';
       default:
         throw FlutterError('Missing asset: $key');
@@ -90,7 +90,9 @@ void main() {
       'Noto Sans CJK',
       'GNU Unifont',
       // Only in the PDF preview viewer's notices.
-      'pdfrx',
+      'EmbedPDF',
+      'PhotoSwipe',
+      'CodeMirror',
     ]) {
       expect(packages, contains(package));
     }
