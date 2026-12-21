@@ -493,6 +493,44 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Linux keeps the committed document when a load becomes a download',
+    (tester) async {
+      setupCompleted = true;
+      await openLinuxPortal(tester);
+      try {
+        final events = eventSinks[linuxEvents.name]!;
+        events.success({'type': 'pageStarted', 'url': portal});
+        await tester.pump();
+        events.success({'type': 'pageFinished', 'url': portal});
+        await tester.pumpAndSettle();
+        final probes = loginProbes;
+        events.success({'type': 'pageStarted', 'url': '${portal}attachment'});
+        await tester.idle();
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        // A policy interruption is consumed natively. The previous URL
+        // is still current when WebKit delivers the matching finish.
+        events.success({'type': 'pageFinished', 'url': portal});
+        await tester.pumpAndSettle();
+        expect(loginProbes, greaterThan(probes));
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text('ページを読み込めません'), findsNothing);
+        loadedUrls.clear();
+        methodCalls.clear();
+        await tester.tap(find.byTooltip('再読み込み (Ctrl+R)'));
+        await tester.pump();
+        expect(loadedUrls, isEmpty);
+        expect(methodCalls, contains('linuxView.reload'));
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
   for (final beforeHide in [true, false]) {
     testWidgets(
       'Linux retries without focus (failure before hiding: $beforeHide)',
