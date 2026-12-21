@@ -1502,13 +1502,19 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     }
   }
 
-  /// Linux: WebKitGTK saved a download the app did not capture into the
-  /// default download directory. It has no download UI of its own, unlike
-  /// WebView2 on Windows, so tell the user where the file went.
+  /// WebKitGTK uses the configured XDG folder or falls back to the home folder.
   void _showWebKitDownloadSavedNotice(String path) {
+    final parent = p.posix.dirname(path);
+    final home = Platform.environment['HOME'];
+    final name = p.posix.basename(parent).characters;
+    final folder = name.length > 25
+        ? '${name.take(16)}…${name.takeLast(8)}'
+        : name.toString();
     _addDownloadNotice(_DownloadNotice(
-      path.split('/').last,
-      'ダウンロードフォルダに保存しました',
+      p.posix.basename(path),
+      home != null && p.posix.equals(parent, home)
+          ? 'ホームフォルダに保存しました'
+          : '「$folder」に保存しました',
       path,
     ));
   }

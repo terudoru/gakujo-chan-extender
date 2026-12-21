@@ -480,6 +480,40 @@ void main() {
   }
 
   testWidgets(
+    'Linux saved notices identify the actual download folder',
+    (tester) async {
+      setupCompleted = true;
+      await openLinuxPortal(tester);
+      try {
+        final events = eventSinks[linuxEvents.name]!;
+        final home = Platform.environment['HOME']!;
+        final folders = {
+          '/example/Downloads': '「Downloads」に保存しました',
+          '/example/授業資料': '「授業資料」に保存しました',
+          home: 'ホームフォルダに保存しました',
+          '/example/${'前期' * 25}配布資料': '「${'前期' * 8}…前期前期配布資料」に保存しました',
+          '/': '「/」に保存しました',
+        };
+        for (final folder in folders.entries) {
+          events.success({
+            'type': 'downloadSaved',
+            'url': '${portal}file',
+            'path': '${folder.key == '/' ? '' : folder.key}/file.pdf',
+          });
+          await tester.pumpAndSettle();
+          expect(find.text(folder.value), findsOneWidget);
+        }
+        expect(find.text('file.pdf'), findsNWidgets(folders.length));
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
+  testWidgets(
     'Linux messages keep the page anchored at minimum window size',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(960, 600));
