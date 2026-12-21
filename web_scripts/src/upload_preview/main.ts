@@ -372,7 +372,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
             actionPort.onmessage = e => {
               const reply = e.ports[0];
               if (!reply || !e.data || closed || pdfStopped) return;
-              actions.send(e.data.action, e.data.name, e.data.data)
+              actions.send(e.data.action, e.data.name, e.data.data, reply)
                 .then(() => reply.postMessage(true), () => reply.postMessage(false))
                 .finally(() => reply.close());
             };

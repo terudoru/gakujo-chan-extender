@@ -82,6 +82,22 @@ void main() {
     },
   );
 
+  test('changing account releases the action on the retained page', () async {
+    final started = Completer<void>();
+    final waiting = Completer<String>();
+    final pending = run(() {
+      started.complete();
+      return waiting.future;
+    });
+    await started.future;
+    current = false;
+    await bridge.accountChanged((script) async => actions.add(script));
+    expect(actions, ['window.__MBG_PREVIEW_ACTION?.finish("$id",false)']);
+    waiting.complete('$id:0:YWJj');
+    await pending;
+    expect(actions, hasLength(1));
+  });
+
   test('wrong order, length, owner and oversized files fail closed', () async {
     for (final invalid in ['$id:1:YWJj', '$id:0:YWI=', '$other:0:YWJj', '']) {
       await run(() => invalid);

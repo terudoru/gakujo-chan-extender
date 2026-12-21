@@ -767,7 +767,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   function linuxActions() {
     const piece = 1024 * 1024;
     let cancel;
-    function send(action, name, data) {
+    function send(action, name, data, reply) {
       const channel = window.MbgPreviewAction;
       if (!channel || window.__MBG_PREVIEW_ACTION || typeof name !== "string" || name.length > 250 || typeof action !== "string" || action.length > 64) return Promise.reject();
       let file = typeof data === "string" ? new Blob([data]) : data;
@@ -801,6 +801,9 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           channel == null ? void 0 : channel.postMessage(JSON.stringify({ id, cancel: true }));
         }
         cancel = abort;
+        if (reply) reply.onmessage = (event) => {
+          if (event.data === "cancel") abort();
+        };
         reader.onerror = abort;
         reader.onload = () => {
           encoded = String(reader.result).split(",")[1];
@@ -1255,7 +1258,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
               actionPort.onmessage = (e) => {
                 const reply = e.ports[0];
                 if (!reply || !e.data || closed || pdfStopped) return;
-                actions.send(e.data.action, e.data.name, e.data.data).then(() => reply.postMessage(true), () => reply.postMessage(false)).finally(() => reply.close());
+                actions.send(e.data.action, e.data.name, e.data.data, reply).then(() => reply.postMessage(true), () => reply.postMessage(false)).finally(() => reply.close());
               };
             }
             viewer.postMessage({

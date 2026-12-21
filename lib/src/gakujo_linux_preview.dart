@@ -14,6 +14,19 @@ class GakujoLinuxPreview {
 
   void cancel() => _id = null;
 
+  // A login change may leave the same document visible, even while the
+  // system mail program is open. Release only this action in that document.
+  Future<void> accountChanged(Future<void> Function(String) evaluate) async {
+    final id = _id;
+    cancel();
+    if (id == null) return;
+    try {
+      await evaluate('window.__MBG_PREVIEW_ACTION?.finish("$id",false)');
+    } on Object {
+      // The old document may already have gone away.
+    }
+  }
+
   Future<void> handle(
     String message, {
     required GakujoPdfPreviewServer server,

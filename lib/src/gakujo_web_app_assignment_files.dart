@@ -32,7 +32,11 @@ extension _AssignmentFileActions on _GakujoWebAppState {
   }
 
   void _onAttachmentAccountChanged() {
-    _linuxPreview.cancel();
+    if (mounted && _canRunPageScripts && Platform.isLinux) {
+      unawaited(_linuxPreview.accountChanged(_controller.runJavaScript));
+    } else {
+      _linuxPreview.cancel();
+    }
     _pdfPreviewServer.keepEdit = null;
     _editNavigation = null;
     final cleared = _editedAttachment.clear();

@@ -4,7 +4,7 @@ export function linuxActions() {
   const piece = 1024 * 1024;
   let cancel: (() => void) | undefined;
 
-  function send(action: string, name: string, data: Blob | string): Promise<void> {
+  function send(action: string, name: string, data: Blob | string, reply?: MessagePort): Promise<void> {
     const channel = window.MbgPreviewAction;
     if (!channel || window.__MBG_PREVIEW_ACTION || typeof name !== 'string' ||
         name.length > 250 || typeof action !== 'string' || action.length > 64) return Promise.reject();
@@ -36,6 +36,9 @@ export function linuxActions() {
         channel?.postMessage(JSON.stringify({id, cancel: true}));
       }
       cancel = abort;
+      if (reply) reply.onmessage = event => {
+        if (event.data === 'cancel') abort();
+      };
       reader.onerror = abort;
       reader.onload = () => { encoded = String(reader.result).split(',')[1]; };
       window.__MBG_PREVIEW_ACTION = {

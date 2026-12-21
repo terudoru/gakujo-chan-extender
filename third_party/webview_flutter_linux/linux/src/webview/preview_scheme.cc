@@ -131,6 +131,11 @@ bool Bind(WebKitWebView *view, const char *url) {
   return true;
 }
 
+void LoadChanged(WebKitWebView *view, WebKitLoadEvent event) {
+  // A failed load or a download keeps the original portal document alive.
+  if (event == WEBKIT_LOAD_COMMITTED) Clear(view);
+}
+
 void Clear(WebKitWebView *view) {
   g_object_set_data(G_OBJECT(view), kBinding, nullptr);
 }

@@ -1,4 +1,5 @@
 #include "webview/preview_scheme.h"
+#include "javascript_test_helpers.h"
 
 #include <cstring>
 #include <string>
@@ -10,6 +11,20 @@ SoupServerMessage *paused = nullptr;
 
 void Serve(SoupServer *, SoupServerMessage *message, const char *path,
            GHashTable *, gpointer) {
+  if (!strcmp(path, "/fail")) {
+    auto *connection = soup_server_message_steal_connection(message);
+    g_io_stream_close(connection, nullptr, nullptr);
+    g_object_unref(connection);
+    return;
+  }
+  if (!strcmp(path, "/download")) {
+    soup_message_headers_replace(soup_server_message_get_response_headers(message),
+                                 "Content-Disposition", "attachment; filename=test.bin");
+    soup_server_message_set_status(message, 200, nullptr);
+    soup_server_message_set_response(message, "application/octet-stream",
+                                     SOUP_MEMORY_STATIC, "bytes", 5);
+    return;
+  }
   ++hits;
   g_assert_cmpstr(soup_server_message_get_method(message), ==, "GET");
   auto *headers = soup_server_message_get_response_headers(message);
@@ -38,6 +53,71 @@ template <typename Predicate> void WaitFor(Predicate done) {
     g_usleep(1000);
   }
   g_assert_true(done());
+}
+
+struct Navigation {
+  int started = 0, committed = 0, finished = 0, failed = 0, downloads = 0;
+};
+
+void Changed(WebKitWebView *view, WebKitLoadEvent event, Navigation *nav) {
+  preview_scheme::LoadChanged(view, event);
+  if (event == WEBKIT_LOAD_STARTED) nav->started++;
+  if (event == WEBKIT_LOAD_COMMITTED) nav->committed++;
+  if (event == WEBKIT_LOAD_FINISHED) nav->finished++;
+}
+
+gboolean Failed(WebKitWebView *, WebKitLoadEvent, const char *, GError *, Navigation *nav) {
+  nav->failed++;
+  return TRUE; // The plugin keeps the page instead of showing an error document.
+}
+
+void Download(WebKitWebContext *, WebKitDownload *download, Navigation *nav) {
+  nav->downloads++;
+  webkit_download_cancel(download);
+}
+
+void CheckNavigation(WebKitWebView *view, const std::string &local,
+                     const std::string &base) {
+  Navigation nav;
+  auto *context = webkit_web_view_get_context(view);
+  webview_test::load_html(view, "<title>portal</title>", "https://example.invalid/");
+  g_signal_connect(view, "load-changed", G_CALLBACK(Changed), &nav);
+  g_signal_connect(view, "load-failed", G_CALLBACK(Failed), &nav);
+  g_signal_connect(context, "download-started", G_CALLBACK(Download), &nav);
+  auto preview = [&] {
+    webview_test::evaluate(view, "document.title='waiting'");
+    WaitFor([&] { return !g_strcmp0(webkit_web_view_get_title(view), "waiting"); });
+    const auto js = "fetch('" + base +
+        "index.html').then(()=>document.title='opened',()=>document.title='denied');void 0";
+    webview_test::evaluate(view, js.c_str());
+    WaitFor([&] {
+      auto *title = webkit_web_view_get_title(view);
+      return !g_strcmp0(title, "opened") || !g_strcmp0(title, "denied");
+    });
+    return !g_strcmp0(webkit_web_view_get_title(view), "opened");
+  };
+  bool retained = true;
+  for (const char *path : {"/download", "/fail"}) {
+    g_assert_true(preview_scheme::Bind(view, local.c_str()));
+    g_assert_true(preview());
+    const auto uri = local.substr(0, local.find('/', 7)) + path;
+    const int before = nav.finished;
+    webkit_web_view_load_uri(view, uri.c_str());
+    WaitFor([&] { return nav.finished > before; });
+    g_assert_cmpint(nav.committed, ==, 0);
+    const bool opened = preview();
+    g_print("After %s preview %s\n", path, opened ? "opened" : "denied");
+    retained &= opened;
+  }
+  g_assert_cmpint(nav.started, ==, 2);
+  g_assert_cmpint(nav.failed, ==, 2);
+  g_assert_cmpint(nav.downloads, ==, 1);
+  g_assert_true(retained);
+  webview_test::load_html(view, "<title>next</title>", "https://example.invalid/next");
+  g_assert_cmpint(nav.committed, ==, 1);
+  g_assert_false(preview());
+  g_signal_handlers_disconnect_by_data(view, &nav);
+  g_signal_handlers_disconnect_by_data(context, &nav);
 }
 
 void Run() {
@@ -96,6 +176,7 @@ void Run() {
   webkit_web_view_load_html(other, check.c_str(), "https://example.invalid/");
   WaitFor([&] { return !g_strcmp0(webkit_web_view_get_title(other), "denied"); });
   g_assert_cmpint(hits, ==, 4);
+  CheckNavigation(other, local, base);
   gtk_widget_destroy(GTK_WIDGET(other));
   g_object_unref(other);
   gtk_widget_destroy(GTK_WIDGET(view));

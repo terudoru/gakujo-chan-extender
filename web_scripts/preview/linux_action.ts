@@ -10,7 +10,10 @@ export function linuxAction(action: string, name: string, data: string | Blob, s
       reply.port1.close();
       if (ok) resolve(); else reject();
     }
-    function abort() { finish(false); }
+    function abort() {
+      reply.port1.postMessage('cancel');
+      finish(false);
+    }
     reply.port1.onmessage = e => finish(e.data === true);
     signal?.addEventListener('abort', abort, {once: true});
     port.postMessage({action, name, data}, [reply.port2]);

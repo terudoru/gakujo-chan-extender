@@ -354,9 +354,9 @@ static void load_changed_cb(WebKitWebView *widget, WebKitLoadEvent load_event,
                             gpointer user_data) {
   LinuxWebView *webview = static_cast<LinuxWebView *>(user_data);
   const gchar *uri = webkit_web_view_get_uri(widget);
+  preview_scheme::LoadChanged(widget, load_event);
   switch (load_event) {
   case WEBKIT_LOAD_STARTED: {
-    preview_scheme::Clear(widget);
     // More Better Gakujo: a held form question belongs to the old page.
     GList *requests = g_hash_table_get_keys(webview->pending_nav_decisions);
     for (GList *item = requests; item != nullptr; item = item->next) {
