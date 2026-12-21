@@ -9,7 +9,24 @@ constexpr char kToken[] = "0123456789012345678901234567890123456789_-a";
 int hits = 0;
 SoupServerMessage *paused = nullptr;
 
-void Serve(SoupServer *, SoupServerMessage *message, const char *path,
+// Ubuntu 22.04 ships libsoup 3.0, which lacks the 3.2 per-message calls.
+void Pause(SoupServer *server, SoupServerMessage *message) {
+#if SOUP_CHECK_VERSION(3, 2, 0)
+  soup_server_message_pause(message);
+#else
+  soup_server_pause_message(server, message);
+#endif
+}
+
+void Unpause(SoupServer *server, SoupServerMessage *message) {
+#if SOUP_CHECK_VERSION(3, 2, 0)
+  soup_server_message_unpause(message);
+#else
+  soup_server_unpause_message(server, message);
+#endif
+}
+
+void Serve(SoupServer *server, SoupServerMessage *message, const char *path,
            GHashTable *, gpointer) {
   if (!strcmp(path, "/fail")) {
     auto *connection = soup_server_message_steal_connection(message);
@@ -36,7 +53,7 @@ void Serve(SoupServer *, SoupServerMessage *message, const char *path,
   const bool html = g_str_has_suffix(path, "/index.html");
   if (g_str_has_suffix(path, "/hold.js")) {
     paused = SOUP_SERVER_MESSAGE(g_object_ref(message));
-    soup_server_message_pause(message);
+    Pause(server, message);
   }
   const char *body = html
       ? "<script>parent.postMessage('unsafe','*')</script>"
@@ -166,7 +183,7 @@ void Run() {
   g_assert_cmpint(hits, ==, 4);
   preview_scheme::Clear(view);
   WaitFor([&] { return !g_strcmp0(webkit_web_view_get_title(view), "cancelled"); });
-  soup_server_message_unpause(paused);
+  Unpause(server, paused);
   g_clear_object(&paused);
   const std::string check = "<script>fetch('" + base +
       "preview.js').then(()=>document.title='unexpected',()=>document.title='denied')</script>";
