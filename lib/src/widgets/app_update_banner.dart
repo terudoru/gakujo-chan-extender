@@ -10,12 +10,16 @@ class AppUpdateBanner extends StatelessWidget {
     required this.currentVersion,
     required this.onOpen,
     required this.onDismiss,
+    this.updateInApp = false,
   });
 
   final String latestVersion;
   final String currentVersion;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
+
+  /// True when the button updates the app itself instead of opening notes.
+  final bool updateInApp;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +92,7 @@ class AppUpdateBanner extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: onOpen,
-                      child: const Text('詳細'),
+                      child: Text(updateInApp ? '更新' : '詳細'),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
@@ -105,7 +109,7 @@ class AppUpdateBanner extends StatelessWidget {
                     TextButton(
                       style: buttonStyle,
                       onPressed: onOpen,
-                      child: const Text('更新内容を見る'),
+                      child: Text(updateInApp ? '更新' : '更新内容を見る'),
                     ),
                     TextButton(
                       style: buttonStyle,
