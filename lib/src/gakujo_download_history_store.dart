@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,6 +9,13 @@ import 'gakujo_download_request.dart';
 import 'secure_storage_factory.dart';
 import 'secure_storage_transaction.dart';
 import 'stored_json.dart';
+
+String? savedDownloadLocation(String? value) {
+  // Even a trailing space or newline can distinguish two files on Linux.
+  if (Platform.isLinux && value != null && value.startsWith('/')) return value;
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
 
 class GakujoDownloadHistoryEntry {
   const GakujoDownloadHistoryEntry({
@@ -35,7 +43,6 @@ class GakujoDownloadHistoryEntry {
   }
 
   factory GakujoDownloadHistoryEntry.fromJson(Map<dynamic, dynamic> json) {
-    final location = json['location']?.toString().trim();
     final savedAt = DateTime.tryParse(json['savedAt']?.toString() ?? '');
     if (savedAt == null) {
       throw const FormatException('ダウンロード履歴の保存日時（savedAt）を読み取れませんでした');
@@ -44,7 +51,7 @@ class GakujoDownloadHistoryEntry {
       fileName: json['fileName']?.toString() ?? '',
       courseName: json['courseName']?.toString() ?? '',
       savedAt: savedAt,
-      location: location == null || location.isEmpty ? null : location,
+      location: savedDownloadLocation(json['location']?.toString()),
     );
   }
 }

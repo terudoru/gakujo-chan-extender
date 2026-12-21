@@ -975,7 +975,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
               ? effectiveRequest.courseName
               : result.courseName,
           savedAt: DateTime.now(),
-          location: _nonEmptyOrNull(result.location),
+          location: savedDownloadLocation(result.location),
         ),
         request: effectiveRequest,
         retryEntryId: retryEntryId,
@@ -1330,7 +1330,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
           : historyRecorded
               ? '保存しました'
               : '保存しました（履歴を更新できませんでした）',
-      _nonEmptyOrNull(result.location),
+      savedDownloadLocation(result.location),
     ));
   }
 

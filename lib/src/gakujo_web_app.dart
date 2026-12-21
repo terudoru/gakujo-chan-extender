@@ -1177,7 +1177,7 @@ Future<GakujoLoginCredentials> saveGakujoLoginCredentials({
 
 @visibleForTesting
 Uri savedDownloadLocationUri(String location) {
-  final trimmed = location.trim();
+  final trimmed = savedDownloadLocation(location) ?? '';
   if (RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed) ||
       trimmed.startsWith(r'\\')) {
     return Uri.file(trimmed, windows: true);

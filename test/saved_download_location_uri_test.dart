@@ -1,10 +1,58 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 
 void main() {
+  test('Linux opens the exact file immediately and from history', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('saved_download_');
+    addTearDown(() => dir.delete(recursive: true));
+    for (final suffix in ['', ' ', '\n', '%20']) {
+      final name = '資料 #100%.pdf$suffix';
+      final file = File('${dir.path}/$name');
+      await file.writeAsString(name);
+      await GakujoDownloadHistoryStore().add(GakujoDownloadHistoryEntry(
+        fileName: name,
+        courseName: '',
+        savedAt: DateTime.now(),
+        location: file.path,
+      ));
+      final saved = (await GakujoDownloadHistoryStore().load()).first;
+      expect(saved.location, file.path);
+      final opened = <String>[];
+      for (final path in [file.path, saved.location!]) {
+        await openGakujoSavedDownload(
+          path,
+          platform: TargetPlatform.linux,
+          openNative: (_) async => false,
+          openExternal: (uri) async {
+            opened.add(await File.fromUri(uri).readAsString());
+            return true;
+          },
+          showSnackBar: fail,
+        );
+      }
+      expect(opened, [name, name]);
+    }
+  }, skip: !Platform.isLinux);
+
+  test('blank locations, URI strings and Windows paths still trim padding', () {
+    expect(savedDownloadLocation(' \t '), isNull);
+    for (final location in [
+      r'C:\files\a.pdf',
+      'file:///tmp/x',
+      'content://downloads/x',
+    ]) {
+      expect(savedDownloadLocation(' $location '), location);
+      expect(savedDownloadLocationUri(' $location '),
+          savedDownloadLocationUri(location));
+    }
+  });
+
   test('does not contact remote UNC locations or file URI hosts', () async {
     final messages = <String>[];
     var calls = 0;
