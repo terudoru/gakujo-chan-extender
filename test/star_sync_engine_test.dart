@@ -3634,32 +3634,34 @@ void main() {
     },
   );
 
-  test('local change wakes a delayed startup sync', () async {
-    final remote = _Transport();
-    final storage = _Storage();
-    var now = DateTime(2026, 11, 1, 12);
-    final waiting = Completer<void>();
-    final entered = Completer<Duration>();
-    final engine = StarSyncEngine(
-      loginId: () => 'student',
-      activityStore: GakujoActivityStore(secureStorage: storage),
-      secureStorage: storage,
-      transportFactory: (_) => remote,
-      now: () => now,
-      random: Random(3),
-      delay: (duration) {
-        entered.complete(duration);
-        return waiting.future;
-      },
-    );
-    await engine.setUpWithDrive(config);
-    now = now.add(const Duration(minutes: 2));
-    final startup = engine.syncNow(trigger: StarSyncTrigger.startup);
-    expect((await entered.future).inMilliseconds, inInclusiveRange(0, 90000));
-    final local = engine.syncNow(trigger: StarSyncTrigger.localChange);
-    await Future.wait([startup, local]);
-    expect(engine.status.value.lastSyncAt, now.toUtc());
-  });
+  for (final wake in [StarSyncTrigger.localChange, StarSyncTrigger.manual]) {
+    test('${wake.name} wakes a delayed startup sync', () async {
+      final remote = _Transport();
+      final storage = _Storage();
+      var now = DateTime(2026, 11, 1, 12);
+      final waiting = Completer<void>();
+      final entered = Completer<Duration>();
+      final engine = StarSyncEngine(
+        loginId: () => 'student',
+        activityStore: GakujoActivityStore(secureStorage: storage),
+        secureStorage: storage,
+        transportFactory: (_) => remote,
+        now: () => now,
+        random: Random(3),
+        delay: (duration) {
+          entered.complete(duration);
+          return waiting.future;
+        },
+      );
+      await engine.setUpWithDrive(config);
+      now = now.add(const Duration(minutes: 2));
+      final startup = engine.syncNow(trigger: StarSyncTrigger.startup);
+      expect((await entered.future).inMilliseconds, inInclusiveRange(0, 90000));
+      final woken = engine.syncNow(trigger: wake);
+      await Future.wait([startup, woken]);
+      expect(engine.status.value.lastSyncAt, now.toUtc());
+    });
+  }
 
   test('two devices share stars and propagate deletion', () async {
     final (:a, :b, :activityA, :activityB, storageB: _) =
