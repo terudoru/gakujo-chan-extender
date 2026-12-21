@@ -3,7 +3,10 @@
 このアプリは、独立したFlutterリポジトリとして公開しています。
 
 このアプリは More-Better-Gakujo / Gakujo-chan-extender 系のアイデアを参考にし、
-Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、Windows、macOS で動きます。
+Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、Windows、macOS、Linux で動きます。
+
+このアプリ自体のコードは MIT License で公開しています（[LICENSE.md](LICENSE.md)）。
+以下の同梱物には、それぞれのライセンスが適用されます。
 
 主な上流プロジェクト:
 
@@ -47,8 +50,15 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   ライセンスは同ディレクトリの `LICENSE` を参照してください。
 - `assets/preview/` は EmbedPDF 3.8.0（Apache-2.0、PDFium ベースの WebAssembly を含む）、
   PhotoSwipe 5.4.4（MIT）、CodeMirror 6（MIT）を使用しています。
+  Office の表示と編集には docx-vanilla-viewer、pptx-vanilla-viewer、xlsx-vanilla-viewer（Apache-2.0）、
+  画像の編集には Cropper.js（MIT）、Markdown と CSV の表示には markdown-it、Papa Parse、
+  github-markdown-css（いずれも MIT）、音声と動画の処理には Mediabunny（MPL-2.0）を使用しています。
   EmbedPDF のリンクとコピーの処理はアプリの機能に接続し、永続ストレージを無効にしています。
   ライセンスと第三者の告知は `assets/preview/NOTICES` と `tools/pdf_preview/licenses/pdfium/` にあります。
+- `assets/preview/` に含まれる次のライブラリは MPL-2.0 です。どちらも変更せずに結合・圧縮しています。
+  ソースコードは次の場所から入手できます。
+  - Mediabunny 1.66.6: https://github.com/Vanilagy/mediabunny （npm: https://www.npmjs.com/package/mediabunny/v/1.66.6）
+  - mtx-decompressor 1.9.0: https://github.com/ChristopherVR/mtx-decompressor （npm: https://www.npmjs.com/package/mtx-decompressor/v/1.9.0）
 - PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
   ライセンスは `tools/pdf_preview/licenses/` にあります。
 
