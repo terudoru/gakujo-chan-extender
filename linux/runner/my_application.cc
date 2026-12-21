@@ -807,12 +807,17 @@ static void save_window_state(MyApplication* self) {
   g_key_file_save_to_file(state, path, nullptr);
 }
 
+// Only floating windows describe the size and position to restore next time.
+static constexpr guint kManagedWindowStates =
+    GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN |
+    GDK_WINDOW_STATE_ICONIFIED | GDK_WINDOW_STATE_TILED |
+    GDK_WINDOW_STATE_TOP_TILED | GDK_WINDOW_STATE_RIGHT_TILED |
+    GDK_WINDOW_STATE_BOTTOM_TILED | GDK_WINDOW_STATE_LEFT_TILED;
+
 static void window_size_allocate_cb(GtkWidget* window,
                                     GtkAllocation* allocation,
                                     MyApplication* self) {
-  if (!(self->window_state & (GDK_WINDOW_STATE_MAXIMIZED |
-                             GDK_WINDOW_STATE_FULLSCREEN |
-                             GDK_WINDOW_STATE_ICONIFIED))) {
+  if (!(self->window_state & kManagedWindowStates)) {
     gtk_window_get_size(GTK_WINDOW(window), &self->normal_window_width,
                         &self->normal_window_height);
   }
@@ -821,9 +826,7 @@ static void window_size_allocate_cb(GtkWidget* window,
 static gboolean window_configure_cb(GtkWidget* window,
                                     GdkEventConfigure* event,
                                     MyApplication* self) {
-  if (!(self->window_state & (GDK_WINDOW_STATE_MAXIMIZED |
-                             GDK_WINDOW_STATE_FULLSCREEN |
-                             GDK_WINDOW_STATE_ICONIFIED))) {
+  if (!(self->window_state & kManagedWindowStates)) {
     gtk_window_get_position(GTK_WINDOW(window), &self->normal_window_x,
                             &self->normal_window_y);
     self->normal_window_position_valid = TRUE;
