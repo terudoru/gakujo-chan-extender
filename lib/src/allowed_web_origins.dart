@@ -81,14 +81,18 @@ class AllowedWebOrigins {
     return _isTransientPage(url, includeSessionFlow: false);
   }
 
-  static bool isLogoutPage(String url) {
+  static bool isLogoutPage(String url) => _hasTransition(url, 'logout');
+
+  static bool isTimeoutPage(String url) => _hasTransition(url, 'timeout');
+
+  static bool _hasTransition(String url, String transition) {
     if (!_isGakujoUrl(url)) return false;
     final uri = Uri.parse(url);
-    if (uri.path.toLowerCase().contains('logout')) return true;
+    if (uri.path.toLowerCase().contains(transition)) return true;
     try {
       return uri.queryParametersAll.entries.any(
         (entry) => _transitionQueryKeys.contains(entry.key.toLowerCase()) &&
-            entry.value.any((value) => value.toLowerCase().contains('logout')),
+            entry.value.any((value) => value.toLowerCase().contains(transition)),
       );
     } on FormatException {
       return false;

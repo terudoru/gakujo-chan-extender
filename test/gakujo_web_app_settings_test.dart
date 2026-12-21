@@ -324,6 +324,16 @@ void main() {
     const stopped = '自動ログイン停止中。ID とパスワードを入力してください';
     const missing = 'ログイン期限切れ。再ログインしてください';
 
+    test('the first login does not imply that a session expired', () {
+      for (final event in ['challenge', 'ready-no-submit']) {
+        expect(gakujoLoginAutofillStatus(event, false, initialLogin: true), isNull);
+      }
+      expect(gakujoLoginAutofillStatus('challenge', true, initialLogin: true),
+          '自動ログインしています');
+      expect(gakujoLoginAutofillStatus('ready-no-submit', true, initialLogin: true),
+          stopped);
+    });
+
     test('reports whether a challenge has saved credentials', () {
       expect(gakujoLoginAutofillStatus('challenge', true),
           'ログインが切れました。自動ログインしています');

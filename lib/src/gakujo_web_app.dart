@@ -888,12 +888,17 @@ class ProtectedSecretPromptGate {
 }
 
 @visibleForTesting
-String? gakujoLoginAutofillStatus(String event, bool hasCredentials) {
+String? gakujoLoginAutofillStatus(
+  String event,
+  bool hasCredentials, {
+  bool initialLogin = false,
+}) {
   if (event == 'submit-blocked' ||
       (event == 'ready-no-submit' && hasCredentials)) {
     return '自動ログイン停止中。ID とパスワードを入力してください';
   }
   if (event == 'challenge' || event == 'ready-no-submit') {
+    if (initialLogin) return hasCredentials ? '自動ログインしています' : null;
     return hasCredentials
         ? 'ログインが切れました。自動ログインしています'
         : 'ログイン期限切れ。再ログインしてください';
@@ -2107,6 +2112,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   set _pendingLoginRestoreUrl(String? url) => _loginRestore.update(url);
   String? _sessionRecoveryUrl;
   String? _authenticatedPageUrl;
+  // A sign-in form alone is normal on a fresh launch. This flag only controls
+  // the wording of notices, never authentication or navigation decisions.
+  bool _sessionMayHaveExpired = false;
   final _navigationRecovery = _PageRestoreReservation();
   String? get _navigationRecoveryCandidateUrl => _navigationRecovery.url;
   set _navigationRecoveryCandidateUrl(String? url) =>
@@ -7188,6 +7196,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _handleSessionExpiredMessage(String message) async {
     if (!mounted || (message != 'auto' && message != 'manual')) return;
+    _sessionMayHaveExpired = true;
     final manual = message == 'manual';
     if (!shouldReopenExpiredGakujoSession(
       manual: manual,
@@ -8112,6 +8121,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     if (!isAuthenticationChallenge && identityAllowed && identityRevision == _loginIdentity.revision &&
         authState == GakujoPortalAuthState.authenticated) {
+      _sessionMayHaveExpired = true;
       final account = _loginIdentity.confirm(authState);
       if (account != null) {
         await _setActiveLoginAccount(account, stillValid: stillCurrent);
@@ -8263,7 +8273,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _pendingLoginRestoreUrl = recoveryUrl;
       _loginRestoreAttempted = false;
     }
-    _setStatus('ログインが切れた可能性があります');
+    if (_sessionMayHaveExpired) _setStatus('ログインが切れた可能性があります');
     if (!mounted ||
         recoveryUrl == null ||
         !AllowedWebOrigins.canLoad(recoveryUrl, debugAllowed: _debugAllowed)) {
@@ -8285,7 +8295,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   void _invalidateLoginUrl(String url) {
-    if (AllowedWebOrigins.isLogoutPage(url)) _discardHistoryNavigation();
+    if (AllowedWebOrigins.isLogoutPage(url)) {
+      _sessionMayHaveExpired = false;
+      _discardHistoryNavigation();
+    } else if (AllowedWebOrigins.isTimeoutPage(url)) {
+      _sessionMayHaveExpired = true;
+    }
     _loginIdentity.invalidateLoginNavigation(url, () {
       unawaited(_setActiveLoginAccount(null, resync: false).catchError(
         (Object error, StackTrace stackTrace) {
@@ -9035,7 +9050,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         final status = _protectedSecretPromptGate.paused &&
                 (event == 'challenge' || event == 'ready-no-submit')
             ? _pausedAutoLoginStatus
-            : gakujoLoginAutofillStatus(event, hasCredentials);
+            : gakujoLoginAutofillStatus(
+                event,
+                hasCredentials,
+                initialLogin: !_sessionMayHaveExpired,
+              );
         if (event == 'submit-blocked' ||
             (event == 'ready-no-submit' && hasCredentials)) {
           _loginAutofillStoppedNavigationRevision = _navigationRevision;

@@ -88,6 +88,7 @@ void main() {
   var retrying = false;
   var setupCompleted = false;
   var twoFactorFixture = false;
+  var linuxAuthResult = loginProbeResult;
   var failSetupWrites = false;
   final failedSetupWrites = <String>[];
   final loadedUrls = <String>[];
@@ -104,6 +105,7 @@ void main() {
     retrying = false;
     setupCompleted = false;
     twoFactorFixture = false;
+    linuxAuthResult = loginProbeResult;
     failSetupWrites = false;
     failedSetupWrites.clear();
     loadedUrls.clear();
@@ -230,7 +232,7 @@ void main() {
         final script = (call.arguments as Map)['script'];
         if (script == gakujoPortalAuthStateProbeScript) {
           loginProbes++;
-          return loginProbeResult;
+          return linuxAuthResult;
         }
         return '';
       }
@@ -381,6 +383,64 @@ void main() {
       skip: !Platform.isWindows,
     );
   }
+
+  testWidgets(
+    'Linux distinguishes first sign-in and logout from an expired session',
+    (tester) async {
+      retrying = true;
+      setupCompleted = true;
+      unlock.complete();
+      late MockStreamHandlerEventSink events;
+      messenger.setMockStreamHandler(
+        linuxEvents,
+        MockStreamHandler.inline(
+          onListen: (_, sink) {
+            events = sink;
+          },
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GakujoWebApp(
+            localPrefsStore: _StartupLocalPrefsStore(
+              onObservation: methodCalls.add,
+            ),
+          ),
+        ),
+      );
+      try {
+        await tester.pumpAndSettle();
+        const base = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
+        final warning = find.text('ログインが切れた可能性があります');
+        Future<void> load(String page, Map<String, bool> result) async {
+          linuxAuthResult = result;
+          final probes = loginProbes;
+          events.success({'type': 'pageStarted', 'url': '$base$page'});
+          await tester.pump();
+          events.success({'type': 'pageFinished', 'url': '$base$page'});
+          await tester.pumpAndSettle();
+          expect(loginProbes, greaterThan(probes), reason: page);
+        }
+
+        await load('campusportal.do', loginProbeResult);
+        expect(warning, findsNothing);
+        await load('login.do', {'hasTwoFactorField': true});
+        expect(warning, findsNothing);
+        await load('campussquare.do?_eventId=timeout', loginProbeResult);
+        expect(warning, findsOneWidget);
+        await load('logout.do', loginProbeResult);
+        expect(warning, findsNothing);
+        await load('campusportal.do', {'hasAuthenticatedMarker': true});
+        await load('campusportal.do', loginProbeResult);
+        expect(warning, findsOneWidget);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
 
   testWidgets(
     'Linux setup applies its choices for the session when secure writes fail',
