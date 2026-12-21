@@ -3816,6 +3816,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       debugAllowed: _debugAllowed,
     );
     if (!canNavigate) {
+      final external = Uri.tryParse(request.url);
+      if (Platform.isLinux && external?.scheme == 'file') {
+        const message = 'ファイルは添付欄にドロップしてください';
+        _setStatus(message);
+        _showSnackBar(message, icon: LucideIcons.paperclip);
+        return GakujoNavigationDecision.prevent;
+      }
       final label = gakujoBlockedNavigationUrlLabel(
         _displayUrl(request.url),
         platform: defaultTargetPlatform,
@@ -3823,7 +3830,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _setStatus('ブロック: $label');
       // Gakujo links to sites such as its own support form; keep them out of
       // this WebView but let the student open them in the browser on request.
-      final external = Uri.tryParse(request.url);
       // Gakujo's external links open a new window (target=_blank), which
       // WebKit reports as a non-main-frame navigation.
       final canOpenExternally = external != null &&

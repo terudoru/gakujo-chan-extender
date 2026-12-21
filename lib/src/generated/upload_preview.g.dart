@@ -398,6 +398,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/shared/assignment_attachment.ts
+  var dropReceiverAttribute = "data-mbg-drop-receiver";
+  var attachmentInputSelector = `input[type="file"]:not([${dropReceiverAttribute}])`;
   function snapshotAttachment(input) {
     var _a, _b;
     const files = Array.from(input.files || []);
@@ -1631,7 +1633,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     }
     function attach() {
       documents().forEach(function(doc) {
-        var inputs = doc.querySelectorAll('input[type="file"]');
+        var inputs = doc.querySelectorAll(attachmentInputSelector);
         for (var i = 0; i < inputs.length; i++) {
           var input = inputs[i];
           if (input.__mbgPreviewButton && input.__mbgPreviewButton.isConnected) continue;

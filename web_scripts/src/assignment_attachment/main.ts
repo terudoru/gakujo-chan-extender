@@ -1,9 +1,9 @@
 import { watchPage } from '../shared/page_watch.js';
 import { injectedButton } from '../shared/design.js';
 import { createAttachmentDropZone, isFileDrag } from './desktop_drop.js';
-import { acceptsAttachment, setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
+import { acceptsAttachment, attachmentInputSelector, setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
 
-declare const __mbgConfig: { scan: boolean; shared: boolean; drop: boolean; edited?: boolean; editEndpoint?: string };
+declare const __mbgConfig: { scan: boolean; shared: boolean; drop: boolean; linuxFileDrop?: boolean; edited?: boolean; editEndpoint?: string };
 const MAX_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 256 * 1024;
 
@@ -79,7 +79,7 @@ function installAssignmentAttachment() {
         });
         doc.addEventListener('drop', event => { if (isFileDrag(event)) event.preventDefault(); });
       }
-      for (const input of Array.from(doc.querySelectorAll<HTMLInputElement>('input[type=file]'))) {
+      for (const input of Array.from(doc.querySelectorAll<HTMLInputElement>(attachmentInputSelector))) {
         if (!input.parentNode) continue;
         let group = controls.get(input);
         if (!group) {
@@ -90,7 +90,7 @@ function installAssignmentAttachment() {
           if (__mbgConfig.drop) {
             group.setAttribute('data-mbg-attachment-drop-group', '');
             group.style.display = 'block';
-            group.appendChild(createAttachmentDropZone(input));
+            group.appendChild(createAttachmentDropZone(input, !!__mbgConfig.linuxFileDrop));
             input.style.display = 'none';
           }
           controls.set(input, group);

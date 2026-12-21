@@ -42,17 +42,23 @@ const doc = {
   createElement: tag => new Element(tag, doc),
   createElementNS: (_, tag) => new Element(tag, doc),
   addEventListener(...args) { root.addEventListener(...args); },
-  querySelectorAll: () => [single, multi],
+  querySelectorAll: selector => selector === 'input[type="file"]:not([data-mbg-drop-receiver])' ? [single, multi] : [],
 };
 const root = new Element('body', doc);
 const single = root.appendChild(doc.createElement('file'));
 const multi = root.appendChild(doc.createElement('file'));
+const capture = new Map();
 multi.multiple = true;
 single.accept = multi.accept = '.pdf';
 const view = {
   document: doc, frames: [], DataTransfer: Transfer,
   Event: class { constructor(type) { this.type = type; } },
-  setInterval() { return 1; }, addEventListener() {},
+  setInterval() { return 1; },
+  addEventListener(type, listener, useCapture) {
+    if (!useCapture) return;
+    if (!capture.has(type)) capture.set(type, new Set());
+    capture.get(type).add(listener);
+  },
 };
 doc.defaultView = view;
 vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {
@@ -61,6 +67,9 @@ vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {
 const zones = root.children.filter(child => child.tagName === 'span').map(span =>
   span.querySelector('[data-mbg-attachment-drop]'));
 assert.equal(zones.filter(Boolean).length, 2);
+const linux = process.argv[3] === 'linux';
+const receivers = zones.map(zone => zone.querySelector('[data-mbg-drop-receiver]'));
+assert.equal(receivers.filter(Boolean).length, linux ? 2 : 0);
 const files = ['1.pdf', '2.pdf'].map(name => new File(['payload'], name, {type:'application/pdf'}));
 const other = new File(['x'], 'wrong.png', {type:'image/png'});
 let events = [];
@@ -114,6 +123,54 @@ view.__MBG_ASSIGNMENT_ATTACHMENT.setShared(true);
 assert.equal(root.children.length, 4, 're-injection does not duplicate targets');
 assert.equal(zones[0].hidden, true);
 assert.deepEqual(events, ['input', 'change', 'multi', 'multi']);
+
+if (linux) {
+  const [receiver, many] = receivers;
+  assert.equal(receiver.multiple, true);
+  assert.equal(receiver.tabIndex, -1);
+  assert.equal(receiver.attributes.has('form'), true);
+  assert.equal(receiver.name, undefined);
+  assert.equal(receiver.accept, '');
+  function emit(target, type) {
+    let stopped = false;
+    assert.equal(capture.get(type).size, 1);
+    for (const fn of capture.get(type)) {
+      fn({type, target, stopImmediatePropagation() { stopped = true; }});
+    }
+    return stopped;
+  }
+  function nativeDrop(target, batch) {
+    target.files = batch;
+    target.value = 'selected';
+    assert.equal(emit(target, 'input'), true);
+    assert.equal(emit(target, 'change'), true);
+    assert.equal(target.value, '');
+  }
+  assert.equal(emit(single, 'change'), false);
+  assert.equal(emit(single, 'input'), false);
+  nativeDrop(receiver, [files[1]]);
+  assert.equal(single.files[0], files[0], 'disabled field');
+  single.disabled = false;
+  view.__MBG_ASSIGNMENT_ATTACHMENT.setShared(true);
+  nativeDrop(receiver, files);
+  assert.match(zones[0].children[1].textContent, /1つ/);
+  nativeDrop(receiver, [other]);
+  assert.match(zones[0].children[1].textContent, /形式/);
+  nativeDrop(receiver, [new File([], 'empty.pdf')]);
+  assert.match(zones[0].children[1].textContent, /空のファイル/);
+  nativeDrop(many, [files[1], new File([], 'directory')]);
+  assert.deepEqual(Array.from(multi.files), files);
+  assert.equal(single.files[0], files[0]);
+  assert.equal(events.length, 4);
+  nativeDrop(receiver, [files[1]]);
+  assert.equal(single.files[0], files[1]);
+  nativeDrop(many, [files[0]]);
+  assert.deepEqual(Array.from(multi.files), [...files, files[0]]);
+  assert.deepEqual(events.slice(4), ['input', 'change', 'multi']);
+  receiver.isConnected = false;
+  nativeDrop(receiver, [files[0]]);
+  assert.equal(single.files[0], files[1]);
+}
 
 const api = view.__MBG_ASSIGNMENT_ATTACHMENT;
 const edit = zones[0].parentNode.querySelector('[data-mbg-edited-attachment]');

@@ -17,15 +17,27 @@ void main() {
             'drop': true,
           }),
         );
-        final result = await Process.run('node', [
-          'test/desktop_attachment_drop.mjs',
-          script.path,
-        ]);
-        expect(
-          result.exitCode,
-          0,
-          reason: '${result.stdout}\n${result.stderr}',
+        final linuxScript = File('${dir.path}/attachment-linux.js');
+        await linuxScript.writeAsString(
+          gakujoAssignmentAttachmentJs({
+            'scan': false,
+            'shared': false,
+            'drop': true,
+            'linuxFileDrop': true,
+          }),
         );
+        for (final target in [script, linuxScript]) {
+          final result = await Process.run('node', [
+            'test/desktop_attachment_drop.mjs',
+            target.path,
+            if (target == linuxScript) 'linux',
+          ]);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${target.path}\n${result.stdout}\n${result.stderr}',
+          );
+        }
       } finally {
         await dir.delete(recursive: true);
       }

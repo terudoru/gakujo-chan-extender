@@ -1,12 +1,29 @@
 import { Upload } from 'lucide';
-import { acceptsAttachment, setAssignmentAttachments } from '../shared/assignment_attachment.js';
+import { acceptsAttachment, dropReceiverAttribute, setAssignmentAttachments } from '../shared/assignment_attachment.js';
 import { styleInjected, lucideIcon } from '../shared/design.js';
 
 export function isFileDrag(event: DragEvent) {
   return Array.from(event.dataTransfer?.types || []).includes('Files');
 }
 
-export function createAttachmentDropZone(input: HTMLInputElement) {
+// WebKitGTK exposes file manager drops as URI strings to script, but supplies
+// real Files to a native file input. Never interpret a URI from the page.
+const receivers = new WeakMap<HTMLInputElement, (files: File[]) => void>();
+
+function captureReceiverEvent(event: Event) {
+  const receiver = event.target as HTMLInputElement;
+  const receive = receivers.get(receiver);
+  if (!receive) return;
+  // The compression handler listens at document capture. Only the real
+  // field's input/change pair should reach it and the form.
+  event.stopImmediatePropagation();
+  if (event.type !== 'change') return;
+  const files = Array.from(receiver.files || []);
+  receiver.value = '';
+  if (receiver.isConnected && files.length) receive(files);
+}
+
+export function createAttachmentDropZone(input: HTMLInputElement, linuxFileDrop: boolean) {
   const doc = input.ownerDocument;
   const zone = doc.createElement('span');
   const info = doc.createElement('span');
@@ -46,6 +63,46 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
     zone.style.outlineColor = active ? 'var(--mbg-preview-primary)' : '';
   }
 
+  function receive(files: File[], directory = false) {
+    if (!input.isConnected || input.matches(':disabled')) return;
+    if (!files.length || directory) {
+      info.textContent = 'ファイルを選んでください。';
+    } else if (linuxFileDrop && files.some(file => file.size === 0)) {
+      // WebKitGTK represents directories as empty files.
+      info.textContent = 'フォルダと空のファイルはドロップできません。';
+    } else if (!input.multiple && files.length > 1) {
+      info.textContent = 'この欄にはファイルを1つだけ添付できます。';
+    } else if (files.some(file => !acceptsAttachment(input, file.name, file.type))) {
+      info.textContent = 'この欄で使えるファイル形式を選んでください。';
+    } else if (setAssignmentAttachments(input, files)) {
+      info.textContent = files.length === 1 ? 'ファイルを選択しました。' : files.length + '件のファイルを選択しました。';
+    } else {
+      info.textContent = '添付できませんでした。ファイル選択からやり直してください。';
+    }
+  }
+
+  if (linuxFileDrop && doc.defaultView) {
+    const receiver = doc.createElement('input');
+    receiver.type = 'file';
+    receiver.multiple = true;
+    receiver.tabIndex = -1;
+    receiver.setAttribute('aria-hidden', 'true');
+    receiver.setAttribute('form', '');
+    receiver.setAttribute(dropReceiverAttribute, '');
+    receiver.title = 'ファイルをドロップ、またはクリックして選択';
+    zone.style.position = 'relative';
+    receiver.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;' +
+      'box-sizing:border-box;margin:0;padding:0;cursor:pointer';
+    // The zone handles clicks and keyboard selection on the real input.
+    receiver.addEventListener('click', event => event.preventDefault());
+    receiver.addEventListener('dragenter', () => highlight(true));
+    receiver.addEventListener('drop', () => highlight(false));
+    receivers.set(receiver, receive);
+    doc.defaultView.addEventListener('input', captureReceiverEvent, true);
+    doc.defaultView.addEventListener('change', captureReceiverEvent, true);
+    zone.appendChild(receiver);
+  }
+
   zone.addEventListener('dragover', event => {
     if (!isFileDrag(event)) return;
     event.preventDefault();
@@ -64,19 +121,8 @@ export function createAttachmentDropZone(input: HTMLInputElement) {
     event.stopPropagation();
     highlight(false);
     const transfer = event.dataTransfer!;
-    const files = Array.from(transfer.files);
-    if (!files.length || Array.from(transfer.items || []).some(item =>
-      item.webkitGetAsEntry?.()?.isDirectory)) {
-      info.textContent = 'ファイルを選んでください。';
-    } else if (!input.multiple && files.length > 1) {
-      info.textContent = 'この欄にはファイルを1つだけ添付できます。';
-    } else if (files.some(file => !acceptsAttachment(input, file.name, file.type))) {
-      info.textContent = 'この欄で使えるファイル形式を選んでください。';
-    } else if (setAssignmentAttachments(input, files)) {
-      info.textContent = files.length === 1 ? 'ファイルを選択しました。' : files.length + '件のファイルを選択しました。';
-    } else {
-      info.textContent = '添付できませんでした。ファイル選択からやり直してください。';
-    }
+    receive(Array.from(transfer.files), Array.from(transfer.items || []).some(item =>
+      item.webkitGetAsEntry?.()?.isDirectory));
   });
   return zone;
 }

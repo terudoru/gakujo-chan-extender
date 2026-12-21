@@ -3,7 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, Move
 import { readBoundedOfficeStream, validateOfficeDirectory } from '../shared/office_zip.js';
 import { watchPage } from '../shared/page_watch.js';
 import { mbgValidateImage } from '../shared/image_bounds.js';
-import { setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
+import { attachmentInputSelector, setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
 import { canShareFile, shareFile } from '../shared/preview_share.js';
 import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
@@ -676,7 +676,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
   }
   function attach() {
     documents().forEach(function(doc) {
-      var inputs = doc.querySelectorAll<HTMLInputElement>('input[type="file"]');
+      var inputs = doc.querySelectorAll<HTMLInputElement>(attachmentInputSelector);
       for (var i = 0; i < inputs.length; i++) {
         var input = inputs[i];
         if (input.__mbgPreviewButton && input.__mbgPreviewButton.isConnected) continue;

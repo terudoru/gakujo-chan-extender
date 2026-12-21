@@ -20,7 +20,7 @@ const doc: any = {createElement: (tag: any) => new Element(tag, doc),
   createElementNS: (_namespace: string, tag: string) => new Element(tag, doc)};
 doc.body = new Element('body', doc);
 const input: any = new Element('input', doc); doc.body.appendChild(input);
-doc.querySelectorAll = (selector: any) => selector === 'input[type="file"]' ? [input] : [];
+doc.querySelectorAll = (selector: any) => selector === 'input[type="file"]:not([data-mbg-drop-receiver])' ? [input] : [];
 const viewportListeners: any = new Set();
 const window: any = {document: doc, location: {origin: 'https://example.invalid'},
   visualViewport: {scale: 0.4, width: 320, height: 500, addEventListener(_: any, fn: any) {viewportListeners.add(fn);}, removeEventListener(_: any, fn: any) {viewportListeners.delete(fn);}},

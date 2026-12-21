@@ -35,7 +35,8 @@ const parent: any=new Element('div',doc);doc.body.appendChild(parent);
 const file: any={name:'synthetic.pdf',type:'application/pdf',size:64};
 const inputs: any=[new Element('input',doc),new Element('input',doc)];
 for(const input of inputs){input.files=[file];parent.appendChild(input);}
-doc.querySelectorAll=(selector: any) =>selector==='input[type="file"]'?inputs:[];
+const attachmentSelector = 'input[type="file"]:not([data-mbg-drop-receiver])';
+doc.querySelectorAll=(selector: any) =>selector===attachmentSelector?inputs:[];
 const windowListeners: any={};
 const viewportListeners: any=new Set();
 const window: any={document:doc,location:{origin:'https://example.invalid'},
@@ -355,7 +356,7 @@ inputs[0].files=[file];
 const childDoc: any={createElement:(tag: any) =>new Element(tag,childDoc)};
 childDoc.body=new Element('body',childDoc);
 const childInput: any=new Element('input',childDoc);childInput.files=[file];childDoc.body.appendChild(childInput);
-childDoc.querySelectorAll=(selector: any) =>selector==='input[type="file"]'?[childInput]:[];
+childDoc.querySelectorAll=(selector: any) =>selector===attachmentSelector?[childInput]:[];
 const childViewport: any={scale:1,width:180,height:240,offsetLeft:7,offsetTop:9,addEventListener(){},removeEventListener(){}};
 const childWindow: any={document:childDoc,visualViewport:childViewport,frameElement:{isConnected:true},addEventListener(){},removeEventListener(){}};
 childDoc.defaultView=childWindow;

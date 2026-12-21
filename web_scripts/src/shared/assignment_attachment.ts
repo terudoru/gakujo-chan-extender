@@ -1,3 +1,7 @@
+// This input receives native WebKit drops and must not get its own controls.
+export const dropReceiverAttribute = 'data-mbg-drop-receiver';
+export const attachmentInputSelector = `input[type="file"]:not([${dropReceiverAttribute}])`;
+
 // A picker, editor or native confirmation may outlive the form it was opened on.
 export function snapshotAttachment(input: HTMLInputElement) {
   const files = Array.from(input.files || []);

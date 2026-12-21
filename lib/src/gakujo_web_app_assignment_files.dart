@@ -67,6 +67,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
         gakujoAssignmentAttachmentJs({
           'scan': Platform.isIOS,
           'drop': drop,
+          'linuxFileDrop': Platform.isLinux,
           'shared': _incomingAttachments.pending.value != null,
           'edited': _editedAttachment.forAccount(account) != null,
           'editEndpoint': _pdfPreviewServer.editEndpoint,
