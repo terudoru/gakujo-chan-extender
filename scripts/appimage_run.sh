@@ -56,5 +56,5 @@ export GST_REGISTRY="$GST_REGISTRY_1_0"
 cd "$here/usr"
 "$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@" &
 app=$!
-trap 'kill -TERM "$app" 2>/dev/null || :; wait "$app" || :; exit 143' TERM
+trap 'kill -TERM "$app" 2>/dev/null || :; wait "$app" || :; exit 143' HUP INT TERM
 wait "$app"
