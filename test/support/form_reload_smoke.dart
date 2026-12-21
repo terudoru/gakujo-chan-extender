@@ -190,8 +190,9 @@ Future<void> runFixture(String dir, void Function(String) log) async {
       await check(reload, '', prompt: true);
       final count = requests.length;
       await Future<void>.delayed(const Duration(seconds: 32));
-      if (requests.length != count)
+      if (requests.length != count) {
         throw StateError('Sent before confirmation');
+      }
       await check(
         () async => pending!.complete(allow),
         allow ? 'POST /result' : '',
