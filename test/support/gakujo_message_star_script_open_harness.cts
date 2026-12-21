@@ -6,6 +6,8 @@ const requests: any = [];
 const link = href => ({getAttribute: name => name === 'href' ? href : null,
   textContent: '  授業のお知らせ  [新着]  '});
 const mobile: any = scenario.startsWith('smartphone');
+const firstList: any = ['firstList', 'smartphoneFirstList'].includes(scenario);
+const listIndex = firstList ? 1 : 2;
 const paged: any = ['laterPage', 'smartphoneLaterPage', 'offsetPage', 'pagedGone',
   'pageLoop', 'pageCap', 'pageHttpError', 'pageMissing'].includes(scenario);
 const keyAt = index => ['first%20key', 'second-key', 'third-key'][index] || 'page-' + index + '-key';
@@ -51,18 +53,18 @@ function makeDoc(index?: any) {
       if (mobile) {
         if (selector === '[onclick*="_flowExecutionKey="]') return [action(
           'campussquare.do?_flowExecutionKey=' + keyAt(index) + '&_eventId=paging')];
-        if (selector !== '[onclick*="seqNo="]' || index !== 2 || scenario === 'smartphoneGone') return [];
-        return [action('campussquare.do?_flowExecutionKey=third-key&_eventId=confirm&keijitype=1&genrecd=' +
+        if (selector !== '[onclick*="seqNo="]' || index !== listIndex || scenario === 'smartphoneGone') return [];
+        return [action('campussquare.do?_flowExecutionKey=' + keyAt(index) + '&_eventId=confirm&keijitype=1&genrecd=' +
           (scenario === 'smartphoneWrongGenre' ? '41' : '40') + '&seqNo=507762')];
       }
-      if (selector !== 'a[href*="seqNo="]' || index !== 2 || scenario === 'gone') return [];
-      return [link('campussquare.do?_flowExecutionKey=third-key&_eventId=confirm&keijitype=1&genrecd=' +
+      if (selector !== 'a[href*="seqNo="]' || index !== listIndex || scenario === 'gone') return [];
+      return [link('campussquare.do?_flowExecutionKey=' + keyAt(index) + '&_eventId=confirm&keijitype=1&genrecd=' +
         (scenario === 'wrongGenre' ? '41' : '40') + '&seqNo=507762')];
     }
   };
 }
 // List responses followed by the detail response consumed by WebView.
-const listResponses = scenario === 'pageCap' ? 22 : paged ? 4 : 3;
+const listResponses = scenario === 'pageCap' ? 22 : paged ? 4 : firstList ? 2 : 3;
 const responses: any = Array.from({length: listResponses + 1}, (_, index) => ({
   status: scenario === 'httpError' || (scenario === 'pageHttpError' && index === 3) ? 500 : 200,
   text: index === listResponses ? 'detail response' : String(index)

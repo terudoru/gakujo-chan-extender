@@ -353,6 +353,24 @@ void main() {
     });
   }
 
+  for (final scenario in ['firstList', 'smartphoneFirstList']) {
+    test('$scenario reopen skips the 500-row list', () async {
+      final result = await _open(scenario);
+      expect(result['result']['status'], 'ok');
+      expect(result['beforeNavigationCount'], 2);
+      final requests = (result['requests'] as List).cast<String>();
+      expect(Uri.parse(requests[2]).queryParameters, {
+        '_flowExecutionKey': 'second-key',
+        '_eventId': 'confirm',
+        'keijitype': '1',
+        'genrecd': '40',
+        'seqNo': '507762',
+      });
+      expect(result['navigatedResponse'], 'detail response');
+      expect(result['remembered']['title'], '授業のお知らせ');
+    });
+  }
+
   test('reopen still navigates when session storage is unavailable', () async {
     final result = await _open('storageDenied');
     expect(result['result']['status'], 'ok');

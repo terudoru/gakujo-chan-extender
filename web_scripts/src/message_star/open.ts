@@ -27,6 +27,21 @@ function messageStarOpen() {
     return base + 'campussquare.do?_flowExecutionKey=' + encodeURIComponent(flowKey) +
       '&_eventId=' + event;
   }
+  function findMessage(doc: Document) {
+    var links = Array.from(doc.querySelectorAll('a[href*="seqNo="]')).concat(
+      Array.from(doc.querySelectorAll('[onclick*="seqNo="]')));
+    var identities = [];
+    for (var i = 0; i < links.length; i += 1) {
+      var href = links[i].getAttribute('href') || messageOnclickUrl(links[i]);
+      if (!href) continue;
+      var params = new URL(href, base).searchParams;
+      identities.push([params.get('keijitype'), params.get('genrecd'), params.get('seqNo')]);
+      if (params.get('seqNo') === message.seqNo &&
+          params.get('keijitype') === message.keijitype &&
+          params.get('genrecd') === message.genrecd) return {found: links[i], identities};
+    }
+    return {found: undefined, identities};
+  }
   try {
     if (location.origin !== 'https://gakujo.iess.niigata-u.ac.jp') return result('missing');
     for (var name of ['keijitype', 'genrecd', 'seqNo']) {
@@ -36,29 +51,17 @@ function messageStarOpen() {
                 '&genrecd=' + encodeURIComponent(message.genrecd);
     var doc = get(base + 'campussquare.do?_flowId=KJW0001100-flow');
     doc = get(url(messageListFlowKey(doc, base), 'dispKeijiListGenre') + genre);
-    doc = get(url(messageListFlowKey(doc, base), 'paging') + '&_displayCount=500');
-    var found;
+    // The 500-row list is slow, so fetch it only when the default list lacks the message.
+    var found = findMessage(doc).found;
+    if (!found) doc = get(url(messageListFlowKey(doc, base), 'paging') + '&_displayCount=500');
     var seenPages = new Set();
-    for (var page = 0; page < 20; page += 1) {
-      var links = Array.from(doc.querySelectorAll('a[href*="seqNo="]')).concat(
-        Array.from(doc.querySelectorAll('[onclick*="seqNo="]')));
-      var identities = [];
-      for (var i = 0; i < links.length; i += 1) {
-        var href = links[i].getAttribute('href') || messageOnclickUrl(links[i]);
-        if (!href) continue;
-        var params = new URL(href, base).searchParams;
-        identities.push([params.get('keijitype'), params.get('genrecd'), params.get('seqNo')]);
-        if (params.get('seqNo') === message.seqNo &&
-            params.get('keijitype') === message.keijitype &&
-            params.get('genrecd') === message.genrecd) {
-          found = links[i];
-          break;
-        }
-      }
+    for (var page = 0; !found && page < 20; page += 1) {
+      var match = findMessage(doc);
+      found = match.found;
       if (found) break;
       var next = nextMessageListPage(doc, base);
       if (!next) return result('gone');
-      var signature = JSON.stringify(identities);
+      var signature = JSON.stringify(match.identities);
       if (seenPages.has(signature) || page === 19) return result('error');
       seenPages.add(signature);
       doc = get(next);
