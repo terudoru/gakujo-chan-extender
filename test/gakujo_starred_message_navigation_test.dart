@@ -14,6 +14,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
@@ -40,6 +41,37 @@ class _Prefs extends Fake implements GakujoLocalPrefsStore {
   Future<void> saveAppSettings(GakujoAppSettings settings) async {}
 }
 
+class _ExpiredGoogle extends Fake implements StarSyncGoogleAuth {
+  var signIns = 0;
+
+  @override
+  String? currentEmail;
+
+  @override
+  int get generation => signIns;
+
+  @override
+  Future<String?> restore({String? expectedEmail}) async => null;
+
+  @override
+  Future<String> signIn({
+    List<String> optionalScopes = const [],
+    String? loginHint,
+  }) async {
+    signIns++;
+    return currentEmail = loginHint!;
+  }
+
+  @override
+  Future<String> accessToken({bool forceRefresh = false}) async =>
+      throw const StarSyncGoogleAuthException(
+        StarSyncGoogleAuthErrorKind.network,
+      );
+
+  @override
+  void cancelPendingSignIn() {}
+}
+
 class _Journey {
   _Journey(this.tester, this.textureId);
 
@@ -50,6 +82,8 @@ class _Journey {
   );
 
   final WidgetTester tester;
+  final google = _ExpiredGoogle();
+  var titles = _titles;
   final firstReply = Completer<String>();
   final lookups = <String>[];
   final loads = <String>[];
@@ -70,7 +104,7 @@ class _Journey {
     FlutterSecureStorage.setMockInitialValues(storage);
     final store = GakujoActivityStore();
     await store.replaceStarredMessages([
-      for (final entry in _titles.entries)
+      for (final entry in titles.entries)
         GakujoStarredMessage(
           keijitype: '1',
           genrecd: '40',
@@ -105,6 +139,7 @@ class _Journey {
         theme: layout == null ? null : ThemeData(platform: layout),
         home: GakujoWebApp(
           localPrefsStore: _Prefs(),
+          googleAuth: google,
           gakujoReachable: () async => false,
         ),
       ),
@@ -288,8 +323,14 @@ void main() {
         Future<void> Function(_Journey) exercise, {
         TargetPlatform? layout,
         bool syncEnabled = false,
+        bool sessionKnown = false,
       }) async {
         final app = _Journey(tester, nextTextureId++);
+        if (sessionKnown) {
+          // Stars missing from the sync record would ask for a review first.
+          app.titles = {};
+          app.storage['more_better_gakujo_active_login_account'] = 'account';
+        }
         if (syncEnabled) {
           app.storage[starSyncConfigKey] = jsonEncode(
             const StarSyncConfig(googleEmail: 'a@example.com').toJson(),
@@ -381,6 +422,27 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
       await tester.binding.setSurfaceSize(const Size(1400, 1800));
+
+      // An expired Google login can be renewed right under the error.
+      await withApp((app) async {
+        await app.tap(find.byTooltip('スター付き連絡通知'));
+        await app.tap(find.byTooltip('今すぐ同期'));
+        final error = find.text('Google にログインしてください');
+        final button = find.widgetWithText(FilledButton, 'Google に再ログイン');
+        await app.waitFor('expired login', () => button.evaluate().isNotEmpty);
+        expect(
+          tester.getTopLeft(button).dy - tester.getBottomLeft(error).dy,
+          inInclusiveRange(0, 16),
+        );
+        await app.tap(button);
+        await app.waitFor(
+          'sync after login',
+          () => find.textContaining('接続できませんでした').evaluate().isNotEmpty,
+        );
+        expect(app.google.signIns, 1);
+        expect(error, findsNothing);
+        expect(button, findsNothing);
+      }, syncEnabled: true, sessionKnown: true);
 
       // Filtering a scrolled list should show the first matching notification.
       await withApp((app) async {

@@ -8518,20 +8518,22 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  /// Logs in without turning any Google feature on.
-  Future<void> _logInToGoogle() async {
-    if (!mounted || _googleLoginRunning.value) return;
+  /// Logs in without turning any Google feature on, and returns whether it did.
+  /// Callers that sync and report the result themselves pass false for [sync].
+  Future<bool> _logInToGoogle({bool sync = true}) async {
+    if (!mounted || _googleLoginRunning.value) return false;
     _googleLoginRunning.value = true;
     final cancelGeneration = _googleCancelGeneration;
     try {
       SecureStorageFactory.reopenLinuxKeyringGate();
       // The account sync is bound to decides which login is accepted.
       await _ensureStarSyncLoaded();
-      if (cancelGeneration != _googleCancelGeneration) return;
+      if (cancelGeneration != _googleCancelGeneration) return false;
       _starSyncGoogleEmail = await _signInGoogle();
-      if (_starSyncEngine.config != null) {
+      if (sync && _starSyncEngine.config != null) {
         unawaited(_syncStarsInBackground(StarSyncTrigger.manual));
       }
+      return true;
     } on StarSyncGoogleAuthException catch (error) {
       if (error.kind != StarSyncGoogleAuthErrorKind.cancelled) {
         _showSnackBar(starSyncErrorMessage(error));
@@ -8548,6 +8550,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         setState(() {});
       }
     }
+    return false;
   }
 
   void _showDriveLoginNeeded() => _showSnackBar(

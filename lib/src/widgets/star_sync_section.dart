@@ -44,7 +44,7 @@ String? starSyncIncompleteMessage(
         ? '同期停止中。学情にログインすると再開'
         : 'ログインIDが異なるため同期停止中',
   StarSyncStatus.accountReturned => '設定から同期を再開してください',
-  StarSyncStatus.needsGoogleSignIn => '設定から Google に再ログインしてください',
+  StarSyncStatus.needsGoogleSignIn => 'Google へのログインが切れました',
   StarSyncStatus.needsLegacyReset => '設定から同期データをリセットしてください',
   StarSyncStatus.error ||
   StarSyncStatus.disabled => status.lastError ?? '同期できませんでした',

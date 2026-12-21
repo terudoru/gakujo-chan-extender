@@ -111,6 +111,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     Future<void> Function()? refreshStarredMessages;
     var syncing = false;
     String? syncError;
+    var needsGoogleLogin = false;
+    var startedGoogleLogin = false;
     await showGakujoPhoneDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -131,21 +133,34 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 setDialogState(() {
                   syncing = true;
                   syncError = null;
+                  needsGoogleLogin = false;
                 });
                 String? error;
+                var expired = false;
                 try {
                   final result = await _syncStarsNow();
                   error = starSyncIncompleteMessage(
                     _starSyncEngine.status.value, result,
                   );
+                  expired = _starSyncEngine.status.value.status ==
+                      StarSyncStatus.needsGoogleSignIn;
                 } on Object catch (caught) {
                   error = starSyncErrorMessage(caught);
+                  expired = starSyncNeedsSignIn(caught);
                 }
                 if (!dialogContext.mounted) return;
                 setDialogState(() {
                   syncing = false;
                   syncError = error;
+                  needsGoogleLogin = expired;
                 });
+              }
+
+              Future<void> logInAndSync() async {
+                startedGoogleLogin = true;
+                final loggedIn = await _logInToGoogle(sync: false);
+                startedGoogleLogin = false;
+                if (loggedIn && dialogContext.mounted) await syncStars();
               }
 
               final phone = isGakujoPhone(context);
@@ -317,6 +332,35 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                             ),
                           ),
                         ),
+                      if (needsGoogleLogin)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: ValueListenableBuilder(
+                              valueListenable: _googleLoginRunning,
+                              builder: (_, running, _) => Wrap(
+                                spacing: 8,
+                                children: [
+                                  FilledButton(
+                                    onPressed: running || syncing
+                                        ? null
+                                        : logInAndSync,
+                                    child: const Text('Google に再ログイン'),
+                                  ),
+                                  if (running &&
+                                      (Platform.isWindows ||
+                                          Platform.isMacOS ||
+                                          Platform.isLinux))
+                                    TextButton(
+                                      onPressed: _cancelGoogleSignIn,
+                                      child: const Text('キャンセル'),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       if (visible.isEmpty)
                         phone
                             ? Expanded(
@@ -457,6 +501,8 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
         );
       },
     );
+    // A login left waiting would hold the Drive queue for its full timeout.
+    if (startedGoogleLogin) _cancelGoogleSignIn();
     if (identical(_refreshOpenStarredMessages, refreshStarredMessages)) {
       _refreshOpenStarredMessages = null;
     }
