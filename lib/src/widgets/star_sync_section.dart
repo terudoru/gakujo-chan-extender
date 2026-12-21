@@ -743,6 +743,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     }
     if (status.status == StarSyncStatus.needsGoogleSignIn) {
       return SettingsSearchColumn(
+        spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _errorLine('Google へのログインが切れました。'),
