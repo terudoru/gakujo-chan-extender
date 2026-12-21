@@ -168,7 +168,17 @@ Future<void> runFixture(String dir, void Function(String) log) async {
   } else {
     await check(bypassCache, '', prompt: true);
   }
+  // Opening a notification may navigate to the URL already on screen.
+  // Check both document types before performing an explicit reload.
+  final beforeSameUrl = accepted;
   await check(() => navigate('$origin/result'), 'GET /result');
+  final fromPost = accepted - beforeSameUrl;
+  await check(() => navigate('$origin/result'), 'GET /result');
+  final fromGet = accepted - beforeSameUrl - fromPost;
+  log('Same-URL reloads from POST: $fromPost, from GET: $fromGet');
+  if (fromPost != 0 || fromGet != 0) {
+    throw StateError('Same-URL navigation was reported as a reload');
+  }
   await check(reload, 'GET /result');
   await check(() => submit('303'), 'POST /303, GET /result');
   await check(reload, 'GET /result');
