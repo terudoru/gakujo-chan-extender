@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const _cwd = 'MBG_APPIMAGE_CWD';
@@ -43,12 +44,12 @@ Future<ProcessResult> runHostProgram(String program, List<String> args) {
   if (!Platform.isLinux || !env.containsKey(_cwd)) {
     return Process.run(program, args);
   }
-  return runAppImageHostProgram(program, args, env);
+  return _runRedirectedHostProgram(program, args, env);
 }
 
 // A browser can inherit gio's pipes and keep Process.run waiting until the
 // last window closes. Redirect before exec, keeping paths and URLs as argv.
-Future<ProcessResult> runAppImageHostProgram(
+Future<ProcessResult> _runRedirectedHostProgram(
   String program,
   List<String> args,
   Map<String, String> env,
@@ -61,21 +62,39 @@ Future<ProcessResult> runAppImageHostProgram(
 );
 
 Future<bool> launchHostUrl(Uri url) async {
-  if (!Platform.isLinux || !Platform.environment.containsKey(_cwd)) {
-    return launchUrl(url, mode: LaunchMode.externalApplication);
+  if (Platform.isLinux) {
+    final env = Platform.environment;
+    if (env.containsKey(_cwd)) return openUrlWithGio(url, env);
+    // GTK reports success before the asynchronous launch. Keep its window
+    // context when possible, but get a real exit status for unassociated files.
+    if (url.scheme == 'file' && !await _hasFileHandler(url)) {
+      return openUrlWithGio(url, env);
+    }
   }
-  return openAppImageUrl(url, Platform.environment);
+  return launchUrl(url, mode: LaunchMode.externalApplication);
 }
 
-Future<bool> openAppImageUrl(Uri url, Map<String, String> env) async {
+Future<bool> _hasFileHandler(Uri url) async {
+  const channel = MethodChannel('net.yoshida.morebettergakujo/window');
+  try {
+    return await channel.invokeMethod<bool>('hasFileHandler', url.toString()) ??
+        false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+Future<bool> openUrlWithGio(Uri url, Map<String, String> env) async {
   // url_launcher_linux uses GTK in-process, with no per-launch environment.
   if (!url.hasScheme) return false;
   try {
     final args = [url.toString()];
-    final gio = await runAppImageHostProgram('gio', ['open', ...args], env);
+    final gio = await _runRedirectedHostProgram('gio', ['open', ...args], env);
     if (gio.exitCode != 127) return gio.exitCode == 0;
     // Some desktops run the browser in the foreground from xdg-open.
-    return await runAppImageHostProgram('xdg-open', args, env)
+    return await _runRedirectedHostProgram('xdg-open', args, env)
         .then((result) => result.exitCode == 0)
         .timeout(const Duration(seconds: 2), onTimeout: () => true);
   } on ProcessException {

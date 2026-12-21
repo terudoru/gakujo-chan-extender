@@ -63,7 +63,7 @@ printf '%s\n' "$GIO_MODULE_DIR" "$PWD" "$1" "$2" > seen
 /bin/sleep 3 &
 exit 0''');
     expect(
-      await openAppImageUrl(link, env).timeout(const Duration(seconds: 2)),
+      await openUrlWithGio(link, env).timeout(const Duration(seconds: 2)),
       isTrue,
     );
     expect(await File('${dir.path}/seen').readAsLines(), [
@@ -74,10 +74,14 @@ exit 0''');
     ]);
     await stub('xdg-open', 'exit 0');
     await stub('gio', 'exit 1');
-    expect(await openAppImageUrl(link, env), isFalse);
+    expect(await openUrlWithGio(link, env), isFalse);
     await gio.delete();
-    expect(await openAppImageUrl(link, env), isTrue);
+    expect(await openUrlWithGio(link, env), isTrue);
+    final file = Uri.file('/tmp/授業 #1.ics');
+    await stub('xdg-open', 'printf "%s" "\$1" > "${dir.path}/uri"');
+    expect(await openUrlWithGio(file, {'PATH': dir.path}), isTrue);
+    expect(await File('${dir.path}/uri').readAsString(), file.toString());
     await File('${dir.path}/xdg-open').delete();
-    expect(await openAppImageUrl(link, env), isFalse);
+    expect(await openUrlWithGio(link, env), isFalse);
   }, skip: !Platform.isLinux);
 }

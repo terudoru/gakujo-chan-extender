@@ -581,6 +581,15 @@ static void secret_service_bus_cb(GObject* object,
       G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, secret_service_owner_cb, method_call);
 }
 
+static void file_handler_cb(GObject* source, GAsyncResult* result,
+                            gpointer user_data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(user_data);
+  g_autoptr(GAppInfo) handler =
+      g_file_query_default_handler_finish(G_FILE(source), result, nullptr);
+  g_autoptr(FlValue) found = fl_value_new_bool(handler != nullptr);
+  fl_method_call_respond_success(call, found, nullptr);
+}
+
 static void window_method_call_cb(FlMethodChannel* channel,
                                   FlMethodCall* method_call,
                                   gpointer user_data) {
@@ -589,6 +598,17 @@ static void window_method_call_cb(FlMethodChannel* channel,
   if (g_strcmp0(method, "secretServiceStatus") == 0) {
     g_bus_get(G_BUS_TYPE_SESSION, nullptr, secret_service_bus_cb,
               g_object_ref(method_call));
+  } else if (g_strcmp0(method, "hasFileHandler") == 0) {
+    FlValue* arg = fl_method_call_get_args(method_call);
+    if (!arg || fl_value_get_type(arg) != FL_VALUE_TYPE_STRING ||
+        !g_str_has_prefix(fl_value_get_string(arg), "file:")) {
+      fl_method_call_respond_error(method_call, "invalid_uri", nullptr, nullptr,
+                                   nullptr);
+      return;
+    }
+    g_autoptr(GFile) file = g_file_new_for_uri(fl_value_get_string(arg));
+    g_file_query_default_handler_async(file, G_PRIORITY_DEFAULT, nullptr,
+                                       file_handler_cb, g_object_ref(method_call));
   } else if (g_strcmp0(method, "pickDownloadDirectory") == 0 ||
              g_strcmp0(method, "pickSaveFile") == 0 ||
              g_strcmp0(method, "pickOpenFile") == 0) {
