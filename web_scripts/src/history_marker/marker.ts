@@ -1,7 +1,8 @@
 const selector = 'button[data-mbg-submitted-preview]';
 const tokenPattern = /^[A-Za-z0-9_-]{8,64}$/;
 const kinds = ['starred', 'favorites', 'cachedReports'];
-type Marker = { token: string; index: number; name: string };
+type Marker = { token: string; index: number; name: string; duplicate?: boolean };
+type PreviewButton = HTMLButtonElement & { __mbgHistoryToken?: string };
 type Frame = { path: string; url: string; token?: string };
 type Config = { action: string; kind?: string; token?: string };
 
@@ -97,8 +98,8 @@ export function historyMarker(win: Window, config: Config): string | boolean {
         }, true);
         doc.addEventListener('click', event => {
           const target = event.target as Element | null;
-          const button = target?.closest?.(selector);
-          if (!button || !doc.defaultView) return;
+          const button = target?.closest?.<PreviewButton>(selector);
+          if (!button || !doc.defaultView || win.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard) return;
           const buttons = Array.from(doc.querySelectorAll(selector));
           const index = buttons.indexOf(button);
           const sourceName = name(button);
@@ -106,8 +107,12 @@ export function historyMarker(win: Window, config: Config): string | boolean {
           const random = new Uint8Array(16);
           win.crypto.getRandomValues(random);
           const token = Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('');
+          // Remember the live button, never its download URL or form fields.
+          // The name alone cannot identify duplicate submissions after a reload.
+          button.__mbgHistoryToken = token;
+          const duplicate = buttons.some(other => other !== button && name(other) === sourceName);
           doc.defaultView.history.replaceState(Object.assign({}, doc.defaultView.history.state, {
-            __mbgPreview: { token, index, name: sourceName },
+            __mbgPreview: { token, index, name: sourceName, duplicate },
           }), '');
           win.setTimeout(() => {
             const active = win.__MBG_ACTIVE_UPLOAD_PREVIEW;
@@ -127,13 +132,14 @@ export function historyMarker(win: Window, config: Config): string | boolean {
     return 'ok';
   }
   if (config.action === 'reopen-preview') {
-    if (!config.token || !tokenPattern.test(config.token)) return false;
+    if (!config.token || !tokenPattern.test(config.token) || win.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard) return false;
     for (const doc of documents()) {
       const saved = marker(doc);
       if (!saved || saved.token !== config.token) continue;
-      const buttons = Array.from(doc.querySelectorAll<HTMLButtonElement>(selector));
-      const indexed = buttons[saved.index];
-      const button = indexed && name(indexed) === saved.name ? indexed : buttons.find(item => name(item) === saved.name);
+      const matches = Array.from(doc.querySelectorAll<PreviewButton>(selector))
+        .filter(item => name(item) === saved.name);
+      const button = matches.find(item => item.__mbgHistoryToken === saved.token) ??
+        (!saved.duplicate && matches.length === 1 ? matches[0] : undefined);
       if (!button) return false;
       button.click();
       return true;

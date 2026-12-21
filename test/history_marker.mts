@@ -175,6 +175,42 @@ assert.equal(buttonMarker.name, 'button.pdf');
 assert.equal(historyMarker(win, { action: 'reopen-preview', token: buttonMarker.token }), true);
 assert.equal(sourceButton.clicked, 2);
 
+test('Forward never opens a different submission under the same name', () => {
+  const root = documentWithWindow();
+  const page = {
+    document: root.doc, history: root.history, crypto: win.crypto, frames: [],
+    setTimeout() {}, setInterval() {},
+  };
+  historyMarker(page, { action: 'install-preview-tracker' });
+  const other = root.button('answer.pdf');
+  const selected = root.button('answer.pdf');
+  selected.click();
+  const reopen = () => historyMarker(page, {
+    action: 'reopen-preview', token: root.history.state.__mbgPreview.token,
+  });
+  root.buttons.reverse();
+  assert.equal(reopen(), true);
+  assert.equal(other.clicked, 0);
+  assert.equal(selected.clicked, 2);
+  root.buttons.shift();
+  assert.equal(reopen(), false);
+  assert.equal(other.clicked, 0);
+});
+
+test('a refused preview during editing does not replace the history marker', () => {
+  const root = documentWithWindow();
+  const page: any = {
+    document: root.doc, history: root.history, crypto: win.crypto, frames: [],
+    setTimeout() {}, setInterval() {},
+  };
+  historyMarker(page, { action: 'install-preview-tracker' });
+  root.button('selected.pdf').click();
+  const marker = root.history.state.__mbgPreview;
+  page.__MBG_ACTIVE_UPLOAD_PREVIEW = { visible: true, requestDiscard() {} };
+  root.button('other.pdf').click();
+  assert.deepEqual(root.history.state.__mbgPreview, marker);
+});
+
 function previewPair(nested: boolean) {
   const top = documentWithWindow();
   const earlier = documentWithWindow();

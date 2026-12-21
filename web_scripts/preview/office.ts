@@ -113,19 +113,35 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
         slider.dispatchEvent(new Event('input', {bubbles: true}));
         slider.dispatchEvent(new Event('change', {bubbles: true}));
       }
-      function fitWidth() {
+      const setPhoneZoom = (fit: boolean) => {
+        if (!narrow.matches) {
+          // Leaving the phone layout is not a request for 100%. Restore all
+          // sheets visited in portrait, keeping manual slider adjustments.
+          for (const current of el.workbook?.sheets ?? []) {
+            const previous = fitted.get(current);
+            if (previous && current.view.zoom === previous.applied) {
+              if (current === sheet()) zoom(previous.original);
+              else current.view.zoom = previous.original;
+            }
+            fitted.delete(current);
+          }
+          return;
+        }
         const current = sheet();
         if (!current) return;
-        const width = sheetWidth(current);
         // Reserve space for row headings and the scrollbar. Keep large sheets scrollable.
-        const applied = Math.max(50, Math.min(100, Math.floor(100 * (host.clientWidth - 54) / width)));
-        const original = fitted.get(current)?.original ?? current.view.zoom;
+        const applied = fit ? Math.max(50, Math.min(100,
+          Math.floor(100 * (host.clientWidth - 54) / sheetWidth(current)))) : 100;
+        const previous = fitted.get(current);
+        const original = previous && current.view.zoom === previous.applied ? previous.original : current.view.zoom;
         fitted.set(current, {original, applied});
         zoom(applied);
-      }
-      const fitting = phoneLayout(bar, '100%', '幅に合わせる', fit => fit ? fitWidth() : zoom(100));
+      };
+      const fitting = phoneLayout(bar, '100%', '幅に合わせる', setPhoneZoom);
       el.addEventListener('sheet-change', () => {
-        if (fitting()) requestAnimationFrame(fitWidth);
+        if (fitting()) requestAnimationFrame(() => {
+          if (fitting() && !signal.aborted) setPhoneZoom(true);
+        });
       }, {signal});
       preview.zoom = factor => zoom((sheet()?.view.zoom ?? 100) * factor);
       // The slider writes to the workbook model. Don't persist the phone's
