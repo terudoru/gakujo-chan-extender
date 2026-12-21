@@ -297,5 +297,37 @@ window.__MBG_OPEN_REMOTE_PREVIEW({...request, url:request.url.replace('file.txt'
 await flush();
 assert.match(doc.body.children.find((e: any) => e.attributes.role === 'dialog').children[1].children[0].textContent, /大きすぎ/);
 window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
+window.__MBG_PDF_PREVIEW_URL = 'http://127.0.0.1:1234/fixture/index.html';
+for (const [ext, part] of [
+  ['docm', 'word/document.xml'], ['xlsm', 'xl/workbook.xml'], ['pptm', 'ppt/presentation.xml'],
+]) {
+  const dir = part.split('/')[0];
+  const source = new JSZip();
+  source.file(part, '<sample/>');
+  source.file(dir + '/vbaProject.bin', 'inert fixture');
+  source.file(dir + '/activeX/ctrl.xml', '<control/>');
+  source.file(dir + '/media/photo.png', 'picture');
+  body = [await source.generateAsync({type:'uint8array'})];
+  const fileName = 'sample.' + ext;
+  disposition = 'attachment; filename="' + fileName + '"';
+  window.__MBG_OPEN_REMOTE_PREVIEW({...request, fileName, url: request.url.replace('file.txt', fileName)});
+  await flush();
+  await flush();
+  const overlay = doc.body.children.find((e: any) => e.attributes.role === 'dialog');
+  const frame = overlay.children[1].children.find((e: any) => e.tagName === 'iframe').contentWindow;
+  for (const listener of messageListeners) listener({source: frame, data: 'mbg-preview-ready'});
+  const [[title], [payload]] = frame.messages;
+  assert.equal(title.name, fileName);
+  assert.equal(title.original, undefined);
+  assert.equal(title.destination, undefined);
+  assert.equal(payload.type, 'mbg-preview-office');
+  assert.equal(payload.format, ext.replace(/m$/, 'x'));
+  const copy = await JSZip.loadAsync(payload.data);
+  assert.equal(await copy.file(part).async('text'), '<sample/>');
+  assert.equal(await copy.file(dir + '/media/photo.png').async('text'), 'picture');
+  assert.equal(copy.file(dir + '/vbaProject.bin'), null);
+  assert.equal(copy.file(dir + '/activeX/ctrl.xml'), null);
+  window.__MBG_ACTIVE_UPLOAD_PREVIEW.close();
+}
 assert.equal(timers.size, 0);
 console.log('Remote preview rejects unsafe requests, closes and bounds responses.');

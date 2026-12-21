@@ -448,6 +448,8 @@ void main() {
       'image.js',
       'photoswipe.css',
       'text.js',
+      'formatted.js',
+      'formatted.css',
       'assets/assets/NotoSansCJK-Regular.ttc',
       'assets/assets/unifont.otf',
     ]) {

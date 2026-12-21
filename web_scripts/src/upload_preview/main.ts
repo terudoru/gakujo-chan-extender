@@ -377,9 +377,12 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
                 .finally(() => reply.close());
             };
           }
-          viewer!.postMessage({type: 'mbg-preview-title', name: displayName, original: file,
+          const viewOnly = /^(docm|xlsm|pptm)$/.test(extension);
+          viewer!.postMessage({type: 'mbg-preview-title', name: displayName,
+            original: viewOnly ? undefined : file,
             replacing: remote && window.__MBG_ASSIGNMENT_ATTACHMENT?.hasEdit(),
-            endpoint, destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*', ports);
+            endpoint: viewOnly ? undefined : endpoint,
+            destination: !viewOnly && file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*', ports);
           send(viewer!);
         } else if (sent && event.data === 'mbg-preview-editing') {
           preview.requestDiscard = () => viewer!.postMessage('mbg-request-discard', '*');
@@ -634,9 +637,11 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         reader.readAsArrayBuffer(file);
       }).then(function(bytes) {
         if (closed || pdfStopped || !bytes) return null;
-        const parts = validateOfficeDirectory(bytes);
-        const part = extension === 'docx' ? 'word/document.xml' : extension === 'xlsx' ?
-          'xl/workbook.xml' : extension === 'pptx' ? 'ppt/presentation.xml' : '';
+        const macro = extension.endsWith('m');
+        const format = extension.replace(/m$/, 'x');
+        const parts = validateOfficeDirectory(bytes, macro ? 'strip-macros' : 'preview');
+        const part = format === 'docx' ? 'word/document.xml' : format === 'xlsx' ?
+          'xl/workbook.xml' : 'ppt/presentation.xml';
         const fallback = () => {
           armWatchdog();
           officeLibrary(function(cancel) { cancelLibrary = cancel; }).then(() => {
@@ -647,8 +652,15 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
             showText(text, 'テキストのみ（書式・画像・数式は省略）');
           }).catch(fail);
         };
-        if (part && parts?.has(part)) {
-          showRichPreview(async () => ({type: 'mbg-preview-office', format: extension, data: bytes.slice(0)}), fallback);
+        if (parts?.has(part)) {
+          showRichPreview(async () => {
+            if (!macro) return {type: 'mbg-preview-office', format, data: bytes.slice(0)};
+            await officeLibrary(cancel => { cancelLibrary = cancel; });
+            if (closed || pdfStopped) throw new Error('プレビューを中止しました');
+            const data = await macroFreePreview(bytes, () => closed || pdfStopped);
+            if (!validateOfficeDirectory(data)?.has(part)) throw new Error('文書の構造を確認できません');
+            return {type: 'mbg-preview-office', format, data};
+          }, fallback);
         } else fallback();
       }).catch(fail);
     } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) ||
@@ -1049,6 +1061,19 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       'プレビューを中止しました', '文書内のデータが大きすぎるか中止されました',
       '文書内のデータが大きすぎるか中止されました',
     );
+  }
+  // Only the read-only viewer receives this temporary package. Never replace
+  // the selected File or send macro binaries through the viewer's title message.
+  async function macroFreePreview(buffer: ArrayBuffer, stopped: () => boolean) {
+    const zip = await window.JSZip!.loadAsync(buffer);
+    const active = /\.bin$|(?:^|\/)(?:vbaProject[^/]*|vbaData\.xml|activeX\/.*|macrosheets\/.*|embeddings\/.*)$/i;
+    for (const name of Object.keys(zip.files)) {
+      if (active.test(name)) delete zip.files[name];
+    }
+    return (await readBoundedOfficeStream(
+      zip.generateInternalStream({type: 'uint8array', compression: 'DEFLATE', streamFiles: true}),
+      stopped, 32 * 1024 * 1024, 'プレビューを中止しました', '文書が大きすぎます',
+    )).buffer;
   }
   function mbgOfficeText(buffer: ArrayBuffer, extension: string, stopped: () => boolean) {
     return window.JSZip!.loadAsync(buffer).then(function(zip) {

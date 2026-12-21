@@ -96,6 +96,8 @@ class GakujoPdfPreviewServer {
     'office.js',
     'media.js',
     'text.js',
+    'formatted.js',
+    'formatted.css',
     'photoswipe.css',
     'preview.js',
     'embedpdf.js',

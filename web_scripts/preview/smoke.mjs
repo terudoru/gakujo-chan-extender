@@ -1,6 +1,7 @@
 // Run via flutter test test/preview_browser.dart against the real asset server.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 import {chromium, webkit} from 'playwright-core';
 import {PNG} from 'pngjs';
 
@@ -123,6 +124,117 @@ async function share(frame) {
   assert.equal((await response).status(), 204);
 }
 
+async function structuredPreview() {
+  const csv = '番号,備考,文字列\r\n001,"改行\r\nあり","1,2"\r\n002,"""引用""",<img src=x>\r\n';
+  const tsv = '番号\t備考\n001\t1,2';
+  const md = '# 出席状況\n\n- **太字**\n\n|科目|点|\n|---|---|\n|数学|90|\n\n' +
+    '[資料](https://example.org/doc) ![図](https://example.org/img) <script>bad()</script>';
+  for (const [name, source, label] of [
+    ['出席.CSV', csv, '表で表示'], ['出席.tsv', tsv, '表で表示'], ['出席.md', md, 'プレビュー'],
+  ]) {
+    const {page, picker, frame} = await openSelection([
+      {name, mimeType: 'text/plain', buffer: Buffer.from(source)},
+    ]);
+    const toggle = frame.getByRole('button', {name: label, exact: true});
+    const raw = frame.locator('.cm-content');
+    await toggle.waitFor();
+    assert(await raw.isVisible());
+    assert.equal(await frame.locator('.markdown-body > *').count(), 0);
+    assert.equal(await raw.evaluate(() => performance.getEntriesByType('resource')
+      .some(r => /\/formatted\.(css|js)$/.test(r.name))), false);
+    await toggle.click();
+    const output = frame.locator('.markdown-body');
+    await output.waitFor();
+    assert(!await raw.isVisible());
+    assert.equal(await output.locator('script, img, [href]').count(), 0);
+    if (source === md) {
+      assert.equal(await output.locator('h1').textContent(), '出席状況');
+      assert.equal(await output.locator('li strong').textContent(), '太字');
+      assert.equal(await output.locator('a').getAttribute('data-url'), 'https://example.org/doc');
+      assert.deepEqual(await output.locator('td').allTextContents(), ['数学', '90']);
+      assert.match(await output.textContent(), /<script>bad/);
+    } else {
+      assert.deepEqual(await output.locator('td').allTextContents(), source === csv ?
+        ['番号', '備考', '文字列', '001', '改行\nあり', '1,2', '002', '"引用"', '<img src=x>'] :
+        ['番号', '備考', '001', '1,2']);
+    }
+    await frame.getByRole('button', {name: '原文', exact: true}).click();
+    assert(await raw.isVisible());
+    assert.equal(await picker.evaluate(input => input.files[0].text()), source);
+    if (source === md) {
+      await toggle.click();
+      await frame.getByRole('button', {name: '編集', exact: true}).click();
+      await raw.fill('# 書き直した見出し');
+      await toggle.click();
+      assert.equal(await output.locator('h1').textContent(), '書き直した見出し');
+      await frame.getByRole('button', {name: '添付欄に反映'}).click();
+    } else {
+      await frame.getByRole('button', {name: '閉じる', exact: true}).click();
+    }
+    await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+    assert.equal(await picker.evaluate(input => input.files[0].text()), source === md ? '# 書き直した見出し' : source);
+    assert.equal(await page.evaluate(() => submitted), false);
+    await page.close();
+  }
+  const {page, frame} = await openSelection([
+    {name: 'wide.csv', mimeType: 'text/csv', buffer: Buffer.from('a,'.repeat(512) + 'b')},
+  ]);
+  await frame.getByRole('button', {name: '表で表示'}).click();
+  await frame.getByText('表が大きすぎます。原文で確認してください').waitFor();
+  assert(await frame.locator('.cm-content').isVisible());
+  await frame.getByRole('button', {name: '閉じる', exact: true}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  await page.close();
+}
+
+async function fitWorksheet() {
+  const Zip = createRequire(import.meta.url)('../../assets/js/upload_compression/jszip.min.js');
+  const zip = new Zip();
+  const schema = 'http://schemas.openxmlformats.org/';
+  const xml = schema + 'spreadsheetml/2006/main';
+  const rel = schema + 'officeDocument/2006/relationships';
+  const types = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  zip.file('[Content_Types].xml', '<Types xmlns="' + schema + 'package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="' + types + 'sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + types + 'worksheet+xml"/></Types>');
+  function relationship(path, type, target) {
+    zip.file(path, '<Relationships xmlns="' + schema + 'package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="' + rel + '/' + type + '" Target="' + target + '"/></Relationships>');
+  }
+  relationship('_rels/.rels', 'officeDocument', 'xl/workbook.xml');
+  relationship('xl/_rels/workbook.xml.rels', 'worksheet', 'worksheets/sheet1.xml');
+  zip.file('xl/workbook.xml', '<workbook xmlns="' + xml + '" xmlns:r="' + rel + '">' +
+    '<sheets><sheet name="出席" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  zip.file('xl/worksheets/sheet1.xml', '<worksheet xmlns="' + xml + '">' +
+    '<sheetViews><sheetView zoomScale="110" workbookViewId="0"/></sheetViews>' +
+    '<sheetData><row r="1"><c r="H1"><v>42</v></c></row></sheetData></worksheet>');
+  const {page, frame, picker} = await openSelection([{
+    name: '出席.xlsx', mimeType: types + 'sheet', buffer: await zip.generateAsync({type: 'nodebuffer'}),
+  }]);
+  const editor = frame.locator('xlsx-editor');
+  const edit = frame.getByRole('button', {name: '編集', exact: true});
+  await edit.waitFor({timeout: 30000});
+  const zoom = () => editor.evaluate(el => el.workbook.sheets[0].view.zoom);
+  assert.equal(await zoom(), 110);
+  await (popup ? frame.page() : page).setViewportSize({width: 390, height: 844});
+  const normal = frame.getByRole('button', {name: '100%', exact: true});
+  await normal.waitFor();
+  assert(await zoom() < 100);
+  await normal.click();
+  assert.equal(await zoom(), 100);
+  await frame.getByRole('button', {name: '幅に合わせる', exact: true}).click();
+  assert(await zoom() < 100);
+  await edit.click();
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const saved = await Zip.loadAsync(await picker.evaluate(async input =>
+    Array.from(new Uint8Array(await input.files[0].arrayBuffer()))));
+  assert.match(await saved.file('xl/worksheets/sheet1.xml').async('text'), /zoomScale="110"/);
+  assert.equal(await page.evaluate(() => submitted), false);
+  await page.close();
+}
+
 async function localEdit() {
   const {page, picker, frame} = await openSelection([
     {name: 'one.txt', mimeType: 'text/plain', buffer: Buffer.from('one')},
@@ -131,6 +243,9 @@ async function localEdit() {
   await share(frame);
   await frame.getByRole('button', {name: '編集', exact: true}).click();
   await frame.locator('.cm-content').fill('提出用');
+  await frame.getByRole('button', {name: '表で表示'}).click();
+  assert.equal(await frame.locator('.delimited td').textContent(), '提出用');
+  await frame.getByRole('button', {name: '編集に戻る'}).click();
   await page.waitForFunction(() => !!window.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard);
   assert.equal(await page.evaluate(() => window.__MBG_PREVIEW_NAVIGATE('back')), true);
   await frame.getByRole('button', {name: '破棄して閉じる'}).waitFor();
@@ -274,6 +389,8 @@ async function resubmitCopy() {
 }
 
 try {
+  await structuredPreview();
+  await fitWorksheet();
   await localEdit();
   await rotatePhoto();
   await trimAudio();
