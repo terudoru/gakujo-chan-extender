@@ -8,8 +8,7 @@
 
 | ページ | 内容 |
 |---|---|
-| [インストールと更新](https://github.com/terudoru/gakujo-chan-extender/wiki/インストールと更新) | OS ごとの入れ方と更新 |
-| [Linux で使う](https://github.com/terudoru/gakujo-chan-extender/wiki/Linux-で使う) | deb、tar.gz、AppImage、キーリング、キー操作 |
+| [インストールと更新](https://github.com/terudoru/gakujo-chan-extender/wiki/インストールと更新) | OS ごとの入れ方と更新、Linux での使い方 |
 | [はじめての設定](https://github.com/terudoru/gakujo-chan-extender/wiki/はじめての設定) | ログイン、2段階認証、資料の保存先 |
 | [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 使える機能と、止め方 |
 | [授業カレンダー連携](https://github.com/terudoru/gakujo-chan-extender/wiki/授業カレンダー連携) | 授業の予定をカレンダーに入れる |
