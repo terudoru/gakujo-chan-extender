@@ -66,6 +66,12 @@ static void non_connectivity_error_test() {
       WEBKIT_POLICY_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE,
       "Navigation intercepted.");
   g_assert_true(is_interrupted_navigation(policy));
+  g_autoptr(GError) media = g_error_new_literal(
+      WEBKIT_PLUGIN_ERROR, WEBKIT_PLUGIN_ERROR_WILL_HANDLE_LOAD, "Media load.");
+  g_assert_true(is_interrupted_navigation(media));
+  g_autoptr(GError) unrelated = g_error_new_literal(
+      G_IO_ERROR, WEBKIT_PLUGIN_ERROR_WILL_HANDLE_LOAD, "Unrelated failure.");
+  g_assert_false(is_interrupted_navigation(unrelated));
   g_autoptr(GError) other = g_error_new_literal(
       G_IO_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE,
       "Navigation intercepted.");

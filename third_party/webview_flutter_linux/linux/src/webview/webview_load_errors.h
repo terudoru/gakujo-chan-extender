@@ -67,12 +67,14 @@ inline const gchar *error_type_name_from_error(GError *error) {
   return "unknown";
 }
 
-// More Better Gakujo patch: interrupted navigations leave the old document
-// active. Match the error domain as well as the code, never the localized text.
+// Interrupted navigations keep the old document or hand off to WebKit's
+// media loader. Match domain and code, never the localized text.
 inline bool is_interrupted_navigation(GError *error) {
   return g_error_matches(error, WEBKIT_NETWORK_ERROR,
                          WEBKIT_NETWORK_ERROR_CANCELLED) ||
          g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED) ||
+         g_error_matches(error, WEBKIT_PLUGIN_ERROR,
+                         WEBKIT_PLUGIN_ERROR_WILL_HANDLE_LOAD) ||
          g_error_matches(error, WEBKIT_POLICY_ERROR,
                          WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE);
 }
