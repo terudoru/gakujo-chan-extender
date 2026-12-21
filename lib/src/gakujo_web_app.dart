@@ -6,6 +6,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -2486,6 +2487,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _autoBackupSchedule.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    return _protectPreviewEdit() ? AppExitResponse.cancel : AppExitResponse.exit;
   }
 
   @override
@@ -6650,11 +6656,17 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
+  // Navigation destroys the editor with its host page. Leave the decision
+  // to the editor's save/discard controls, including on native close requests.
+  bool _protectPreviewEdit() {
+    if (!_editingPreview || !mounted) return false;
+    unawaited(_navigatePreview('back'));
+    _showSnackBar('ファイルを編集中です。編集を保存または破棄してから操作してください');
+    return true;
+  }
+
   Future<void> _reloadPage({bool bypassCache = false}) async {
-    if (_editingPreview) {
-      await _navigatePreview('back');
-      return;
-    }
+    if (_protectPreviewEdit()) return;
     if (_calendarOperationGate.isRunning) {
       _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
       return;
@@ -7134,6 +7146,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _reloadAfterConnectivityRestored() async {
     if (!mounted ||
+        _editingPreview ||
         _appInBackground ||
         _offlineRetryNavigationRevision != _navigationRevision) {
       return;
@@ -7178,6 +7191,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (!mounted || (message != 'auto' && message != 'manual')) return;
     _sessionMayHaveExpired = true;
     final manual = message == 'manual';
+    if (manual && _protectPreviewEdit()) return;
     if (!shouldReopenExpiredGakujoSession(
       manual: manual,
       inBackground: _appInBackground,
@@ -7216,6 +7230,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     String url, {
     bool ownsPageNavigationOperation = false,
   }) async {
+    if (_protectPreviewEdit()) return;
     _detachedPreviewToken = null;
     if (mounted && _virtualPreviewForward) {
       setState(() => _virtualPreviewForward = false);
@@ -7439,6 +7454,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     String? fallbackUrl,
     bool ownsPageNavigationOperation = false,
   }) async {
+    if (_protectPreviewEdit()) return false;
     _detachedPreviewToken = null;
     if (mounted && _virtualPreviewForward) {
       setState(() => _virtualPreviewForward = false);
@@ -9663,6 +9679,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     String targetUrl, {
     String? historyAccount,
   }) async {
+    if (_editingPreview) {
+      // Navigating automatically after saving could also lose an unsent
+      // attachment. The user can open this notification from history.
+      _showSnackBar('ファイルを編集中です。編集が終わったら通知履歴から開いてください');
+      return;
+    }
     if (_calendarOperationGate.isRunning) {
       // Do not publish this as the auth restore target yet. An authenticated
       // callback from the in-flight calendar navigation would consume it and
@@ -11187,6 +11209,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   bool _tryStartPageNavigationOperation() {
+    if (_protectPreviewEdit()) return false;
     if (_messageOpenProcessing != null || !_calendarOperationGate.tryStart()) {
       return false;
     }

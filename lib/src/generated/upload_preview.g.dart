@@ -87,6 +87,15 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     ["path", { d: "m6 8-4 4 4 4" }]
   ];
 
+  // web_scripts/node_modules/lucide/dist/esm/icons/share-2.mjs
+  var Share2 = [
+    ["circle", { cx: "18", cy: "5", r: "3" }],
+    ["circle", { cx: "6", cy: "12", r: "3" }],
+    ["circle", { cx: "18", cy: "19", r: "3" }],
+    ["line", { x1: "8.59", x2: "15.42", y1: "13.51", y2: "17.49" }],
+    ["line", { x1: "15.41", x2: "8.59", y1: "6.51", y2: "10.49" }]
+  ];
+
   // web_scripts/node_modules/lucide/dist/esm/icons/x.mjs
   var X = [
     ["path", { d: "M18 6 6 18" }],
@@ -392,8 +401,11 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   function snapshotAttachment(input) {
     var _a, _b;
     const files = Array.from(input.files || []);
-    const location = (_b = (_a = input.ownerDocument.defaultView) == null ? void 0 : _a.location) == null ? void 0 : _b.href;
+    const doc = input.ownerDocument;
+    const location = (_b = (_a = doc.defaultView) == null ? void 0 : _a.location) == null ? void 0 : _b.href;
     const form = input.form;
+    const { name, multiple } = input;
+    const action = form == null ? void 0 : form.action, method = form == null ? void 0 : form.method;
     const values = () => JSON.stringify(Array.from(
       (form == null ? void 0 : form.querySelectorAll("input[type=hidden]")) || [],
       (field) => [field.name, field.value]
@@ -401,7 +413,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     const hidden = values();
     return () => {
       var _a2, _b2, _c;
-      return input.isConnected && !input.matches(":disabled") && input.type === "file" && ((_b2 = (_a2 = input.ownerDocument.defaultView) == null ? void 0 : _a2.location) == null ? void 0 : _b2.href) === location && input.form === form && values() === hidden && ((_c = input.files) == null ? void 0 : _c.length) === files.length && files.every((file, index) => file === input.files[index]);
+      return input.isConnected && !input.matches(":disabled") && input.type === "file" && input.ownerDocument === doc && ((_b2 = (_a2 = doc.defaultView) == null ? void 0 : _a2.location) == null ? void 0 : _b2.href) === location && input.name === name && input.multiple === multiple && (form == null ? void 0 : form.action) === action && (form == null ? void 0 : form.method) === method && input.form === form && values() === hidden && ((_c = input.files) == null ? void 0 : _c.length) === files.length && files.every((file, index) => file === input.files[index]);
     };
   }
   function acceptsAttachment(input, name, mime) {
@@ -432,6 +444,24 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
     input.dispatchEvent(new view.Event("input", { bubbles: true, composed: true }));
     input.dispatchEvent(new view.Event("change", { bubbles: true }));
     return true;
+  }
+
+  // web_scripts/src/shared/preview_share.ts
+  function canShareFile(name, size) {
+    return name.trim() === name && name.length <= 250 && new TextEncoder().encode(name).length <= 255 && !/[\x00-\x1f\x7f/\\:<>?"|*\u202a-\u202e\u2066-\u2069]/.test(name) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]) *\./i.test(name) && /^.+\.(?:docx|xlsx|pptx|pdf|jpe?g|png|webp|txt|csv|tsv|md|log|json|xml|ya?ml|mp[34]|m4[av]|wav|ogg|opus|webm)$/i.test(name) && size > 0 && size <= (/\.pdf$/i.test(name) ? 512 : 64) * 1024 * 1024;
+  }
+  async function shareFile(base, name, data, signal) {
+    const url = new URL("share-file/" + encodeURIComponent(name), base);
+    if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !canShareFile(name, data.size)) throw Error();
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal,
+      body: data.slice(0, data.size, "text/plain")
+    });
+    if (!response.ok) throw Error();
   }
 
   // web_scripts/src/upload_preview/document_actions.ts
@@ -910,8 +940,9 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         rootViewport.addEventListener("resize", resizeToolbar);
         rootViewport.addEventListener("scroll", resizeToolbar);
       }
+      const displayName = remote ? mbgDisplayFileName(file.name) : file.name;
       var title = doc.createElement("strong");
-      title.textContent = mbgDisplayFileName(file.name);
+      title.textContent = displayName;
       title.style.cssText = "flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       var close = previewIconButton(doc, "閉じる", X);
       var previous = previewIconButton(doc, "前のページ", ChevronLeft);
@@ -922,7 +953,26 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       imageZoomLabel.hidden = true;
       imageZoomLabel.setAttribute("aria-label", "表示倍率");
       var count = doc.createElement("span");
-      bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn, close);
+      bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn);
+      if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) && canShareFile(displayName, file.size)) {
+        const share = previewIconButton(doc, "共有", Share2);
+        share.onclick = async (event) => {
+          if (!event.isTrusted || share.disabled) return;
+          share.disabled = true;
+          try {
+            await pdfLibrary((cancel) => {
+              cancelLibrary = cancel;
+            });
+            if (!closed) await shareFile(window.__MBG_PDF_PREVIEW_URL, displayName, file);
+          } catch (e) {
+            status.textContent = "共有画面を開けませんでした";
+          } finally {
+            share.disabled = false;
+          }
+        };
+        bar.appendChild(share);
+      }
+      bar.appendChild(close);
       var body = doc.createElement("div");
       body.style.cssText = "overflow:auto;flex:1;text-align:center;padding:12px";
       body.className = "mbg-preview-content";
@@ -936,7 +986,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       var reader = null, cancelLibrary = null, pdfViewerCleanup = null, imageGestureCleanup = null;
       var textZoom = false;
       var detachWatcher = window.setInterval(function() {
-        var detached = input.isConnected === false;
+        var detached = input.isConnected === false && !preview.requestDiscard;
         try {
           if (sourceWindow !== window && (!sourceWindow.frameElement || sourceWindow.frameElement.isConnected === false)) detached = true;
         } catch (_) {
@@ -1036,7 +1086,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         stopPdf();
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         overlay.remove();
-        input.removeEventListener("change", cleanup);
+        input.removeEventListener("change", selectionChanged);
         window.removeEventListener("pagehide", cleanup);
         if (viewport) {
           viewport.removeEventListener("resize", resizeToolbar);
@@ -1055,7 +1105,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         if (onClosed) onClosed();
       }
       close.addEventListener("click", cleanup);
-      input.addEventListener("change", cleanup);
+      function selectionChanged() {
+        if (!preview.requestDiscard) cleanup();
+      }
+      input.addEventListener("change", selectionChanged);
       window.addEventListener("pagehide", cleanup);
       if (sourceWindow !== window) sourceWindow.addEventListener("pagehide", cleanup);
       previous.hidden = next.hidden = true;
@@ -1111,7 +1164,8 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
             const endpoint = remote ? (_a2 = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _a2.editEndpoint() : void 0;
             viewer.postMessage({
               type: "mbg-preview-title",
-              name: mbgDisplayFileName(file.name),
+              name: displayName,
+              original: file,
               replacing: remote && ((_b2 = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _b2.hasEdit()),
               endpoint,
               destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && "remote" : "local" : void 0
@@ -1440,13 +1494,15 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         media.preload = "metadata";
         media.style.cssText = "max-width:100%;max-height:80vh";
         media.onerror = function() {
-          fail(new Error("このメディアを開けません"));
+          if (!closed && !pdfStopped && !media.hidden) status.textContent = "この端末では再生できません";
         };
         media.onloadedmetadata = function() {
           if (isVideo && (!media.videoWidth || !media.videoHeight || media.videoWidth > 1e4 || media.videoHeight > 1e4 || media.videoWidth * media.videoHeight > 16e6)) {
+            trimButton == null ? void 0 : trimButton.remove();
             fail(new Error("動画のサイズが安全な範囲を超えています"));
           }
         };
+        let trimButton;
         objectUrl = URL.createObjectURL(file);
         media.src = objectUrl;
         body.appendChild(media);
@@ -1455,6 +1511,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         zoomOut.hidden = zoomIn.hidden = true;
         if ((!remote || ((_b = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _b.editEndpoint())) && (window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression)) {
           const trim = doc.createElement("button");
+          trimButton = trim;
           trim.type = "button";
           trim.textContent = "切り取り";
           trim.onclick = () => {

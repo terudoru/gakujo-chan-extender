@@ -436,8 +436,11 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
   function snapshotAttachment(input) {
     var _a, _b;
     const files = Array.from(input.files || []);
-    const location = (_b = (_a = input.ownerDocument.defaultView) == null ? void 0 : _a.location) == null ? void 0 : _b.href;
+    const doc = input.ownerDocument;
+    const location = (_b = (_a = doc.defaultView) == null ? void 0 : _a.location) == null ? void 0 : _b.href;
     const form = input.form;
+    const { name, multiple } = input;
+    const action = form == null ? void 0 : form.action, method = form == null ? void 0 : form.method;
     const values = () => JSON.stringify(Array.from(
       (form == null ? void 0 : form.querySelectorAll("input[type=hidden]")) || [],
       (field) => [field.name, field.value]
@@ -445,7 +448,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
     const hidden = values();
     return () => {
       var _a2, _b2, _c;
-      return input.isConnected && !input.matches(":disabled") && input.type === "file" && ((_b2 = (_a2 = input.ownerDocument.defaultView) == null ? void 0 : _a2.location) == null ? void 0 : _b2.href) === location && input.form === form && values() === hidden && ((_c = input.files) == null ? void 0 : _c.length) === files.length && files.every((file, index) => file === input.files[index]);
+      return input.isConnected && !input.matches(":disabled") && input.type === "file" && input.ownerDocument === doc && ((_b2 = (_a2 = doc.defaultView) == null ? void 0 : _a2.location) == null ? void 0 : _b2.href) === location && input.name === name && input.multiple === multiple && (form == null ? void 0 : form.action) === action && (form == null ? void 0 : form.method) === method && input.form === form && values() === hidden && ((_c = input.files) == null ? void 0 : _c.length) === files.length && files.every((file, index) => file === input.files[index]);
     };
   }
   function acceptsAttachment(input, name, mime) {

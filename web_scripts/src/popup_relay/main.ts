@@ -28,7 +28,8 @@ if (window.opener && window.parent === window) {
       const destination = ['remote', 'local'].includes(event.data.destination) ? event.data.destination : undefined;
       const replacing = event.data.replacing === true;
       const endpoint = typeof event.data.endpoint === 'string' ? event.data.endpoint : undefined;
-      window.postMessage({type: 'mbg-preview-title', name: event.data.name, destination, replacing, endpoint}, '*');
+      const original = event.data.original instanceof File ? event.data.original : undefined;
+      window.postMessage({type: 'mbg-preview-title', name: event.data.name, destination, replacing, endpoint, original}, '*');
     } else if (fromOpener(event.source) &&
                (event.data === 'mbg-edit-failed' || event.data === 'mbg-request-discard')) {
       window.postMessage(event.data, '*');

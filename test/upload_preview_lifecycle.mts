@@ -81,7 +81,7 @@ const pdf: any={numPages:3};
 window.pdfjsViewer={EventBus,PDFLinkService,PDFFindController,PDFViewer};
 window.pdfjsLib={AnnotationMode:{ENABLE:1},PDFWorker:{fromPort:()=>({})},
  getDocument(options: any){lastOptions=options;return {promise:Promise.resolve(pdf),destroy:()=>Promise.resolve()};}};
-const context: any={window,document:doc,FileReader,Worker,DOMParser,URL:{createObjectURL(){return 'blob:test';},revokeObjectURL(){}},atob,TextDecoder,
+const context: any={window,document:doc,FileReader,Worker,DOMParser,URL:{createObjectURL(){return 'blob:test';},revokeObjectURL(){}},atob,TextEncoder,TextDecoder,
  Promise,ArrayBuffer,Uint8Array,DataView,Math,Number,Error};
 vm.runInNewContext(source,context);
 const controls: any=parent.children.filter((node: any) =>node.attributes['data-mbg-upload-preview']==='true');

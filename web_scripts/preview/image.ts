@@ -2,8 +2,29 @@ import PhotoSwipe from 'photoswipe';
 import Cropper from 'cropperjs';
 import {mbgValidateImage} from '../src/shared/image_bounds.js';
 import {openLink} from './actions.js';
-import {beginEdit, button, notify, preview, signal} from './preview.js';
+import {beginEdit, button, canShareOriginal, notify, preview, shareOriginal, signal} from './preview.js';
 import {decodeQr} from './qr.js';
+
+// Cropper normally keeps the selection fixed on screen while rotating the
+// photo beneath it. Rotate the selected pixels too, then fit the new canvas.
+function quarterTurn(cropper: Cropper, degrees: 90 | -90) {
+  const {x, y, width, height} = cropper.getData(true);
+  if (!width || !height) return;
+  cropper.clear().rotate(degrees);
+  const canvas = cropper.getCanvasData();
+  const container = cropper.getContainerData();
+  const scale = Math.min(container.width / canvas.naturalWidth, container.height / canvas.naturalHeight);
+  cropper.setCanvasData({
+    width: canvas.naturalWidth * scale,
+    left: (container.width - canvas.naturalWidth * scale) / 2,
+    top: (container.height - canvas.naturalHeight * scale) / 2,
+  });
+  cropper.crop().setData({
+    x: degrees === 90 ? canvas.naturalWidth - y - height : y,
+    y: degrees === 90 ? x : canvas.naturalHeight - x - width,
+    width: height, height: width,
+  });
+}
 
 export async function show(blob: Blob) {
   await mbgValidateImage(blob);
@@ -33,6 +54,11 @@ export async function show(blob: Blob) {
   });
   let editing = false;
   gallery.on('uiRegister', () => {
+    if (canShareOriginal()) gallery.ui!.registerElement({
+      name: 'share', isButton: true, order: 5, title: '共有', html: '共有',
+      onInit(el) { el.style.color = 'white'; },
+      onClick: () => void shareOriginal(),
+    });
     if (preview.destination) gallery.ui!.registerElement({
       name: 'edit', isButton: true, order: 6, title: '編集', html: '編集',
       onInit(el) { el.style.color = 'white'; },
@@ -55,7 +81,7 @@ export async function show(blob: Blob) {
           row.className = 'edit-bar';
           document.body.append(host, row);
           beginEdit(() => new Promise<Blob>((resolve, reject) => {
-            cropper.getCroppedCanvas().toBlob(result => {
+            cropper.getCroppedCanvas({rounded: true}).toBlob(result => {
               if (result?.type === blob.type) resolve(result);
               else reject();
             }, blob.type, .95);
@@ -63,8 +89,8 @@ export async function show(blob: Blob) {
           const cropper = new Cropper(image, {
             viewMode: 1, autoCropArea: 1, checkCrossOrigin: false, checkOrientation: false,
           });
-          row.append(button('左に回転', () => cropper.rotate(-90)),
-            button('右に回転', () => cropper.rotate(90)), button('元に戻す', () => cropper.reset()));
+          row.append(button('左に回転', () => quarterTurn(cropper, -90)),
+            button('右に回転', () => quarterTurn(cropper, 90)), button('元に戻す', () => cropper.reset()));
           preview.zoom = factor => cropper.zoom(factor - 1);
           signal.addEventListener('abort', () => cropper.destroy(), {once: true});
         };

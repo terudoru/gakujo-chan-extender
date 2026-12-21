@@ -12,11 +12,12 @@ import 'package:url_launcher/url_launcher.dart';
 import 'generated/popup_relay.g.dart';
 import 'gakujo_edited_attachment.dart';
 import 'gakujo_external_url.dart';
+import 'gakujo_preview_share.dart';
 
 typedef _PackagedAssetLayout = ({String package, String assets});
 
-/// Only static viewer resources can be read. An explicit edit can be handed
-/// back to the native app via a write-only, capability-protected POST.
+/// Only static viewer resources can be read. Explicit edits and share requests
+/// are handed to the native app via write-only, capability-protected POSTs.
 class GakujoPdfPreviewServer {
   Future<bool> Function(EditedAttachment)? _keepEdit;
   String? _editEndpoint;
@@ -30,11 +31,13 @@ class GakujoPdfPreviewServer {
   bool _receivingEdit = false;
   GakujoPdfPreviewServer({
     AssetBundle? bundle,
+    GakujoPreviewShare? share,
     Future<void> Function(String)? writeClipboard,
     Future<bool> Function(Uri)? openExternalLink,
   }) : this._(
          bundle ?? rootBundle,
          bundle == null ? _desktopAssetLayout() : null,
+         share: share,
          writeClipboard: writeClipboard,
          openExternalLink: openExternalLink,
        );
@@ -51,9 +54,11 @@ class GakujoPdfPreviewServer {
   GakujoPdfPreviewServer._(
     this._bundle,
     this._packagedLayout, {
+    GakujoPreviewShare? share,
     Future<void> Function(String)? writeClipboard,
     Future<bool> Function(Uri)? openExternalLink,
-  }) : _writeClipboard =
+  }) : _share = share ?? GakujoPreviewShare(),
+       _writeClipboard =
            writeClipboard ??
            ((text) => Clipboard.setData(ClipboardData(text: text))),
        _openExternalLink =
@@ -61,6 +66,7 @@ class GakujoPdfPreviewServer {
            ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   final AssetBundle _bundle;
+  final GakujoPreviewShare _share;
   final _PackagedAssetLayout? _packagedLayout;
   final Future<void> Function(String) _writeClipboard;
   final Future<bool> Function(Uri) _openExternalLink;
@@ -119,6 +125,7 @@ class GakujoPdfPreviewServer {
     // static resource, and the server never serves document data.
     server.defaultResponseHeaders.removeAll('x-frame-options');
     _server = server;
+    unawaited(_share.prune());
     server.listen((request) => unawaited(_serve(request)), onError: (_) {});
     return Uri.parse('http://127.0.0.1:${server.port}/$_token/index.html');
   }
@@ -170,6 +177,7 @@ class GakujoPdfPreviewServer {
         return;
       }
       if ((name == 'clipboard' || name == 'open-link' ||
+              (segments.length == 3 && segments[1] == 'share-file') ||
               name == _editEndpoint) &&
           request.method == 'POST') {
         await _handleViewerAction(request, name);
@@ -310,9 +318,18 @@ class GakujoPdfPreviewServer {
     // A sandboxed iframe has an opaque origin; Apple popups use our origin.
     final origin = request.headers.value('origin');
     final viewerOrigin = 'http://127.0.0.1:${_server!.port}';
-    if ((origin != 'null' && origin != viewerOrigin) ||
+    final sharing = action.startsWith('share-file/');
+    // Native media controls live on the portal page, outside the iframe.
+    final portalShare = sharing && origin == 'https://gakujo.iess.niigata-u.ac.jp';
+    if ((origin != 'null' && origin != viewerOrigin && !portalShare) ||
         request.headers.contentType?.mimeType != 'text/plain') {
       response.statusCode = HttpStatus.forbidden;
+      return;
+    }
+    if (sharing) {
+      response.statusCode = await _share.receive(
+        request, request.uri.pathSegments.last, () => !_closed,
+      );
       return;
     }
     if (action == _editEndpoint) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -73,6 +74,48 @@ void main() {
   Future<void> scroll(WidgetTester tester, Offset delta) async {
     await tester.sendEventToBinding(PointerScrollEvent(position: tester.getCenter(find.byType(Texture)), scrollDelta: delta));
     await tester.pump();
+  }
+
+  for (final action in ['home', 'relogin', 'exit']) {
+    testWidgets('editing protects the document on $action and releases it after close', (tester) async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await showApp(tester);
+      final home = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)'));
+      Future<AppExitResponse?> navigate() async {
+        if (action == 'exit') return tester.binding.handleRequestAppExit();
+        if (action == 'home') {
+          await tester.tap(home);
+        } else {
+          sink.success({
+            'type': 'webMessageReceived',
+            'value': jsonEncode({'channel': 'MbgSessionExpired', 'message': 'manual'}),
+          });
+        }
+        // A real navigation keeps its loading indicator until pageFinished.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        return null;
+      }
+
+      await preview(tester, 'visible');
+      await preview(tester, 'editing');
+      final response = await navigate();
+      final protected = calls.where((call) => call.method == 'loadUrl').isEmpty;
+      await preview(tester, 'none');
+      calls.clear();
+      final after = await navigate();
+      final released = calls.where((call) => call.method == 'loadUrl').length;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      debugDefaultTargetPlatformOverride = null;
+      expect(protected, isTrue, reason: 'navigation would destroy the file being edited');
+      if (action == 'exit') {
+        expect(response, AppExitResponse.cancel);
+        expect(after, AppExitResponse.exit);
+      } else {
+        expect(released, 1);
+      }
+    }, skip: !Platform.isWindows);
   }
 
   testWidgets('preview scroll and pinch belong to the viewer, including closing tails', (tester) async {

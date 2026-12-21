@@ -1,7 +1,7 @@
 import EmbedPDF from '@embedpdf/viewer/snippet';
 import {openLink} from './actions.js';
 import {watchQr} from './qr.js';
-import {beginEdit, fail, MAX_PAGES, notify, preview, signal} from './preview.js';
+import {beginEdit, canShareOriginal, fail, MAX_PAGES, notify, preview, shareOriginal, signal} from './preview.js';
 
 async function asset(name: string) {
   const response = await fetch(new URL(name, document.baseURI), {credentials: 'omit', signal});
@@ -87,18 +87,20 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
     icons: {
       qr: ['M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z', 'M15 15h2v2h-2zM21 15v2M15 21h2M21 20v1'],
       editCopy: ['M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4'],
+      shareFile: ['M12 16V3M7 8l5-5 5 5M4 13v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7'],
     },
     appState: null,
     commands: [
       {id: 'mbg:close', label: '閉じる', icon: 'x', run: () => notify('mbg-preview-close')},
+      {id: 'mbg:share', label: '共有', icon: 'shareFile', visible: canShareOriginal, run: () => void shareOriginal()},
       {id: 'mbg:edit', label: '編集', icon: 'editCopy',
         visible: () => !!preview.destination,
         run: () => {
           const viewer = element.viewer;
           if (!viewer || !preview.destination) return;
-          element.readOnly = false;
           beginEdit(async () => new Blob([Uint8Array.from(await viewer.documents.download())],
             {type: 'application/pdf'}), '注釈を加えたコピーを保存します');
+          element.readOnly = false;
         }},
       {id: 'mbg:qr', label: 'QRコードを開く', icon: 'qr',
         visible: ({appState}) => !!appState,
@@ -109,6 +111,7 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
       .remove('view:fullscreen', {from: 'document'})
       .add({custom: 'filename', grow: true}, {to: 'main', section: 'center'})
       .add('mbg:qr', {to: 'main'})
+      .add({command: 'mbg:share', importance: 5}, {to: 'main'})
       .add({command: 'mbg:edit', importance: 5}, {to: 'main'})
       .add({command: 'mbg:close', importance: 5}, {to: 'main'}),
     onReady(viewer) {

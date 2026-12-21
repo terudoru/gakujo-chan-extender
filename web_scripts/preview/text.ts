@@ -2,7 +2,7 @@ import {Compartment, EditorState} from '@codemirror/state';
 import {Decoration, EditorView, keymap, MatchDecorator, showPanel, ViewPlugin} from '@codemirror/view';
 import {openSearchPanel, search, searchKeymap} from '@codemirror/search';
 import {copy, httpLink, openLink} from './actions.js';
-import {beginEdit, notify, preview, signal} from './preview.js';
+import {beginEdit, canShareOriginal, notify, preview, shareOriginal, signal} from './preview.js';
 
 // Only decorate visible lines. Never render a document as HTML or follow links
 // inside the privileged loopback page.
@@ -50,7 +50,7 @@ export function show(text: string, note: string, bom: boolean) {
         label.textContent = label.title = document.title;
         label.style.cssText = 'flex:1;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden';
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;align-items:center;gap:4px;padding:6px';
+        row.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px';
         row.append(label);
         function button(name: string, onClick: () => void) {
           const el = document.createElement('button');
@@ -63,9 +63,11 @@ export function show(text: string, note: string, bom: boolean) {
         button('検索', () => openSearchPanel(view));
         button('縮小', () => preview.zoom?.(1 / 1.2));
         button('拡大', () => preview.zoom?.(1.2));
+        const share = canShareOriginal() ? button('共有', shareOriginal) : null;
         if (!note && preview.destination) {
           const edit = button('編集', () => {
             edit.remove();
+            share?.remove();
             close.remove();
             view.dispatch({effects: mode.reconfigure([])});
             beginEdit(async () => new Blob([

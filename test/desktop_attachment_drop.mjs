@@ -145,6 +145,17 @@ transfer();
 field.value = 'two';
 assert.equal(api.finish(request.id), false);
 assert.deepEqual(single.files, []);
+for (const [element, key, value] of [
+  [single.form, 'action', '/different-assignment'], [single.form, 'method', 'post'],
+  [single, 'name', 'other-upload'], [single, 'multiple', true],
+]) {
+  const original = element[key];
+  transfer();
+  element[key] = value;
+  assert.equal(api.finish(request.id), false, key);
+  assert.deepEqual(single.files, []);
+  element[key] = original;
+}
 transfer();
 assert.equal(api.finish(request.id), true);
 assert.equal(single.files[0].name, '答案.pdf');

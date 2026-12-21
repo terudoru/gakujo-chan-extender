@@ -321,6 +321,17 @@ void checkNotificationNavigation(double width) {
       expect(find.byType(Texture), findsOneWidget);
       expect(loads, hasLength(1));
       loads.clear();
+      // A notification must never replace the page hosting a live editor.
+      event('urlChanged', portal);
+      await tester.pump();
+      for (final state in ['visible', 'editing']) {
+        event('webMessageReceived', jsonEncode({'channel': 'MbgPreviewNavigation', 'message': state}));
+        await tester.pump();
+      }
+      await tapNotification(report);
+      expect(loads, isEmpty, reason: 'unsaved edits must survive notification taps');
+      event('webMessageReceived', jsonEncode({'channel': 'MbgPreviewNavigation', 'message': 'none'}));
+      await tester.pump();
       await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
       await tester.pump();
       await tester.pumpAndSettle();

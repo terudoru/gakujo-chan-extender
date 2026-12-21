@@ -1,7 +1,7 @@
 import {createDocument, mountEditor as mountWord} from 'docx-vanilla-viewer';
 import {mountEditor as mountSheet} from 'xlsx-vanilla-viewer';
 import {createPptxViewer} from 'pptx-vanilla-viewer';
-import {beginEdit, button, notify, preview, signal} from './preview.js';
+import {beginEdit, button, canShareOriginal, notify, preview, shareOriginal, signal} from './preview.js';
 
 export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') {
   signal.throwIfAborted();
@@ -20,7 +20,10 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
   // replace it or divert Save to a browser download under a different name.
   const options = {
     readOnly: true, showToolbar: false, locale: 'ja', fileName: document.title,
-    customization: {ribbon: {hiddenTabs: ['file'] as const}},
+    customization: {
+      ribbon: {hiddenTabs: ['file'] as const},
+      capabilities: {open: false, save: false, export: false, share: false},
+    },
     onFileCommand: (event: Event) => event.preventDefault(),
   };
   window.addEventListener('keydown', event => {
@@ -53,9 +56,12 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
       mountWord(host, {...options, documentModel: createDocument()}) : mountSheet(host, options);
     signal.addEventListener('abort', () => editor.destroy(), {once: true});
     await editor.load(data);
-    enable = () => editor.update({readOnly: false, showToolbar: true});
+    // The binding treats update as a complete set of props. Preserve host
+    // commands when switching modes or the built-in File/Share controls return.
+    enable = () => editor.update({...options, readOnly: false, showToolbar: true});
     save = () => editor.save();
   }
+  if (canShareOriginal()) bar.append(button('共有', shareOriginal));
   if (preview.destination) bar.append(button('編集', () => {
     enable();
     bar.remove();

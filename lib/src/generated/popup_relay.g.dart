@@ -34,7 +34,8 @@ const String gakujoPopupRelayJs = r'''
           const destination = ["remote", "local"].includes(event.data.destination) ? event.data.destination : void 0;
           const replacing = event.data.replacing === true;
           const endpoint = typeof event.data.endpoint === "string" ? event.data.endpoint : void 0;
-          window.postMessage({ type: "mbg-preview-title", name: event.data.name, destination, replacing, endpoint }, "*");
+          const original = event.data.original instanceof File ? event.data.original : void 0;
+          window.postMessage({ type: "mbg-preview-title", name: event.data.name, destination, replacing, endpoint, original }, "*");
         } else if (fromOpener(event.source) && (event.data === "mbg-edit-failed" || event.data === "mbg-request-discard")) {
           window.postMessage(event.data, "*");
         } else if (fromOpener(event.source) && ((_b = event.data) == null ? void 0 : _b.type) === "mbg-preview-office" && event.data.data instanceof ArrayBuffer && event.data.data.byteLength > 0 && event.data.data.byteLength <= 32 * 1024 * 1024 && ["docx", "xlsx", "pptx"].includes(event.data.format)) {

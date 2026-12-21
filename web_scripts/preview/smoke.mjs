@@ -68,7 +68,8 @@ async function open(kind) {
       if (source !== window.viewer) return;
       window.events.push(data);
       if (data === 'mbg-preview-ready') {
-        source.postMessage({type: 'mbg-preview-title', name: kind === 'image' ? '画像.png' : '資料',
+        source.postMessage({type: 'mbg-preview-title', name: kind === 'image' ? '画像.png' : window.pdf?.name || '資料',
+          original: window.pdf,
           destination: 'remote', endpoint}, '*');
         source.postMessage(message, '*');
       }
@@ -95,14 +96,11 @@ async function open(kind) {
   return {frame, page, child, close};
 }
 
-async function localEdit() {
+async function openSelection(files, inline = false) {
   const page = await context.newPage();
   await page.setContent('<form><input type=hidden name="id" value="1"><input type=file multiple></form>');
   const picker = page.locator('[type=file]');
-  await picker.setInputFiles([
-    {name: 'one.txt', mimeType: 'text/plain', buffer: Buffer.from('one')},
-    {name: 'two.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff日本語,2\r\n')},
-  ]);
+  await picker.setInputFiles(files);
   await page.evaluate(({url, popup}) => {
     window.__MBG_PDF_PREVIEW_URL = url;
     window.__MBG_PDF_PREVIEW_POPUP = popup;
@@ -110,21 +108,114 @@ async function localEdit() {
     document.forms[0].onsubmit = event => { event.preventDefault(); window.submitted = true; };
   }, {url, popup});
   await page.addScriptTag({path: process.env.UPLOAD_SCRIPT});
+  const opened = popup && !inline ? page.waitForEvent('popup') : null;
   await page.getByText('選択したファイルをプレビュー').click();
-  const opened = popup ? page.waitForEvent('popup') : null;
-  await page.getByRole('button', {name: 'two.csv'}).click();
-  const frame = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  if (files.length > 1) await page.getByRole('button', {name: files.at(-1).name}).click();
+  const frame = inline ? page : popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  return {page, picker, frame};
+}
+
+async function share(frame) {
+  const response = context.waitForEvent('response', {
+    predicate: r => r.url().includes('/share-file/'), timeout: 60000,
+  });
+  await frame.getByRole('button', {name: '共有', exact: true}).first().click();
+  assert.equal((await response).status(), 204);
+}
+
+async function localEdit() {
+  const {page, picker, frame} = await openSelection([
+    {name: 'one.txt', mimeType: 'text/plain', buffer: Buffer.from('one')},
+    {name: 'two.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff日本語,2\r\n')},
+  ]);
+  await share(frame);
   await frame.getByRole('button', {name: '編集', exact: true}).click();
   await frame.locator('.cm-content').fill('提出用');
   await page.waitForFunction(() => !!window.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard);
   assert.equal(await page.evaluate(() => window.__MBG_PREVIEW_NAVIGATE('back')), true);
   await frame.getByRole('button', {name: '破棄して閉じる'}).waitFor();
+  await frame.locator('.cm-content').press('Escape');
+  await frame.locator('.cm-content').press('Escape');
+  assert.equal(await frame.locator('.cm-content').textContent(), '提出用');
   assert.equal(await page.evaluate(() => window.__MBG_ACTIVE_UPLOAD_PREVIEW.visible), true);
+  await picker.evaluate(input => { input.name = 'changed'; input.dispatchEvent(new Event('change')); });
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await frame.getByText('元の添付欄を確認してください').waitFor();
+  await share(frame);
+  assert.equal(await frame.locator('.cm-content').textContent(), '提出用');
+  assert.equal(await picker.evaluate(input => input.files[1].text()), '日本語,2\r\n');
+  await picker.evaluate(input => input.removeAttribute('name'));
   await frame.getByRole('button', {name: '添付欄に反映'}).click();
   await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
   assert.deepEqual(await picker.evaluate(input => Promise.all([...input.files].map(f => f.text()))), ['one', '提出用']);
   assert.deepEqual(await picker.evaluate(async input =>
     Array.from(new Uint8Array(await input.files[1].slice(0, 3).arrayBuffer()))), [239, 187, 191]);
+  assert.equal(await page.evaluate(() => submitted), false);
+  await page.close();
+}
+
+async function rotatePhoto() {
+  const sample = new PNG({width: 320, height: 180});
+  for (let i = 0; i < sample.width * sample.height; i++) {
+    sample.data.writeUInt32BE(i % sample.width < 160 ? 0xff0000ff : 0x0000ffff, i * 4);
+  }
+  const {page, frame, picker} = await openSelection([
+    {name: 'landscape.png', mimeType: 'image/png', buffer: PNG.sync.write(sample)},
+  ]);
+  await share(frame);
+  await frame.getByRole('button', {name: '編集', exact: true}).click();
+  await frame.locator('.cropper-crop-box').waitFor();
+  await frame.getByRole('button', {name: '右に回転'}).click();
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const bytes = await picker.evaluate(async input => [...new Uint8Array(await input.files[0].arrayBuffer())]);
+  const photo = PNG.sync.read(Buffer.from(bytes));
+  assert.deepEqual([photo.width, photo.height], [180, 320], 'rotation should preserve the entire photo');
+  assert.equal(photo.data.readUInt32BE(0), 0xff0000ff);
+  assert.equal(photo.data.readUInt32BE(photo.data.length - 4), 0x0000ffff);
+  const opened = popup ? page.waitForEvent('popup') : null;
+  await page.getByText('選択したファイルをプレビュー').click();
+  const again = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  await again.getByRole('button', {name: '編集', exact: true}).click();
+  await again.locator('.cropper-crop-box').waitFor();
+  await again.getByRole('button', {name: '左に回転'}).click();
+  await again.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const restored = PNG.sync.read(Buffer.from(await picker.evaluate(async input =>
+    [...new Uint8Array(await input.files[0].arrayBuffer())])));
+  assert.deepEqual([restored.width, restored.height], [320, 180]);
+  assert(restored.data.equals(sample.data), 'round-trip should restore all pixels');
+  await page.close();
+}
+
+async function trimAudio() {
+  // Two seconds of 8 kHz mono PCM. Simulate a WebView with no WAV player.
+  const pcm = Buffer.alloc(32044);
+  pcm.write('RIFF');
+  pcm.writeUInt32LE(pcm.length - 8, 4);
+  pcm.write('WAVEfmt ', 8);
+  pcm.writeUInt32LE(16, 16);
+  pcm.writeUInt16LE(1, 20);
+  pcm.writeUInt16LE(1, 22);
+  pcm.writeUInt32LE(8000, 24);
+  pcm.writeUInt32LE(16000, 28);
+  pcm.writeUInt16LE(2, 32);
+  pcm.writeUInt16LE(16, 34);
+  pcm.write('data', 36);
+  pcm.writeUInt32LE(pcm.length - 44, 40);
+  const {page, picker} = await openSelection([{name: 'audio.wav', mimeType: 'audio/wav', buffer: pcm}], true);
+  await page.locator('audio').dispatchEvent('error');
+  await share(page);
+  const opened = popup ? page.waitForEvent('popup') : null;
+  await page.getByRole('button', {name: '切り取り'}).click();
+  const frame = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  await frame.locator('input[type=number]').last().fill('1');
+  await share(frame);
+  assert.equal(await picker.evaluate(input => input.files[0].size), pcm.length);
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const size = await picker.evaluate(input => input.files[0].size);
+  assert(size > 16000 && size < 17000, 'one second of mono PCM');
   assert.equal(await page.evaluate(() => submitted), false);
   await page.close();
 }
@@ -157,6 +248,8 @@ async function resubmitCopy() {
   const frame = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
   await frame.getByRole('button', {name: '編集', exact: true}).click();
   await frame.locator('.cm-content').fill('書き直した答案');
+  await share(frame);
+  assert.equal(await page.evaluate(() => submitted), false);
   await frame.getByRole('button', {name: '再提出用に保持'}).click();
   await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
   const bytes = await readFile(process.env.EDIT_FIXTURE);
@@ -182,6 +275,8 @@ async function resubmitCopy() {
 
 try {
   await localEdit();
+  await rotatePhoto();
+  await trimAudio();
   await resubmitCopy();
   const text = await open('text');
   assert.equal(await text.frame.locator('.cm-content').getAttribute('contenteditable'), 'false');
@@ -221,6 +316,20 @@ try {
     painted = shot.data.every((v, i) => i % 4 === 3 || Math.abs(v - 32) < 4);
   }
   assert(painted, 'last page was blank or stale');
+  await pdf.frame.getByRole('button', {name: '共有', exact: true}).waitFor();
+  if (count > 16) {
+    // Fetch interception serializes the entire POST into a DevTools string
+    // (over Node's string limit for a 511 MiB PDF). Only the synthetic PDF
+    // viewer remains here. Its CSP restricts connect-src to blob and loopback.
+    context.on('request', request => {
+      const target = new URL(request.url());
+      if (target.origin !== new URL(url).origin && !['blob:', 'data:'].includes(target.protocol)) {
+        external.push(target.origin);
+      }
+    });
+    await context.unrouteAll();
+  }
+  await share(pdf.frame);
   await pdf.close();
   assert.deepEqual(external, []);
 } finally {

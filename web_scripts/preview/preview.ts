@@ -1,4 +1,5 @@
 import '../src/pdf_preview_orientation/main.js';
+import {canShareFile, shareFile} from '../src/shared/preview_share.js';
 
 // Shared by the sandboxed iframe and the Apple popup (via popup_relay.js).
 // Consume one file and load only its viewer. Never take a URL from a message.
@@ -8,19 +9,53 @@ export const {signal} = lifetime;
 export const preview: {zoom?: (factor: number) => void; destination?: 'local' | 'remote'} = {};
 const limit = 64 * 1024 * 1024;
 let discard: HTMLButtonElement | undefined;
+let discardTimer: number | undefined;
 let failedEdit: (() => void) | undefined;
 let name = '';
 let replacing = false;
 let endpoint = '';
+let original: File | undefined;
+let sharing = false;
+let shareEdit: (() => void) | undefined;
+
+export function canShareOriginal() {
+  return !!original && !discard;
+}
+
+export async function shareOriginal() {
+  // A toolbar command (notably EmbedPDF's) may outlive read-only mode.
+  if (discard) return shareEdit?.();
+  if (!original || sharing) return;
+  sharing = true;
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'status');
+  notice.style.cssText = 'position:fixed;z-index:2147483647;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:#252525;color:white;pointer-events:none';
+  notice.textContent = '共有の準備中…';
+  document.body.append(notice);
+  try {
+    await shareFile(document.baseURI, name, original, signal);
+    notice.remove();
+  } catch {
+    notice.textContent = '共有画面を開けませんでした';
+    setTimeout(() => notice.remove(), 4000);
+  } finally {
+    sharing = false;
+  }
+}
 
 export function notify(message: string | {type: 'mbg-preview-page'; page: number}) {
   if (message === 'mbg-preview-close' && discard) {
+    // Escape, the PDF toolbar and native Back can all repeat. Only an
+    // explicit click on the confirmation button may discard the edit.
+    if (discard.disabled) return;
     discard.focus();
-    if (discard.disabled || discard.textContent === '編集を破棄') {
-      discard.textContent = '破棄して閉じる';
-      setTimeout(() => { if (discard) discard.textContent = '編集を破棄'; }, 4000);
-      return;
-    }
+    discard.textContent = '破棄して閉じる';
+    clearTimeout(discardTimer);
+    discardTimer = window.setTimeout(() => {
+      discardTimer = undefined;
+      if (discard) discard.textContent = '編集を破棄';
+    }, 4000);
+    return;
   }
   window.parent.postMessage(message, '*');
 }
@@ -42,42 +77,60 @@ export function beginEdit(save: () => Promise<Blob>, hint = '') {
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
   status.textContent = hint;
-  discard = button('編集を破棄', () => notify('mbg-preview-close'));
+  discard = button('編集を破棄', () => {
+    if (discardTimer === undefined) return notify('mbg-preview-close');
+    clearTimeout(discardTimer);
+    lifetime.abort();
+    window.parent.postMessage('mbg-preview-close', '*');
+  });
   const cancel = discard;
-  const apply = button(remote ? '再提出用に保持' : '添付欄に反映', async () => {
-    if (remote && replacing) {
+  const apply = button(remote ? '再提出用に保持' : '添付欄に反映', () => void exportCopy(false));
+  const share = button('共有', () => void exportCopy(true));
+  share.title = '編集中の内容を共有';
+  shareEdit = () => void exportCopy(true);
+  async function exportCopy(forShare: boolean) {
+    if (apply.disabled || signal.aborted) return;
+    if (!forShare && remote && replacing) {
       replacing = false;
       status.textContent = '保持できるのは1件です。前のコピーを破棄して30分間保持します。';
       apply.textContent = '前のコピーと入れ替える';
       return;
     }
-    apply.disabled = true;
-    status.textContent = '保存中…';
-    function error(message: string) {
+    apply.disabled = share.disabled = true;
+    status.textContent = forShare ? '共有の準備中…' : '保存中…';
+    function reset(message: string) {
       status.textContent = message;
-      apply.disabled = cancel.disabled = false;
+      apply.disabled = share.disabled = cancel.disabled = false;
     }
+    let prepared = false;
     try {
       const blob = await save();
       signal.throwIfAborted();
-      if (!blob.size || blob.size > limit) return error('1バイト〜64 MiBのファイルを保存できます');
+      if (!blob.size || blob.size > limit) return reset('1バイト〜64 MiBのファイルを保存できます');
+      if (forShare) {
+        prepared = true;
+        await shareFile(document.baseURI, name, blob, signal);
+        return reset(hint);
+      }
       cancel.disabled = true;
       if (remote) {
         const response = await fetch(new URL(endpoint, document.baseURI), {
           method: 'POST', credentials: 'omit', cache: 'no-store', signal,
           body: new Blob([name, '\n', blob], {type: 'text/plain'}),
         });
-        if (!response.ok) return error('保持できません。ログインと元の画面を確認してください');
+        if (!response.ok) return reset('保持できません。ログインと元の画面を確認してください');
         window.parent.postMessage('mbg-preview-close', '*');
       } else {
-        failedEdit = () => error('元の添付欄を確認してください');
+        failedEdit = () => reset('元の添付欄を確認してください');
         window.parent.postMessage({type: 'mbg-preview-edited', data: blob}, '*');
       }
     } catch {
-      error('この内容を保存できません');
+      reset(prepared ? '共有画面を開けませんでした' : 'この内容を保存できません');
     }
-  });
-  bar.append(cancel, apply, status);
+  }
+  bar.append(cancel, apply);
+  if (canShareFile(name, 1)) bar.append(share);
+  bar.append(status);
   document.body.prepend(bar);
   document.body.classList.add('editing');
   const observer = new ResizeObserver(() => {
@@ -103,8 +156,6 @@ window.addEventListener('message', event => {
   const msg = event.data;
   if (msg === 'mbg-edit-failed') return failedEdit?.();
   if (msg === 'mbg-request-discard' && discard) {
-    // Repeated Back or opening another file must not silently discard edits.
-    discard.textContent = '編集を破棄';
     return notify('mbg-preview-close');
   }
   if (msg?.type === 'mbg-preview-zoom') {
@@ -114,6 +165,7 @@ window.addEventListener('message', event => {
   if (received) return;
   if (msg?.type === 'mbg-preview-title' && typeof msg.name === 'string') {
     name = msg.name.trim();
+    original = msg.original instanceof File && canShareFile(name, msg.original.size) ? msg.original : undefined;
     replacing = msg.replacing === true;
     endpoint = typeof msg.endpoint === 'string' && /^edited-[\w-]{43}$/.test(msg.endpoint) ? msg.endpoint : '';
     document.title = name.slice(0, 250) || 'ファイルプレビュー';

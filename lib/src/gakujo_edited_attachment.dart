@@ -39,6 +39,17 @@ class EditedAttachment {
     'mp3': 'audio/mpeg',
   };
 
+  static String? mimeForName(String name) {
+    if (name.length > 250 ||
+        name.lastIndexOf('.') < 1 ||
+        name.trim() != name ||
+        RegExp(r'[\x00-\x1f\x7f/\\:\u202a-\u202e\u2066-\u2069]')
+            .hasMatch(name)) {
+      return null;
+    }
+    return _formats[name.split('.').last.toLowerCase()];
+  }
+
   static EditedAttachment? parse(Uint8List payload) {
     final split = payload.indexOf(10);
     if (split < 1 ||
@@ -53,14 +64,7 @@ class EditedAttachment {
     } on FormatException {
       return null;
     }
-    if (name.length > 250 ||
-        name.lastIndexOf('.') < 1 ||
-        name.trim() != name ||
-        RegExp(r'[\x00-\x1f\x7f/\\:\u202a-\u202e\u2066-\u2069]')
-            .hasMatch(name)) {
-      return null;
-    }
-    final mime = _formats[name.split('.').last.toLowerCase()];
+    final mime = mimeForName(name);
     if (mime == null) return null;
     return EditedAttachment._(
       name,

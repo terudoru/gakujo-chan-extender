@@ -1,13 +1,18 @@
 // A picker, editor or native confirmation may outlive the form it was opened on.
 export function snapshotAttachment(input: HTMLInputElement) {
   const files = Array.from(input.files || []);
-  const location = input.ownerDocument.defaultView?.location?.href;
+  const doc = input.ownerDocument;
+  const location = doc.defaultView?.location?.href;
   const form = input.form;
+  const {name, multiple} = input;
+  const action = form?.action, method = form?.method;
   const values = () => JSON.stringify(Array.from(form?.querySelectorAll<HTMLInputElement>('input[type=hidden]') || [],
     field => [field.name, field.value]));
   const hidden = values();
   return () => input.isConnected && !input.matches(':disabled') && input.type === 'file' &&
-    input.ownerDocument.defaultView?.location?.href === location &&
+    input.ownerDocument === doc && doc.defaultView?.location?.href === location &&
+    input.name === name && input.multiple === multiple &&
+    form?.action === action && form?.method === method &&
     input.form === form && values() === hidden &&
     input.files?.length === files.length && files.every((file, index) => file === input.files![index]);
 }

@@ -1,9 +1,10 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, MoveHorizontal, X, ZoomIn, ZoomOut } from 'lucide';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, MoveHorizontal, Share2, X, ZoomIn, ZoomOut } from 'lucide';
 
 import { readBoundedOfficeStream, validateOfficeDirectory } from '../shared/office_zip.js';
 import { watchPage } from '../shared/page_watch.js';
 import { mbgValidateImage } from '../shared/image_bounds.js';
 import { setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
+import { canShareFile, shareFile } from '../shared/preview_share.js';
 import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
 
@@ -189,7 +190,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       rootViewport.addEventListener('resize', resizeToolbar);
       rootViewport.addEventListener('scroll', resizeToolbar);
     }
-    var title = doc.createElement('strong'); title.textContent = mbgDisplayFileName(file.name);
+    const displayName = remote ? mbgDisplayFileName(file.name) : file.name;
+    var title = doc.createElement('strong'); title.textContent = displayName;
     title.style.cssText = 'flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     var close = previewIconButton(doc, '閉じる', X);
     var previous = previewIconButton(doc, '前のページ', ChevronLeft);
@@ -199,7 +201,24 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var imageZoomLabel = doc.createElement('span'); imageZoomLabel.hidden = true;
     imageZoomLabel.setAttribute('aria-label', '表示倍率');
     var count = doc.createElement('span');
-    bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn, close);
+    bar.append(title, previous, count, next, zoomOut, imageZoomLabel, zoomIn);
+    if ((window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression) && canShareFile(displayName, file.size)) {
+      const share = previewIconButton(doc, '共有', Share2);
+      share.onclick = async event => {
+        if (!event.isTrusted || share.disabled) return;
+        share.disabled = true;
+        try {
+          await pdfLibrary(cancel => { cancelLibrary = cancel; });
+          if (!closed) await shareFile(window.__MBG_PDF_PREVIEW_URL!, displayName, file);
+        } catch {
+          status.textContent = '共有画面を開けませんでした';
+        } finally {
+          share.disabled = false;
+        }
+      };
+      bar.appendChild(share);
+    }
+    bar.appendChild(close);
     var body = doc.createElement('div'); body.style.cssText = 'overflow:auto;flex:1;text-align:center;padding:12px';
     body.className = 'mbg-preview-content';
     var status = doc.createElement('p'); status.textContent = '読み込み中…';
@@ -212,7 +231,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var reader: FileReader | null = null, cancelLibrary: (() => void) | null = null, pdfViewerCleanup: (() => void) | null = null, imageGestureCleanup: (() => void) | null = null;
     var textZoom = false;
     var detachWatcher = window.setInterval(function() {
-      var detached = input.isConnected === false;
+      var detached = input.isConnected === false && !preview.requestDiscard;
       try {
         if (sourceWindow !== window && (!sourceWindow.frameElement || sourceWindow.frameElement.isConnected === false)) detached = true;
       } catch (_) { detached = true; }
@@ -271,7 +290,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       stopPdf();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       overlay.remove();
-      input.removeEventListener('change', cleanup);
+      input.removeEventListener('change', selectionChanged);
       window.removeEventListener('pagehide', cleanup);
       if (viewport) {
         viewport.removeEventListener('resize', resizeToolbar);
@@ -290,7 +309,12 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       if (onClosed) onClosed();
     }
     close.addEventListener('click', cleanup);
-    input.addEventListener('change', cleanup);
+    function selectionChanged() {
+      // A changing form invalidates Apply. Keep the editor so the user can
+      // still share the work or discard it explicitly.
+      if (!preview.requestDiscard) cleanup();
+    }
+    input.addEventListener('change', selectionChanged);
     window.addEventListener('pagehide', cleanup);
     if (sourceWindow !== window) sourceWindow.addEventListener('pagehide', cleanup);
     previous.hidden = next.hidden = true;
@@ -328,7 +352,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           if (watchdog) window.clearTimeout(watchdog);
           watchdog = window.setTimeout(onTimeout || onFailure, 30000);
           const endpoint = remote ? window.__MBG_ASSIGNMENT_ATTACHMENT?.editEndpoint() : undefined;
-          viewer!.postMessage({type: 'mbg-preview-title', name: mbgDisplayFileName(file.name),
+          viewer!.postMessage({type: 'mbg-preview-title', name: displayName, original: file,
             replacing: remote && window.__MBG_ASSIGNMENT_ATTACHMENT?.hasEdit(),
             endpoint, destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*');
           send(viewer!);
@@ -543,19 +567,26 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       var media = doc.createElement(isVideo ? 'video' : 'audio') as HTMLVideoElement;
       media.controls = true; media.preload = 'metadata';
       media.style.cssText = 'max-width:100%;max-height:80vh';
-      media.onerror = function() { fail(new Error('このメディアを開けません')); };
+      // Native playback and the trimming library have independent codec
+      // support. A playback error must not stop (or close) the editor.
+      media.onerror = function() {
+        if (!closed && !pdfStopped && !media.hidden) status.textContent = 'この端末では再生できません';
+      };
       media.onloadedmetadata = function() {
         if (isVideo && (!media.videoWidth || !media.videoHeight || media.videoWidth > 10000 ||
             media.videoHeight > 10000 || media.videoWidth * media.videoHeight > 16000000)) {
+          trimButton?.remove();
           fail(new Error('動画のサイズが安全な範囲を超えています'));
         }
       };
+      let trimButton: HTMLButtonElement | undefined;
       objectUrl = URL.createObjectURL(file); media.src = objectUrl;
       body.appendChild(media); visual = media; status.textContent = '';
       zoomOut.hidden = zoomIn.hidden = true;
       if ((!remote || window.__MBG_ASSIGNMENT_ATTACHMENT?.editEndpoint()) &&
           (window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression)) {
         const trim = doc.createElement('button');
+        trimButton = trim;
         trim.type = 'button';
         trim.textContent = '切り取り';
         trim.onclick = () => {

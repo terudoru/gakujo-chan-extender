@@ -78,7 +78,7 @@ function fetch(url: any, options: any) {
 }
 vm.runInNewContext(source, {window, document: doc, FileReader, fetch, URL, URLSearchParams,
   AbortController, File: PreviewFile, Blob, Uint8Array, DataView, ArrayBuffer, Promise, Math, Number, Error,
-  DOMParser, TextDecoder, crypto: webcrypto});
+  DOMParser, TextEncoder, TextDecoder, crypto: webcrypto});
 const request: any = {url:'https://gakujo.iess.niigata-u.ac.jp/campusweb/file.txt', method:'GET', fileName:'sample.txt', formFields:{}};
 assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW({...request, url:'https://evil.invalid/file.txt'}), false);
 assert.equal(window.__MBG_OPEN_REMOTE_PREVIEW({...request, method:'DELETE'}), false);

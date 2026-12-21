@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_edited_attachment.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_pdf_preview_server.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_preview_share.dart';
 import 'package:path/path.dart' as path;
 
 class _ViewerBundle extends CachingAssetBundle {
@@ -96,6 +97,65 @@ class _TruncatedAsset extends Fake implements RandomAccessFile {
 }
 
 void main() {
+  test('share stages only the requested file and never serves it back', () async {
+    final temp = await Directory.systemTemp.createTemp('preview-share-');
+    final shown = <String>[];
+    final picker = Completer<void>();
+    final opened = Completer<void>();
+    final share = GakujoPreviewShare(
+      cacheDirectory: () async => temp,
+      present: (params) async {
+        final file = params.files!.single;
+        expect(file.mimeType, 'application/pdf');
+        expect(file.name, '講義 #1.pdf');
+        expect(await file.readAsBytes(), [37, 80, 68, 70, 0, 255]);
+        shown.add(file.path);
+        opened.complete();
+        await picker.future;
+      },
+    );
+    final server = GakujoPdfPreviewServer(bundle: _ViewerBundle(), share: share);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      if (!picker.isCompleted) picker.complete();
+      client.close(force: true);
+      await server.close();
+      await temp.delete(recursive: true);
+    });
+    final base = await server.start();
+    Future<int> send(String name, {String method = 'POST', String origin = 'null'}) async {
+      final uri = base.resolve('share-file/${Uri.encodeComponent(name)}');
+      final request = await client.openUrl(method, uri);
+      if (method == 'POST') {
+        request.headers.contentType = ContentType.text;
+        request.headers.set('Origin', origin);
+        request.contentLength = 6;
+        request.add([37, 80, 68, 70, 0, 255]);
+      }
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+    const name = '講義 #1.pdf';
+    expect(await send(name, origin: 'https://example.org'), 403);
+    for (final unsafe in ['../other.pdf', r'..\other.pdf', 'aux.pdf', 'x.exe', 'x:1.pdf']) {
+      expect(await send(unsafe), 400, reason: unsafe);
+    }
+    expect(shown, isEmpty);
+    final result = send(name);
+    await opened.future.timeout(const Duration(seconds: 5));
+    expect(await send(name, origin: base.origin), 409);
+    picker.complete();
+    expect(await result, 204);
+    expect(await send(name, method: 'GET'), 404);
+    final file = File(shown.single);
+    await share.prune();
+    expect(await file.exists(), isTrue);
+    expect(path.isWithin(temp.path, file.path), isTrue);
+    await share.prune(now: DateTime.now().add(const Duration(hours: 2)));
+    expect(await file.exists(), isFalse);
+  });
+
   test('edited endpoint is write-only and requires a live handler, token and viewer origin', () async {
     final server = GakujoPdfPreviewServer(bundle: _ViewerBundle());
     final payload = Uint8List.fromList([
