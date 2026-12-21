@@ -1004,9 +1004,7 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
           final mapped = GakujoWebResourceError.fromWebViewFlutter(error);
           if (mapped.isForMainFrame &&
               (mapped.isConnectivityError ||
-                  (_inner.platform is LinuxWebViewController &&
-                      error.errorType ==
-                          WebResourceErrorType.failedSslHandshake))) {
+                  _inner.platform is LinuxWebViewController)) {
             mainFrameLoadFailed = true;
           }
           delegate.onWebResourceError?.call(mapped);

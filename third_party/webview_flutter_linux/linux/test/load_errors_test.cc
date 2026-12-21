@@ -27,8 +27,7 @@ static void resolver_error_test() {
     g_autoptr(GError) error =
         g_error_new_literal(G_RESOLVER_ERROR, code, "Name resolution failed.");
     g_assert_cmpstr(error_type_name_from_error(error), ==, "hostLookup");
-    g_assert_true(should_suppress_connectivity_error_page(error, true));
-    g_assert_false(should_suppress_connectivity_error_page(error, false));
+    g_assert_false(is_interrupted_navigation(error));
   }
 }
 
@@ -39,7 +38,7 @@ static void socket_error_test() {
     g_autoptr(GError) error =
         g_error_new_literal(G_IO_ERROR, code, "Could not connect.");
     g_assert_cmpstr(error_type_name_from_error(error), ==, "connect");
-    g_assert_true(should_suppress_connectivity_error_page(error, true));
+    g_assert_false(is_interrupted_navigation(error));
   }
   g_autoptr(GError) host = g_error_new_literal(
       G_IO_ERROR, G_IO_ERROR_HOST_NOT_FOUND, "Host not found.");
@@ -58,15 +57,23 @@ static void non_connectivity_error_test() {
     g_autoptr(GError) error =
         g_error_new_literal(G_IO_ERROR, code, "Not a connectivity error.");
     g_assert_cmpstr(error_type_name_from_error(error), ==, "unknown");
-    g_assert_false(should_suppress_connectivity_error_page(error, true));
+    g_assert_cmpint(is_interrupted_navigation(error), ==, code == G_IO_ERROR_CANCELLED);
   }
   g_autoptr(GError) cancelled = g_error_new_literal(
       WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED, "Cancelled.");
-  g_assert_false(should_suppress_connectivity_error_page(cancelled, true));
+  g_assert_true(is_interrupted_navigation(cancelled));
+  g_autoptr(GError) policy = g_error_new_literal(
+      WEBKIT_POLICY_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE,
+      "Navigation intercepted.");
+  g_assert_true(is_interrupted_navigation(policy));
+  g_autoptr(GError) other = g_error_new_literal(
+      G_IO_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE,
+      "Navigation intercepted.");
+  g_assert_false(is_interrupted_navigation(other));
   g_autoptr(GError) tls = g_error_new_literal(
       G_TLS_ERROR, G_TLS_ERROR_BAD_CERTIFICATE, "Certificate has expired.");
-  g_assert_false(should_suppress_connectivity_error_page(tls, true));
-  g_assert_false(should_suppress_connectivity_error_page(nullptr, true));
+  g_assert_false(is_interrupted_navigation(tls));
+  g_assert_false(is_interrupted_navigation(nullptr));
 }
 
 static void error_domain_test() {

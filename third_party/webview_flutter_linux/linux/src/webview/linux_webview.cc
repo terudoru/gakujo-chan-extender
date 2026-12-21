@@ -378,17 +378,14 @@ static gboolean load_failed_cb(WebKitWebView *widget,
                                const gchar *failing_url, GError *error,
                                gpointer user_data) {
   LinuxWebView *webview = static_cast<LinuxWebView *>(user_data);
-  if (webview->download_policy->ShouldIgnoreLoadFailure(error, failing_url)) {
-    return FALSE;
-  }
-  if (error != nullptr && error->domain == webkit_network_error_quark() &&
-      error->code == WEBKIT_NETWORK_ERROR_CANCELLED) {
+  if (webview->download_policy->ShouldIgnoreLoadFailure(error, failing_url) ||
+      is_interrupted_navigation(error)) {
     return FALSE;
   }
   emit_load_error(webview, error, failing_url);
-  // The app reports connectivity failures and retries. WebKit's error document
-  // would start another load and clear that failed-navigation state.
-  return should_suppress_connectivity_error_page(error, webview->event_listening);
+  // The app owns the error UI. Loading WebKit's error document would send
+  // another pageStarted and erase the failed address and status.
+  return webview->event_listening;
 }
 
 static void web_process_terminated_cb(WebKitWebView *widget,

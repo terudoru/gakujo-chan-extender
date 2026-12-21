@@ -67,12 +67,14 @@ inline const gchar *error_type_name_from_error(GError *error) {
   return "unknown";
 }
 
-inline bool should_suppress_connectivity_error_page(GError *error,
-                                                    bool event_listening) {
-  if (!event_listening) return false;
-  const gchar *type = error_type_name_from_error(error);
-  return g_str_equal(type, "connect") || g_str_equal(type, "hostLookup") ||
-         g_str_equal(type, "timeout");
+// More Better Gakujo patch: interrupted navigations leave the old document
+// active. Match the error domain as well as the code, never the localized text.
+inline bool is_interrupted_navigation(GError *error) {
+  return g_error_matches(error, WEBKIT_NETWORK_ERROR,
+                         WEBKIT_NETWORK_ERROR_CANCELLED) ||
+         g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED) ||
+         g_error_matches(error, WEBKIT_POLICY_ERROR,
+                         WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE);
 }
 
 inline const gchar *web_process_termination_description(

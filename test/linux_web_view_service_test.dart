@@ -333,6 +333,38 @@ void main() {
     );
   }
 
+  for (final mainFrame in [true, false]) {
+    test('Linux unknown load failure affects only its frame ($mainFrame)', () async {
+      final controller = WebViewFlutterGakujoWebViewController(
+        WebViewController.fromPlatform(native),
+      );
+      final errors = <GakujoWebResourceError>[];
+      final finished = <String>[];
+      await controller.setNavigationDelegate(
+        GakujoNavigationDelegate(
+          onWebResourceError: errors.add,
+          onPageFinished: finished.add,
+        ),
+      );
+      const url = 'https://gakujo.iess.niigata-u.ac.jp/';
+      await emitEvent({'type': 'pageStarted', 'url': url});
+      await emitEvent({
+        'type': 'webResourceError',
+        'errorType': 'unknown',
+        'description': 'Invalid HTTP response',
+        'isForMainFrame': mainFrame,
+        'url': url,
+      });
+      await emitEvent({'type': 'pageFinished', 'url': url});
+      expect(errors.single.isConnectivityError, isFalse);
+      expect(finished, mainFrame ? isEmpty : [url]);
+      finished.clear();
+      await emitEvent({'type': 'pageStarted', 'url': url});
+      await emitEvent({'type': 'pageFinished', 'url': url});
+      expect(finished, [url]);
+    });
+  }
+
   test(
     'Linux TLS errors remain visible and certificates are rejected',
     () async {
