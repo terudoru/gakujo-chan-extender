@@ -120,6 +120,16 @@ done
   sed "s|$appdir|@APPDIR@|g" > "$im_dst/../immodules.cache.in"
 LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" "${im_args[@]}"
 
+# Hosts may use a different module directory or a newer GLib than ours.
+print_dst="$appdir/usr/lib/gtk-3.0/3.0.0/printbackends"
+mkdir -p "$print_dst"
+for backend in file cups; do
+  cp "$lib_dir/gtk-3.0/3.0.0/printbackends/libprintbackend-$backend.so" "$print_dst/"
+done
+LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" \
+  --library "$print_dst/libprintbackend-file.so" \
+  --library "$print_dst/libprintbackend-cups.so"
+
 # Do not scan the host's GStreamer modules with the bundled, older GLib.
 # Include playback and conversion for Ogg, Opus, WebM, MP3 and WAV.
 gst="$appdir/usr/lib/gstreamer-1.0"

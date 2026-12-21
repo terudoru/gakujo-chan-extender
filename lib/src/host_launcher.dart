@@ -22,6 +22,7 @@ Map<String, String> hostEnvironment(Map<String, String> environment) {
           'GIO_EXTRA_MODULES',
           'GSETTINGS_SCHEMA_DIR',
           'XDG_DATA_DIRS',
+          'GTK_PATH',
           'GTK_IM_MODULE_FILE',
           'GDK_PIXBUF_MODULE_FILE',
         }.contains(name)) {

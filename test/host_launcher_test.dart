@@ -17,6 +17,8 @@ void main() {
       'MBG_HOST_GIO_MODULE_DIR': '0',
       'MBG_HOST_GIO_EXTRA_MODULES': '1',
       'GTK_IM_MODULE_FILE': '/image/gtk',
+      'GTK_PATH': '/image/gtk-3.0',
+      'MBG_HOST_GTK_PATH': '1/host/modules',
       'MBG_HOST_GTK_IM_MODULE_FILE': '1/host/im modules',
       'GST_PLUGIN_PATH_1_0': '',
       'MBG_HOST_GST_PLUGIN_PATH_1_0': '1/host/plugins',
@@ -28,6 +30,7 @@ void main() {
       'PWD': '/original path',
       'GIO_EXTRA_MODULES': '',
       'GTK_IM_MODULE_FILE': '/host/im modules',
+      'GTK_PATH': '/host/modules',
       'GST_PLUGIN_PATH_1_0': '/host/plugins',
       'PATH': '/usr/bin',
     });

@@ -6,7 +6,7 @@ here="$(dirname "$(readlink -f "$0")")"
 # for external programs (including the user's browser and mail application).
 export MBG_APPIMAGE_CWD="$PWD"
 for key in GIO_MODULE_DIR GIO_EXTRA_MODULES GSETTINGS_SCHEMA_DIR XDG_DATA_DIRS \
-  GTK_IM_MODULE_FILE GDK_PIXBUF_MODULE_FILE GST_{PLUGIN_PATH,PLUGIN_SYSTEM_PATH,PLUGIN_SCANNER,REGISTRY}{,_1_0}; do
+  GTK_PATH GTK_IM_MODULE_FILE GDK_PIXBUF_MODULE_FILE GST_{PLUGIN_PATH,PLUGIN_SYSTEM_PATH,PLUGIN_SCANNER,REGISTRY}{,_1_0}; do
   if [[ -v $key ]]; then
     export "MBG_HOST_$key=1${!key}"
   else
@@ -35,6 +35,7 @@ sed "s|@APPDIR@|$replacement|g" "$here/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cac
 sed "s|@APPDIR@|$replacement|g" "$here/usr/lib/gtk-3.0/3.0.0/immodules.cache.in" > "$cache_dir/immodules.cache"
 export GDK_PIXBUF_MODULE_FILE="$cache_dir/loaders.cache"
 export GTK_IM_MODULE_FILE="$cache_dir/immodules.cache"
+export GTK_PATH="$here/usr/lib/gtk-3.0"
 
 export GIO_MODULE_DIR="$here/usr/lib/gio/modules"
 export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
