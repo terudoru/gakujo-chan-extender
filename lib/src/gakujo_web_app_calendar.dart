@@ -179,6 +179,29 @@ Future<String?> pickGakujoCalendarSavePath({
 }
 
 @visibleForTesting
+Future<File> saveGakujoCalendarFile(
+  String? selected,
+  String ics, {
+  required Future<bool> Function(String path) confirmOverwrite,
+}) async {
+  final appendExtension = selected != null &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows) &&
+      !selected.toLowerCase().endsWith('.ics');
+  final path = appendExtension ? '$selected.ics' : selected;
+  // The native picker only confirmed the exact path the user entered.
+  if (path == null ||
+      (appendExtension &&
+          await FileSystemEntity.type(path, followLinks: false) !=
+              FileSystemEntityType.notFound &&
+          !await confirmOverwrite(path))) {
+    throw PlatformException(code: 'cancelled', message: '保存をキャンセルしました');
+  }
+  await writeDownloadFileAtomically(path, Stream.value(utf8.encode(ics)));
+  return File(path);
+}
+
+@visibleForTesting
 Future<GakujoDownloadResult> exportGakujoCalendarWithNativePicker({
   required String ics,
   required String fileName,
@@ -1696,10 +1719,12 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       return;
     }
     final file = await _writeCalendarFile(ics, fileName: fileName);
-    unawaited(_openSavedDownload(file.path));
-    _showSnackBar(
-      '$prefix${courses.length}件の授業を${_formatDate(termRange.start)}〜${_formatDate(termRange.end)}で書き出しました。カレンダーアプリで取り込んでください: ${file.path}',
-    );
+    unawaited(_openSavedDownload(
+      file.path,
+      savedMessage: '$prefix${courses.length}件の授業を'
+          '${_formatDate(termRange.start)}〜${_formatDate(termRange.end)}で'
+          '書き出しました。保存先は ${file.path} です。',
+    ));
   }
 
   Future<GakujoCalendarExtraction> _readCalendarScheduleFromPage() async {
@@ -2240,15 +2265,30 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         initialDirectory: await _defaultExportDirectoryPath(),
         fileName: fileName,
       );
-      if (path == null) {
-        throw PlatformException(
-          code: 'cancelled',
-          message: '保存をキャンセルしました',
-        );
-      }
-      final file = File(path);
-      await file.writeAsString(ics, flush: true);
-      return file;
+      return saveGakujoCalendarFile(
+        path,
+        ics,
+        confirmOverwrite: (target) async {
+          if (!mounted) return false;
+          return await showGakujoDialog<bool>(
+            context: context,
+            builder: (dialogContext) => GakujoAlertDialog(
+              title: const Text('カレンダーファイルを上書きしますか？'),
+              content: Text('同じ名前のファイルが既にあります。\n$target'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('キャンセル'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('上書き'),
+                ),
+              ],
+            ),
+          ) ?? false;
+        },
+      );
     } on MissingPluginException {
       return _writeCalendarFileToDocuments(fileName: fileName, ics: ics);
     } on UnimplementedError {
@@ -2265,7 +2305,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         Directory(p.join(documents.path, 'MoreBetterGakujoCalendar'));
     await directory.create(recursive: true);
     final file = File(p.join(directory.path, fileName));
-    await file.writeAsString(ics, flush: true);
+    await writeDownloadFileAtomically(file.path, Stream.value(utf8.encode(ics)));
     return file;
   }
 

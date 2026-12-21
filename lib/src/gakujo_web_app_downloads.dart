@@ -187,13 +187,19 @@ Future<void> openGakujoSavedDownload(
   required Future<bool> Function(Uri uri) openNative,
   required Future<bool> Function(Uri uri) openExternal,
   required ValueChanged<String> showSnackBar,
+  String? savedMessage,
 }) async {
+  if (savedMessage != null) showSnackBar(savedMessage);
+  void reportFailure(String reason) {
+    showSnackBar(savedMessage == null ? reason : '$savedMessage\n$reason');
+  }
+
   var opened = false;
   try {
     final uri = savedDownloadLocationUri(location);
     if (uri.scheme == 'file' && uri.host.isNotEmpty &&
         uri.host.toLowerCase() != 'localhost') {
-      showSnackBar('ネットワーク上の保存先は開けません');
+      reportFailure('ネットワーク上の保存先は開けません');
       return;
     }
     if (opensSavedDownloadNatively(uri, platform)) {
@@ -211,7 +217,7 @@ Future<void> openGakujoSavedDownload(
     );
   }
   if (!opened) {
-    showSnackBar('ファイルを開けませんでした');
+    reportFailure('ファイルを開けませんでした');
   }
 }
 
@@ -1576,13 +1582,14 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     );
   }
 
-  Future<void> _openSavedDownload(String location) async {
+  Future<void> _openSavedDownload(String location, {String? savedMessage}) async {
     await openGakujoSavedDownload(
       location,
       platform: defaultTargetPlatform,
       openNative: _openSavedDownloadNatively,
       openExternal: launchHostUrl,
       showSnackBar: _showSnackBar,
+      savedMessage: savedMessage,
     );
   }
 
