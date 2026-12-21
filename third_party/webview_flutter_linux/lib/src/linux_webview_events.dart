@@ -332,6 +332,18 @@ extension LinuxWebViewControllerEventHandling on LinuxWebViewController {
       }
     }
 
+    if (allow && event['isFormResubmission'] == true) {
+      allow = false;
+      try {
+        final confirm = onConfirmFormResubmission;
+        if (!_disposed && confirm != null && await confirm()) {
+          allow = !_disposed && confirm == onConfirmFormResubmission;
+        }
+      } catch (error, stackTrace) {
+        _reportEventError('form resubmission callback', error, stackTrace);
+      }
+    }
+
     await _invoke<void>('completeNavigationRequest', <String, Object?>{
       'requestId': requestId,
       'allow': allow,

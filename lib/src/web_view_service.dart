@@ -128,9 +128,34 @@ class GakujoWebViewDownload {
   final String contentDisposition;
 }
 
+Future<bool> confirmFormResubmission(BuildContext context) async {
+  if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return false;
+  final confirmed = await showGakujoDialog<bool>(
+    context: context,
+    requestFocus: true,
+    builder: (dialogContext) => GakujoAlertDialog(
+      title: const Text('フォームを再送信しますか？'),
+      content: const Text('再読み込みすると、前回と同じ内容がもう一度送信されます。提出や登録が重複するおそれがあります。'),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('再送信'),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true && context.mounted;
+}
+
 class GakujoNavigationDelegate {
   const GakujoNavigationDelegate({
     this.onNavigationRequest,
+    this.onConfirmFormResubmission,
     this.onNavigationStarting,
     this.onPageStarted,
     this.onDocumentStarted,
@@ -141,6 +166,7 @@ class GakujoNavigationDelegate {
 
   final FutureOr<GakujoNavigationDecision> Function(GakujoNavigationRequest)?
       onNavigationRequest;
+  final Future<bool> Function()? onConfirmFormResubmission;
 
   /// Windows reports allowed, non-redirect main-frame requests before the
   /// committed URL changes. This observes intent without changing page state.
@@ -953,6 +979,10 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
 
   @override
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate) async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) {
+      platform.onConfirmFormResubmission = delegate.onConfirmFormResubmission;
+    }
     var mainFrameLoadFailed = false;
     String? committedLinuxUrl;
     String? failedLinuxUrl;
@@ -1719,6 +1749,7 @@ class WindowsGakujoWebViewController implements GakujoWebViewController {
   @override
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate) async {
     _delegate = delegate;
+    _inner.onConfirmFormResubmission = delegate.onConfirmFormResubmission;
   }
 
   Future<void> setDownloadInterceptionEnabled(bool enabled) async {

@@ -5,6 +5,16 @@
 
 #include <cstring>
 
+// Never prompt for the initial POST, a redirect within that submission,
+// or a GET reload after a POST/Redirect/GET.
+inline bool is_form_resubmission(WebKitNavigationType type, const char *method,
+                                 gboolean redirect) {
+  return !redirect &&
+         (type == WEBKIT_NAVIGATION_TYPE_FORM_RESUBMITTED ||
+          type == WEBKIT_NAVIGATION_TYPE_RELOAD) &&
+         method && g_ascii_strcasecmp(method, "POST") == 0;
+}
+
 // More Better Gakujo patch: a download is never permission to display a blob.
 enum class BlobPolicy { kUnhandled, kIgnore, kDownload };
 

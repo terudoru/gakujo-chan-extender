@@ -249,6 +249,13 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       await controller.setNavigationDelegate(
         GakujoNavigationDelegate(
           onNavigationStarting: _navigationStarted,
+          onConfirmFormResubmission: () async {
+            if (!mounted) return false;
+            final document = _document;
+            return await confirmFormResubmission(context) &&
+                mounted &&
+                document == _document;
+          },
           onDocumentStarted: () {
             _find?.close();
             _invalidate();

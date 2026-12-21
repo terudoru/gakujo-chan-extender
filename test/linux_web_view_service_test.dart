@@ -221,6 +221,44 @@ void main() {
     expect(calls.map((call) => call.method), ['reload', 'reloadBypassCache']);
   });
 
+  test('a Linux form reload needs both navigation and user approval', () async {
+    final controller = WebViewFlutterGakujoWebViewController(
+      WebViewController.fromPlatform(native),
+    );
+    Future<void> request(int id, {bool resubmit = true}) => emitEvent({
+      'type': 'navigationRequest',
+      'requestId': id,
+      'url': 'https://gakujo.iess.niigata-u.ac.jp/result',
+      'isFormResubmission': resubmit,
+    });
+
+    await controller.setNavigationDelegate(const GakujoNavigationDelegate());
+    await request(1);
+    var prompts = 0;
+    var decision = GakujoNavigationDecision.navigate;
+    await controller.setNavigationDelegate(GakujoNavigationDelegate(
+      onNavigationRequest: (_) => decision,
+      onConfirmFormResubmission: () async => ++prompts == 2,
+    ));
+    await request(2, resubmit: false);
+    await request(3);
+    await request(4);
+    decision = GakujoNavigationDecision.prevent;
+    await request(5);
+    expect(prompts, 2);
+    expect(
+      calls.where((call) => call.method == 'completeNavigationRequest')
+          .map((call) => call.arguments),
+      [
+        {'requestId': 1, 'allow': false},
+        {'requestId': 2, 'allow': true},
+        {'requestId': 3, 'allow': false},
+        {'requestId': 4, 'allow': true},
+        {'requestId': 5, 'allow': false},
+      ],
+    );
+  });
+
   test('Linux navigation events preserve main-frame classification', () async {
     final controller = WebViewFlutterGakujoWebViewController(
       WebViewController.fromPlatform(native),

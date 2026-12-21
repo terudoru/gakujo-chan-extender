@@ -42,6 +42,54 @@ void main() {
     messenger.setMockStreamHandler(events, null);
   });
 
+  testWidgets('Windows requires a new confirmation for each form reload', (
+    tester,
+  ) async {
+    final native = windows.WebviewController();
+    await tester.runAsync(native.initialize);
+    final controller = WindowsGakujoWebViewController(native);
+    const codec = StandardMethodCodec();
+    Future<bool> request() async {
+      final reply = await messenger.handlePlatformMessage(
+        instance.name,
+        codec.encodeMethodCall(const MethodCall('confirmFormResubmission')),
+        null,
+      );
+      return codec.decodeEnvelope(reply!) as bool;
+    }
+
+    expect(await request(), isFalse);
+    late BuildContext page;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      page = context;
+      return const Scaffold();
+    })));
+    await controller.setNavigationDelegate(GakujoNavigationDelegate(
+      onConfirmFormResubmission: () => confirmFormResubmission(page),
+    ));
+    final first = request();
+    await tester.pumpAndSettle();
+    expect(find.text('フォームを再送信しますか？'), findsOneWidget);
+    expect(await request(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(await first, isFalse);
+
+    final approved = request();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('再送信'));
+    await tester.pumpAndSettle();
+    expect(await approved, isTrue);
+
+    final next = request();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(await next, isFalse);
+    await tester.runAsync(controller.dispose);
+    expect(native.onConfirmFormResubmission, isNull);
+  });
+
   test('Windows environment enables smooth scrolling', () async {
     final arguments = <String?>[];
     await configureWindowsWebViewEnvironment(

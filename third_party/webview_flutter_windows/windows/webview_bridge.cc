@@ -321,6 +321,18 @@ void WebviewBridge::RegisterEventHandlers() {
     EmitEvent(event);
   });
 
+  webview_->OnFormResubmission([this](std::function<void(bool)> complete) {
+    method_channel_->InvokeMethod(
+        "confirmFormResubmission", nullptr,
+        std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
+            [complete](const flutter::EncodableValue* result) {
+              const auto allow = std::get_if<bool>(result);
+              complete(allow && *allow);
+            },
+            [complete](const auto&, const auto&, const auto*) { complete(false); },
+            [complete]() { complete(false); }));
+  });
+
   webview_->OnNavigationStarting([this](const std::string& url) {
     const auto event = flutter::EncodableValue(flutter::EncodableMap{
         {flutter::EncodableValue(kEventType),

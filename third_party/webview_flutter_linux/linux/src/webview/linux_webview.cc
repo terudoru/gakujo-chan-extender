@@ -279,6 +279,15 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
       webkit_navigation_action_get_request(navigation_action);
   const gchar *uri = webkit_uri_request_get_uri(request);
 
+  const bool resubmission = is_form_resubmission(
+      webkit_navigation_action_get_navigation_type(navigation_action),
+      webkit_uri_request_get_http_method(request),
+      webkit_navigation_action_is_redirect(navigation_action));
+  if (resubmission && !webview->event_listening) {
+    webkit_policy_decision_ignore(decision);
+    return TRUE;
+  }
+
   // Decide synchronously before the page revokes its object URL.
   switch (blob_download_policy(
       webview->blob_download_scope, webkit_web_view_get_uri(widget), uri, type,
@@ -322,6 +331,8 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
                                    PendingRequestType::kNavigation);
 
   FlValue *event = make_event("navigationRequest");
+  fl_value_set_string_take(event, "isFormResubmission",
+                           fl_value_new_bool(resubmission));
   fl_value_set_string_take(event, "requestId", fl_value_new_int(request_id));
   fl_value_set_string_take(event, "url",
                            fl_value_new_string(uri != nullptr ? uri : ""));

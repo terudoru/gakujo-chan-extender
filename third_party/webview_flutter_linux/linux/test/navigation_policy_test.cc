@@ -18,6 +18,18 @@ static void other_frame_targets_test() {
   }
 }
 
+static void form_resubmission_test() {
+  constexpr auto resubmit = WEBKIT_NAVIGATION_TYPE_FORM_RESUBMITTED;
+  constexpr auto reload = WEBKIT_NAVIGATION_TYPE_RELOAD;
+  g_assert_true(is_form_resubmission(resubmit, "POST", FALSE));
+  g_assert_true(is_form_resubmission(reload, "post", FALSE));
+  g_assert_false(is_form_resubmission(WEBKIT_NAVIGATION_TYPE_FORM_SUBMITTED,
+                                      "POST", FALSE));
+  g_assert_false(is_form_resubmission(resubmit, "POST", TRUE));
+  g_assert_false(is_form_resubmission(reload, "GET", FALSE));
+  g_assert_false(is_form_resubmission(reload, nullptr, FALSE));
+}
+
 static void blob_download_test() {
   const gchar *scope = "https://planner.example/syllabus/";
   const gchar *blob =
@@ -60,6 +72,7 @@ static void blob_download_test() {
 
 int main(int argc, char **argv) {
   g_test_init(&argc, &argv, nullptr);
+  g_test_add_func("/navigation-policy/form-resubmission", form_resubmission_test);
   g_test_add_func("/navigation-policy/main-targets", main_frame_targets_test);
   g_test_add_func("/navigation-policy/other-targets", other_frame_targets_test);
   g_test_add_func("/navigation-policy/blob-download", blob_download_test);

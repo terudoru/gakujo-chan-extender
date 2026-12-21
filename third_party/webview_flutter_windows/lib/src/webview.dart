@@ -266,6 +266,9 @@ class WebviewController extends ValueNotifier<WebviewValue> {
 
   PermissionRequestedDelegate? _permissionRequested;
 
+  /// A form reload is cancelled unless explicitly confirmed.
+  Future<bool> Function()? onConfirmFormResubmission;
+
   MethodChannel? _methodChannel;
   StreamSubscription<dynamic>? _eventStreamSubscription;
 
@@ -519,6 +522,9 @@ class WebviewController extends ValueNotifier<WebviewValue> {
   }
 
   Future<dynamic> _handleMethodCall(MethodCall call) {
+    if (call.method == 'confirmFormResubmission') {
+      return onConfirmFormResubmission?.call() ?? Future<bool>.value(false);
+    }
     if (call.method == 'permissionRequested') {
       return _onPermissionRequested(call.arguments as Map<dynamic, dynamic>);
     }
@@ -563,6 +569,7 @@ class WebviewController extends ValueNotifier<WebviewValue> {
       return;
     }
     _isDisposed = true;
+    onConfirmFormResubmission = null;
 
     // Wait for an in-flight initialization to settle so a native instance
     // created concurrently with dispose() cannot be orphaned.

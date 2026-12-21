@@ -99,6 +99,7 @@ void main() {
   var failSetupWrites = false;
   final failedSetupWrites = <String>[];
   final loadedUrls = <String>[];
+  final navigationDecisions = <int, bool>{};
   Completer<void>? popupPause;
 
   setUp(() {
@@ -108,6 +109,7 @@ void main() {
     loginProbes = 0;
     eventSinks.clear();
     methodCalls.clear();
+    navigationDecisions.clear();
     channelGuardScripts = 0;
     retrying = false;
     setupCompleted = false;
@@ -224,6 +226,10 @@ void main() {
     });
     messenger.setMockMethodCallHandler(linuxView, (call) async {
       methodCalls.add('linuxView.${call.method}');
+      if (call.method == 'completeNavigationRequest') {
+        navigationDecisions[call.arguments['requestId'] as int] =
+            call.arguments['allow'] as bool;
+      }
       if (call.method == 'loadRequest') {
         loadedUrls.add(call.arguments['url'] as String);
       }
@@ -645,6 +651,42 @@ void main() {
         messenger.setMockMethodCallHandler(view, null);
         messenger.setMockStreamHandler(stream, null);
         messenger.setMockMethodCallHandler(launcher, null);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
+  testWidgets(
+    'Linux portal discards a form confirmation after navigation',
+    (tester) async {
+      setupCompleted = true;
+      await openLinuxPortal(tester);
+      try {
+        final events = eventSinks[linuxEvents.name]!;
+        for (final id in [1, 2, 3]) {
+          events.success({
+            'type': 'navigationRequest',
+            'requestId': id,
+            'url': portal,
+            'isFormResubmission': true,
+          });
+          await tester.pumpAndSettle();
+          expect(find.text('フォームを再送信しますか？'), findsOneWidget);
+          expect(navigationDecisions.containsKey(id), isFalse);
+          if (id == 3) {
+            events.success({'type': 'pageStarted', 'url': '${portal}other'});
+            await tester.pump();
+            events.success({'type': 'pageFinished', 'url': '${portal}other'});
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.text(id == 1 ? 'キャンセル' : '再送信'));
+          await tester.pumpAndSettle();
+          expect(navigationDecisions[id], id == 2);
+        }
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
       }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),

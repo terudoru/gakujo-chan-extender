@@ -5,6 +5,7 @@
 
 #include <format>
 #include <iostream>
+#include <utility>
 
 #include "util/composition.desktop.interop.h"
 #include "util/file_drop_target.h"
@@ -15,6 +16,22 @@
 using namespace Microsoft::WRL;
 
 namespace {
+
+// NavigationStarting has no HTTP method or deferral. WebView2 supplies a
+// Content-Type for HTML form POSTs (including empty forms), but not for GET
+// reloads after a 303. Never inspect or retain the submitted fields.
+bool IsFormReload(ICoreWebView2NavigationStartingEventArgs* args) {
+  auto details = wil::com_ptr<ICoreWebView2NavigationStartingEventArgs>(args)
+                     .try_query<ICoreWebView2NavigationStartingEventArgs3>();
+  COREWEBVIEW2_NAVIGATION_KIND kind;
+  wil::com_ptr<ICoreWebView2HttpRequestHeaders> headers;
+  BOOL has_content_type = FALSE;
+  return details && SUCCEEDED(details->get_NavigationKind(&kind)) &&
+         kind == COREWEBVIEW2_NAVIGATION_KIND_RELOAD &&
+         SUCCEEDED(args->get_RequestHeaders(headers.put())) && headers &&
+         SUCCEEDED(headers->Contains(L"Content-Type", &has_content_type)) &&
+         has_content_type;
+}
 
 inline void ConvertColor(COREWEBVIEW2_COLOR& webview_color, int32_t color) {
   webview_color.B = color & 0xFF;
@@ -244,6 +261,12 @@ void Webview::RegisterEventHandlers() {
       Callback<ICoreWebView2NavigationCompletedEventHandler>(
           [this](ICoreWebView2* sender,
                  ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
+            // A cancelled form reload leaves the original document in place.
+            UINT64 id;
+            if (SUCCEEDED(args->get_NavigationId(&id)) &&
+                cancelled_form_reloads_.erase(id)) {
+              return S_OK;
+            }
             BOOL is_success;
             args->get_IsSuccess(&is_success);
             if (!is_success && on_load_error_callback_) {
@@ -299,6 +322,8 @@ void Webview::RegisterEventHandlers() {
       Callback<ICoreWebView2NavigationStartingEventHandler>(
           [this](ICoreWebView2* sender,
                  ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+            auto approved = std::exchange(approved_form_reload_, std::nullopt);
+            auto pending = std::move(pending_form_reload_);
             wil::unique_cotaskmem_string wuri;
             if (FAILED(args->get_Uri(&wuri)) || !wuri) {
               return S_OK;
@@ -316,10 +341,33 @@ void Webview::RegisterEventHandlers() {
             // SourceChanged only reports the final URL after an HTTP redirect.
             // Preserve the original request without treating redirects as intent.
             BOOL is_redirect = FALSE;
-            if (navigation_starting_callback_ &&
-                SUCCEEDED(args->get_IsRedirected(&is_redirect)) && !is_redirect) {
-              navigation_starting_callback_(uri);
+            if (FAILED(args->get_IsRedirected(&is_redirect)) || is_redirect) {
+              return S_OK;
             }
+            if (IsFormReload(args) && approved != uri) {
+              args->put_Cancel(TRUE);
+              UINT64 id;
+              if (SUCCEEDED(args->get_NavigationId(&id))) {
+                cancelled_form_reloads_.insert(id);
+              }
+              if (pending && *pending == uri) {
+                pending_form_reload_ = std::move(pending);
+              } else if (form_resubmission_callback_) {
+                // The answer expires on navigation, source change or disposal.
+                pending_form_reload_ = std::make_shared<std::string>(uri);
+                std::weak_ptr<std::string> request = pending_form_reload_;
+                form_resubmission_callback_([this, request](bool allow) {
+                  const auto url = request.lock();
+                  if (!url) return;
+                  pending_form_reload_.reset();
+                  if (!allow) return;
+                  approved_form_reload_ = *url;
+                  if (!Reload()) approved_form_reload_.reset();
+                });
+              }
+              return S_OK;
+            }
+            if (navigation_starting_callback_) navigation_starting_callback_(uri);
             return S_OK;
           })
           .Get(),
@@ -328,6 +376,8 @@ void Webview::RegisterEventHandlers() {
   webview_->add_SourceChanged(
       Callback<ICoreWebView2SourceChangedEventHandler>(
           [this](ICoreWebView2* sender, IUnknown* args) -> HRESULT {
+            pending_form_reload_.reset();
+            approved_form_reload_.reset();
             wil::unique_cotaskmem_string wurl;
             if (url_changed_callback_ && webview_->get_Source(&wurl) == S_OK) {
               std::string url = util::Utf8FromUtf16(wurl.get());

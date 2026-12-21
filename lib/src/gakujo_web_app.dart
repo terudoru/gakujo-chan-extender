@@ -9738,6 +9738,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _controller.setNavigationDelegate(
       GakujoNavigationDelegate(
         onNavigationRequest: _handleNavigationRequest,
+        onConfirmFormResubmission: () async {
+          if (!mounted || _calendarOperationGate.isRunning) return false;
+          final revision = _navigationRevision;
+          return await confirmFormResubmission(context) &&
+              mounted &&
+              revision == _navigationRevision &&
+              !_calendarOperationGate.isRunning;
+        },
         // Windows SourceChanged only sees the final URL of an HTTP redirect.
         onNavigationStarting: (url) {
           _cancelOfflineRetry();
