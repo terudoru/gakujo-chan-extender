@@ -205,7 +205,7 @@ void main() {
       Future<void> tapHome() async {
         final before = loads.length;
         await tester.tap(
-          find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')).hitTestable(),
+          find.byTooltip(RegExp(r'^学情のHOMEへ(?: \(|$)')).hitTestable(),
         );
         await tester.pump();
         await waitFor('issued HOME load', () => loads.length > before);

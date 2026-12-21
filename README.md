@@ -28,6 +28,7 @@
 
 - x64 の Ubuntu 22.04 以降 / Debian 12 以降を対象とする。`MoreBetterGakujo-vX.Y.Z-linux-amd64.deb` は `sudo apt install ./MoreBetterGakujo-vX.Y.Z-linux-amd64.deb` を実行して入れる
 - `MoreBetterGakujo-vX.Y.Z-linux-x64.tar.gz` は展開し、展開したフォルダの `morebettergakujo_flutter` を起動する。実行には `libgtk-3-0`、`libwebkit2gtk-4.1-0`、`libsecret-1-0` が必要
+- `MoreBetterGakujo-vX.Y.Z-linux-x86_64.AppImage` は、`chmod +x` で実行権限を付けて起動する。GTK と WebKitGTK は同梱している。glibc 2.35 以降（Ubuntu 22.04、Debian 12、Fedora など）が必要で、GPU ドライバー、日本語フォント、パスワード保存用の Secret Service は、お使いの環境のものを使う。FUSE がない環境では `--appimage-extract-and-run` を付けて起動する
 - tar.gz 版は、展開したフォルダで `bash install-desktop-entry.sh` を実行するとアプリ一覧とドックにアイコンを登録できる。フォルダを移動したらもう一度実行し、登録を消すときは `bash install-desktop-entry.sh --uninstall` を使う
 - Fedora と Arch Linux では tar.gz を使う。先に必要なライブラリを入れておく（Fedora: `sudo dnf install gtk3 webkit2gtk4.1 libsecret google-noto-sans-cjk-fonts`、Arch: `sudo pacman -S gtk3 webkit2gtk-4.1 libsecret noto-fonts-cjk`）。日本語フォントがないと文字が表示されない
 - WebKit を起動できないときは、原因（必要なライブラリの不足や、アプリのデータフォルダに書き込めないこと）を説明する画面が出て、「再試行」でやり直せる
@@ -124,7 +125,7 @@ https://raw.githubusercontent.com/terudoru/gakujo-chan-extender/main/distributio
 |---|---|
 | 自動で選ぶ | Android・iOS・macOS では OS のカレンダーに直接追加する。Windows と Linux には安全に書き込める共通のカレンダー API がないので、学情の Google 連携を開き、見つからなければ `.ics` ファイルを書き出して既定のカレンダーアプリで開く |
 | 端末のカレンダーへ直接追加 | ターム期間、授業のない日、振替日を反映し、まとめて削除もできる。予定には `MBG_UID:` で始まる識別子を入れておき、再実行すると、対象ターム内のこのアプリが入れた予定を消してから入れ直すので、予定は重複しない |
-| 学務のGoogle連携を開く | 学情側の「Googleスケジュール連携」を開く |
+| 学情のGoogle連携を開く | 学情側の「Googleスケジュール連携」を開く |
 | iCalendarファイルを書き出す | `more-better-gakujo-classes.ics` を書き出す。各授業の `UID` は年度、ターム、授業名、曜日、時限、教室から作るので、書き出し直しても同じ予定として扱われやすい。それでも何度も手動で取り込むと、カレンダーアプリによっては予定が重複する |
 
 予定のタイトル、場所、説明は、学情の Google カレンダー連携のリンクに入っている内容だけを使います。学情側の連携予定がページに見つからないときは、アプリが推測で授業を作らず、学情の「Googleスケジュール連携」を開きます。

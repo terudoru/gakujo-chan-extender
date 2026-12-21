@@ -136,7 +136,7 @@ void main() {
         }
       }
       final importer = _Toolbar(tester, ++viewId, academicFixture: true);
-      const copyLabel = '学務の照会結果を履修手帖用にコピー';
+      const copyLabel = '学情の照会結果を履修手帖用にコピー';
       try {
         await importer.mount();
         final launches = <MethodCall>[];
@@ -148,7 +148,7 @@ void main() {
           },
         );
         await importer.tap(find.byTooltip('メニュー'));
-        expect(find.text('学務の照会結果をプランナーに取り込む'), findsNothing);
+        expect(find.text('学情の照会結果をプランナーに取り込む'), findsNothing);
         expect(find.text(copyLabel), findsOneWidget);
         await importer.tap(find.text(copyLabel));
         await importer.tap(find.text('成績をコピー'));
@@ -246,7 +246,7 @@ void main() {
         await autoFetch.tap(find.text('コピー'));
         expect(await autoFetch.readClipboard(), _previous);
         expect(
-          find.textContaining('学務の画面が変わりました'),
+          find.textContaining('学情の画面が変わりました'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -387,7 +387,7 @@ void main() {
         expect(find.text('コピー'), findsNothing);
         expect(await abortDuringFetch.readClipboard(), _previous);
         expect(
-          find.textContaining('学務の画面が変わりました'),
+          find.textContaining('学情の画面が変わりました'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -403,7 +403,7 @@ void main() {
         await loggedOut.tap(find.text(copyLabel));
         expect(
           loggedOut.notices,
-          ['学務にログインしてから、もう一度お試しください。'],
+          ['学情にログインしてから、もう一度お試しください。'],
         );
         expect(tester.takeException(), isNull);
       } finally {

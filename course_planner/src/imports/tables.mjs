@@ -170,7 +170,7 @@ export function readUnits(text, max = 9999) {
 
 export function validatePacket(packet) {
   const invalid = () => {
-    throw Error("学務の表の形式またはサイズを確認してください。");
+    throw Error("学情の表の形式またはサイズを確認してください。");
   };
   if (
     packet?.v !== 1 ||

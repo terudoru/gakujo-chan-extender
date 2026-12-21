@@ -229,7 +229,7 @@ void checkSettingsShortcuts(double width) {
 
       final observer = _Observer();
       final googleAuth = _GoogleAuth();
-      final home = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)')).hitTestable();
+      final home = find.byTooltip(RegExp(r'^学情のHOMEへ(?: \(|$)')).hitTestable();
       final close = find
           .byWidgetPredicate(
             (widget) => switch (widget) {

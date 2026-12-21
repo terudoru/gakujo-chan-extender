@@ -5,8 +5,8 @@ import 'package:morebettergakujo_flutter/src/gakujo_timeout_popup_script.dart';
 import 'package:test/test.dart';
 
 const _origin = 'https://gakujo.iess.niigata-u.ac.jp';
-const _warning = '学務のログイン期限まで約5分';
-const _expired = '学務のログイン期限切れ。レポートを開き直すと下書きを復元';
+const _warning = '学情のログイン期限まで約5分';
+const _expired = '学情のログイン期限切れ。レポートを開き直すと下書きを復元';
 const _expiredUrl = '/campusweb/theme/default/Timeout.html';
 
 void main() {

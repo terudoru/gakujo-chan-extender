@@ -21,7 +21,7 @@ const _return = '$_portal?_flowExecutionKey=e1s4&view=grid';
 const _code = '269G9001';
 const _title = '合成科目';
 const _import = '履修手帖の時間割を履修登録に入力';
-const _copy = '学務の照会結果を履修手帖用にコピー';
+const _copy = '学情の照会結果を履修手帖用にコピー';
 const _skip = '飛ばす';
 
 void _check(bool passed, String message) {

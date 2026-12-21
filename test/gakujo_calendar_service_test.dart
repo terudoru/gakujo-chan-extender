@@ -524,7 +524,7 @@ void main() {
           period: 4,
           officialTitle: '人工知能入門（Gコード）',
           officialLocation: '工学部 101',
-          officialDescription: '学務Google連携の説明',
+          officialDescription: '学情Google連携の説明',
         ),
       ],
       rangeStart: DateTime(2026, 6, 29),
@@ -538,7 +538,7 @@ void main() {
     expect(events.single.id, contains('人工知能入門（Gコード）'));
     expect(events.single.location, '工学部 101');
     expect(events.single.id, contains('工学部 101'));
-    expect(events.single.notes, contains('学務Google連携の説明'));
+    expect(events.single.notes, contains('学情Google連携の説明'));
     expect(events.single.notes, contains('ターム: 2026年度 第2ターム'));
   });
 

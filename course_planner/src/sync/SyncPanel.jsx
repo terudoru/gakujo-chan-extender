@@ -128,7 +128,7 @@ export function SyncPanel({ state, setState, catalog, visible = true }) {
       {connection.plan && catalog && collisions(state, catalog).map(({ course, other, slots }) =>
         <div className="notice" key={course.code + other.code}>
           <strong>{slots.join("・")}で「{course.title}」と「{other.title}」が重なっています。</strong>
-          <p>時間割から外す授業を選んでください。申請済みの授業は学務で登録状況を確認してください。</p>
+          <p>時間割から外す授業を選んでください。申請済みの授業は学情で登録状況を確認してください。</p>
           <div className="sync-actions">{[course, other].filter((c) =>
             !["申請中", "許可"].includes(state.status[c.code])).map((c) =>
             <Button key={c.code} variant="secondary" label={c.title + "を時間割から外す"} onClick={() => act(async () => {

@@ -214,7 +214,7 @@ String gakujoCalendarSourceMissingMessage(
   required String fallback,
 }) {
   return switch (authState) {
-    GakujoPortalAuthState.login => '学務に再ログインして実行してください',
+    GakujoPortalAuthState.login => '学情に再ログインして実行してください',
     GakujoPortalAuthState.twoFactor => '2段階認証を済ませてから実行してください',
     _ => fallback,
   };
@@ -419,7 +419,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       await _ensureSchedulePageForCalendarImport();
       await _openOfficialGoogleScheduleIntegration(
         showMissingMessage: true,
-        successMessage: '学務のGoogleスケジュール連携を開きました',
+        successMessage: '学情のGoogleスケジュール連携を開きました',
       );
       return;
     }
@@ -588,7 +588,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       }
       final openedOfficial = await _openOfficialGoogleScheduleIntegration(
         showMissingMessage: false,
-        successMessage: '直接追加できないため学務のGoogle連携を開きました',
+        successMessage: '直接追加できないため学情のGoogle連携を開きました',
       );
       if (openedOfficial) {
         keepCurrentPage = true;
@@ -665,7 +665,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       );
       _showSnackBar('カレンダー用ファイルを作成できませんでした: ${error.message ?? error.code}');
     } on TimeoutException {
-      _showSnackBar('学務が応答しません。再試行してください');
+      _showSnackBar('学情が応答しません。再試行してください');
     } on Object catch (error, stackTrace) {
       developer.log(
         'Failed to export calendar file',
@@ -1275,7 +1275,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         final uri = Uri.tryParse(integration.url);
         if (uri == null) {
           if (showMissingMessage) {
-            _showSnackBar('学務のGoogle連携のURLを開けませんでした');
+            _showSnackBar('学情のGoogle連携のURLを開けませんでした');
           }
           return false;
         }
@@ -1288,7 +1288,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
             _nextPageFinishedCompleter = null;
           }
           if (!launched) {
-            _showSnackBar('学務のGoogle連携を外部ブラウザで開けませんでした');
+            _showSnackBar('学情のGoogle連携を外部ブラウザで開けませんでした');
           }
           return launched;
         }
@@ -1303,7 +1303,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           return true;
         }
         if (showMissingMessage) {
-          _showSnackBar('学務のGoogle連携のURLは許可されていません');
+          _showSnackBar('学情のGoogle連携のURLは許可されていません');
         }
         if (waitForNavigation) {
           _nextPageFinishedCompleter = null;
@@ -1315,7 +1315,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           await pageFinished;
         }
         if (showSuccessMessage) {
-          _showSnackBar(successMessage ?? '学務のGoogleスケジュール連携を開きました');
+          _showSnackBar(successMessage ?? '学情のGoogleスケジュール連携を開きました');
         }
         return true;
       }
@@ -1336,7 +1336,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         stackTrace: stackTrace,
       );
       if (showMissingMessage) {
-        _showSnackBar('学務のGoogleスケジュール連携を開けませんでした: $error');
+        _showSnackBar('学情のGoogleスケジュール連携を開けませんでした: $error');
       }
       return false;
     }

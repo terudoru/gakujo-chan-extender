@@ -314,7 +314,7 @@ void main() {
     active.value = 'b';
     await tester.pumpAndSettle();
     expect(find.text('以前届いた通知の本文'), findsNothing);
-    expect(find.text('学務にログインしてください。'), findsOneWidget);
+    expect(find.text('学情にログインしてください。'), findsOneWidget);
   });
 }
 

@@ -36,6 +36,8 @@ import 'generated/preview_navigate.g.dart';
 import 'generated/portal_auth_state_probe.g.dart';
 import 'generated/authenticated_session_reset.g.dart';
 import 'allowed_web_origins.dart';
+import 'app_update_flow.dart';
+import 'app_update_installer.dart';
 import 'app_update_service.dart';
 import 'base32.dart';
 import 'drive_planner_handoff.dart';
@@ -2072,6 +2074,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   late final GakujoDeadlineNotificationCoordinator
       _deadlineNotificationCoordinator;
   late final AppUpdateService _updateService;
+  final AppUpdateDownloader _updateDownloader = AppUpdateDownloader();
+  final AndroidAppInstaller _androidInstaller = const AndroidAppInstaller();
   AppUpdateInfo? _availableUpdate;
   DateTime? _lastDailyUpdateCheckAt;
   DateTime? _updateRetryNotBefore;
@@ -6152,7 +6156,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return AppUpdateBanner(
       latestVersion: displayed.latestVersion,
       currentVersion: displayed.currentVersion,
-      onOpen: () => unawaited(_openUpdateReleasePage()),
+      updateInApp: canUpdateInApp(displayed, defaultTargetPlatform),
+      onOpen: () => unawaited(_startUpdate(displayed)),
       onDismiss: () {
         // The same button can still receive taps before the next frame.
         if (dismissed) return;
@@ -6199,9 +6204,21 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return launched;
   }
 
-  Future<void> _openUpdateReleasePage() async {
-    final info = _availableUpdate;
-    if (info == null) return;
+  /// Updates inside the app where Android allows it, else opens the release.
+  Future<void> _startUpdate(AppUpdateInfo info) {
+    if (!canUpdateInApp(info, defaultTargetPlatform)) {
+      return _openUpdateReleasePage(info);
+    }
+    return runAndroidUpdate(
+      context: context,
+      info: info,
+      downloader: _updateDownloader,
+      installer: _androidInstaller,
+      openReleasePage: () => _openUpdateReleasePage(info),
+    );
+  }
+
+  Future<void> _openUpdateReleasePage(AppUpdateInfo info) async {
     var launched = false;
     try {
       launched = await launchUrl(
@@ -6257,6 +6274,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             '最新のバージョン: ${info.latestVersion}',
           ),
           actions: [
+            if (info.hasUpdate && canUpdateInApp(info, defaultTargetPlatform))
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  unawaited(_startUpdate(info));
+                },
+                child: const Text('更新'),
+              ),
             if (info.hasUpdate)
               TextButton(
                 onPressed: () =>

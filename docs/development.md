@@ -66,9 +66,9 @@ flutter build linux --debug
 
 `npm test` で単位計算と共有形式を確認できます。Chromeをインストールした環境では `npm run test:browser` でPC・スマートフォン幅の操作も検証できます。`npm run build` の出力先は `site/planner/` です。MBG の縦三点メニューにある「履修手帖」はアプリ内で開きます。任意で追加できる「履修手帖を開く」は `https://gakujo.terudoru.com/syllabus/` を外部ブラウザーで開きます。
 
-本番ビルドを使って端末間同期を試すには、リポジトリ直下で `node course_planner/tools/check-planner-sync.mjs --dist site/planner` を実行します。学務の照会結果は MBG からクリップボードにコピーし、履修手帖の設定 →「More Better Gakujo から貼り付け」で取り込みます。
+本番ビルドを使って端末間同期を試すには、リポジトリ直下で `node course_planner/tools/check-planner-sync.mjs --dist site/planner` を実行します。学情の照会結果は MBG からクリップボードにコピーし、履修手帖の設定 →「More Better Gakujo から貼り付け」で取り込みます。
 
-科目名と年度の照合、学務の帳票、同期先の設定には、それぞれ再現手順があります。[年度別シラバス](../course_planner/src/archive/README.md)・[帳票の取り込み](../course_planner/src/imports/README.md)・[端末間同期](../course_planner/sync/README.md)
+科目名と年度の照合、学情の帳票、同期先の設定には、それぞれ再現手順があります。[年度別シラバス](../course_planner/src/archive/README.md)・[帳票の取り込み](../course_planner/src/imports/README.md)・[端末間同期](../course_planner/sync/README.md)
 
 ## 不具合・要望の受付
 
@@ -252,6 +252,7 @@ flutter test test/preview_browser.dart
 | `package_ios_ipa.sh` / `generate_altstore_source.sh` | iOS の IPA と SideStore の source を作る（[release.md](release.md)） |
 | `package_windows_inno.ps1` | Windows のインストーラーを作る（[release.md](release.md)） |
 | `package_linux.sh` | Linux の tar.gz と deb を作る（[release.md](release.md)） |
+| `build_appimage.sh` / `check_appimage.sh` | Linux の AppImage を作り、起動を確かめる（[release.md](release.md)） |
 | `staged_release.py` | リリース workflow から GitHub Release を公開する |
 | `verify_android_signature.py` / `verify_macos_release.sh` | リリース workflow で、APK の署名と macOS アプリの起動を確かめる |
 | `test_darwin_secure_storage.sh` | 同梱の `flutter_secure_storage_darwin` のキーチェーン処理を、Swift のテストで確かめる |
