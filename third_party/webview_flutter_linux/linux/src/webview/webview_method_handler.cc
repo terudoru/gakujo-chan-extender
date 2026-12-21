@@ -931,6 +931,13 @@ void instance_method_call_cb(FlMethodChannel *channel,
     return;
   }
 
+  if (strcmp(method, "setBlobDownloadScope") == 0) {
+    g_free(webview->blob_download_scope);
+    webview->blob_download_scope = g_strdup(map_lookup_string(args, "scope"));
+    respond(method_call, success_response());
+    return;
+  }
+
   if (strcmp(method, "setDeveloperExtrasEnabled") == 0) {
     WebKitSettings *settings = webkit_web_view_get_settings(webview->web_view);
     webkit_settings_set_enable_developer_extras(

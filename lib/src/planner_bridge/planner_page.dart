@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart'
-    show LinuxKeyZoomAction;
+    show LinuxDownloadProgress, LinuxKeyZoomAction;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
@@ -17,6 +17,7 @@ import '../gakujo_startup_settings.dart';
 import '../linux_overlay_guard.dart';
 import '../star_sync/star_sync_google_auth.dart';
 import '../web_view_service.dart';
+import '../widgets/linux_download_strip.dart';
 import '../widgets/linux_page_find.dart';
 import '../widgets/linux_snack_bar_strip.dart';
 import 'planner_broker.dart';
@@ -34,6 +35,7 @@ class HostedPlannerPage extends StatefulWidget {
     required this.signOut,
     required this.onExternalLink,
     this.linuxMessagesKey,
+    this.onOpenDownload,
     this.onAuthorized,
   });
   final GakujoWebViewService service;
@@ -43,12 +45,17 @@ class HostedPlannerPage extends StatefulWidget {
   final Future<void> Function() signOut;
   final ValueChanged<Uri> onExternalLink;
   final GlobalKey<LinuxSnackBarHostState>? linuxMessagesKey;
+  final Future<void> Function(String path)? onOpenDownload;
   final VoidCallback? onAuthorized;
   @override
   State<HostedPlannerPage> createState() => _HostedPlannerPageState();
 }
 
 class _HostedPlannerPageState extends State<HostedPlannerPage> {
+  static const _plannerUrl = 'https://gakujo.terudoru.com/syllabus/';
+  final _downloads = <String, LinuxDownloadProgress>{};
+  late final _messages =
+      widget.linuxMessagesKey ?? GlobalKey<LinuxSnackBarHostState>();
   GakujoWebViewController? _controller;
   LinuxPageFind? _find;
   double _zoom = 1;
@@ -201,7 +208,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
 
   Future<void> _loadPage(GakujoWebViewController controller) async {
     try {
-      await controller.loadUrl('https://gakujo.terudoru.com/syllabus/');
+      await controller.loadUrl(_plannerUrl);
     } on Object {
       _showError('履修手帖を読み込めませんでした。');
     }
@@ -313,6 +320,26 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       if (!mounted) return;
       if (defaultTargetPlatform == TargetPlatform.linux &&
           controller is WebViewFlutterGakujoWebViewController) {
+        await controller.setLinuxBlobDownloadScope(_plannerUrl);
+        if (!mounted) return;
+        controller.onDownloadProgress = _updateDownload;
+        controller.onDownloadSaved = (_, path) {
+          final open = widget.onOpenDownload;
+          _messages.currentState?.show(
+            GakujoSnackBar(
+              content: Text('${path.split('/').last} を保存しました'),
+              action: open == null
+                  ? null
+                  : SnackBarAction(
+                      label: '開く',
+                      onPressed: () => unawaited(open(path)),
+                    ),
+              duration: const Duration(seconds: 12),
+            ),
+          );
+        };
+        controller.onDownloadFailed = (_, _) =>
+            _downloadError('ファイルを保存できませんでした');
         _find = LinuxPageFind(controller, enabled: () => _canUsePage);
         controller.onKeyZoom = (action) => _zoomByKey(switch (action) {
           LinuxKeyZoomAction.zoomIn => GakujoKeyboardAction.zoomIn,
@@ -357,6 +384,33 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
     unawaited(page.setLinuxZoomFactor(_zoom));
   }
 
+  void _updateDownload(LinuxDownloadProgress progress) {
+    if (!mounted) return;
+    setState(() {
+      if (progress.isActive) {
+        _downloads[progress.id] = progress;
+      } else {
+        _downloads.remove(progress.id);
+      }
+    });
+  }
+
+  void _downloadError(String text) {
+    _messages.currentState?.show(
+      GakujoSnackBar(content: Text(text), duration: const Duration(seconds: 7)),
+    );
+  }
+
+  Future<void> _cancelDownload(String id) async {
+    final page = _controller;
+    if (page is! WebViewFlutterGakujoWebViewController) return;
+    try {
+      await page.cancelLinuxDownload(id);
+    } on Object {
+      if (mounted) _downloadError('ダウンロードをキャンセルできませんでした');
+    }
+  }
+
   void _detachLinuxInput() {
     if (_find == null) return;
     _find?.dispose();
@@ -366,6 +420,9 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
       page.onKeyZoom = null;
       page.onWheelZoom = null;
       page.onPinchZoom = null;
+      page.onDownloadProgress = null;
+      page.onDownloadSaved = null;
+      page.onDownloadFailed = null;
     }
   }
 
@@ -430,24 +487,45 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
               page!.reload(),
         },
       },
-      child: Column(
-        children: [
-          if (visible) ?_find?.buildBar(),
-          Expanded(
-            child: !visible
-                ? body
-                : LinuxOverlayGuard(
-                    obscured: null,
-                    forceObscured: ModalRoute.isCurrentOf(context) == false,
-                    onObscuredChanged: native?.setLinuxPageObscured,
-                    takeSnapshot: native?.takeLinuxSnapshot,
-                    hasNativeFocus: native?.hasLinuxFocus,
-                    restoreNativeFocus: native?.restoreLinuxFocus,
-                    child: body,
-                  ),
-          ),
-          LinuxSnackBarHost(key: widget.linuxMessagesKey),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            if (visible) ?_find?.buildBar(),
+            Expanded(
+              child: !visible
+                  ? body
+                  : LinuxOverlayGuard(
+                      obscured: null,
+                      forceObscured: ModalRoute.isCurrentOf(context) == false,
+                      onObscuredChanged: native?.setLinuxPageObscured,
+                      takeSnapshot: native?.takeLinuxSnapshot,
+                      hasNativeFocus: native?.hasLinuxFocus,
+                      restoreNativeFocus: native?.restoreLinuxFocus,
+                      child: body,
+                    ),
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * .45,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LinuxSnackBarHost(key: _messages),
+                    for (final item in _downloads.values)
+                      LinuxDownloadStrip(
+                        key: ValueKey(item.id),
+                        progress: item,
+                        onCancel: () => _cancelDownload(item.id),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

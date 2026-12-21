@@ -6629,6 +6629,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       case _ToolbarAction.hostedPlanner:
         await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HostedPlannerPage(
           linuxMessagesKey: _linuxPlannerMessages,
+          onOpenDownload: _openSavedDownload,
           service: _webViewService,
           auth: _starSyncGoogleAuth,
           student: _confirmedPlannerStudentScope,

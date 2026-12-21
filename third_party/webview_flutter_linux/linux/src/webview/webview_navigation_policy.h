@@ -5,6 +5,41 @@
 
 #include <cstring>
 
+// More Better Gakujo patch: a download is never permission to display a blob.
+enum class BlobPolicy { kUnhandled, kIgnore, kDownload };
+
+inline BlobPolicy blob_download_policy(const gchar *scope, const gchar *document,
+                                       const gchar *target,
+                                       WebKitPolicyDecisionType type,
+                                       gboolean user_gesture) {
+  if (!scope || !target || g_ascii_strncasecmp(target, "blob:", 5) != 0)
+    return BlobPolicy::kUnhandled;
+  if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION || !user_gesture ||
+      !document)
+    return BlobPolicy::kIgnore;
+
+  g_autoptr(GUri) base = g_uri_parse(scope, G_URI_FLAGS_ENCODED_PATH, nullptr);
+  g_autoptr(GUri) page = g_uri_parse(document, G_URI_FLAGS_ENCODED_PATH, nullptr);
+  const auto valid_https = [](GUri *uri) {
+    return uri && g_strcmp0(g_uri_get_scheme(uri), "https") == 0 &&
+           g_uri_get_host(uri) && *g_uri_get_host(uri) &&
+           !g_uri_get_userinfo(uri) &&
+           (g_uri_get_port(uri) == -1 || g_uri_get_port(uri) == 443);
+  };
+  if (!valid_https(base) || !valid_https(page) ||
+      g_strcmp0(g_uri_get_host(page), g_uri_get_host(base)) != 0 ||
+      !g_str_has_suffix(g_uri_get_path(base), "/") ||
+      !g_str_has_prefix(g_uri_get_path(page), g_uri_get_path(base)))
+    return BlobPolicy::kIgnore;
+
+  g_autofree gchar *prefix =
+      g_strconcat("blob:https://", g_uri_get_host(base), "/", nullptr);
+  return g_str_has_prefix(target, prefix) &&
+                 g_uuid_string_is_valid(target + strlen(prefix))
+             ? BlobPolicy::kDownload
+             : BlobPolicy::kIgnore;
+}
+
 inline gboolean navigation_target_is_main_frame(WebKitPolicyDecisionType type,
                                                 const gchar *frame_name) {
   if (type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) {

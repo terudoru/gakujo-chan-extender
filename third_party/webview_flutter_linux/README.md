@@ -15,6 +15,8 @@ Local changes, marked "More Better Gakujo patch":
   structured JavaScript results as JSON strings for app callers.
 - Forward reload shortcuts to the app for failed navigation recovery, keeping
   WebKit's normal and cache-bypassing reloads for views without a handler.
+- Allow a view to opt into saving user-initiated blob exports from an HTTPS
+  directory. WebKit downloads the file without navigating away from the page.
 
 When upgrading, re-apply these changes or drop the vendored copy if upstream
 covers them.

@@ -868,6 +868,11 @@ class LinuxWebViewController extends PlatformWebViewController {
   /// Gives the keyboard to the visible page in the active window.
   Future<void> requestFocus() => _invoke<void>('requestFocus');
 
+  /// More Better Gakujo patch: allow user-initiated same-origin blob downloads
+  /// from this HTTPS directory only. Blob navigation remains blocked.
+  Future<void> setBlobDownloadScope(String scope) =>
+      _invoke<void>('setBlobDownloadScope', {'scope': scope});
+
   /// Sets the page zoom factor.
   Future<void> setZoomFactor(double zoomFactor) {
     return _invoke<void>('setZoomFactor', <String, Object?>{

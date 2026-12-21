@@ -279,6 +279,20 @@ static gboolean decide_policy_cb(WebKitWebView *widget,
       webkit_navigation_action_get_request(navigation_action);
   const gchar *uri = webkit_uri_request_get_uri(request);
 
+  // Decide synchronously before the page revokes its object URL.
+  switch (blob_download_policy(
+      webview->blob_download_scope, webkit_web_view_get_uri(widget), uri, type,
+      webkit_navigation_action_is_user_gesture(navigation_action))) {
+  case BlobPolicy::kDownload:
+    webkit_policy_decision_download(decision);
+    return TRUE;
+  case BlobPolicy::kIgnore:
+    webkit_policy_decision_ignore(decision);
+    return TRUE;
+  case BlobPolicy::kUnhandled:
+    break;
+  }
+
   if (type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION &&
       (!webview->event_listening || uri == nullptr || *uri == '\0')) {
     if (uri != nullptr && *uri != '\0') {
@@ -1012,6 +1026,7 @@ void destroy_linux_webview(gpointer data) {
   g_hash_table_destroy(webview->user_scripts);
   g_ptr_array_unref(webview->user_script_order);
   g_free(webview->find_text);
+  g_free(webview->blob_download_scope);
   g_free(webview);
 }
 

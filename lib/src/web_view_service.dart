@@ -789,6 +789,13 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     }
   }
 
+  Future<void> setLinuxBlobDownloadScope(String scope) async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) {
+      await platform.setBlobDownloadScope(scope);
+    }
+  }
+
   Future<void> cancelLinuxDownload(String id) async {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) await platform.cancelDownload(id);

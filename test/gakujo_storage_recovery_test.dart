@@ -517,6 +517,10 @@ void main() {
         await tester.pumpAndSettle();
         final planner = find.byType(HostedPlannerPage);
         expect(planner, findsOneWidget);
+        final scope = calls.firstWhere((c) => c.method == 'setBlobDownloadScope');
+        expect(scope.arguments, {'scope': 'https://gakujo.terudoru.com/syllabus/'});
+        expect(calls.indexOf(scope), lessThan(calls.indexWhere((c) => c.method == 'loadRequest')));
+        expect(methodCalls, isNot(contains('linuxView.setBlobDownloadScope')));
         final events = eventSinks[stream.name]!;
         events.success({
           'type': 'navigationRequest',
@@ -568,14 +572,55 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<LinuxOverlayGuard>(guard).forceObscured, isTrue);
         expect(calls.any((c) => c.method == 'takeSnapshot'), isTrue);
+        const blob = 'blob:https://gakujo.terudoru.com/381f178c-43f3-405a-870a-777708c1cd27';
+        events.success({'type': 'downloadFailed', 'url': blob, 'description': blob});
+        await tester.pumpAndSettle();
+        expect(find.descendant(
+          of: strip, matching: find.text('ファイルを保存できませんでした'),
+        ), findsOneWidget);
+        expect(find.textContaining('381f178c'), findsNothing);
         events.success({'type': 'keyZoom', 'action': 'out'});
         await tester.tap(find.text('OK'));
         await tester.pumpAndSettle();
         expect(zooms.length, 3);
         expect(calls.any((c) => c.method == 'requestFocus'), isTrue);
         expect(tester.widget<LinuxOverlayGuard>(guard).forceObscured, isFalse);
+        void progress(String status) => events.success({
+          'type': 'unmanagedDownloadProgress',
+          'id': 'planner-export',
+          'suggestedFilename': '時間割.png',
+          'bytesReceived': 30,
+          'totalBytes': 100,
+          'status': status,
+        });
+        progress('downloading');
+        await tester.pumpAndSettle();
+        expect(find.text('30%'), findsOneWidget);
+        await tester.tap(find.text('キャンセル'));
+        await tester.pumpAndSettle();
+        expect(calls.lastWhere((c) => c.method == 'cancelDownload').arguments,
+            {'id': 'planner-export'});
+        progress('cancelled');
+        events.success({
+          'type': 'downloadSaved',
+          'url': blob,
+          'path': 'file://network.invalid/時間割.ics',
+        });
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxDownloadStrip), findsNothing);
+        expect(find.text('時間割.ics を保存しました'), findsOneWidget);
+        // Exercise the real open action without making any filesystem request.
+        await tester.tap(find.text('開く'));
+        await tester.pumpAndSettle();
+        expect(find.text('ネットワーク上の保存先は開けません'), findsOneWidget);
+        progress('downloading');
+        await tester.pumpAndSettle();
         Navigator.pop(tester.element(planner));
         await tester.pumpAndSettle();
+        progress('completed');
+        events.success({'type': 'downloadFailed', 'url': blob});
+        await tester.pumpAndSettle();
+        expect(find.byType(LinuxDownloadStrip), findsNothing);
         expect(find.byType(LinuxSnackBarStrip), findsNothing);
         eventSinks[linuxEvents.name]!.success({'type': 'findRequested'});
         await tester.pumpAndSettle();

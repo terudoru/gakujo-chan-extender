@@ -56,6 +56,8 @@ typedef struct {
   gboolean zoom_enabled;
   // More Better Gakujo patch: null when the find session has finished.
   gchar *find_text;
+  // More Better Gakujo patch: only opted-in views download local exports.
+  gchar *blob_download_scope;
   DownloadPolicy *download_policy;
   gint media_playback_requires_user_gesture;
   const gchar *over_scroll_behavior;
