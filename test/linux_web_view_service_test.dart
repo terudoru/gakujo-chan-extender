@@ -201,8 +201,12 @@ void main() {
       final controller = WebViewFlutterGakujoWebViewController(
         WebViewController.fromPlatform(native),
       );
-      expect(await controller.hasLinuxFocus(), isTrue);
-      await controller.releaseLinuxFocus();
+      final hadFocus = controller.hasLinuxFocus();
+      final release = controller.releaseLinuxFocus();
+      // Do not wait for a Flutter frame or a snapshot to hand off typing.
+      expect(calls.map((call) => call.method), ['hasFocus', 'releaseFocus']);
+      expect(await hadFocus, isTrue);
+      await release;
       await controller.restoreLinuxFocus();
       expect(calls.map((call) => call.method), [
         'hasFocus',

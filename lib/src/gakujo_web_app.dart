@@ -3360,6 +3360,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         hasNativeFocus: controller is WebViewFlutterGakujoWebViewController
             ? controller.hasLinuxFocus
             : null,
+        releaseNativeFocus: controller is WebViewFlutterGakujoWebViewController
+            ? controller.releaseLinuxFocus
+            : null,
         restoreNativeFocus: controller is WebViewFlutterGakujoWebViewController
             ? controller.restoreLinuxFocus
             : null,

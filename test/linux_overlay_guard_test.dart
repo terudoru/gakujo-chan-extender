@@ -65,6 +65,7 @@ void main() {
     ValueNotifier<int>? navigation,
     bool forceObscured = false,
     Future<bool> Function()? hasNativeFocus,
+    Future<void> Function()? releaseNativeFocus,
     Future<void> Function()? restoreNativeFocus,
     ValueChanged<bool>? onObscuredChanged,
     Widget? child,
@@ -88,6 +89,7 @@ void main() {
                 navigation: navigation,
                 takeSnapshot: takeSnapshot,
                 hasNativeFocus: hasNativeFocus,
+                releaseNativeFocus: releaseNativeFocus,
                 restoreNativeFocus: restoreNativeFocus,
                 onObscuredChanged: onObscuredChanged,
                 child: child ?? const Text('native page'),
@@ -376,6 +378,65 @@ void main() {
     await tester.pump();
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('native page'), findsNothing);
+  });
+
+  testWidgets('returns input to Flutter before a slow snapshot', (tester) async {
+    final obscured = ValueNotifier(false);
+    addTearDown(obscured.dispose);
+    final snapshot = Completer<Uint8List?>();
+    final calls = <String>[];
+    await showSnapshotGuard(
+      tester,
+      obscured: obscured,
+      key: GlobalKey<LinuxOverlayGuardState>(),
+      hasNativeFocus: () async {
+        calls.add('check');
+        return true;
+      },
+      releaseNativeFocus: () async => calls.add('release'),
+      takeSnapshot: () {
+        calls.add('snapshot');
+        return snapshot.future;
+      },
+      restoreNativeFocus: () async => calls.add('restore'),
+    );
+    obscured.value = true;
+    expect(calls, ['check', 'release', 'snapshot']);
+    await tester.pump();
+    expect(find.text('native page'), findsOneWidget);
+    snapshot.complete(null);
+    await tester.pump();
+    obscured.value = false;
+    await tester.pumpAndSettle();
+    expect(calls, ['check', 'release', 'snapshot', 'restore']);
+  });
+
+  testWidgets('only presses outside the visible page release focus', (tester) async {
+    final obscured = ValueNotifier(false);
+    addTearDown(obscured.dispose);
+    var releases = 0;
+    await showSnapshotGuard(
+      tester,
+      obscured: obscured,
+      key: GlobalKey<LinuxOverlayGuardState>(),
+      takeSnapshot: () async => null,
+      releaseNativeFocus: () async {
+        releases++;
+      },
+      footer: const Text('toolbar'),
+    );
+    await tester.tapAt(tester.getCenter(find.text('native page')));
+    expect(releases, 0);
+    final toolbar = tester.getCenter(find.text('toolbar'));
+    await tester.tapAt(toolbar);
+    expect(releases, 1);
+    obscured.value = true;
+    await tester.pump();
+    await tester.tapAt(toolbar);
+    expect(releases, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.tapAt(toolbar);
+    expect(releases, 2);
   });
 
   for (final hadFocus in [false, true]) {

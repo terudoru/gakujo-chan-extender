@@ -512,6 +512,7 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
                       onObscuredChanged: native?.setLinuxPageObscured,
                       takeSnapshot: native?.takeLinuxSnapshot,
                       hasNativeFocus: native?.hasLinuxFocus,
+                      releaseNativeFocus: native?.releaseLinuxFocus,
                       restoreNativeFocus: native?.restoreLinuxFocus,
                       child: body,
                     ),

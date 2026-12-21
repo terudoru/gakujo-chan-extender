@@ -863,15 +863,22 @@ class LinuxWebViewController extends PlatformWebViewController {
     return _invoke<void>('setPermissionPromptsObscured', {'obscured': obscured});
   }
 
+  // More Better Gakujo: queue the focus check and release immediately when a
+  // route opens, before its first build. A view not yet created has no focus.
+  Future<T?> _invokeFocus<T>(String method) async {
+    if (_disposed || _channel == null) return null;
+    return _channel!.invokeMethod<T>(method);
+  }
+
   /// Whether the native page currently owns the keyboard focus.
-  Future<bool> hasFocus() async => await _invoke<bool>('hasFocus') ?? false;
+  Future<bool> hasFocus() async => await _invokeFocus<bool>('hasFocus') ?? false;
 
   /// Route the page menu through the same handlers as history keys and F5.
   Future<void> setHistoryMenuState({required bool back, required bool forward}) =>
       _invoke<void>('setHistoryMenuState', {'back': back, 'forward': forward});
 
   /// Returns keyboard input to Flutter if this page currently owns it.
-  Future<void> releaseFocus() => _invoke<void>('releaseFocus');
+  Future<void> releaseFocus() => _invokeFocus<void>('releaseFocus');
 
   /// Gives the keyboard to the visible page in the active window.
   Future<void> requestFocus() => _invoke<void>('requestFocus');

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 final _selectionToolbars = <Object>{};
@@ -107,6 +108,7 @@ class LinuxOverlayGuard extends StatefulWidget {
     this.navigation,
     this.takeSnapshot,
     this.hasNativeFocus,
+    this.releaseNativeFocus,
     this.restoreNativeFocus,
     this.onObscuredChanged,
   });
@@ -116,6 +118,7 @@ class LinuxOverlayGuard extends StatefulWidget {
   final ValueListenable<int>? navigation;
   final Future<Uint8List?> Function()? takeSnapshot;
   final Future<bool> Function()? hasNativeFocus;
+  final Future<void> Function()? releaseNativeFocus;
   final Future<void> Function()? restoreNativeFocus;
   final ValueChanged<bool>? onObscuredChanged;
   final Widget child;
@@ -148,6 +151,7 @@ class LinuxOverlayGuardState extends State<LinuxOverlayGuard> {
   @override
   void initState() {
     super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
     widget.obscured?.addListener(_update);
     _selectionToolbarObscured.addListener(_update);
     widget.navigation?.addListener(_navigationChanged);
@@ -249,6 +253,23 @@ class LinuxOverlayGuardState extends State<LinuxOverlayGuard> {
         focusContext?.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  void _handlePointer(PointerEvent event) {
+    if (event is! PointerDownEvent || _obscured || !mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    if (!box.size.contains(box.globalToLocal(event.position))) {
+      unawaited(_releaseFocus());
+    }
+  }
+
+  Future<void> _releaseFocus() async {
+    try {
+      await widget.releaseNativeFocus?.call();
+    } on Object {
+      // The page may already be closing.
+    }
+  }
+
   Future<void> _restoreFocus(int request) async {
     try {
       if (!await _hadNativeFocus) return;
@@ -286,6 +307,9 @@ class LinuxOverlayGuardState extends State<LinuxOverlayGuard> {
       _hadNativeFocus = Future<bool>.sync(
         () => widget.hasNativeFocus?.call() ?? false,
       ).catchError((Object _) => false);
+      // The same method channel processes these in order. Hand the keyboard
+      // to Flutter before snapshot capture can delay hiding the native view.
+      unawaited(_releaseFocus());
     }
     if (_nativeHidden || _capturing) return;
     final takeSnapshot = widget.takeSnapshot;
@@ -306,6 +330,7 @@ class LinuxOverlayGuardState extends State<LinuxOverlayGuard> {
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
     widget.obscured?.removeListener(_update);
     _selectionToolbarObscured.removeListener(_update);
     widget.navigation?.removeListener(_navigationChanged);
