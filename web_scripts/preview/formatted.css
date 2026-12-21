@@ -1,0 +1,27 @@
+.markdown-body[hidden] { display: none; }
+.markdown-body {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(12px, 3vw, 32px);
+  overflow: auto;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.markdown-body article { max-width: 52em; margin: 0 auto; }
+.markdown-body .image-alt { color: var(--fgColor-muted); }
+.markdown-body a[data-url] { cursor: pointer; }
+.markdown-body table.delimited {
+  display: table;
+  overflow: visible;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-body table.delimited td {
+  white-space: pre-wrap;
+  min-width: 4em;
+  max-width: 36em;
+  vertical-align: top;
+}
+.markdown-body table.delimited tr:first-child > td {
+  font-weight: 600;
+  background: var(--bgColor-muted);
+}

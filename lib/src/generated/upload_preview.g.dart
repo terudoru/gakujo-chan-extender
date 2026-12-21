@@ -118,7 +118,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
   ];
 
   // web_scripts/src/shared/office_zip.ts
-  function validateOfficeDirectory(buffer) {
+  function validateOfficeDirectory(buffer, purpose = "preview") {
     var bytes = new Uint8Array(buffer);
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     var end = -1;
@@ -149,7 +149,7 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
       const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + view.getUint16(cursor + 28, true)));
       const length = view.getUint32(cursor + 24, true);
       expanded += length;
-      if (length > 64 * 1024 * 1024 || expanded > 128 * 1024 * 1024 || /vbaProject\.bin$|(^|\/)\.\.(\/|$)|^\/|\\/i.test(name) || entries.has(name) || view.getUint16(cursor + 8, true) & 1) rich = false;
+      if (length > 64 * 1024 * 1024 || expanded > 128 * 1024 * 1024 || purpose !== "strip-macros" && /vbaProject\.bin$/i.test(name) || /(^|\/)\.\.(\/|$)|^\/|\\/i.test(name) || entries.has(name) || view.getUint16(cursor + 8, true) & 1) rich = false;
       entries.add(name);
       cursor += 46 + view.getUint16(cursor + 28, true) + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
       if (cursor > limit) throw new Error("文書の構造が正しくありません");
@@ -1261,13 +1261,14 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
                 actions.send(e.data.action, e.data.name, e.data.data, reply).then(() => reply.postMessage(true), () => reply.postMessage(false)).finally(() => reply.close());
               };
             }
+            const viewOnly = /^(docm|xlsm|pptm)$/.test(extension);
             viewer.postMessage({
               type: "mbg-preview-title",
               name: displayName,
-              original: file,
+              original: viewOnly ? void 0 : file,
               replacing: remote && ((_c = window.__MBG_ASSIGNMENT_ATTACHMENT) == null ? void 0 : _c.hasEdit()),
-              endpoint,
-              destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && "remote" : "local" : void 0
+              endpoint: viewOnly ? void 0 : endpoint,
+              destination: !viewOnly && file.size <= 64 * 1024 * 1024 ? remote ? endpoint && "remote" : "local" : void 0
             }, "*", ports);
             send(viewer);
           } else if (sent && event.data === "mbg-preview-editing") {
@@ -1641,8 +1642,10 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
           reader.readAsArrayBuffer(file);
         }).then(function(bytes) {
           if (closed || pdfStopped || !bytes) return null;
-          const parts = validateOfficeDirectory(bytes);
-          const part = extension === "docx" ? "word/document.xml" : extension === "xlsx" ? "xl/workbook.xml" : extension === "pptx" ? "ppt/presentation.xml" : "";
+          const macro = extension.endsWith("m");
+          const format = extension.replace(/m$/, "x");
+          const parts = validateOfficeDirectory(bytes, macro ? "strip-macros" : "preview");
+          const part = format === "docx" ? "word/document.xml" : format === "xlsx" ? "xl/workbook.xml" : "ppt/presentation.xml";
           const fallback = () => {
             armWatchdog();
             officeLibrary(function(cancel) {
@@ -1657,8 +1660,18 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
               showText(text, "テキストのみ（書式・画像・数式は省略）");
             }).catch(fail);
           };
-          if (part && (parts == null ? void 0 : parts.has(part))) {
-            showRichPreview(async () => ({ type: "mbg-preview-office", format: extension, data: bytes.slice(0) }), fallback);
+          if (parts == null ? void 0 : parts.has(part)) {
+            showRichPreview(async () => {
+              var _a2;
+              if (!macro) return { type: "mbg-preview-office", format, data: bytes.slice(0) };
+              await officeLibrary((cancel) => {
+                cancelLibrary = cancel;
+              });
+              if (closed || pdfStopped) throw new Error("プレビューを中止しました");
+              const data = await macroFreePreview(bytes, () => closed || pdfStopped);
+              if (!((_a2 = validateOfficeDirectory(data)) == null ? void 0 : _a2.has(part))) throw new Error("文書の構造を確認できません");
+              return { type: "mbg-preview-office", format, data };
+            }, fallback);
           } else fallback();
         }).catch(fail);
       } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) || /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) || /^application\/(json|xml)$/i.test(file.type)) {
@@ -2131,6 +2144,20 @@ const String _gakujoUploadPreviewJsPrefix = r'''(function(__mbgConfig) {
         "文書内のデータが大きすぎるか中止されました",
         "文書内のデータが大きすぎるか中止されました"
       );
+    }
+    async function macroFreePreview(buffer, stopped) {
+      const zip = await window.JSZip.loadAsync(buffer);
+      const active = /\.bin$|(?:^|\/)(?:vbaProject[^/]*|vbaData\.xml|activeX\/.*|macrosheets\/.*|embeddings\/.*)$/i;
+      for (const name of Object.keys(zip.files)) {
+        if (active.test(name)) delete zip.files[name];
+      }
+      return (await readBoundedOfficeStream(
+        zip.generateInternalStream({ type: "uint8array", compression: "DEFLATE", streamFiles: true }),
+        stopped,
+        32 * 1024 * 1024,
+        "プレビューを中止しました",
+        "文書が大きすぎます"
+      )).buffer;
     }
     function mbgOfficeText(buffer, extension, stopped) {
       return window.JSZip.loadAsync(buffer).then(function(zip) {

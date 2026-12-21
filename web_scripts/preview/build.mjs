@@ -21,7 +21,7 @@ async function publish(path, bytes) {
 
 // Bundle all lazy imports locally. Adapt link and clipboard commands at build
 // time and keep the viewer stateless in a sandbox without IndexedDB access.
-const viewers = ['preview', 'embedpdf', 'text', 'image', 'office', 'media'];
+const viewers = ['preview', 'embedpdf', 'text', 'formatted', 'image', 'office', 'media'];
 const bundle = await build({
   absWorkingDir: here,
   entryPoints: viewers.map(name => name + '.ts'),
@@ -75,7 +75,7 @@ const entries = await Promise.all([
 ]);
 const packages = new Set();
 for (const [name, output] of Object.entries(bundle.metafile.outputs)) {
-  if (!['media.js', 'office.js', 'image.js'].includes(basename(name))) continue;
+  if (!['media.js', 'office.js', 'image.js', 'formatted.js', 'formatted.css'].includes(basename(name))) continue;
   for (const path of Object.keys(output.inputs)) {
     const pkg = path.match(/^\.\.\/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1];
     if (pkg && pkg !== 'photoswipe') packages.add(pkg);

@@ -1,4 +1,4 @@
-export function validateOfficeDirectory(buffer: ArrayBuffer) {
+export function validateOfficeDirectory(buffer: ArrayBuffer, purpose: 'preview' | 'strip-macros' = 'preview') {
   var bytes = new Uint8Array(buffer);
   var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   var end = -1;
@@ -35,7 +35,8 @@ export function validateOfficeDirectory(buffer: ArrayBuffer) {
     const length = view.getUint32(cursor + 24, true);
     expanded += length;
     if (length > 64 * 1024 * 1024 || expanded > 128 * 1024 * 1024 ||
-        /vbaProject\.bin$|(^|\/)\.\.(\/|$)|^\/|\\/i.test(name) ||
+        (purpose !== 'strip-macros' && /vbaProject\.bin$/i.test(name)) ||
+        /(^|\/)\.\.(\/|$)|^\/|\\/i.test(name) ||
         entries.has(name) || (view.getUint16(cursor + 8, true) & 1)) rich = false;
     entries.add(name);
     cursor += 46 + view.getUint16(cursor + 28, true) +
