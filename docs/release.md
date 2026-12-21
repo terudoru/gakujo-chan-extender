@@ -87,7 +87,7 @@ base64 -i upload-keystore.jks
 
 ## iOS/iPadOS の配布
 
-App Store では配布せず、利用者が自分の Apple Account で署名する前提で、未署名の IPA を配ります。利用者向けの手順と注意は [README](../README.md) の「iOS/iPadOS」にあります。
+App Store では配布せず、利用者が自分の Apple Account で署名する前提で、未署名の IPA を配ります。利用者向けの手順と注意は Wiki の [インストールと更新](https://github.com/terudoru/gakujo-chan-extender/wiki/インストールと更新) にあります。
 
 - Bundle ID は `net.yoshida.morebettergakujo` に固定する。変えると、Sideloadly と SideStore は別のアプリとして扱う
 - 対象は iOS/iPadOS 15 以降
