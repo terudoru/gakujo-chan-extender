@@ -1,3 +1,17 @@
+// A picker, editor or native confirmation may outlive the form it was opened on.
+export function snapshotAttachment(input: HTMLInputElement) {
+  const files = Array.from(input.files || []);
+  const location = input.ownerDocument.defaultView?.location?.href;
+  const form = input.form;
+  const values = () => JSON.stringify(Array.from(form?.querySelectorAll<HTMLInputElement>('input[type=hidden]') || [],
+    field => [field.name, field.value]));
+  const hidden = values();
+  return () => input.isConnected && !input.matches(':disabled') && input.type === 'file' &&
+    input.ownerDocument.defaultView?.location?.href === location &&
+    input.form === form && values() === hidden &&
+    input.files?.length === files.length && files.every((file, index) => file === input.files![index]);
+}
+
 export function acceptsAttachment(input: HTMLInputElement, name: string, mime: string): boolean {
   const filters = input.accept.toLowerCase().split(',').map(value => value.trim()).filter(Boolean);
   const fileName = name.toLowerCase();

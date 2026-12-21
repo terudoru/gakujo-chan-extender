@@ -55,7 +55,9 @@ const view = {
   setInterval() { return 1; }, addEventListener() {},
 };
 doc.defaultView = view;
-vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {window: view, document: doc});
+vm.runInNewContext(await readFile(process.argv[2], 'utf8'), {
+  window: view, document: doc, File, atob, crypto,
+});
 const zones = root.children.filter(child => child.tagName === 'span').map(span =>
   span.querySelector('[data-mbg-attachment-drop]'));
 assert.equal(zones.filter(Boolean).length, 2);
@@ -112,3 +114,40 @@ view.__MBG_ASSIGNMENT_ATTACHMENT.setShared(true);
 assert.equal(root.children.length, 4, 're-injection does not duplicate targets');
 assert.equal(zones[0].hidden, true);
 assert.deepEqual(events, ['input', 'change', 'multi', 'multi']);
+
+const api = view.__MBG_ASSIGNMENT_ATTACHMENT;
+const edit = zones[0].parentNode.querySelector('[data-mbg-edited-attachment]');
+assert.equal(edit.hidden, true);
+let request;
+view.setTimeout = () => 1;
+view.clearTimeout = () => {};
+view.MbgAssignmentAttachment = {postMessage(message) { request = JSON.parse(message); }};
+single.disabled = false;
+api.setShared(false, true);
+assert.equal(edit.hidden, false);
+edit.dispatchEvent({type: 'click', isTrusted: false});
+assert.equal(request, undefined);
+edit.dispatchEvent({type: 'click', isTrusted: true});
+assert.equal(request.kind, 'edited');
+assert.equal(api.pending(request.id), true);
+assert.equal(api.begin(request.id, '答案.pdf', 'application/pdf', 3), false);
+api.cancel(request.id);
+single.files = [];
+const field = {name: 'assignment', value: 'one'};
+single.form = {querySelectorAll: () => [field]};
+function transfer() {
+  edit.dispatchEvent({type: 'click', isTrusted: true});
+  assert.equal(api.pending(request.id), true);
+  assert.equal(api.begin(request.id, '答案.pdf', 'application/pdf', 3), true);
+  assert.equal(api.chunk(request.id, 0, btoa('pdf')), true);
+}
+transfer();
+field.value = 'two';
+assert.equal(api.finish(request.id), false);
+assert.deepEqual(single.files, []);
+transfer();
+assert.equal(api.finish(request.id), true);
+assert.equal(single.files[0].name, '答案.pdf');
+assert.equal(await single.files[0].text(), 'pdf');
+assert.equal(api.finish(request.id), false);
+assert.deepEqual(events.slice(-2), ['input', 'change']);

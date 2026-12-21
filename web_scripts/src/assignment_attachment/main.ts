@@ -1,19 +1,17 @@
 import { watchPage } from '../shared/page_watch.js';
 import { injectedButton } from '../shared/design.js';
 import { createAttachmentDropZone, isFileDrag } from './desktop_drop.js';
-import { acceptsAttachment, setAssignmentAttachment } from '../shared/assignment_attachment.js';
+import { acceptsAttachment, setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
 
-declare const __mbgConfig: { scan: boolean; shared: boolean; drop: boolean };
+declare const __mbgConfig: { scan: boolean; shared: boolean; drop: boolean; edited?: boolean; editEndpoint?: string };
 const MAX_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 256 * 1024;
 
 interface Request {
   id: string;
   input: HTMLInputElement;
-  location: string;
-  form: HTMLFormElement | null;
-  formValues: string;
-  files: File[];
+  current: () => boolean;
+  edited: boolean;
 }
 interface Transfer {
   name: string;
@@ -23,7 +21,9 @@ interface Transfer {
   parts: Uint8Array<ArrayBuffer>[];
 }
 interface AttachmentApi {
-  setShared(available: boolean): void;
+  hasEdit(): boolean;
+  editEndpoint(): string | undefined;
+  setShared(available: boolean, edited?: boolean, endpoint?: string): void;
   pending(id: string): boolean;
   begin(id: string, name: string, mime: string, size: number): boolean;
   chunk(id: string, index: number, data: string): boolean;
@@ -39,39 +39,25 @@ declare global {
 
 function installAssignmentAttachment() {
   if (window.__MBG_ASSIGNMENT_ATTACHMENT) {
-    window.__MBG_ASSIGNMENT_ATTACHMENT.setShared(__mbgConfig.shared);
+    window.__MBG_ASSIGNMENT_ATTACHMENT.setShared(__mbgConfig.shared, __mbgConfig.edited, __mbgConfig.editEndpoint);
     return;
   }
   let shared = __mbgConfig.shared;
+  let edited = !!__mbgConfig.edited;
+  let editEndpoint = __mbgConfig.editEndpoint;
   let request: Request | null = null;
   let transfer: Transfer | null = null;
   let requestAckTimer: number | undefined;
   const controls = new WeakMap<HTMLInputElement, HTMLSpanElement>();
   const dropDocuments = new WeakSet<Document>();
 
-  function hiddenValues(form: HTMLFormElement | null): string {
-    return JSON.stringify(Array.from(form?.querySelectorAll<HTMLInputElement>('input[type=hidden]') || [],
-      field => [field.name, field.value]));
-  }
-
-  function current(candidate: Request): boolean {
-    const { input } = candidate;
-    const files = Array.from(input.files || []);
-    return input.isConnected && !input.matches(':disabled') && input.type === 'file' &&
-      input.ownerDocument.defaultView?.location.href === candidate.location &&
-      input.form === candidate.form && hiddenValues(input.form) === candidate.formValues &&
-      files.length === candidate.files.length &&
-      files.every((file, index) => file === candidate.files[index]);
-  }
-
-  function start(input: HTMLInputElement, kind: 'scan' | 'share') {
+  function start(input: HTMLInputElement, kind: 'scan' | 'share' | 'edited') {
     const channel = window.MbgAssignmentAttachment;
     const view = input.ownerDocument.defaultView;
-    if (!channel || !view || (request && current(request)) || !input.isConnected || input.matches(':disabled')) return;
+    if (!channel || !view || request?.current() || !input.isConnected || input.matches(':disabled')) return;
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('');
-    request = {id, input, location: view.location.href, form: input.form,
-      formValues: hiddenValues(input.form), files: Array.from(input.files || [])};
+    request = {id, input, current: snapshotAttachment(input), edited: kind === 'edited'};
     window.clearTimeout(requestAckTimer);
     requestAckTimer = window.setTimeout(() => {
       if (request?.id === id) transfer = request = null;
@@ -99,6 +85,7 @@ function installAssignmentAttachment() {
         if (!group) {
           group = doc.createElement('span');
           group.appendChild(button('共有したファイルを添付', 'share'));
+          group.appendChild(button('編集したファイルを添付', 'edited'));
           if (__mbgConfig.scan) group.appendChild(button('撮ってPDFにする', 'scan'));
           if (__mbgConfig.drop) {
             group.setAttribute('data-mbg-attachment-drop-group', '');
@@ -109,6 +96,9 @@ function installAssignmentAttachment() {
           controls.set(input, group);
         }
         group.querySelector<HTMLButtonElement>('[data-mbg-share-attachment]')!.hidden = !shared;
+        const editedButton = group.querySelector<HTMLButtonElement>('[data-mbg-edited-attachment]')!;
+        editedButton.hidden = !edited;
+        editedButton.disabled = input.matches(':disabled');
         const scan = group.querySelector<HTMLButtonElement>('[data-mbg-scan-attachment]');
         if (scan) scan.hidden = !acceptsAttachment(input, '答案.pdf', 'application/pdf');
         const drop = group.querySelector<HTMLElement>('[data-mbg-attachment-drop]');
@@ -118,7 +108,7 @@ function installAssignmentAttachment() {
           drop.style.display = hidden ? 'none' : 'grid';
         }
         if (group.previousSibling !== input) input.after(group);
-        function button(label: string, kind: 'scan' | 'share') {
+        function button(label: string, kind: 'scan' | 'share' | 'edited') {
           const element = injectedButton(doc, label);
           element.setAttribute('data-mbg-' + kind + '-attachment', '');
           element.style.margin = '4px 6px';
@@ -131,21 +121,29 @@ function installAssignmentAttachment() {
   }
 
   window.__MBG_ASSIGNMENT_ATTACHMENT = {
-    setShared(available) { if (shared !== available) { shared = available; attach(window); } },
+    hasEdit: () => edited,
+    editEndpoint: () => editEndpoint,
+    setShared(available, hasEdit, endpoint) {
+      editEndpoint = endpoint;
+      shared = available;
+      edited = !!hasEdit;
+      attach(window);
+    },
     pending(id) {
-      if (request?.id !== id || !current(request)) return false;
+      if (request?.id !== id || !request.current()) return false;
       window.clearTimeout(requestAckTimer);
       return true;
     },
     begin(id, name, mime, size) {
-      if (request?.id !== id || !current(request) || !Number.isSafeInteger(size) ||
+      if (request?.id !== id || !request.current() || !Number.isSafeInteger(size) ||
+          (request.edited && !request.input.multiple && request.input.files?.length) ||
           size < 1 || size > MAX_BYTES || !name || name.length > 250 ||
           /[\u0000-\u001f/\\]/.test(name) || !acceptsAttachment(request.input, name, mime)) return false;
       transfer = {name, mime, size, received: 0, parts: []};
       return true;
     },
     chunk(id, index, data) {
-      if (!request || request.id !== id || !transfer || !current(request) ||
+      if (!request || request.id !== id || !transfer || !request.current() ||
           index !== transfer.parts.length || data.length > Math.ceil(CHUNK_BYTES / 3) * 4) return false;
       const raw = atob(data);
       if (!raw.length || raw.length > CHUNK_BYTES || transfer.received + raw.length > transfer.size) return false;
@@ -158,7 +156,7 @@ function installAssignmentAttachment() {
       const target = request;
       const file = transfer;
       transfer = request = null;
-      if (file.received !== file.size || !current(target)) return false;
+      if (file.received !== file.size || !target.current()) return false;
       return setAssignmentAttachment(target.input, new File(file.parts, file.name, {type: file.mime}));
     },
     cancel(id) { if (request?.id === id) transfer = request = null; },

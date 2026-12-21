@@ -21,6 +21,9 @@ export function validateOfficeDirectory(buffer: ArrayBuffer) {
     throw new Error('文書の構造が大きすぎるか、対応していない形式です');
   }
   var cursor = offset, limit = offset + size;
+  let expanded = 0, rich = true;
+  const entries = new Set<string>();
+  const decoder = new TextDecoder();
   for (var i = 0; i < count; i++) {
     if (cursor + 46 > limit || view.getUint32(cursor, true) !== 0x02014b50 ||
         view.getUint32(cursor + 20, true) === 0xffffffff ||
@@ -28,11 +31,19 @@ export function validateOfficeDirectory(buffer: ArrayBuffer) {
         view.getUint32(cursor + 42, true) === 0xffffffff) {
       throw new Error('文書の構造が正しくないか、対応していない形式です');
     }
+    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + view.getUint16(cursor + 28, true)));
+    const length = view.getUint32(cursor + 24, true);
+    expanded += length;
+    if (length > 64 * 1024 * 1024 || expanded > 128 * 1024 * 1024 ||
+        /vbaProject\.bin$|(^|\/)\.\.(\/|$)|^\/|\\/i.test(name) ||
+        entries.has(name) || (view.getUint16(cursor + 8, true) & 1)) rich = false;
+    entries.add(name);
     cursor += 46 + view.getUint16(cursor + 28, true) +
       view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
     if (cursor > limit) throw new Error('文書の構造が正しくありません');
   }
   if (cursor !== limit) throw new Error('文書の構造が正しくありません');
+  return rich ? entries : null;
 }
 
 export function readBoundedOfficeStream(

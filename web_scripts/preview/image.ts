@@ -1,7 +1,8 @@
 import PhotoSwipe from 'photoswipe';
+import Cropper from 'cropperjs';
 import {mbgValidateImage} from '../src/shared/image_bounds.js';
 import {openLink} from './actions.js';
-import {notify, preview, signal} from './preview.js';
+import {beginEdit, button, notify, preview, signal} from './preview.js';
 import {decodeQr} from './qr.js';
 
 export async function show(blob: Blob) {
@@ -30,7 +31,46 @@ export async function show(blob: Blob) {
     trapFocus: false, returnFocus: false,
     showHideAnimationType: 'none',
   });
+  let editing = false;
   gallery.on('uiRegister', () => {
+    if (preview.destination) gallery.ui!.registerElement({
+      name: 'edit', isButton: true, order: 6, title: '編集', html: '編集',
+      onInit(el) { el.style.color = 'white'; },
+      onClick: () => {
+        if (editing) return;
+        editing = true;
+        const styles = document.createElement('link');
+        styles.rel = 'stylesheet';
+        styles.href = 'cropper.css';
+        styles.onerror = () => { editing = false; };
+        styles.onload = () => {
+          if (signal.aborted) return;
+          gallery.destroy();
+          const host = document.createElement('div');
+          host.style.cssText = 'flex:1;min-height:0;overflow:hidden';
+          document.body.style.cssText = 'display:flex;flex-direction:column;height:100dvh';
+          image.style.maxWidth = '100%';
+          host.append(image);
+          const row = document.createElement('div');
+          row.className = 'edit-bar';
+          document.body.append(host, row);
+          beginEdit(() => new Promise<Blob>((resolve, reject) => {
+            cropper.getCroppedCanvas().toBlob(result => {
+              if (result?.type === blob.type) resolve(result);
+              else reject();
+            }, blob.type, .95);
+          }), '切り抜きと回転を反映します。画像は再エンコードされます');
+          const cropper = new Cropper(image, {
+            viewMode: 1, autoCropArea: 1, checkCrossOrigin: false, checkOrientation: false,
+          });
+          row.append(button('左に回転', () => cropper.rotate(-90)),
+            button('右に回転', () => cropper.rotate(90)), button('元に戻す', () => cropper.reset()));
+          preview.zoom = factor => cropper.zoom(factor - 1);
+          signal.addEventListener('abort', () => cropper.destroy(), {once: true});
+        };
+        document.head.append(styles);
+      },
+    });
     gallery.ui!.registerElement({
       name: 'filename', order: 1, onInit(el) {
         el.textContent = document.title;
@@ -54,7 +94,7 @@ export async function show(blob: Blob) {
       },
     });
   });
-  gallery.on('close', () => { if (!signal.aborted) notify('mbg-preview-close'); });
+  gallery.on('close', () => { if (!editing && !signal.aborted) notify('mbg-preview-close'); });
   signal.addEventListener('abort', () => gallery.destroy(), {once: true});
   gallery.init();
   preview.zoom = factor => {

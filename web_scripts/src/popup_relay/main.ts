@@ -25,7 +25,24 @@ if (window.opener && window.parent === window) {
     } else if (fromOpener(event.source) && event.data &&
                typeof event.data === 'object' && event.data.type === 'mbg-preview-title' &&
                typeof event.data.name === 'string') {
-      window.postMessage({type: 'mbg-preview-title', name: event.data.name}, '*');
+      const destination = ['remote', 'local'].includes(event.data.destination) ? event.data.destination : undefined;
+      const replacing = event.data.replacing === true;
+      const endpoint = typeof event.data.endpoint === 'string' ? event.data.endpoint : undefined;
+      window.postMessage({type: 'mbg-preview-title', name: event.data.name, destination, replacing, endpoint}, '*');
+    } else if (fromOpener(event.source) &&
+               (event.data === 'mbg-edit-failed' || event.data === 'mbg-request-discard')) {
+      window.postMessage(event.data, '*');
+    } else if (fromOpener(event.source) && event.data?.type === 'mbg-preview-office' &&
+               event.data.data instanceof ArrayBuffer && event.data.data.byteLength > 0 &&
+               event.data.data.byteLength <= 32 * 1024 * 1024 &&
+               ['docx', 'xlsx', 'pptx'].includes(event.data.format)) {
+      window.postMessage({type: 'mbg-preview-office', data: event.data.data, format: event.data.format}, '*', [event.data.data]);
+    } else if (fromOpener(event.source) && event.data?.type === 'mbg-preview-media' &&
+               event.data.file instanceof File && event.data.file.size > 0 && event.data.file.size <= 64 * 1024 * 1024) {
+      window.postMessage({type: 'mbg-preview-media', file: event.data.file}, '*');
+    } else if (event.source === window && event.data?.type === 'mbg-preview-edited' &&
+               event.data.data instanceof Blob && event.data.data.size > 0 && event.data.data.size <= 64 * 1024 * 1024) {
+      window.opener?.postMessage({type: 'mbg-preview-edited', data: event.data.data}, '*');
     } else if (fromOpener(event.source) && event.data?.type === 'mbg-preview-zoom' &&
                Number.isFinite(event.data.factor) && event.data.factor > 0) {
       window.postMessage({type: 'mbg-preview-zoom', factor: event.data.factor}, '*');
@@ -38,7 +55,7 @@ if (window.opener && window.parent === window) {
                typeof event.data.text === 'string' && event.data.text.length <= 4000000 &&
                (event.data.note === undefined || typeof event.data.note === 'string') &&
                (event.data.note === undefined || event.data.note.length <= 4000000)) {
-      window.postMessage({type: 'mbg-preview-text', text: event.data.text, note: event.data.note}, '*');
+      window.postMessage({type: 'mbg-preview-text', text: event.data.text, note: event.data.note, bom: event.data.bom === true}, '*');
     } else if (event.source === window && event.data?.type === 'mbg-preview-page' &&
                Number.isInteger(event.data.page) && event.data.page >= 1 && event.data.page <= 2000) {
       window.opener?.postMessage({type: 'mbg-preview-page', page: event.data.page}, '*');

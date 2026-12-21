@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, Move
 import { readBoundedOfficeStream, validateOfficeDirectory } from '../shared/office_zip.js';
 import { watchPage } from '../shared/page_watch.js';
 import { mbgValidateImage } from '../shared/image_bounds.js';
+import { setAssignmentAttachment, snapshotAttachment } from '../shared/assignment_attachment.js';
 import { canLoadPdfReadingProgress, loadPdfReadingProgress } from './document_actions.js';
 import { applyPreviewChrome, previewIconButton } from './chrome.js';
 
@@ -23,7 +24,8 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
   window.__MBG_PREVIEW_NAVIGATE = function(direction) {
     var preview = window.__MBG_ACTIVE_UPLOAD_PREVIEW;
     if (!preview || typeof preview.setVisible !== 'function') return false;
-    if (direction === 'back' && preview.visible) preview.setVisible(false);
+    if (direction === 'back' && preview.requestDiscard) preview.requestDiscard();
+    else if (direction === 'back' && preview.visible) preview.setVisible(false);
     else if (direction === 'forward' && !preview.visible) preview.setVisible(true);
     else if (direction === 'forward' && preview.visible) return true;
     else return false;
@@ -95,12 +97,17 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       if (window.top && window.top.location.origin === window.location.origin) owner = window.top;
     } catch (_) {}
     var previousPreview = owner.__MBG_ACTIVE_UPLOAD_PREVIEW;
+    if (previousPreview?.requestDiscard) {
+      previousPreview.requestDiscard();
+      return;
+    }
     // A remote attachment preview first shows a loader, then hands the file
     // to this viewer; keep its history token so back/forward can find it.
     var inheritedToken = previousPreview && previousPreview.__mbgToken;
     if (previousPreview && typeof previousPreview.close === 'function') previousPreview.close();
     var doc = input.ownerDocument;
     var remote = input.type === 'hidden';
+    const current = remote ? null : snapshotAttachment(input);
     var progress: Awaited<ReturnType<typeof loadPdfReadingProgress>> = null;
     var progressRead: AbortController | null = null;
     var overlay = doc.createElement('div');
@@ -320,8 +327,23 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           sent = true;
           if (watchdog) window.clearTimeout(watchdog);
           watchdog = window.setTimeout(onTimeout || onFailure, 30000);
-          viewer!.postMessage({type: 'mbg-preview-title', name: mbgDisplayFileName(file.name)}, '*');
+          const endpoint = remote ? window.__MBG_ASSIGNMENT_ATTACHMENT?.editEndpoint() : undefined;
+          viewer!.postMessage({type: 'mbg-preview-title', name: mbgDisplayFileName(file.name),
+            replacing: remote && window.__MBG_ASSIGNMENT_ATTACHMENT?.hasEdit(),
+            endpoint, destination: file.size <= 64 * 1024 * 1024 ? remote ? endpoint && 'remote' : 'local' : undefined}, '*');
           send(viewer!);
+        } else if (sent && event.data === 'mbg-preview-editing') {
+          preview.requestDiscard = () => viewer!.postMessage('mbg-request-discard', '*');
+          if (!preview.visible) setVisible(true);
+          mbgPreviewReport('editing');
+        } else if (sent && current && event.data?.type === 'mbg-preview-edited') {
+          const blob = event.data.data;
+          if (blob instanceof Blob && blob.size && blob.size <= 64 * 1024 * 1024 && current() &&
+              setAssignmentAttachment(input, new File([blob], file.name, {type: file.type || blob.type}), file)) {
+            cleanup();
+          } else {
+            viewer!.postMessage('mbg-edit-failed', '*');
+          }
         } else if (event.data === 'mbg-preview-password-requested' && sent) {
           if (watchdog) { window.clearTimeout(watchdog); watchdog = null; }
           status.textContent = '';
@@ -394,7 +416,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         }, fallbackOnce);
       }).catch(fallbackOnce);
     }
-    function showText(text: string, note?: string) {
+    function showText(text: string, note?: string, bom = false) {
       function fallback() {
         if (watchdog) { window.clearTimeout(watchdog); watchdog = null; }
         var pre = doc.createElement('pre');
@@ -403,7 +425,7 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
         enableVisualZoom(pre, true); status.textContent = note || '';
       }
       if (text.length > 4000000) { fallback(); return; }
-      showRichPreview(function() { return Promise.resolve({type: 'mbg-preview-text', text: text, note: note}); }, fallback);
+      showRichPreview(async () => ({type: 'mbg-preview-text', text, note, bom}), fallback);
     }
     var extension = (file.name.split('.').pop() || '').toLowerCase();
     if (file.type.indexOf('image/') === 0 || /^(jpg|jpeg|png|webp)$/.test(extension)) {
@@ -531,24 +553,49 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
       objectUrl = URL.createObjectURL(file); media.src = objectUrl;
       body.appendChild(media); visual = media; status.textContent = '';
       zoomOut.hidden = zoomIn.hidden = true;
+      if ((!remote || window.__MBG_ASSIGNMENT_ATTACHMENT?.editEndpoint()) &&
+          (window.__MBG_PDF_PREVIEW_URL || window.MbgUploadCompression)) {
+        const trim = doc.createElement('button');
+        trim.type = 'button';
+        trim.textContent = '切り取り';
+        trim.onclick = () => {
+          media.pause();
+          media.hidden = trim.hidden = true;
+          showRichPreview(async () => ({type: 'mbg-preview-media', file}), () => {
+            media.hidden = trim.hidden = false;
+            zoomOut.hidden = zoomIn.hidden = true;
+            status.textContent = 'この端末では切り取りができません';
+          });
+        };
+        bar.insertBefore(trim, close);
+      }
     } else if (/^(docx|docm|xlsx|xlsm|pptx|pptm)$/i.test(extension)) {
       if (file.size > 32 * 1024 * 1024) { fail(new Error('文書が大きすぎます')); return; }
       armWatchdog();
-      officeLibrary(function(cancel) { cancelLibrary = cancel; }).then(function() {
-        if (closed || pdfStopped) return null;
-        return new Promise<ArrayBuffer | null>(function(resolve, reject) {
-          reader = new FileReader();
-          reader.onload = function() { var result = reader && reader.result; reader = null; resolve(result as ArrayBuffer | null); };
-          reader.onerror = function() { reader = null; reject(new Error('文書を読み込めません')); };
-          reader.onabort = function() { reader = null; resolve(null); };
-          reader.readAsArrayBuffer(file);
-        });
+      new Promise<ArrayBuffer | null>(function(resolve, reject) {
+        reader = new FileReader();
+        reader.onload = function() { var result = reader && reader.result; reader = null; resolve(result as ArrayBuffer | null); };
+        reader.onerror = function() { reader = null; reject(new Error('文書を読み込めません')); };
+        reader.onabort = function() { reader = null; resolve(null); };
+        reader.readAsArrayBuffer(file);
       }).then(function(bytes) {
         if (closed || pdfStopped || !bytes) return null;
-        return mbgOfficeText(bytes, extension, function() { return closed || pdfStopped; });
-      }).then(function(text) {
-        if (closed || pdfStopped || text === null) return;
-        showText(text, 'テキストのみ（書式・画像・数式は省略）');
+        const parts = validateOfficeDirectory(bytes);
+        const part = extension === 'docx' ? 'word/document.xml' : extension === 'xlsx' ?
+          'xl/workbook.xml' : extension === 'pptx' ? 'ppt/presentation.xml' : '';
+        const fallback = () => {
+          armWatchdog();
+          officeLibrary(function(cancel) { cancelLibrary = cancel; }).then(() => {
+            if (closed || pdfStopped) return null;
+            return mbgOfficeText(bytes, extension, function() { return closed || pdfStopped; });
+          }).then(text => {
+            if (closed || pdfStopped || text === null) return;
+            showText(text, 'テキストのみ（書式・画像・数式は省略）');
+          }).catch(fail);
+        };
+        if (part && parts?.has(part)) {
+          showRichPreview(async () => ({type: 'mbg-preview-office', format: extension, data: bytes.slice(0)}), fallback);
+        } else fallback();
       }).catch(fail);
     } else if (/^(txt|csv|tsv|md|log|json|xml|yaml|yml)$/i.test(extension) ||
         /^text\/(plain|csv|tab-separated-values)$/i.test(file.type) ||
@@ -566,10 +613,16 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
           try { text = new TextDecoder(encoding, {fatal: true}).decode(data); }
           catch (error) {
             if (encoding !== 'utf-8') throw error;
-            text = new TextDecoder('shift_jis', {fatal: true}).decode(data);
+            encoding = 'shift_jis';
+            text = new TextDecoder(encoding, {fatal: true}).decode(data);
           }
         } catch (_) { fail(new Error('テキストの文字コードを読み取れません')); return; }
-        showText(text);
+        const declared = /^\s*<\?xml\s+[^?]*encoding\s*=\s*['"]([^'"]+)['"]/i.exec(text)?.[1];
+        const note = declared && !/^utf-?8$/i.test(declared)
+          ? 'UTF-8以外の文字コードが指定されたXMLは表示のみです' : undefined;
+        const bom = (data[0] === 239 && data[1] === 187 && data[2] === 191) ||
+          (encoding !== 'utf-8' && /^(csv|tsv)$/.test(extension));
+        showText(text, note, bom);
       };
       reader.onerror = function() { reader = null; fail(new Error('テキストを読み込めません')); };
       reader.onabort = function() { reader = null; };
@@ -777,6 +830,10 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     var fields = request.formFields || {}, keys = Object.keys(fields);
 
     var previous = window.__MBG_ACTIVE_UPLOAD_PREVIEW;
+    if (previous?.requestDiscard) {
+      previous.requestDiscard();
+      return true;
+    }
     if (previous && typeof previous.close === 'function') previous.close();
     var doc = document, overlay = doc.createElement('div');
     overlay.setAttribute('role', 'dialog');
@@ -940,7 +997,6 @@ var mbgCompactAndroid = __mbgConfig.compactAndroid;
     );
   }
   function mbgOfficeText(buffer: ArrayBuffer, extension: string, stopped: () => boolean) {
-    validateOfficeDirectory(buffer);
     return window.JSZip!.loadAsync(buffer).then(function(zip) {
       var entries = Object.keys(zip.files);
       if (entries.length > 5000) throw new Error('文書内のファイルが多すぎます');

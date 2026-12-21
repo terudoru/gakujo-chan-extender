@@ -31,15 +31,45 @@ extension _AssignmentFileActions on _GakujoWebAppState {
     unawaited(_updateAssignmentFileControls());
   }
 
+  void _onAttachmentAccountChanged() {
+    _pdfPreviewServer.keepEdit = null;
+    _editNavigation = null;
+    final cleared = _editedAttachment.clear();
+    if (!mounted) return;
+    if (cleared) {
+      _showSnackBar('ログイン状態が変わったため、未添付の編集コピーを破棄しました');
+    } else {
+      unawaited(_updateAssignmentFileControls());
+    }
+  }
+
   Future<void> _updateAssignmentFileControls() async {
     final drop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
     if ((!_supportsIncomingAttachments && !drop) || !_canRunPageScripts) return;
+    final account = _activeLoginAccount;
+    final revision = _navigationRevision;
+    if (account != null && _editNavigation != revision) {
+      _editNavigation = revision;
+      _pdfPreviewServer.keepEdit = (copy) async {
+        if (!mounted ||
+            !_canRunPageScripts ||
+            _activeLoginAccount != account ||
+            revision != _navigationRevision) {
+          return false;
+        }
+        _editedAttachment.keep(account, copy);
+        _showSnackBar('編集したコピーを最長30分間保持します。提出先の「編集したファイルを添付」で選んでください。');
+        return true;
+      };
+    }
     try {
       await _controller.runJavaScript(
         gakujoAssignmentAttachmentJs({
           'scan': Platform.isIOS,
           'drop': drop,
           'shared': _incomingAttachments.pending.value != null,
+          'edited': _editedAttachment.forAccount(account) != null,
+          'editEndpoint': _pdfPreviewServer.editEndpoint,
         }),
       );
     } catch (_) {
@@ -48,8 +78,7 @@ extension _AssignmentFileActions on _GakujoWebAppState {
   }
 
   Future<void> _handleAssignmentAttachment(String message) async {
-    if (!_supportsIncomingAttachments ||
-        !_canRunPageScripts ||
+    if (!_canRunPageScripts ||
         _receivingAssignmentAttachment ||
         message.length > 2048) {
       return;
@@ -68,14 +97,27 @@ extension _AssignmentFileActions on _GakujoWebAppState {
         !RegExp(r'^[0-9a-f]{32}$').hasMatch(id) ||
         accept is! String ||
         accept.length > 1024 ||
-        (kind != 'share' && !(kind == 'scan' && Platform.isIOS))) {
+        (kind != 'edited' &&
+            !(kind == 'share' && _supportsIncomingAttachments) &&
+            !(kind == 'scan' && Platform.isIOS))) {
       return;
     }
 
     final revision = _navigationRevision;
+    final edited = kind == 'edited'
+        ? _editedAttachment.forAccount(_activeLoginAccount)
+        : null;
+    if (kind == 'edited' && edited == null) return;
     final origin = jsonEncode(Uri.parse(AllowedWebOrigins.gakujoUrl).origin);
-    bool current() =>
+    bool samePage() =>
         mounted && _canRunPageScripts && revision == _navigationRevision;
+    bool current() =>
+        samePage() &&
+        (edited == null ||
+            identical(
+              edited,
+              _editedAttachment.forAccount(_activeLoginAccount),
+            ));
     Future<bool> call(String method, List<Object> args) async {
       if (!current()) return false;
       final arguments = args.map(jsonEncode).join(',');
@@ -94,8 +136,8 @@ extension _AssignmentFileActions on _GakujoWebAppState {
           ? _incomingAttachments.pending.value
           : null;
       if (kind == 'share' && pending == null) return;
-      if (pending != null) {
-        if (!pending.supportsAccept(accept.split(','))) {
+      if (edited != null || pending != null) {
+        if (pending != null && !pending.supportsAccept(accept.split(','))) {
           _showSnackBar('添付に対応していない形式です');
           return;
         }
@@ -103,8 +145,12 @@ extension _AssignmentFileActions on _GakujoWebAppState {
         final confirmed = await showGakujoDialog<bool>(
           context: context,
           builder: (dialogContext) => GakujoAlertDialog(
-            title: const Text('共有したファイルを添付'),
-            content: Text(pending.name),
+            title: Text(edited != null ? '編集したファイルを添付' : '共有したファイルを添付'),
+            content: Text(
+              edited != null
+                  ? '${edited.name}\n\nこの欄に添付します。課題とファイルを確認してから提出してください。'
+                  : pending!.name,
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
@@ -119,7 +165,8 @@ extension _AssignmentFileActions on _GakujoWebAppState {
         );
         if (confirmed != true ||
             !current() ||
-            !identical(pending, _incomingAttachments.pending.value)) {
+            (pending != null &&
+                !identical(pending, _incomingAttachments.pending.value))) {
           return;
         }
       } else {
@@ -128,20 +175,26 @@ extension _AssignmentFileActions on _GakujoWebAppState {
         if (scanned == null || !current()) return;
       }
 
-      final file = File(pending?.path ?? scanned!.path);
-      final name = pending?.name ?? scanned!.name;
-      final mime = pending?.mimeType ?? 'application/pdf';
-      final size = await file.length();
+      final file = edited == null ? File(pending?.path ?? scanned!.path) : null;
+      final name = edited?.name ?? pending?.name ?? scanned!.name;
+      final mime = edited?.mime ?? pending?.mimeType ?? 'application/pdf';
+      final size = edited?.bytes.length ?? await file!.length();
       if (!current()) return;
       if (size < 1 || size > _attachmentLimit) {
         _showSnackBar('このファイルのサイズでは添付できません');
         return;
       }
       if (!await call('begin', [id, name, mime, size])) {
-        if (current()) _showSnackBar('添付欄の状態が変わりました。もう一度選んでください');
+        if (current()) {
+          _showSnackBar(
+            edited != null
+                ? '空の添付欄と、指定されたファイル形式を確認してください'
+                : '添付欄の状態が変わりました。もう一度選んでください',
+          );
+        }
         return;
       }
-      final handle = await file.open();
+      final handle = await file?.open();
       try {
         var remaining = size;
         var index = 0;
@@ -150,7 +203,13 @@ extension _AssignmentFileActions on _GakujoWebAppState {
           final length = remaining < _attachmentChunkSize
               ? remaining
               : _attachmentChunkSize;
-          final bytes = await handle.read(length);
+          final bytes = edited != null
+              ? Uint8List.sublistView(
+                  edited.bytes,
+                  size - remaining,
+                  size - remaining + length,
+                )
+              : await handle!.read(length);
           if (bytes.length != length ||
               !await call('chunk', [id, index, base64Encode(bytes)])) {
             if (current()) _showSnackBar('ファイルを添付できませんでした');
@@ -164,14 +223,19 @@ extension _AssignmentFileActions on _GakujoWebAppState {
           return;
         }
       } finally {
-        await handle.close();
+        await handle?.close();
       }
       if (pending != null) _incomingAttachments.clear(pending);
-      if (current()) _showSnackBar('ファイルを添付しました');
+      if (current()) {
+        if (edited != null) _editedAttachment.clear();
+        _showSnackBar(
+          edited == null ? 'ファイルを添付しました' : '編集したファイルを添付しました。まだ提出していません',
+        );
+      }
     } catch (_) {
       if (current()) _showSnackBar('ファイルを添付できませんでした');
     } finally {
-      if (current()) {
+      if (samePage()) {
         try {
           await _controller.runJavaScript(
             'window.__MBG_ASSIGNMENT_ATTACHMENT?.cancel(${jsonEncode(id)})',

@@ -296,11 +296,12 @@ const String gakujoTimeoutPopupJs = r'''
       }
     }
     function hasUnsavedInput(doc = document) {
-      var _a, _b, _c, _d, _e, _f;
-      if (doc.designMode === "on" && ((_b = (_a = doc.body) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim())) return true;
+      var _a, _b, _c, _d, _e, _f, _g;
+      if ((_a = window.__MBG_ACTIVE_UPLOAD_PREVIEW) == null ? void 0 : _a.requestDiscard) return true;
+      if (doc.designMode === "on" && ((_c = (_b = doc.body) == null ? void 0 : _b.textContent) == null ? void 0 : _c.trim())) return true;
       for (const element of Array.from(doc.querySelectorAll("input, textarea, select, [contenteditable]"))) {
         if (element.closest('[id^="mbg-"],[class*="mbg-"]')) continue;
-        if (element.hasAttribute("contenteditable") && ((_c = element.getAttribute("contenteditable")) == null ? void 0 : _c.toLowerCase()) !== "false" && ((_d = element.textContent) == null ? void 0 : _d.trim())) return true;
+        if (element.hasAttribute("contenteditable") && ((_d = element.getAttribute("contenteditable")) == null ? void 0 : _d.toLowerCase()) !== "false" && ((_e = element.textContent) == null ? void 0 : _e.trim())) return true;
         const tag = element.tagName.toLowerCase();
         if (tag === "select") {
           const select = element;
@@ -312,14 +313,14 @@ const String gakujoTimeoutPopupJs = r'''
           }
         } else if (tag === "input" || tag === "textarea") {
           const input = element;
-          if (input.type === "file" && ((_e = input.files) == null ? void 0 : _e.length)) return true;
+          if (input.type === "file" && ((_f = input.files) == null ? void 0 : _f.length)) return true;
           if (/^(checkbox|radio)$/.test(input.type) && input.checked !== input.defaultChecked) return true;
           if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) && !input.matches(":disabled") && !input.readOnly && input.getClientRects().length && input.value && input.value !== input.defaultValue) return true;
         }
       }
       for (const frame2 of Array.from(doc.querySelectorAll("iframe, frame"))) {
         try {
-          const child = (_f = frame2.contentWindow) == null ? void 0 : _f.document;
+          const child = (_g = frame2.contentWindow) == null ? void 0 : _g.document;
           if (child && hasUnsavedInput(child)) return true;
         } catch (e) {
         }

@@ -24,8 +24,13 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.3",
     "@embedpdf/viewer": "3.8.0",
+    "cropperjs": "1.6.2",
+    "docx-vanilla-viewer": "2.8.0",
     "jsqr": "1.4.0",
     "linkifyjs": "4.4.0",
-    "photoswipe": "5.4.4"
+    "mediabunny": "1.66.6",
+    "photoswipe": "5.4.4",
+    "pptx-vanilla-viewer": "4.16.0",
+    "xlsx-vanilla-viewer": "2.3.1"
   }
 }

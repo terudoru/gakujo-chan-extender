@@ -6,7 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>ファイルプレビュー</title>
-  <style>body { margin: 0; font-family: system-ui, sans-serif; }</style>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; --bar: 0px; }
+    .editing { --bar: 48px; }
+    .edit-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 8px;
+      background: Canvas; color: CanvasText; font-size: 13px; border-bottom: 1px solid GrayText; }
+    .edit-bar > span { flex: 1 1 120px; overflow-wrap: anywhere; }
+    .edit-bar > button { min-height: 36px; padding: 5px 10px; border-radius: 6px;
+      border: 1px solid GrayText; font: 14px system-ui; cursor: pointer; }
+    .edit-bar > button:nth-child(2) { background: #125aa8; color: white; border-color: transparent; }
+    .edit-bar > button:disabled { opacity: .6; }
+  </style>
 </head>
 <body>
   <script src="popup_relay.js"></script>

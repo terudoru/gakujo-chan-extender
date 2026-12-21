@@ -1,7 +1,7 @@
 import EmbedPDF from '@embedpdf/viewer/snippet';
 import {openLink} from './actions.js';
 import {watchQr} from './qr.js';
-import {fail, MAX_PAGES, notify, preview, signal} from './preview.js';
+import {beginEdit, fail, MAX_PAGES, notify, preview, signal} from './preview.js';
 
 async function asset(name: string) {
   const response = await fetch(new URL(name, document.baseURI), {credentials: 'omit', signal});
@@ -50,7 +50,7 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
   ]);
   if (signal.aborted) return;
   const target = document.createElement('div');
-  target.style.cssText = 'position:fixed;inset:0';
+  target.style.cssText = 'position:fixed;inset:var(--bar) 0 0';
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   status.style.cssText = 'position:fixed;bottom:4rem;left:50%;transform:translateX(-50%);background:Canvas;color:CanvasText;z-index:1';
@@ -84,10 +84,22 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
         policy: {print: {user: 'block'}, 'submit-form': {user: 'block'}},
       },
     },
-    icons: {qr: ['M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z', 'M15 15h2v2h-2zM21 15v2M15 21h2M21 20v1']},
+    icons: {
+      qr: ['M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z', 'M15 15h2v2h-2zM21 15v2M15 21h2M21 20v1'],
+      editCopy: ['M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4'],
+    },
     appState: null,
     commands: [
       {id: 'mbg:close', label: '閉じる', icon: 'x', run: () => notify('mbg-preview-close')},
+      {id: 'mbg:edit', label: '編集', icon: 'editCopy',
+        visible: () => !!preview.destination,
+        run: () => {
+          const viewer = element.viewer;
+          if (!viewer || !preview.destination) return;
+          element.readOnly = false;
+          beginEdit(async () => new Blob([Uint8Array.from(await viewer.documents.download())],
+            {type: 'application/pdf'}), '注釈を加えたコピーを保存します');
+        }},
       {id: 'mbg:qr', label: 'QRコードを開く', icon: 'qr',
         visible: ({appState}) => !!appState,
         run: ({appState}) => { if (appState) openLink(appState); }},
@@ -97,6 +109,7 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
       .remove('view:fullscreen', {from: 'document'})
       .add({custom: 'filename', grow: true}, {to: 'main', section: 'center'})
       .add('mbg:qr', {to: 'main'})
+      .add({command: 'mbg:edit', importance: 5}, {to: 'main'})
       .add({command: 'mbg:close', importance: 5}, {to: 'main'}),
     onReady(viewer) {
       preview.zoom = factor => {

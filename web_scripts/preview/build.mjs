@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {readFile, writeFile} from 'node:fs/promises';
+import {readFile, readdir, writeFile} from 'node:fs/promises';
 import {basename, resolve} from 'node:path';
 
 const here = import.meta.dirname;
@@ -21,10 +21,12 @@ async function publish(path, bytes) {
 
 // Bundle all lazy imports locally. Adapt link and clipboard commands at build
 // time and keep the viewer stateless in a sandbox without IndexedDB access.
+const viewers = ['preview', 'embedpdf', 'text', 'image', 'office', 'media'];
 const bundle = await build({
   absWorkingDir: here,
-  entryPoints: ['preview.ts', 'embedpdf.ts', 'text.ts', 'image.ts'],
-  external: ['./preview.js', './embedpdf.js', './text.js', './image.js'],
+  entryPoints: viewers.map(name => name + '.ts'),
+  external: viewers.map(name => './' + name + '.js'),
+  metafile: true,
   outdir: resolve(root, assets),
   bundle: true, write: false, minify: true, format: 'esm', target: 'es2022',
   charset: 'utf8', legalComments: 'eof',
@@ -42,6 +44,8 @@ for (const file of bundle.outputFiles) {
 }
 const css = await readFile(resolve(modules, 'photoswipe/dist/photoswipe.css'), 'utf8');
 await publish(`${assets}/photoswipe.css`, css.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, ''));
+const crop = await readFile(resolve(modules, 'cropperjs/dist/cropper.min.css'), 'utf8');
+await publish(`${assets}/cropper.css`, crop.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, ''));
 for (const file of ['embedpdf-worker.js', 'encoder-worker.js', 'embedpdf.wasm']) {
   await publish(`${assets}/${file}`, await readFile(resolve(modules, '@embedpdf/viewer/dist', file)));
 }
@@ -69,4 +73,25 @@ const entries = await Promise.all([
     '@marijn/find-cluster-break', 'crelt', 'style-mod', 'w3c-keyname',
   ].map(pkg => pkg + '/LICENSE')),
 ]);
+const packages = new Set();
+for (const [name, output] of Object.entries(bundle.metafile.outputs)) {
+  if (!['media.js', 'office.js', 'image.js'].includes(basename(name))) continue;
+  for (const path of Object.keys(output.inputs)) {
+    const pkg = path.match(/^\.\.\/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1];
+    if (pkg && pkg !== 'photoswipe') packages.add(pkg);
+  }
+}
+for (const pkg of [...packages].sort()) {
+  // @nodable/entities omits https://github.com/nodable/val-parsers/blob/main/LICENSE
+  // from its npm tarball. Use the same MIT terms with its own attribution.
+  if (pkg === '@nodable/entities') {
+    const mit = await readFile(resolve(modules, 'fast-xml-parser/LICENSE'), 'utf8');
+    entries.push(pkg + '\n\nMIT License\n\nCopyright (c) 2026 Nodable\n\n' +
+      mit.slice(mit.indexOf('Permission is hereby granted')).replace(/\r\n/g, '\n').trim());
+    continue;
+  }
+  const files = (await readdir(resolve(modules, pkg))).filter(file => /^(?:license(?:-mit)?|notice)(?:\.(md|markdown|txt))?$/i.test(file));
+  if (!files.length) throw Error('Missing license for ' + pkg);
+  entries.push(await licenseEntry(pkg, files.sort().map(file => pkg + '/' + file)));
+}
 await publish(`${assets}/NOTICES`, entries.join('\n' + '-'.repeat(80) + '\n') + '\n');

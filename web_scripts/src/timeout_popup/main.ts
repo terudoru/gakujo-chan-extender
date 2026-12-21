@@ -8,6 +8,7 @@ function timeoutPopup() {
 
   // Reloading would discard user input, which the expired session cannot submit.
   function hasUnsavedInput(doc: Document = document): boolean {
+    if (window.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard) return true;
     if (doc.designMode === 'on' && doc.body?.textContent?.trim()) return true;
     for (const element of Array.from(doc.querySelectorAll('input, textarea, select, [contenteditable]'))) {
       if (element.closest('[id^="mbg-"],[class*="mbg-"]')) continue;

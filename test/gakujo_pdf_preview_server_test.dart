@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show consolidateHttpClientResponseBytes;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_edited_attachment.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_pdf_preview_server.dart';
 import 'package:path/path.dart' as path;
 
@@ -95,6 +96,61 @@ class _TruncatedAsset extends Fake implements RandomAccessFile {
 }
 
 void main() {
+  test('edited endpoint is write-only and requires a live handler, token and viewer origin', () async {
+    final server = GakujoPdfPreviewServer(bundle: _ViewerBundle());
+    final payload = Uint8List.fromList([
+      ...utf8.encode('講義1.docx\n'),
+      80,
+      75,
+      0,
+      255,
+    ]);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close();
+    });
+    final base = await server.start();
+    var endpoint = base.resolve('edited');
+    Future<int> send({
+      String method = 'POST',
+      String origin = 'null',
+      Uri? url,
+      Uint8List? body,
+    }) async {
+      final request = await client.openUrl(method, url ?? endpoint);
+      if (method == 'POST') {
+        final data = body ?? payload;
+        request.headers.contentType = ContentType.text;
+        request.headers.set('Origin', origin);
+        request.contentLength = data.length;
+        request.add(data);
+      }
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+
+    expect(await send(), 404);
+    final received = <EditedAttachment>[];
+    server.keepEdit = (copy) async {
+      received.add(copy);
+      return true;
+    };
+    endpoint = base.resolve(server.editEndpoint!);
+    expect(await send(url: endpoint.resolve('/invalid/edited')), 404);
+    expect(await send(origin: 'https://example.org'), 403);
+    expect(await send(body: utf8.encode('a.exe\nx')), 400);
+    expect(received, isEmpty);
+    expect(await send(), 204);
+    expect(received.single.bytes, [80, 75, 0, 255]);
+    expect(await send(method: 'GET'), 404);
+    server.keepEdit = (_) async => false;
+    expect(await send(), 404, reason: 'Old account popup cannot write a new copy');
+    endpoint = base.resolve(server.editEndpoint!);
+    expect(await send(origin: endpoint.origin), 409);
+  });
+
   test(
     'open-link accepts only absolute HTTP URLs on the protected route',
     () async {
@@ -297,6 +353,9 @@ void main() {
     for (final name in [
       'index.html',
       'preview.js',
+      'office.js',
+      'media.js',
+      'cropper.css',
       'embedpdf.js',
       'embedpdf-worker.js',
       'encoder-worker.js',

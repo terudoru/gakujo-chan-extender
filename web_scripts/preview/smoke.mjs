@@ -1,5 +1,6 @@
 // Run via flutter test test/preview_browser.dart against the real asset server.
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {chromium, webkit} from 'playwright-core';
 import {PNG} from 'pngjs';
 
@@ -55,7 +56,7 @@ async function open(kind) {
   if (kind === 'image') await page.locator('input').setInputFiles('test/fixtures/auto_links/url.png');
   if (kind === 'pdf') await page.evaluate(largeDocument, count);
   const popupReady = popup ? page.waitForEvent('popup') : null;
-  await page.evaluate(async ({url, kind, popup}) => {
+  await page.evaluate(async ({url, kind, popup, endpoint}) => {
     const image = document.querySelector('input').files[0];
     const message = kind === 'text'
       ? {type: 'mbg-preview-text', text: '資料\n<script>danger()</script>\nhttps://example.org/test', note: 'テキストのみ'}
@@ -67,7 +68,8 @@ async function open(kind) {
       if (source !== window.viewer) return;
       window.events.push(data);
       if (data === 'mbg-preview-ready') {
-        source.postMessage({type: 'mbg-preview-title', name: '資料'}, '*');
+        source.postMessage({type: 'mbg-preview-title', name: kind === 'image' ? '画像.png' : '資料',
+          destination: 'remote', endpoint}, '*');
         source.postMessage(message, '*');
       }
     });
@@ -79,7 +81,7 @@ async function open(kind) {
       document.body.append(frame);
       window.viewer = frame.contentWindow;
     }
-  }, {url, kind, popup});
+  }, {url, kind, popup, endpoint: process.env.EDIT_ENDPOINT});
   const child = popup ? await popupReady : page;
   await page.waitForFunction(() => events.some(x => x === 'mbg-preview-loaded' || x === 'mbg-preview-failed'));
   assert((await page.evaluate(() => events)).includes('mbg-preview-loaded'), kind);
@@ -93,9 +95,97 @@ async function open(kind) {
   return {frame, page, child, close};
 }
 
+async function localEdit() {
+  const page = await context.newPage();
+  await page.setContent('<form><input type=hidden name="id" value="1"><input type=file multiple></form>');
+  const picker = page.locator('[type=file]');
+  await picker.setInputFiles([
+    {name: 'one.txt', mimeType: 'text/plain', buffer: Buffer.from('one')},
+    {name: 'two.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff日本語,2\r\n')},
+  ]);
+  await page.evaluate(({url, popup}) => {
+    window.__MBG_PDF_PREVIEW_URL = url;
+    window.__MBG_PDF_PREVIEW_POPUP = popup;
+    window.submitted = false;
+    document.forms[0].onsubmit = event => { event.preventDefault(); window.submitted = true; };
+  }, {url, popup});
+  await page.addScriptTag({path: process.env.UPLOAD_SCRIPT});
+  await page.getByText('選択したファイルをプレビュー').click();
+  const opened = popup ? page.waitForEvent('popup') : null;
+  await page.getByRole('button', {name: 'two.csv'}).click();
+  const frame = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  await frame.getByRole('button', {name: '編集', exact: true}).click();
+  await frame.locator('.cm-content').fill('提出用');
+  await page.waitForFunction(() => !!window.__MBG_ACTIVE_UPLOAD_PREVIEW?.requestDiscard);
+  assert.equal(await page.evaluate(() => window.__MBG_PREVIEW_NAVIGATE('back')), true);
+  await frame.getByRole('button', {name: '破棄して閉じる'}).waitFor();
+  assert.equal(await page.evaluate(() => window.__MBG_ACTIVE_UPLOAD_PREVIEW.visible), true);
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  assert.deepEqual(await picker.evaluate(input => Promise.all([...input.files].map(f => f.text()))), ['one', '提出用']);
+  assert.deepEqual(await picker.evaluate(async input =>
+    Array.from(new Uint8Array(await input.files[1].slice(0, 3).arrayBuffer()))), [239, 187, 191]);
+  assert.equal(await page.evaluate(() => submitted), false);
+  await page.close();
+}
+
+async function resubmitCopy() {
+  const page = await context.newPage();
+  // Both the portal and its attachment are synthetic. No portal traffic is allowed.
+  const base = 'https://gakujo.iess.niigata-u.ac.jp';
+  // Standalone headless Chromium prompts for loopback navigation. Grant only
+  // the mocked page in this ephemeral context. Non-fixture network access
+  // remains blocked by the context router above.
+  if (!popup) await context.grantPermissions(['local-network-access'], {origin: base});
+  await page.route(base + '/fixture', route => route.fulfill({contentType: 'text/html', body:
+    '<form><input type=file accept=".txt"><input type=file accept=".txt"></form>'}));
+  await page.route(base + '/answer.txt', route => route.fulfill({contentType: 'text/plain', body: 'original'}));
+  await page.goto(base + '/fixture');
+  await page.evaluate(({url, popup}) => {
+    window.__MBG_PDF_PREVIEW_URL = url;
+    window.__MBG_PDF_PREVIEW_POPUP = popup;
+    window.MbgAssignmentAttachment = {postMessage(message) { window.request = JSON.parse(message); }};
+    window.submitted = false;
+    document.forms[0].onsubmit = event => { event.preventDefault(); window.submitted = true; };
+  }, {url, popup});
+  await page.addScriptTag({path: process.env.ATTACHMENT_SCRIPT});
+  await page.addScriptTag({path: process.env.UPLOAD_SCRIPT});
+  const opened = popup ? page.waitForEvent('popup') : null;
+  assert.equal(await page.evaluate(() => window.__MBG_OPEN_REMOTE_PREVIEW({
+    url: '/answer.txt', method: 'GET', fileName: 'answer.txt', formFields: {},
+  })), true);
+  const frame = popup ? (await opened).mainFrame() : page.frameLocator('iframe');
+  await frame.getByRole('button', {name: '編集', exact: true}).click();
+  await frame.locator('.cm-content').fill('書き直した答案');
+  await frame.getByRole('button', {name: '再提出用に保持'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  const bytes = await readFile(process.env.EDIT_FIXTURE);
+  assert.equal(bytes.toString(), '書き直した答案');
+  // Replay native confirmation and transfer, using the bytes received by Dart.
+  await page.evaluate(endpoint => {
+    window.__MBG_ASSIGNMENT_ATTACHMENT.setShared(false, true, endpoint);
+  }, process.env.EDIT_ENDPOINT);
+  await page.getByRole('button', {name: '編集したファイルを添付'}).last().click();
+  assert.equal(await page.evaluate(({size, payload}) => {
+    const api = window.__MBG_ASSIGNMENT_ATTACHMENT;
+    const {kind, id} = window.request;
+    return kind === 'edited' && api.pending(id) && api.begin(id, 'answer.txt', 'text/plain', size) &&
+      api.chunk(id, 0, payload) && api.finish(id);
+  }, {size: bytes.length, payload: bytes.toString('base64')}), true);
+  const inputs = page.locator('input[type=file]');
+  if (!popup) await context.clearPermissions();
+  assert.equal(await inputs.first().evaluate(input => input.files.length), 0);
+  assert.equal(await inputs.last().evaluate(input => input.files[0].text()), '書き直した答案');
+  assert.equal(await page.evaluate(() => submitted), false);
+  await page.close();
+}
+
 try {
+  await localEdit();
+  await resubmitCopy();
   const text = await open('text');
   assert.equal(await text.frame.locator('.cm-content').getAttribute('contenteditable'), 'false');
+  assert.equal(await text.frame.getByRole('button', {name: '編集', exact: true}).count(), 0);
   assert.match(await text.frame.locator('.cm-content').textContent(), /<script>danger/);
   await text.frame.locator('a[data-url]').click();
   await text.frame.getByRole('button', {name: '検索'}).click();
@@ -107,7 +197,13 @@ try {
   const image = await open('image');
   await image.frame.locator('.pswp__img').first().waitFor();
   await image.frame.getByRole('button', {name: 'QRコードを開く'}).click();
-  await image.close();
+  await image.frame.getByRole('button', {name: '編集', exact: true}).click();
+  await image.frame.locator('.cropper-container').waitFor();
+  await image.frame.getByRole('button', {name: '右に回転'}).click();
+  await image.frame.getByRole('button', {name: '再提出用に保持'}).click();
+  await image.page.waitForFunction(() => events.includes('mbg-preview-close'));
+  if (popup) await image.child.close();
+  await image.page.close();
 
   const pdf = await open('pdf');
   await pdf.frame.waitForFunction(n => {

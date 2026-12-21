@@ -194,7 +194,17 @@ flutter build apk --debug
 
 ## ファイルプレビュー
 
-`web_scripts/preview/preview.ts` がメッセージを1件受け取り、形式に合ったビューアを読み込みます。PDF は EmbedPDF、JPEG・PNG・WebP は PhotoSwipe、テキストと Office から抽出した本文は読み取り専用の CodeMirror で表示します。Office の書式・画像・数式は再現しません。音声・動画は WebView 標準の再生コントロールを使います。
+`web_scripts/preview/preview.ts` がファイルを1件受け取り、形式に合ったビューアを読み込みます。最初は閲覧用に開きます。
+
+| 形式 | 表示と編集 |
+| --- | --- |
+| PDF | EmbedPDF で注釈を追加 |
+| DOCX・XLSX・PPTX | [OOXML](https://github.com/ChristopherVR/ooxml) の各エディターで編集。Office と書式やフォントが異なる場合があります。マクロ付き文書や読み込めなかった文書では本文の抽出を試み、読み取り専用にします |
+| JPEG・PNG・WebP | PhotoSwipe で表示し、Cropper.js で切り抜きと回転 |
+| テキスト | CodeMirror で編集し UTF-8 で保存 |
+| 音声・動画 | WebView の再生コントロールと Mediabunny による区間の切り出し。保存できる形式は端末のコーデックに依存します |
+
+「添付欄に反映」は元のファイルそのものを変更せず、選択中のファイルだけを置き換えます。「再提出用に保持」は配布・提出済みファイルの編集結果を端末内でアカウントとページごとに発行する書き込み専用 URL に送ってアプリに渡します。メモリに保持できるのは1件、最長30分です。ログイン画面に戻ったときやアカウント変更時にも破棄します。提出先で「編集したファイルを添付」を選んで確認すると、その欄にコピーが入ります。提出操作は利用者が行います。
 
 ### ビルドと動作確認
 
@@ -212,11 +222,12 @@ npm --prefix web_scripts run check
 flutter test test/preview_browser.dart
 ```
 
-既定は Chromium の sandbox 付き iframe です。環境変数 `PREVIEW_BROWSER=webkit` で Apple 版と同じポップアップ経路を確認できます。テキストの検索、リンク、画像の QR、PDF の閲覧位置復元と最終ページの描画を検証します。PDF は各ページに 1 MiB のグレースケール画像を含み、既定で100ページです。`PREVIEW_PAGES` は4～511の整数で、上限付近の検証には数 GiB の空きメモリが必要です。
+既定は Chromium の sandbox 付き iframe です。環境変数 `PREVIEW_BROWSER=webkit` で Apple 版と同じポップアップ経路を確認できます。テキストの検索、リンク、画像の QR、PDF の閲覧位置復元と最終ページの描画を検証します。模擬の提出画面では、編集中の戻る操作、日本語 CSV の BOM、複数選択時の差し替え、提出済みファイルの編集と選んだ欄への再添付を確認します。PDF は各ページに 1 MiB のグレースケール画像を含み、既定で100ページです。`PREVIEW_PAGES` は4～511の整数で、上限付近の検証には数 GiB の空きメモリが必要です。
 
 ### ファイルとメモリの扱い
 
 - アプリはランダムなトークンで保護したループバック URL から同梱資産だけを配信します。文書は `postMessage` で渡します。ビューアは外部の文書サービスや CDN を使いません。
+- 編集対象と保存結果の上限は64 MiBです。Office は32 MiB、テキストは4 MiBまで読み込めます。
 - PDF の上限は 512 MiB、2,000ページ、1回の描画は1,600万画素です。16 MiB 以上では親画面から File を渡します。EmbedPDF で開くときに全体をメモリに読み込み、ArrayBuffer の所有権を描画用 worker に渡します。プロセス全体のメモリ使用量はこの上限を超えます。閲覧位置の保存は従来どおり 64 MiB 以下の配布 PDF が対象です。
 - 日本語の代替フォントは同梱の `NotoSansCJK-Regular.ttc` の先頭の JP フェイスをメモリ上で取り出し、GNU Unifont と併用します。フォントが埋め込まれていない文書では、元の字形や組版と異なることがあります。
 - 選択したテキストのコピーは `POST clipboard`、外部リンクは `POST open-link` を経由します。トークンと Origin を検証し、コピーできるのは UTF-8 で16 MiB、400万 UTF-16 コード単位までです。リンクはユーザー情報のない絶対 HTTP・HTTPS URL に限ります。

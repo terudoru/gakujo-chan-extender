@@ -81,6 +81,7 @@ import 'gakujo_notification_history.dart';
 import 'gakujo_notification_service.dart';
 import 'gakujo_offline_retry.dart';
 import 'gakujo_pdf_preview_server.dart';
+import 'gakujo_edited_attachment.dart';
 import 'gakujo_pdf_reading_progress.dart';
 import 'gakujo_photo_pdf_scan.dart';
 import 'gakujo_report_draft_script.dart';
@@ -1503,7 +1504,16 @@ const googleRevocationUnconfirmedMessage =
 
 @visibleForTesting
 class GakujoLoginIdentity {
-  String? active;
+  GakujoLoginIdentity({this.onActiveChanged});
+
+  final VoidCallback? onActiveChanged;
+  String? _active;
+  String? get active => _active;
+  set active(String? value) {
+    if (value != null && value == _active) return;
+    _active = value;
+    onActiveChanged?.call();
+  }
   String? pending;
   String? restored;
   int revision = 0;
@@ -2014,7 +2024,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _driveSwitchSigningIn = false;
   bool get _driveDownloadsEnabled => !_driveDownloadsSuspended && _appSettingsLoaded &&
       _driveDownloadPreference.matches(_driveAccountHash, _starSyncGoogleAuth.currentEmail);
-  final _loginIdentity = GakujoLoginIdentity();
+  late final _loginIdentity = GakujoLoginIdentity(
+    onActiveChanged: _onAttachmentAccountChanged,
+  );
   String? get _activeLoginAccount => _loginIdentity.active;
   final _notificationHistoryAccount = ValueNotifier<String?>(null);
   ({String account, Object owner, _PendingMessageOpen? message})? _historyNavigation;
@@ -2089,6 +2101,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _canGoBack = false;
   bool _canGoForward = false;
   String _previewNavigationState = 'none';
+  bool _editingPreview = false;
   String? _activePreviewToken;
   String? _detachedPreviewToken;
   bool _virtualPreviewForward = false;
@@ -2186,6 +2199,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       GakujoDownloadOperationGate();
   final GakujoUploadLibraryGate _uploadLibraryGate = GakujoUploadLibraryGate();
   final GakujoPdfPreviewServer _pdfPreviewServer = GakujoPdfPreviewServer();
+  int? _editNavigation;
+  late final _editedAttachment = EditedAttachmentSlot(
+    () {
+      if (mounted) unawaited(_updateAssignmentFileControls());
+    },
+    onExpired: () {
+      if (mounted) _showSnackBar('30分経過したため、未添付の編集コピーを破棄しました');
+    },
+  );
   final GakujoPdfReadingProgress _pdfReadingProgress = GakujoPdfReadingProgress();
   final IncomingAttachmentService _incomingAttachments = IncomingAttachmentService.instance;
   bool _receivingAssignmentAttachment = false;
@@ -2433,6 +2455,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _cancelDriveUploads();
     _deferredPageNavigation?.disposed.complete();
     _status.dispose();
+    _editedAttachment.dispose();
     unawaited(_pdfPreviewServer.close());
     _cancelOfflineRetry();
     _incomingAttachments.pending.removeListener(_onIncomingAttachmentChanged);
@@ -6628,6 +6651,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _reloadPage({bool bypassCache = false}) async {
+    if (_editingPreview) {
+      await _navigatePreview('back');
+      return;
+    }
     if (_calendarOperationGate.isRunning) {
       _showSnackBar('カレンダー連携・再検出後に再読み込みしてください');
       return;
@@ -9759,13 +9786,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       'MbgPdfReadingProgress',
       onMessageReceived: _handlePdfReadingProgress,
     );
-    if (_supportsIncomingAttachments) {
-      await _addGakujoJavaScriptChannel(
-        'MbgAssignmentAttachment',
-        onMessageReceived: _handleAssignmentAttachment,
-      );
-      _initializeIncomingAttachments();
-    }
+    await _addGakujoJavaScriptChannel(
+      'MbgAssignmentAttachment',
+      onMessageReceived: _handleAssignmentAttachment,
+    );
+    if (_supportsIncomingAttachments) _initializeIncomingAttachments();
     await _controller.setNavigationDelegate(
       GakujoNavigationDelegate(
         onNavigationRequest: _handleNavigationRequest,
@@ -11007,6 +11032,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   void _handlePreviewNavigationState(String state) {
+    if (state == 'editing' && _previewNavigationState == 'visible') {
+      _editingPreview = true;
+      return;
+    }
+    if (state == 'none') _editingPreview = false;
     if (state.startsWith('token:')) {
       final token = state.substring(6);
       if (RegExp(r'^[A-Za-z0-9_-]{8,64}$').hasMatch(token)) {

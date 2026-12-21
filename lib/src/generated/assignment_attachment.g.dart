@@ -433,6 +433,21 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/shared/assignment_attachment.ts
+  function snapshotAttachment(input) {
+    var _a, _b;
+    const files = Array.from(input.files || []);
+    const location = (_b = (_a = input.ownerDocument.defaultView) == null ? void 0 : _a.location) == null ? void 0 : _b.href;
+    const form = input.form;
+    const values = () => JSON.stringify(Array.from(
+      (form == null ? void 0 : form.querySelectorAll("input[type=hidden]")) || [],
+      (field) => [field.name, field.value]
+    ));
+    const hidden = values();
+    return () => {
+      var _a2, _b2, _c;
+      return input.isConnected && !input.matches(":disabled") && input.type === "file" && ((_b2 = (_a2 = input.ownerDocument.defaultView) == null ? void 0 : _a2.location) == null ? void 0 : _b2.href) === location && input.form === form && values() === hidden && ((_c = input.files) == null ? void 0 : _c.length) === files.length && files.every((file, index) => file === input.files[index]);
+    };
+  }
   function acceptsAttachment(input, name, mime) {
     const filters = input.accept.toLowerCase().split(",").map((value) => value.trim()).filter(Boolean);
     const fileName = name.toLowerCase();
@@ -546,43 +561,26 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
   var CHUNK_BYTES = 256 * 1024;
   function installAssignmentAttachment() {
     if (window.__MBG_ASSIGNMENT_ATTACHMENT) {
-      window.__MBG_ASSIGNMENT_ATTACHMENT.setShared(__mbgConfig.shared);
+      window.__MBG_ASSIGNMENT_ATTACHMENT.setShared(__mbgConfig.shared, __mbgConfig.edited, __mbgConfig.editEndpoint);
       return;
     }
     let shared = __mbgConfig.shared;
+    let edited = !!__mbgConfig.edited;
+    let editEndpoint = __mbgConfig.editEndpoint;
     let request = null;
     let transfer = null;
     let requestAckTimer;
     const controls2 = /* @__PURE__ */ new WeakMap();
     const dropDocuments = /* @__PURE__ */ new WeakSet();
-    function hiddenValues(form) {
-      return JSON.stringify(Array.from(
-        (form == null ? void 0 : form.querySelectorAll("input[type=hidden]")) || [],
-        (field) => [field.name, field.value]
-      ));
-    }
-    function current(candidate) {
-      var _a;
-      const { input } = candidate;
-      const files = Array.from(input.files || []);
-      return input.isConnected && !input.matches(":disabled") && input.type === "file" && ((_a = input.ownerDocument.defaultView) == null ? void 0 : _a.location.href) === candidate.location && input.form === candidate.form && hiddenValues(input.form) === candidate.formValues && files.length === candidate.files.length && files.every((file, index) => file === candidate.files[index]);
-    }
     function start(input, kind) {
       const channel = window.MbgAssignmentAttachment;
       const view = input.ownerDocument.defaultView;
-      if (!channel || !view || request && current(request) || !input.isConnected || input.matches(":disabled")) return;
+      if (!channel || !view || (request == null ? void 0 : request.current()) || !input.isConnected || input.matches(":disabled")) return;
       const id = Array.from(
         crypto.getRandomValues(new Uint8Array(16)),
         (byte) => byte.toString(16).padStart(2, "0")
       ).join("");
-      request = {
-        id,
-        input,
-        location: view.location.href,
-        form: input.form,
-        formValues: hiddenValues(input.form),
-        files: Array.from(input.files || [])
-      };
+      request = { id, input, current: snapshotAttachment(input), edited: kind === "edited" };
       window.clearTimeout(requestAckTimer);
       requestAckTimer = window.setTimeout(() => {
         if ((request == null ? void 0 : request.id) === id) transfer = request = null;
@@ -623,6 +621,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
           if (!group) {
             group = doc.createElement("span");
             group.appendChild(button2("共有したファイルを添付", "share"));
+            group.appendChild(button2("編集したファイルを添付", "edited"));
             if (__mbgConfig.scan) group.appendChild(button2("撮ってPDFにする", "scan"));
             if (__mbgConfig.drop) {
               group.setAttribute("data-mbg-attachment-drop-group", "");
@@ -633,6 +632,9 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
             controls2.set(input, group);
           }
           group.querySelector("[data-mbg-share-attachment]").hidden = !shared;
+          const editedButton = group.querySelector("[data-mbg-edited-attachment]");
+          editedButton.hidden = !edited;
+          editedButton.disabled = input.matches(":disabled");
           const scan = group.querySelector("[data-mbg-scan-attachment]");
           if (scan) scan.hidden = !acceptsAttachment(input, "答案.pdf", "application/pdf");
           const drop = group.querySelector("[data-mbg-attachment-drop]");
@@ -648,24 +650,27 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
       }
     }
     window.__MBG_ASSIGNMENT_ATTACHMENT = {
-      setShared(available) {
-        if (shared !== available) {
-          shared = available;
-          attach(window);
-        }
+      hasEdit: () => edited,
+      editEndpoint: () => editEndpoint,
+      setShared(available, hasEdit, endpoint) {
+        editEndpoint = endpoint;
+        shared = available;
+        edited = !!hasEdit;
+        attach(window);
       },
       pending(id) {
-        if ((request == null ? void 0 : request.id) !== id || !current(request)) return false;
+        if ((request == null ? void 0 : request.id) !== id || !request.current()) return false;
         window.clearTimeout(requestAckTimer);
         return true;
       },
       begin(id, name, mime, size) {
-        if ((request == null ? void 0 : request.id) !== id || !current(request) || !Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES || !name || name.length > 250 || /[\u0000-\u001f/\\]/.test(name) || !acceptsAttachment(request.input, name, mime)) return false;
+        var _a;
+        if ((request == null ? void 0 : request.id) !== id || !request.current() || !Number.isSafeInteger(size) || request.edited && !request.input.multiple && ((_a = request.input.files) == null ? void 0 : _a.length) || size < 1 || size > MAX_BYTES || !name || name.length > 250 || /[\u0000-\u001f/\\]/.test(name) || !acceptsAttachment(request.input, name, mime)) return false;
         transfer = { name, mime, size, received: 0, parts: [] };
         return true;
       },
       chunk(id, index, data) {
-        if (!request || request.id !== id || !transfer || !current(request) || index !== transfer.parts.length || data.length > Math.ceil(CHUNK_BYTES / 3) * 4) return false;
+        if (!request || request.id !== id || !transfer || !request.current() || index !== transfer.parts.length || data.length > Math.ceil(CHUNK_BYTES / 3) * 4) return false;
         const raw = atob(data);
         if (!raw.length || raw.length > CHUNK_BYTES || transfer.received + raw.length > transfer.size) return false;
         transfer.parts.push(Uint8Array.from(raw, (character) => character.charCodeAt(0)));
@@ -677,7 +682,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
         const target = request;
         const file = transfer;
         transfer = request = null;
-        if (file.received !== file.size || !current(target)) return false;
+        if (file.received !== file.size || !target.current()) return false;
         return setAssignmentAttachment(target.input, new File(file.parts, file.name, { type: file.mime }));
       },
       cancel(id) {

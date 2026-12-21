@@ -10,12 +10,24 @@ import 'package:path/path.dart' as path;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'generated/popup_relay.g.dart';
+import 'gakujo_edited_attachment.dart';
 import 'gakujo_external_url.dart';
 
 typedef _PackagedAssetLayout = ({String package, String assets});
 
-/// Serves only bundled viewer resources. PDF bytes never pass through HTTP.
+/// Only static viewer resources can be read. An explicit edit can be handed
+/// back to the native app via a write-only, capability-protected POST.
 class GakujoPdfPreviewServer {
+  Future<bool> Function(EditedAttachment)? _keepEdit;
+  String? _editEndpoint;
+  String? get editEndpoint => _editEndpoint;
+  // A viewer opened before a login change must never write into the next
+  // account, even if its popup outlives the parent page.
+  set keepEdit(Future<bool> Function(EditedAttachment)? handler) {
+    _keepEdit = handler;
+    _editEndpoint = handler == null ? null : 'edited-${_newToken()}';
+  }
+  bool _receivingEdit = false;
   GakujoPdfPreviewServer({
     AssetBundle? bundle,
     Future<void> Function(String)? writeClipboard,
@@ -69,6 +81,9 @@ class GakujoPdfPreviewServer {
   static const _resources = <String>{
     'index.html',
     'image.js',
+    'cropper.css',
+    'office.js',
+    'media.js',
     'text.js',
     'photoswipe.css',
     'preview.js',
@@ -154,7 +169,8 @@ class GakujoPdfPreviewServer {
         response.statusCode = HttpStatus.notFound;
         return;
       }
-      if ((name == 'clipboard' || name == 'open-link') &&
+      if ((name == 'clipboard' || name == 'open-link' ||
+              name == _editEndpoint) &&
           request.method == 'POST') {
         await _handleViewerAction(request, name);
         return;
@@ -199,7 +215,7 @@ class GakujoPdfPreviewServer {
           "default-src 'none'; script-src 'wasm-unsafe-eval' blob: $origin; "
               "style-src 'unsafe-inline' $origin; img-src blob: data: $origin; "
               "font-src blob: data: $origin; connect-src blob: $origin; "
-              "worker-src blob:; frame-src $origin; form-action 'none'; base-uri $origin",
+              "worker-src blob:; media-src blob:; frame-src $origin; form-action 'none'; base-uri $origin",
         );
       response.contentLength = length;
       if (request.method == 'GET') {
@@ -297,6 +313,41 @@ class GakujoPdfPreviewServer {
     if ((origin != 'null' && origin != viewerOrigin) ||
         request.headers.contentType?.mimeType != 'text/plain') {
       response.statusCode = HttpStatus.forbidden;
+      return;
+    }
+    if (action == _editEndpoint) {
+      if (_receivingEdit) {
+        response.statusCode = HttpStatus.conflict;
+        return;
+      }
+      _receivingEdit = true;
+      try {
+        final handler = _keepEdit;
+        const limit = EditedAttachment.maxBytes + 1025;
+        if (request.contentLength < 1 || request.contentLength > limit) {
+          response.statusCode = HttpStatus.requestEntityTooLarge;
+          return;
+        }
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in request.timeout(const Duration(seconds: 10))) {
+          if (bytes.length + chunk.length > limit) {
+            response.statusCode = HttpStatus.requestEntityTooLarge;
+            return;
+          }
+          bytes.add(chunk);
+        }
+        final copy = EditedAttachment.parse(bytes.takeBytes());
+        if (copy == null || _closed || handler == null ||
+            action != _editEndpoint || !identical(handler, _keepEdit)) {
+          response.statusCode = HttpStatus.badRequest;
+          return;
+        }
+        response.statusCode = await handler(copy)
+            ? HttpStatus.noContent
+            : HttpStatus.conflict;
+      } finally {
+        _receivingEdit = false;
+      }
       return;
     }
     final maxBytes = action == 'clipboard' ? 16 * 1024 * 1024 : 8192;

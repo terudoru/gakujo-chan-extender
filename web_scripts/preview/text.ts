@@ -1,8 +1,8 @@
-import {EditorState} from '@codemirror/state';
+import {Compartment, EditorState} from '@codemirror/state';
 import {Decoration, EditorView, keymap, MatchDecorator, showPanel, ViewPlugin} from '@codemirror/view';
 import {openSearchPanel, search, searchKeymap} from '@codemirror/search';
 import {copy, httpLink, openLink} from './actions.js';
-import {notify, preview, signal} from './preview.js';
+import {beginEdit, notify, preview, signal} from './preview.js';
 
 // Only decorate visible lines. Never render a document as HTML or follow links
 // inside the privileged loopback page.
@@ -20,22 +20,24 @@ const links = ViewPlugin.define(view => ({
   update(update) { this.marks = urls.updateDeco(update, this.marks); },
 }), {decorations: plugin => plugin.marks});
 
-export function show(text: string, note: string) {
+export function show(text: string, note: string, bom: boolean) {
   signal.throwIfAborted();
   const status = document.createElement('div');
+  const mode = new Compartment();
   status.setAttribute('role', 'status');
   const editor = new EditorView({
     doc: text, parent: document.body,
     extensions: [
-      EditorState.readOnly.of(true), EditorView.editable.of(false),
+      mode.of([EditorState.readOnly.of(true), EditorView.editable.of(false), links]),
       EditorView.contentAttributes.of({tabindex: '0', 'aria-label': document.title}),
-      EditorView.lineWrapping, links, search({top: true}), keymap.of(searchKeymap),
+      EditorView.lineWrapping, search({top: true}), keymap.of(searchKeymap),
       EditorState.phrases.of({
         Find: '検索', next: '次へ', previous: '前へ', all: 'すべて',
         'match case': '大文字と小文字を区別', regexp: '正規表現', 'by word': '単語単位', close: '検索を閉じる',
       }),
       EditorView.theme({
-        '&': {height: '100dvh', fontSize: '16px', background: 'Canvas', color: 'CanvasText'},
+        '&': {height: 'calc(100dvh - var(--bar))', fontSize: '16px', background: 'Canvas', color: 'CanvasText'},
+        '.cm-scroller': {overflow: 'auto'},
         '.cm-content': {padding: '12px', fontFamily: 'system-ui, sans-serif'},
         'a[data-url]': {color: 'LinkText', cursor: 'pointer', textDecoration: 'underline'},
         '.cm-panels': {font: '14px system-ui', maxHeight: '45vh', overflow: 'auto'},
@@ -56,11 +58,24 @@ export function show(text: string, note: string) {
           el.textContent = name;
           el.onclick = onClick;
           row.append(el);
+          return el;
         }
         button('検索', () => openSearchPanel(view));
         button('縮小', () => preview.zoom?.(1 / 1.2));
         button('拡大', () => preview.zoom?.(1.2));
-        button('閉じる', () => notify('mbg-preview-close'));
+        if (!note && preview.destination) {
+          const edit = button('編集', () => {
+            edit.remove();
+            close.remove();
+            view.dispatch({effects: mode.reconfigure([])});
+            beginEdit(async () => new Blob([
+              bom ? '\uFEFF' : '',
+              view.state.doc.sliceString(0, undefined, text.includes('\r\n') ? '\r\n' : '\n'),
+            ], {type: 'text/plain;charset=utf-8'}), 'UTF-8で保存します');
+            view.focus();
+          });
+        }
+        const close = button('閉じる', () => notify('mbg-preview-close'));
         dom.append(row, status);
         if (note) {
           const hint = document.createElement('div');
