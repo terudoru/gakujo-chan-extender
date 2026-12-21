@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/linux_overlay_guard.dart';
 import 'package:morebettergakujo_flutter/src/linux_session_settings.dart';
+import 'package:morebettergakujo_flutter/src/widgets/linux_download_strip.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
@@ -431,6 +433,55 @@ void main() {
     events.success({'type': 'pageFinished', 'url': portal});
     await tester.pump();
   }
+
+  testWidgets(
+    'Linux messages keep the page anchored at minimum window size',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(960, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      setupCompleted = true;
+      await openLinuxPortal(tester);
+      try {
+        final events = eventSinks[linuxEvents.name]!;
+        Rect page() => tester.getRect(find.byType(LinuxOverlayGuard));
+        final initial = page();
+        events.success({'type': 'downloadFailed', 'url': '${portal}missing.pdf'});
+        await tester.pumpAndSettle();
+        expect(find.textContaining('missing.pdf'), findsOneWidget);
+        expect(page().top, initial.top);
+        for (var i = 0; i < 5; i++) {
+          events.success({
+            'type': 'downloadSaved',
+            'url': '${portal}file$i',
+            'path': '/Downloads/file$i.pdf',
+          });
+          events.success({
+            'type': 'unmanagedDownloadProgress',
+            'id': 'job$i',
+            'suggestedFilename': 'next$i.pdf',
+            'bytesReceived': 10,
+            'totalBytes': 100,
+            'status': 'downloading',
+          });
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('file4.pdf'), findsOneWidget);
+        expect(find.byType(LinuxDownloadStrip), findsNWidgets(5));
+        expect(page().top, initial.top);
+        expect(page().height, greaterThanOrEqualTo(initial.height * .55 - 1));
+        await tester.pump(const Duration(seconds: 13));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('missing.pdf'), findsNothing);
+        expect(find.text('file4.pdf'), findsNothing);
+        expect(page().top, initial.top);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
 
   for (final action in ['toolbar', 'reload', 'bypass']) {
     testWidgets(

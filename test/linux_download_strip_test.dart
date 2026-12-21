@@ -35,7 +35,8 @@ void main() {
           return cancelled.future;
         }),
       );
-      expect(find.text('講義資料.pdf — 25%'), findsOneWidget);
+      expect(find.text('講義資料.pdf'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
       expect(
         tester
             .widget<LinearProgressIndicator>(
@@ -60,7 +61,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(host(progress(512, null), () async {}));
-    expect(find.text('講義資料.pdf — 0.5 KB'), findsOneWidget);
+    expect(find.text('講義資料.pdf'), findsOneWidget);
+    expect(find.text('0.5 KB'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
@@ -68,13 +70,40 @@ void main() {
       isNull,
     );
     await tester.pumpWidget(host(progress(1536, null), () async {}));
-    expect(find.text('講義資料.pdf — 1.5 KB'), findsOneWidget);
+    expect(find.text('講義資料.pdf'), findsOneWidget);
+    expect(find.text('1.5 KB'), findsOneWidget);
     await tester.pumpWidget(host(progress(1024 * 1024, null), () async {}));
-    expect(find.text('講義資料.pdf — 1.0 MB'), findsOneWidget);
+    expect(find.text('講義資料.pdf'), findsOneWidget);
+    expect(find.text('1.0 MB'), findsOneWidget);
     await tester.pumpWidget(host(progress(1258291, null), () async {}));
-    expect(find.text('講義資料.pdf — 1.2 MB'), findsOneWidget);
+    expect(find.text('講義資料.pdf'), findsOneWidget);
+    expect(find.text('1.2 MB'), findsOneWidget);
     await tester.pumpWidget(host(progress(1000, 1000), () async {}));
-    expect(find.text('講義資料.pdf — 100%'), findsOneWidget);
+    expect(find.text('講義資料.pdf'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
     expect(progress(1001, 1000).fraction, 1);
+  });
+
+  testWidgets('a long title never pushes progress out of view', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final name = '${'講義資料' * 15}.pdf';
+    await tester.pumpWidget(
+      host(
+        LinuxDownloadProgress(
+          id: '2',
+          fileName: name,
+          bytesReceived: 80,
+          totalBytes: 100,
+          status: 'downloading',
+        ),
+        () async {},
+      ),
+    );
+    final label = tester.getRect(find.text(name));
+    final amount = tester.getRect(find.text('80%'));
+    expect(label.right, lessThan(amount.left));
+    expect(amount.right, lessThan(tester.getRect(find.text('キャンセル')).left));
+    expect(find.byTooltip(name), findsOneWidget);
   });
 }

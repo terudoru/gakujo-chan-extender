@@ -23,6 +23,8 @@ class _LinuxDownloadStripState extends State<LinuxDownloadStrip> {
     final colors = Theme.of(context).colorScheme;
     final progress = widget.progress;
     final fraction = progress.fraction;
+    final textStyle = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(color: colors.onInverseSurface);
     final amount = fraction == null
         ? _formatBytes(progress.bytesReceived)
         : '${(fraction * 100).floor()}%';
@@ -38,15 +40,19 @@ class _LinuxDownloadStripState extends State<LinuxDownloadStrip> {
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: Text(
-                    '${progress.fileName} — $amount',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium!
-                        .copyWith(color: colors.onInverseSurface),
+                  child: Tooltip(
+                    message: progress.fileName,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      progress.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle,
+                    ),
                   ),
                 ),
               ),
+              Text(amount, style: textStyle),
               TextButton(
                 onPressed: _cancelling ? null : _cancel,
                 style: TextButton.styleFrom(

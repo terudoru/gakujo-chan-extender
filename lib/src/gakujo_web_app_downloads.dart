@@ -1343,18 +1343,60 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
 
   Widget _withDownloadNotices(Widget page) => LayoutBuilder(
     builder: (context, constraints) {
-      final notices = _downloadNotices.isEmpty
-          ? null
-          : _buildDownloadNotices(constraints.maxHeight * 0.45);
+      final limit = constraints.maxHeight * .45;
       if (defaultTargetPlatform == TargetPlatform.linux) {
-        // WebKitGTK draws its native surface above Flutter overlays.
+        // WebKitGTK covers Flutter overlays. Shrink from below so messages
+        // never move the link under the pointer or crowd out the entire page.
         return Column(
           children: [
-            ?notices,
             Expanded(child: page),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: limit),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_linuxSnackBar case final snack?)
+                      LinuxSnackBarStrip(
+                        snackBar: snack,
+                        onDismiss: () => setState(() => _linuxSnackBar = null),
+                      ),
+                    ValueListenableBuilder(
+                      valueListenable: _status,
+                      builder: (context, status, _) =>
+                          status.kind == _StatusKind.notice
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    status.message,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                    ),
+                    if (_downloadNotices.isNotEmpty) _buildDownloadNotices(),
+                    for (final progress in _linuxDownloads.values)
+                      LinuxDownloadStrip(
+                        key: ValueKey(progress.id),
+                        progress: progress,
+                        onCancel: () => _cancelLinuxDownload(progress.id),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         );
       }
+      final notices = _downloadNotices.isEmpty
+          ? null
+          : _buildDownloadNotices(limit);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -1366,85 +1408,90 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     },
   );
 
-  Widget _buildDownloadNotices(double maxHeight) {
+  Widget _buildDownloadNotices([double? maxHeight]) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final cards = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final notice in _downloadNotices)
+            Padding(
+              key: ObjectKey(notice),
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: colors.inverseSurface,
+                borderRadius: BorderRadius.circular(12),
+                elevation: 3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: DefaultTextStyle(
+                            style: theme.textTheme.bodySmall!.copyWith(
+                              color: colors.onInverseSurface,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(notice.message),
+                                Tooltip(
+                                  message: notice.fileName,
+                                  excludeFromSemantics: true,
+                                  child: Text(
+                                    notice.fileName,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (notice.location case final location?)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.inversePrimary,
+                          ),
+                          onPressed: () {
+                            setState(() => _downloadNotices.remove(notice));
+                            unawaited(_openSavedDownload(location));
+                          },
+                          child: const Text('開く'),
+                        ),
+                      IconButton(
+                        tooltip: '通知を閉じる',
+                        color: colors.onInverseSurface,
+                        onPressed: () =>
+                            setState(() => _downloadNotices.remove(notice)),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     return Align(
       alignment: Alignment.topRight,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 384, maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final notice in _downloadNotices)
-                Padding(
-                  key: ObjectKey(notice),
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Material(
-                    color: colors.inverseSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    elevation: 3,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              liveRegion: true,
-                              child: DefaultTextStyle(
-                                style: theme.textTheme.bodySmall!.copyWith(
-                                  color: colors.onInverseSurface,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(notice.message),
-                                    Tooltip(
-                                      message: notice.fileName,
-                                      excludeFromSemantics: true,
-                                      child: Text(
-                                        notice.fileName,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (notice.location case final location?)
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: colors.inversePrimary,
-                              ),
-                              onPressed: () {
-                                setState(() => _downloadNotices.remove(notice));
-                                unawaited(_openSavedDownload(location));
-                              },
-                              child: const Text('開く'),
-                            ),
-                          IconButton(
-                            tooltip: '通知を閉じる',
-                            color: colors.onInverseSurface,
-                            onPressed: () =>
-                                setState(() => _downloadNotices.remove(notice)),
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        constraints: BoxConstraints(
+          maxWidth: 384,
+          maxHeight: maxHeight ?? double.infinity,
         ),
+        child: maxHeight == null
+            ? cards
+            : SingleChildScrollView(primary: false, child: cards),
       ),
     );
   }

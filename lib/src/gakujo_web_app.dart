@@ -2820,6 +2820,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           valueListenable: _status,
           builder: (context, status, _) => switch (status.kind) {
             _StatusKind.hidden => const SizedBox.shrink(),
+            _StatusKind.notice when defaultTargetPlatform == TargetPlatform.linux =>
+              const SizedBox.shrink(),
             _StatusKind.loading => const LinearProgressIndicator(
               minHeight: 2,
               semanticsLabel: 'ページを読み込み中',
@@ -2876,12 +2878,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               ),
             ),
           },
-        ),
-      if (defaultTargetPlatform == TargetPlatform.linux &&
-          _linuxSnackBar != null)
-        LinuxSnackBarStrip(
-          snackBar: _linuxSnackBar!,
-          onDismiss: () => setState(() => _linuxSnackBar = null),
         ),
       if (_availableUpdate != null &&
           _appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice) &&
@@ -2956,24 +2952,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               ),
             ),
             ?_buildRegistrationPanel(),
-            if (defaultTargetPlatform == TargetPlatform.linux &&
-                _linuxDownloads.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 144),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final progress in _linuxDownloads.values)
-                        LinuxDownloadStrip(
-                          key: ValueKey(progress.id),
-                          progress: progress,
-                          onCancel: () => _cancelLinuxDownload(progress.id),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       ),
