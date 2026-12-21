@@ -1,6 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 
+import 'linux_native_toolbar_tooltips.dart';
+
+/// Keeps the messages below WebKit and the full file names above it.
+class LinuxDownloadArea extends StatelessWidget {
+  const LinuxDownloadArea({
+    super.key,
+    required this.maxHeight,
+    required this.children,
+  });
+
+  final double maxHeight;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: maxHeight),
+    child: LinuxNativeToolbarTooltips(
+      child: SingleChildScrollView(
+        primary: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      ),
+    ),
+  );
+}
+
 class LinuxDownloadStrip extends StatefulWidget {
   const LinuxDownloadStrip({
     super.key,

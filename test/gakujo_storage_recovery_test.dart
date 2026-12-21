@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -497,8 +498,14 @@ void main() {
       const stream = EventChannel('com.abandoft.webview_all_linux/92/events');
       const launcher = MethodChannel('plugins.flutter.io/url_launcher');
       final calls = <MethodCall>[];
+      final tooltips = <String?>[];
       messenger.setMockMethodCallHandler(LinuxWebViewController.rootChannel,
-          (call) async => call.method == 'createWebView' ? 92 : null);
+          (call) async {
+        if (call.method == 'setFlutterTooltip') {
+          tooltips.add(call.arguments['message'] as String?);
+        }
+        return call.method == 'createWebView' ? 92 : null;
+      });
       messenger.setMockMethodCallHandler(view, (call) async {
         calls.add(call);
         return call.method == 'hasFocus' ? true : null;
@@ -609,6 +616,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(LinuxDownloadStrip), findsNothing);
         expect(find.text('時間割.ics を保存しました'), findsOneWidget);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(tester.getCenter(find.text('時間割.ics を保存しました')));
+        await tester.pump();
+        expect(tooltips.last, '時間割.ics');
+        await mouse.removePointer();
         // Exercise the real open action without making any filesystem request.
         await tester.tap(find.text('開く'));
         await tester.pumpAndSettle();

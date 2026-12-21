@@ -325,9 +325,14 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
         controller.onDownloadProgress = _updateDownload;
         controller.onDownloadSaved = (_, path) {
           final open = widget.onOpenDownload;
+          final name = path.split('/').last;
           _messages.currentState?.show(
             GakujoSnackBar(
-              content: Text('${path.split('/').last} を保存しました'),
+              content: Tooltip(
+                message: name,
+                excludeFromSemantics: true,
+                child: Text('$name を保存しました'),
+              ),
               action: open == null
                   ? null
                   : SnackBarAction(
@@ -504,25 +509,17 @@ class _HostedPlannerPageState extends State<HostedPlannerPage> {
                       child: body,
                     ),
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * .45,
-              ),
-              child: SingleChildScrollView(
-                primary: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LinuxSnackBarHost(key: _messages),
-                    for (final item in _downloads.values)
-                      LinuxDownloadStrip(
-                        key: ValueKey(item.id),
-                        progress: item,
-                        onCancel: () => _cancelDownload(item.id),
-                      ),
-                  ],
-                ),
-              ),
+            LinuxDownloadArea(
+              maxHeight: constraints.maxHeight * .45,
+              children: [
+                LinuxSnackBarHost(key: _messages),
+                for (final item in _downloads.values)
+                  LinuxDownloadStrip(
+                    key: ValueKey(item.id),
+                    progress: item,
+                    onCancel: () => _cancelDownload(item.id),
+                  ),
+              ],
             ),
           ],
         ),

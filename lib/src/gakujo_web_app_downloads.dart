@@ -1350,46 +1350,40 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         return Column(
           children: [
             Expanded(child: page),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: limit),
-              child: SingleChildScrollView(
-                primary: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_linuxSnackBar case final snack?)
-                      LinuxSnackBarStrip(
-                        snackBar: snack,
-                        onDismiss: () => setState(() => _linuxSnackBar = null),
-                      ),
-                    ValueListenableBuilder(
-                      valueListenable: _status,
-                      builder: (context, status, _) =>
-                          status.kind == _StatusKind.notice
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    status.message,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                    ),
-                    if (_downloadNotices.isNotEmpty) _buildDownloadNotices(),
-                    for (final progress in _linuxDownloads.values)
-                      LinuxDownloadStrip(
-                        key: ValueKey(progress.id),
-                        progress: progress,
-                        onCancel: () => _cancelLinuxDownload(progress.id),
-                      ),
-                  ],
+            LinuxDownloadArea(
+              maxHeight: limit,
+              children: [
+                if (_linuxSnackBar case final snack?)
+                  LinuxSnackBarStrip(
+                    snackBar: snack,
+                    onDismiss: () => setState(() => _linuxSnackBar = null),
+                  ),
+                ValueListenableBuilder(
+                  valueListenable: _status,
+                  builder: (context, status, _) =>
+                      status.kind == _StatusKind.notice
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                status.message,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                 ),
-              ),
+                if (_downloadNotices.isNotEmpty) _buildDownloadNotices(),
+                for (final progress in _linuxDownloads.values)
+                  LinuxDownloadStrip(
+                    key: ValueKey(progress.id),
+                    progress: progress,
+                    onCancel: () => _cancelLinuxDownload(progress.id),
+                  ),
+              ],
             ),
           ],
         );
