@@ -783,6 +783,8 @@ class LinuxWebViewController extends PlatformWebViewController {
     });
   }
 
+  Future<void> clearUploadFolder() => _invoke<void>('clearUploadFolder');
+
   Future<void> bindPreview(Uri url) =>
       _invoke<void>('bindPreview', <String, Object?>{'url': url.toString()});
 

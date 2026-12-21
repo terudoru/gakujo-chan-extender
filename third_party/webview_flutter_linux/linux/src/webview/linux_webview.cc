@@ -2,6 +2,7 @@
 #include "plugin/webview_all_linux_plugin_private.h"
 #include "webview/download_policy.h"
 #include "webview/preview_scheme.h"
+#include "webview/upload_picker.h"
 #include "webview/webview_context_menu.h"
 #include "webview/webview_environment.h"
 #include "webview/webview_find.h"
@@ -385,6 +386,7 @@ static void load_changed_cb(WebKitWebView *widget, WebKitLoadEvent load_event,
     break;
   }
   case WEBKIT_LOAD_COMMITTED:
+    upload_picker::Cancel(GTK_WIDGET(widget));
     webview_print::Cancel(GTK_WIDGET(widget));
     break;
   case WEBKIT_LOAD_FINISHED: {
@@ -440,6 +442,7 @@ static gboolean load_failed_cb(WebKitWebView *widget,
 static void web_process_terminated_cb(WebKitWebView *widget,
                                       WebKitWebProcessTerminationReason reason,
                                       gpointer user_data) {
+  upload_picker::Cancel(GTK_WIDGET(widget));
   webview_print::Cancel(GTK_WIDGET(widget));
   preview_scheme::Clear(widget);
   const gchar *description = web_process_termination_description(reason);
@@ -1079,6 +1082,7 @@ void destroy_linux_webview(gpointer data) {
       schedule_flutter_view_input_region_update(webview->plugin);
     }
     resolve_all_pending_requests(webview);
+    upload_picker::Cancel(GTK_WIDGET(webview->web_view));
     webview_print::Cancel(GTK_WIDGET(webview->web_view));
     preview_scheme::Clear(webview->web_view);
     g_object_set_data(G_OBJECT(webview->web_view), kLinuxWebViewInstanceKey,
@@ -1256,6 +1260,8 @@ LinuxWebView *create_linux_webview(WebviewAllLinuxPlugin *self, GError **error,
                    G_CALLBACK(resource_load_started_cb), webview);
   g_signal_connect(webview->web_view, "authenticate",
                    G_CALLBACK(authenticate_cb), webview);
+  g_signal_connect(webview->web_view, "run-file-chooser",
+                   G_CALLBACK(upload_picker::Run), webview);
   g_signal_connect(webview->web_view, "permission-request",
                    G_CALLBACK(permission_request_cb), webview);
   g_signal_connect(webview->web_view, "script-dialog",

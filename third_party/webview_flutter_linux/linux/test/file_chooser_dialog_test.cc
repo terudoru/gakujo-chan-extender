@@ -1,4 +1,4 @@
-#include "../../../../linux/runner/file_chooser_dialog.h"
+#include "../src/webview/file_chooser_dialog.h"
 
 static void restored_size_test() {
   GtkWidget *dialog = gtk_file_chooser_dialog_new(

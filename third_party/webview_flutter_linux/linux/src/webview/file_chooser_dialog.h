@@ -1,5 +1,5 @@
-#ifndef RUNNER_FILE_CHOOSER_DIALOG_H_
-#define RUNNER_FILE_CHOOSER_DIALOG_H_
+#ifndef WEBVIEW_FILE_CHOOSER_DIALOG_H_
+#define WEBVIEW_FILE_CHOOSER_DIALOG_H_
 
 #include <gtk/gtk.h>
 
@@ -32,4 +32,4 @@ inline void fit_file_chooser_to_parent_monitor(GtkWidget* dialog,
   fit_file_chooser_to_workarea(GTK_WINDOW(dialog), workarea);
 }
 
-#endif  // RUNNER_FILE_CHOOSER_DIALOG_H_
+#endif  // WEBVIEW_FILE_CHOOSER_DIALOG_H_

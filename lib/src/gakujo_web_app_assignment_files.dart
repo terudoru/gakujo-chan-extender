@@ -32,6 +32,10 @@ extension _AssignmentFileActions on _GakujoWebAppState {
   }
 
   void _onAttachmentAccountChanged() {
+    if (mounted && Platform.isLinux &&
+        _controller is WebViewFlutterGakujoWebViewController) {
+      unawaited(_controller.clearLinuxUploadFolder());
+    }
     if (mounted && _canRunPageScripts && Platform.isLinux) {
       unawaited(_linuxPreview.accountChanged(_controller.runJavaScript));
     } else {

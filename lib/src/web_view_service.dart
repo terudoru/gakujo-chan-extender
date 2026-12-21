@@ -783,6 +783,13 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   bool _disposed = false;
   ValueChanged<String>? onLinuxPageRetained;
 
+  Future<void> clearLinuxUploadFolder() async {
+    final platform = _inner.platform;
+    if (!_disposed && platform is LinuxWebViewController) {
+      await platform.clearUploadFolder();
+    }
+  }
+
   Future<void> bindLinuxPreview(Uri url) async {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) await platform.bindPreview(url);

@@ -1,5 +1,5 @@
 #include "my_application.h"
-#include "file_chooser_dialog.h"
+#include "webview/file_chooser_dialog.h"
 #include "notification_activation.h"
 
 #include <flutter_linux/flutter_linux.h>

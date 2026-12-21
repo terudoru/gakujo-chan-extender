@@ -82,6 +82,15 @@ void main() {
   Future<void> emit(Object? direction) =>
       emitEvent({'type': 'mouseHistoryNavigation', 'direction': direction});
 
+  test('upload folder reset targets this view without passing a path', () async {
+    final controller = WebViewFlutterGakujoWebViewController(
+      WebViewController.fromPlatform(native),
+    );
+    await controller.clearLinuxUploadFolder();
+    expect(calls.single.method, 'clearUploadFolder');
+    expect(calls.single.arguments, isNull);
+  });
+
   test('obscured Linux pages forward requests for native deferral',
       () async {
     final controller = WebViewFlutterGakujoWebViewController(

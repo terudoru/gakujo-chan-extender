@@ -82,7 +82,7 @@ target_compile_options(environment_test PRIVATE -Wall -Wextra -Werror
 add_test(NAME environment COMMAND environment_test)
 foreach(test_name navigation_policy load_errors
                   permission_dialog file_chooser_dialog notification_activation
-                  find download_staging print_dialog)
+                  find download_staging print_dialog upload_picker)
   add_executable(${test_name}_test ${test_name}_test.cc)
   target_link_libraries(${test_name}_test PRIVATE PkgConfig::WEBKIT)
   target_compile_options(${test_name}_test PRIVATE -Wall -Wextra -Werror
@@ -91,7 +91,7 @@ foreach(test_name navigation_policy load_errors
 endforeach()
 pkg_check_modules(GTKPRINT REQUIRED IMPORTED_TARGET gtk+-unix-print-3.0)
 target_link_libraries(print_dialog_test PRIVATE PkgConfig::GTKPRINT)
-set_tests_properties(print_dialog PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+set_tests_properties(print_dialog upload_picker PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 add_executable(snapshot_test
   snapshot_test.cc
   ../src/webview/webview_snapshot.cc
