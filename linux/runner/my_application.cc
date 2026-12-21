@@ -322,13 +322,28 @@ static void notify_deadline_cb(GObject* object,
   notification_request_complete(request, shown);
 }
 
-static void notify_freedesktop_deadline(NotificationRequest* request) {
+static void notification_capabilities_cb(GObject* object, GAsyncResult* result,
+                                         gpointer user_data) {
+  auto* request = static_cast<NotificationRequest*>(user_data);
+  g_autoptr(GVariant) reply =
+      g_dbus_connection_call_finish(G_DBUS_CONNECTION(object), result, nullptr);
   MyApplication* self = request->application;
+  if (self->notifications_shutdown || self->window == nullptr) {
+    notification_request_complete(request, FALSE);
+    return;
+  }
+  // Preserve escaping if the daemon cannot describe its markup support.
+  gboolean markup = TRUE;
+  if (reply != nullptr) {
+    g_auto(GStrv) capabilities = nullptr;
+    g_variant_get(reply, "(^as)", &capabilities);
+    markup = g_strv_contains(capabilities, "body-markup");
+  }
   const char* title =
       notification_string_arg(request->method_call, "title", "課題期限");
   const char* body = notification_string_arg(
       request->method_call, "body", "提出期限を検出しました");
-  g_autofree gchar* escaped_body = g_markup_escape_text(body, -1);
+  g_autofree gchar* escaped_body = markup ? g_markup_escape_text(body, -1) : nullptr;
   const gchar* app_icon = "";
   g_autofree gchar* icon_uri = nullptr;
   if (gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), APPLICATION_ID)) {
@@ -352,7 +367,7 @@ static void notify_freedesktop_deadline(NotificationRequest* request) {
       self->notification_connection, kNotificationBusName,
       kNotificationObjectPath, kNotificationBusName, "Notify",
       g_variant_new("(susss@as@a{sv}i)", "More Better Gakujo", 0,
-                    app_icon, title, escaped_body,
+                    app_icon, title, escaped_body ? escaped_body : body,
                     g_variant_new_strv(actions, -1),
                     g_variant_builder_end(&hints), -1),
       G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr,
@@ -386,7 +401,11 @@ static void gtk_notifications_owner_cb(GObject* object, GAsyncResult* result,
   }
   if (!available || desktop == nullptr ||
       !g_desktop_app_info_get_boolean(desktop, "DBusActivatable")) {
-    notify_freedesktop_deadline(request);
+    g_dbus_connection_call(
+        self->notification_connection, kNotificationBusName,
+        kNotificationObjectPath, kNotificationBusName, "GetCapabilities",
+        nullptr, G_VARIANT_TYPE("(as)"), G_DBUS_CALL_FLAGS_NONE, 1500, nullptr,
+        notification_capabilities_cb, request);
     return;
   }
   // GNOME stores application actions and their targets for activation after exit.
