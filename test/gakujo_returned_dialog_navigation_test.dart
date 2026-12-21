@@ -33,7 +33,7 @@ const _listKeys = {
 final _back = find.byTooltip(RegExp(r'^前のページ(?: \(|$)'));
 final _forward = find.byTooltip(RegExp(r'^次のページ(?: \(|$)'));
 final _return = find.byTooltip('ページに戻る');
-final _homeButton = find.byTooltip(RegExp(r'^学務のHOMEへ(?: \(|$)'));
+final _homeButton = find.byTooltip(RegExp(r'^学情のHOMEへ(?: \(|$)'));
 final _stars = find.byTooltip('スター付き連絡通知');
 
 class _Prefs extends Fake implements GakujoLocalPrefsStore {

@@ -118,7 +118,7 @@ extension GakujoCalendarImportMethodLabels on GakujoCalendarImportMethod {
     return switch (this) {
       GakujoCalendarImportMethod.automatic => '自動で選ぶ',
       GakujoCalendarImportMethod.deviceCalendar => '端末のカレンダーへ直接追加',
-      GakujoCalendarImportMethod.officialGoogle => '学務のGoogle連携を開く',
+      GakujoCalendarImportMethod.officialGoogle => '学情のGoogle連携を開く',
       GakujoCalendarImportMethod.icsFile => 'iCalendarファイルを書き出す',
     };
   }

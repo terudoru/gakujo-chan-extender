@@ -152,7 +152,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
         return;
       }
       if (grid.year != plan.year) {
-        _showSnackBar('引き継ぎと学務の時間割で年度が異なります');
+        _showSnackBar('引き継ぎと学情の時間割で年度が異なります');
         return;
       }
       final groups = <RegistrationDisposition, List<RegistrationCourse>>{
@@ -220,7 +220,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       });
       await _stepRegistration(session);
     } on Object {
-      if (mounted) _showSnackBar('学務の登録画面を確認できませんでした。');
+      if (mounted) _showSnackBar('学情の登録画面を確認できませんでした。');
     } finally {
       _registrationOpening = false;
     }
@@ -296,7 +296,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       year: session.run.plan.year,
     );
     if (!moved && _ownsRegistration(session)) {
-      _finishRegistration('学務の操作ボタンを確認できませんでした。');
+      _finishRegistration('学情の操作ボタンを確認できませんでした。');
     }
   }
 
@@ -357,10 +357,10 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
             _RegistrationPhase.back,
           }.contains(session.phase) &&
           DateTime.now().isAfter(session.deadline)) {
-        _finishRegistration('学務の画面切り替えを確認できませんでした。');
+        _finishRegistration('学情の画面切り替えを確認できませんでした。');
       }
     } on Object {
-      if (_ownsRegistration(session)) _finishRegistration('学務の画面を確認できませんでした。');
+      if (_ownsRegistration(session)) _finishRegistration('学情の画面を確認できませんでした。');
     } finally {
       session.busy = false;
     }
@@ -438,7 +438,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
           final count = page.data['count'];
           session.status = switch (count) {
             0 => '${course.label} — 開講番号が一致する科目はありません。',
-            1 => '${course.label} — 学務の「選択」リンクを確認できません。',
+            1 => '${course.label} — 学情の「選択」リンクを確認できません。',
             _ => '${course.label} — 開講番号が一致する科目が複数あります。',
           };
           if (page.data['selectable'] == true) {
@@ -481,7 +481,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
               session,
               RegistrationOutcome.incomplete,
               page.message.isEmpty
-                  ? '未完了。学務の画面を確認してください。'
+                  ? '未完了。学情の画面を確認してください。'
                   : '未完了。 ${page.message}',
             );
           }
@@ -557,7 +557,7 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       session.run.outcomes[session.course.code] = RegistrationOutcome.skipped;
       await _advanceRegistrationPage(session, _RegistrationPhase.back, 'back');
     } on Object {
-      if (_ownsRegistration(session)) _finishRegistration('学務の画面を確認できませんでした。');
+      if (_ownsRegistration(session)) _finishRegistration('学情の画面を確認できませんでした。');
     } finally {
       session.busy = false;
     }

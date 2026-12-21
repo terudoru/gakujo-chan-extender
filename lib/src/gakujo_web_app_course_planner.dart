@@ -347,8 +347,8 @@ extension _CoursePlannerActions on _GakujoWebAppState {
           !AllowedWebOrigins.canLoad(url, debugAllowed: false)) {
         _showSnackBar(
           destination == _PlannerDestination.clipboard
-              ? '学務にログインしてから、もう一度お試しください。'
-              : '学務にログインし、成績・履修の照会画面を開いてください',
+              ? '学情にログインしてから、もう一度お試しください。'
+              : '学情にログインし、成績・履修の照会画面を開いてください',
         );
         return;
       }
@@ -360,7 +360,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         );
         if (!mounted) return;
         if (!currentStudent()) {
-          _showSnackBar('学務の画面が変わりました。再試行してください');
+          _showSnackBar('学情の画面が変わりました。再試行してください');
           return;
         }
         if (handoffs.isNotEmpty) {
@@ -371,7 +371,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
           );
           if (!mounted) return;
           if (!currentStudent()) {
-            _showSnackBar('学務の画面が変わりました。再試行してください');
+            _showSnackBar('学情の画面が変わりました。再試行してください');
             return;
           }
           if (handoffs.isNotEmpty) {
@@ -418,7 +418,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       }
       if (choice == null || !mounted) return;
       if (!currentStudent()) {
-        _showSnackBar('学務の画面が変わりました。照会画面で再試行してください');
+        _showSnackBar('学情の画面が変わりました。照会画面で再試行してください');
         return;
       }
       await _copyCoursePlannerPacket(source, choice);
@@ -454,7 +454,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     );
     if (approved != true || !mounted) return;
     if (!source.stillCurrent()) {
-      _showSnackBar('学務の画面が変わりました。照会画面で再試行してください');
+      _showSnackBar('学情の画面が変わりました。照会画面で再試行してください');
       return;
     }
     final packet = await source.capture(kind);
@@ -496,7 +496,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     );
     if (approved != true || !mounted) return;
     if (!stillCurrent()) {
-      _showSnackBar('学務の画面が変わりました。再試行してください');
+      _showSnackBar('学情の画面が変わりました。再試行してください');
       return;
     }
     await Clipboard.setData(

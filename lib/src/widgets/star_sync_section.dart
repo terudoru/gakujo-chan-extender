@@ -673,7 +673,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         children: [
           Text(
             status.activeAccountUnknown
-                ? '同期停止中。学務にログインすると再開'
+                ? '同期停止中。学情にログインすると再開'
                 : 'ログインIDが異なるため同期停止中',
           ),
           OutlinedButton(

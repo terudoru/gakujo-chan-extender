@@ -483,7 +483,7 @@ void main() {
         ),
       ),
     );
-    for (final label in ['1時間', '100世代', '学務の元の順']) {
+    for (final label in ['1時間', '100世代', '学情の元の順']) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));

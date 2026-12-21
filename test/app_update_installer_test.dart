@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:morebettergakujo_flutter/src/app_update_installer.dart';
 import 'package:morebettergakujo_flutter/src/app_update_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 const _apkUrl =
@@ -131,7 +132,7 @@ void main() {
     AppUpdateDownloader downloader() =>
         AppUpdateDownloader(cacheDirectory: () async => cache);
 
-    File apkFile() => File('${cache.path}/app_update/update.apk');
+    File apkFile() => File(p.join(cache.path, 'app_update', 'update.apk'));
 
     test(
       'keeps a file whose size and sha256 match and reports progress',
@@ -145,7 +146,7 @@ void main() {
         expect(await file.readAsBytes(), body);
         expect(seen.last, body.length);
         expect(
-          Directory('${cache.path}/app_update').listSync().map((e) => e.path),
+          apkFile().parent.listSync().map((e) => e.path),
           [file.path],
           reason: 'no partial file may remain',
         );

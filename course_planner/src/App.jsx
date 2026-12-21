@@ -326,7 +326,7 @@ export function App({ catalog }) {
               新潟大学 <ChevronRight size={13} /> 学部履修
             </span>
             <a href={GAKUJO} target="_blank" rel="noopener noreferrer">
-              学務で申請 <ArrowUpRight size={14} />
+              学情で申請 <ArrowUpRight size={14} />
             </a>
           </header>
           {(error || sharing.error) && (
@@ -514,7 +514,7 @@ export function App({ catalog }) {
                             if (
                               ["許可", "申請中"].includes(s.status[course.code])
                             )
-                              throw Error("学務の登録状況を確認してください。");
+                              throw Error("学情の登録状況を確認してください。");
                             s.plan = s.plan.filter((k) => k !== course.code);
                           })
                         )

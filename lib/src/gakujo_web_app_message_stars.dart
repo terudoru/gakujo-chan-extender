@@ -303,7 +303,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                   itemBuilder: (_) => [
                                     const PopupMenuItem(
                                       value: 'open',
-                                      child: Text('学務で開く'),
+                                      child: Text('学情で開く'),
                                     ),
                                     const PopupMenuItem(
                                       value: 'saved',
@@ -396,7 +396,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 'スターを付けた日時: ${entry.starredAt.toLocal()}',
                 '',
                 entry.body.isEmpty
-                    ? '学務で詳細を開くと本文を4,000文字まで保存'
+                    ? '学情で詳細を開くと本文を4,000文字まで保存'
                     : entry.body,
               ].join('\n'),
             ),
@@ -429,7 +429,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     }
     if (!_canRunPageScripts) {
       clearReturnIfOwned();
-      _showSnackBar('学務へのログインが必要です');
+      _showSnackBar('学情へのログインが必要です');
       return;
     }
     _setPendingMessageUrl(null);
@@ -466,14 +466,14 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
           opened = true;
           return;
         case 'gone':
-          _showSnackBar('学務で見つからないため保存内容を表示');
+          _showSnackBar('学情で見つからないため保存内容を表示');
           await _showSavedMessage(entry);
           return;
         case 'missing':
-          _showSnackBar('学務へのログインが必要です');
+          _showSnackBar('学情へのログインが必要です');
           return;
         default:
-          _showSnackBar('学務で通知を開けません');
+          _showSnackBar('学情で通知を開けません');
       }
     } on Object catch (error, stackTrace) {
       developer.log(
@@ -483,7 +483,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
         stackTrace: stackTrace,
       );
       if (_isCurrentPageCallback(url, navigationRevision)) {
-        _showSnackBar('学務で連絡通知を開けませんでした');
+        _showSnackBar('学情で連絡通知を開けませんでした');
       }
     } finally {
       if (!opened) clearReturnIfOwned();

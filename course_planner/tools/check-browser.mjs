@@ -451,7 +451,7 @@ try {
   assert.equal((await saved(p)).status["261G3008"], "許可");
   assert.match(await btn(p, "月曜2限の候補").innerText(), /不許可/);
   assert.match(await p.locator(".cap-body b").innerText(), /2\s*\/\s*28/);
-  const application = p.getByRole("link", { name: "学務で申請", exact: true }).first();
+  const application = p.getByRole("link", { name: "学情で申請", exact: true }).first();
   assert.match(await application.getAttribute("href"), /gakujo\.iess\.niigata-u\.ac\.jp/);
   await nav(p, "単位・要件").click();
   await p.getByRole("radio", { name: "修得履歴" }).click();

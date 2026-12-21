@@ -1057,7 +1057,7 @@ void main() {
           location: '',
           officialTitle: '人工知能入門（Gコード）',
           officialLocation: '工学部 101',
-          officialDescription: '学務Google連携の説明\n担当: 山田 太郎',
+          officialDescription: '学情Google連携の説明\n担当: 山田 太郎',
         ),
       ],
       rangeStart: DateTime(2026, 6, 29),
@@ -1069,7 +1069,7 @@ void main() {
 
     expect(ics, contains('SUMMARY:人工知能入門（Gコード）'));
     expect(ics, contains('LOCATION:工学部 101'));
-    expect(unfolded, contains(r'DESCRIPTION:学務Google連携の説明\n担当: 山田 太郎'));
+    expect(unfolded, contains(r'DESCRIPTION:学情Google連携の説明\n担当: 山田 太郎'));
     expect(unfolded, contains(r'ターム: 2026年度 第2ターム'));
   });
 
@@ -1376,7 +1376,7 @@ void main() {
       'text': '物理学基礎BⅠ',
       'dates': '20260623T084500/20260623T101500',
       'location': '総合教育研究棟 F-271',
-      'details': '学務の説明',
+      'details': '学情の説明',
     }).toString();
 
     final courses =
@@ -1393,7 +1393,7 @@ void main() {
       GakujoCalendarExport.displayLocationForCourse(courses.single),
       '総合教育研究棟 F-271',
     );
-    expect(courses.single.officialDescription, '学務の説明');
+    expect(courses.single.officialDescription, '学情の説明');
     expect(courses.single.sourceDate, DateTime(2026, 6, 23));
   });
 

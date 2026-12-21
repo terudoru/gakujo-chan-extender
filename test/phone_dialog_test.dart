@@ -239,7 +239,7 @@ void main() {
     account.value = 'other';
     await tester.pumpAndSettle();
     expect(oldNotice, findsNothing);
-    expect(find.text('学務にログインしてください。'), findsOneWidget);
+    expect(find.text('学情にログインしてください。'), findsOneWidget);
     expect(field, findsNothing);
     expect(find.text('deadline'), findsNothing);
     expect(find.text('古い順'), findsNothing);

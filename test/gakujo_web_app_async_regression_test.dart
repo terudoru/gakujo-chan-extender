@@ -2243,7 +2243,7 @@ void main() {
       export,
       matches(RegExp(
         r"on TimeoutException \{\s*_showSnackBar\('"
-        r'学務が応答しません。再試行してください'
+        r'学情が応答しません。再試行してください'
         r"'\);\s*\} on Object catch",
       )),
     );

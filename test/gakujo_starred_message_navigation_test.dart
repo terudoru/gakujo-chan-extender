@@ -225,7 +225,7 @@ class _Journey {
     if (fromMenu) {
       final tile = find.ancestor(of: row, matching: find.byType(ListTile));
       await tap(find.descendant(of: tile, matching: find.byTooltip('連絡通知の操作')));
-      await tap(find.text('学務で開く'));
+      await tap(find.text('学情で開く'));
     } else {
       await tap(row);
     }
@@ -387,7 +387,7 @@ void main() {
       await duringLookup((app) async {
         app.firstReply.complete('missing');
         await tester.pumpAndSettle();
-        expect(find.text('学務へのログインが必要です'), findsOneWidget);
+        expect(find.text('学情へのログインが必要です'), findsOneWidget);
         expect(app.loads, isEmpty);
         // An ordinary in-page link after a failure should have no dialog marker.
         await app.finishPage(_favorite);
