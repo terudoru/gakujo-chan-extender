@@ -1014,8 +1014,13 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
-  shutdown_appearance(MY_APPLICATION(application));
-  shutdown_notifications(MY_APPLICATION(application));
+  MyApplication* self = MY_APPLICATION(application);
+  // SIGTERM at logout quits the application without a window delete event.
+  if (self->window != nullptr && self->window_shown) {
+    save_window_state(self);
+  }
+  shutdown_appearance(self);
+  shutdown_notifications(self);
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
