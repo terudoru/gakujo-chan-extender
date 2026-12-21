@@ -2964,16 +2964,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     if (GakujoKeyboardAction.supported) {
       page = CallbackShortcuts(
-        bindings: GakujoKeyboardAction.bindings(_invokeKeyboardAction),
+        bindings: {
+          ...GakujoKeyboardAction.bindings(_invokeKeyboardAction),
+          if (defaultTargetPlatform == TargetPlatform.linux) ...{
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                _openLinuxFind,
+            ...LinuxFindBar.repeatShortcuts(_findAgainLinux),
+          },
+        },
         child: page,
       );
     }
-    if (defaultTargetPlatform != TargetPlatform.linux) return page;
-    return Focus(
-      canRequestFocus: false,
-      onKeyEvent: _handleLinuxFindKeyEvent,
-      child: page,
-    );
+    return page;
   }
 
   bool get _phoneToolbar => isGakujoPhone(context);
@@ -3508,21 +3510,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   bool get _supportsDesktopZoom => GakujoKeyboardAction.supported;
-
-  KeyEventResult _handleLinuxFindKeyEvent(FocusNode node, KeyEvent event) {
-    if (defaultTargetPlatform == TargetPlatform.linux &&
-        (event is KeyDownEvent || event is KeyRepeatEvent) &&
-        HardwareKeyboard.instance.isControlPressed &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        !HardwareKeyboard.instance.isAltPressed &&
-        !HardwareKeyboard.instance.isMetaPressed &&
-        event.logicalKey == LogicalKeyboardKey.keyF &&
-        !_isSettingsDialogOpen) {
-      _openLinuxFind();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
 
   void _openLinuxFind({bool forward = true}) {
     if (!mounted || _isSettingsDialogOpen) return;
@@ -4106,7 +4093,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     setState(() {
       _isSettingsDialogOpen = true;
     });
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Linux keeps the web view mounted behind the overlay. Let the modal
+    // route restore Flutter focus inside the page's shortcuts when it pops.
+    if (defaultTargetPlatform != TargetPlatform.linux) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     // Removing WKWebView and waiting for that frame prevents its native view
     // from remaining the macOS keyboard first responder behind the dialog.
     await WidgetsBinding.instance.endOfFrame;

@@ -10,6 +10,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/linux_session_settings.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
@@ -384,32 +385,36 @@ void main() {
     );
   }
 
+  Future<void> openLinuxPortal(WidgetTester tester, {bool locked = false}) async {
+    retrying = !locked;
+    unlock.complete();
+    messenger.setMockStreamHandler(
+      linuxEvents,
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          eventSinks[linuxEvents.name] = sink;
+        },
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GakujoWebApp(
+          localPrefsStore: _StartupLocalPrefsStore(
+            onObservation: methodCalls.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'Linux distinguishes first sign-in and logout from an expired session',
     (tester) async {
-      retrying = true;
       setupCompleted = true;
-      unlock.complete();
-      late MockStreamHandlerEventSink events;
-      messenger.setMockStreamHandler(
-        linuxEvents,
-        MockStreamHandler.inline(
-          onListen: (_, sink) {
-            events = sink;
-          },
-        ),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: GakujoWebApp(
-            localPrefsStore: _StartupLocalPrefsStore(
-              onObservation: methodCalls.add,
-            ),
-          ),
-        ),
-      );
+      await openLinuxPortal(tester);
       try {
-        await tester.pumpAndSettle();
+        final events = eventSinks[linuxEvents.name]!;
         const base = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
         final warning = find.text('ログインが切れた可能性があります');
         Future<void> load(String page, Map<String, bool> result) async {
@@ -433,6 +438,86 @@ void main() {
         await load('campusportal.do', {'hasAuthenticatedMarker': true});
         await load('campusportal.do', loginProbeResult);
         expect(warning, findsOneWidget);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
+  testWidgets(
+    'Linux shortcuts work after setup without clicking the web page',
+    (tester) async {
+      await openLinuxPortal(tester);
+      try {
+        await tester.tap(find.text('あとで'));
+        await tester.pumpAndSettle();
+        expect(find.text('初回セットアップ'), findsNothing);
+        final search = find.widgetWithText(TextField, 'ページ内を検索');
+        const ctrl = LogicalKeyboardKey.controlLeft;
+        const shift = LogicalKeyboardKey.shiftLeft;
+        for (final keys in const [
+          [ctrl, LogicalKeyboardKey.keyF],
+          [LogicalKeyboardKey.f3],
+          [shift, LogicalKeyboardKey.f3],
+          [ctrl, LogicalKeyboardKey.keyG],
+          [ctrl, shift, LogicalKeyboardKey.keyG],
+        ]) {
+          for (final key in keys) {
+            await tester.sendKeyDownEvent(key);
+          }
+          for (final key in keys.reversed) {
+            await tester.sendKeyUpEvent(key);
+          }
+          await tester.pumpAndSettle();
+          expect(search, findsOneWidget, reason: keys.toString());
+          expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(search, findsNothing);
+        }
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    skip: !Platform.isLinux,
+  );
+
+  testWidgets(
+    'Linux Escape clears a settings search before dismissing settings',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await openLinuxPortal(tester, locked: true);
+      try {
+        await tester.tap(find.text('このまま使う'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('あとで'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+        final search = find.byKey(SettingsWorkspace.searchKey);
+        for (var frame = 0; frame < 20 && search.evaluate().isEmpty; frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+        expect(search, findsOneWidget);
+        await tester.enterText(search, 'abc');
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(search, findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, 'ページ内を検索'), findsOneWidget);
       } finally {
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();

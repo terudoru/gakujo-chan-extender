@@ -26,6 +26,16 @@ class LinuxFindBar extends StatefulWidget {
   final int matches;
   final bool? found;
 
+  static Map<ShortcutActivator, VoidCallback> repeatShortcuts(
+    ValueChanged<bool> find,
+  ) => {
+    for (final shift in [false, true]) ...{
+      SingleActivator(LogicalKeyboardKey.f3, shift: shift): () => find(!shift),
+      SingleActivator(LogicalKeyboardKey.keyG, control: true, shift: shift):
+          () => find(!shift),
+    },
+  };
+
   @override
   State<LinuxFindBar> createState() => _LinuxFindBarState();
 }
@@ -80,17 +90,7 @@ class _LinuxFindBarState extends State<LinuxFindBar> {
           shift: true,
         ): () =>
             _find(false),
-        const SingleActivator(LogicalKeyboardKey.f3): () => _find(true),
-        const SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
-            _find(false),
-        const SingleActivator(LogicalKeyboardKey.keyG, control: true): () =>
-            _find(true),
-        const SingleActivator(
-          LogicalKeyboardKey.keyG,
-          control: true,
-          shift: true,
-        ): () =>
-            _find(false),
+        ...LinuxFindBar.repeatShortcuts(_find),
         const SingleActivator(LogicalKeyboardKey.escape): _escape,
       },
       child: Material(

@@ -204,6 +204,19 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       if (_wide || _phone) _searchFocus.requestFocus();
       return KeyEventResult.handled;
     }
+    // Scaffold's disabled drawer action shadows the route's DismissIntent.
+    const dismiss = SingleActivator(
+      LogicalKeyboardKey.escape,
+      includeRepeats: false,
+    );
+    if (defaultTargetPlatform == TargetPlatform.linux &&
+        dismiss.accepts(event, HardwareKeyboard.instance)) {
+      final route = ModalRoute.of(context);
+      if (route != null && route.isCurrent && route.barrierDismissible) {
+        unawaited(Navigator.of(context).maybePop());
+        return KeyEventResult.handled;
+      }
+    }
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     final direction = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowDown => TraversalDirection.down,
@@ -466,7 +479,12 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   );
 
   Widget _searchField() => CallbackShortcuts(
-    bindings: {const SingleActivator(LogicalKeyboardKey.escape): _clearSearch},
+    bindings: {
+      if (defaultTargetPlatform != TargetPlatform.linux ||
+          _searching ||
+          _shortcutSearch)
+        const SingleActivator(LogicalKeyboardKey.escape): _clearSearch,
+    },
     child: TextField(
       key: SettingsWorkspace.searchKey,
       controller: _search,
