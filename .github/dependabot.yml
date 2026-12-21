@@ -21,3 +21,17 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+  - package-ecosystem: "pub"
+    directory: "/tools/pdf_preview"
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/course_planner"
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
