@@ -40,11 +40,21 @@ std::string SafeFilename(const gchar *name) {
               : value.substr(first, value.find_last_not_of(' ') - first + 1);
   if (value.empty() || value == "." || value == "..")
     value = "download";
-  if (value.size() > 200) {
-    size_t end = 200;
+  // More Better Gakujo patch: reserve the extension before truncating the
+  // UTF-8 stem. Leave room in the filesystem component for collision suffixes.
+  constexpr size_t kMaxBytes = 200;
+  if (value.size() > kMaxBytes) {
+    const size_t dot = value.find_last_of('.');
+    const std::string extension =
+        dot != std::string::npos && value.size() - dot <= 16
+            ? value.substr(dot)
+            : std::string();
+    size_t end = kMaxBytes - extension.size();
     while (end > 0 && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80)
       --end;
     value.resize(end);
+    value.erase(value.find_last_not_of(' ') + 1);
+    value += extension;
   }
   return value;
 }

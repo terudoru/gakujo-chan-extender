@@ -408,6 +408,35 @@ void TestNavigationErrorCorrelation() {
   g_error_free(error);
 }
 
+void TestLongDownloadNames() {
+  Fixture fixture;
+  fixture.first_policy_->SetDelegateEnabled(false);
+  g_autoptr(GBytes) body = g_bytes_new_static("data", 4);
+  auto save = [&](const std::string &name, const std::string &expected) {
+    g_autofree gchar *escaped = g_uri_escape_string(name.c_str(), nullptr, FALSE);
+    g_autoptr(SoupMessage) message =
+        soup_message_new("GET", (fixture.url_ + escaped).c_str());
+    auto *headers = soup_message_get_response_headers(message);
+    soup_message_headers_append(headers, "Content-Disposition", "attachment");
+    const auto count = fixture.undelegated_.size();
+    g_assert_true(fixture.first_policy_->HandleResponseData(body, message));
+    Wait([&] { return fixture.undelegated_.size() > count; });
+    const auto &result = fixture.undelegated_.back();
+    g_assert_cmpstr(result.type.c_str(), ==, "downloadSaved");
+    const auto path = fixture.directory_ + "/" + expected;
+    g_assert_cmpstr(result.path.c_str(), ==, path.c_str());
+    g_assert_cmpuint(expected.size(), <=, 255);
+    AssertContents(path, "data");
+  };
+  std::string stem;
+  for (int i = 0; i < 80; ++i) stem += "講";
+  save(stem + ".pdf", stem.substr(0, 195) + ".pdf");
+  save(stem + ".pdf", stem.substr(0, 195) + " (1).pdf");
+  save(stem, stem.substr(0, 198));
+  save(stem + ".abcdefghijklmnop", stem.substr(0, 198) + " (1)");
+  save("." + stem, "." + stem.substr(0, 198));
+}
+
 void TestOriginalCustomResponse() {
   Fixture fixture;
   SoupMessage *message = soup_message_new("POST", fixture.url_.c_str());
@@ -457,6 +486,7 @@ void TestOriginalCustomResponse() {
 
 int main(int argc, char **argv) {
   gtk_test_init(&argc, &argv, nullptr);
+  g_test_add_func("/downloads/long-names", TestLongDownloadNames);
   g_test_add_func("/downloads/default-existing-concurrent",
                   TestDefaultExistingAndConcurrentNames);
   g_test_add_func("/downloads/explicit-target-no-overwrite",
