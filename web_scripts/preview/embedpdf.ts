@@ -1,4 +1,4 @@
-import EmbedPDF from '@embedpdf/viewer/snippet';
+import EmbedPDF, {type Viewer} from '@embedpdf/viewer/snippet';
 import {openLink} from './actions.js';
 import {watchQr} from './qr.js';
 import {beginEdit, canShareOriginal, fail, MAX_PAGES, notify, preview, shareOriginal, signal} from './preview.js';
@@ -55,6 +55,13 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
   status.setAttribute('role', 'status');
   status.style.cssText = 'position:fixed;bottom:4rem;left:50%;transform:translateX(-50%);background:Canvas;color:CanvasText;z-index:1';
   document.body.append(target, status);
+  // EmbedPDF renders the toolbar before the document's tools are available.
+  // An annotation command issued while loading is accepted but has no effect.
+  function editableViewer(): Viewer | null {
+    const viewer = element.viewer;
+    return preview.destination && element.readOnly && viewer?.documents.getActive()?.status === 'ready'
+      ? viewer : null;
+  }
   const element = EmbedPDF.init({
     target,
     engine: {
@@ -94,13 +101,14 @@ export async function show(data: ArrayBuffer | Blob, initialPage?: number) {
       {id: 'mbg:close', label: '閉じる', icon: 'x', run: () => notify('mbg-preview-close')},
       {id: 'mbg:share', label: '共有', icon: 'shareFile', visible: canShareOriginal, run: () => void shareOriginal()},
       {id: 'mbg:edit', label: '編集', icon: 'editCopy',
-        visible: () => !!preview.destination,
+        visible: () => !!editableViewer(),
         run: () => {
-          const viewer = element.viewer;
-          if (!viewer || !preview.destination) return;
+          const viewer = editableViewer();
+          if (!viewer) return;
           beginEdit(async () => new Blob([Uint8Array.from(await viewer.documents.download())],
             {type: 'application/pdf'}), '注釈を加えたコピーを保存します');
           element.readOnly = false;
+          return viewer.commands.execute('mode:annotate');
         }},
       {id: 'mbg:qr', label: 'QRコードを開く', icon: 'qr',
         visible: ({appState}) => !!appState,

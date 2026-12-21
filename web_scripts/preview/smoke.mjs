@@ -283,31 +283,71 @@ async function mixedBreaksAndReselection() {
   await page.close();
 }
 
-async function fitWorksheet() {
-  const Zip = createRequire(import.meta.url)('../../assets/js/upload_compression/jszip.min.js');
+// The click itself must commit the active editor. No Enter, blur or delay
+// before applying. Inspect the file actually returned to the form.
+async function appliedBytes({page, frame, picker}, name) {
+  await frame.getByRole('button', {name: '添付欄に反映'}).click();
+  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
+  assert.equal(await page.evaluate(() => submitted), false);
+  assert.equal(await picker.evaluate(input => input.files[0].name), name);
+  const bytes = await picker.evaluate(async input => Array.from(new Uint8Array(await input.files[0].arrayBuffer())));
+  await page.close();
+  return Uint8Array.from(bytes);
+}
+
+const require = createRequire(import.meta.url);
+const Zip = require('../../assets/js/upload_compression/jszip.min.js');
+const schema = 'http://schemas.openxmlformats.org/';
+const rel = schema + 'officeDocument/2006/relationships';
+const office = 'application/vnd.openxmlformats-officedocument.';
+
+function officePackage(main, type, child) {
   const zip = new Zip();
-  const schema = 'http://schemas.openxmlformats.org/';
-  const xml = schema + 'spreadsheetml/2006/main';
-  const rel = schema + 'officeDocument/2006/relationships';
-  const types = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const folder = main.slice(0, main.indexOf('/') + 1);
   zip.file('[Content_Types].xml', '<Types xmlns="' + schema + 'package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-    '<Override PartName="/xl/workbook.xml" ContentType="' + types + 'sheet.main+xml"/>' +
-    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + types + 'worksheet+xml"/></Types>');
+    '<Override PartName="/' + main + '" ContentType="' + office + type + '.main+xml"/>' +
+    (child ? '<Override PartName="/' + folder + child.path + '" ContentType="' +
+      office + type.split('.')[0] + '.' + child.type + '+xml"/>' : '') + '</Types>');
   function relationship(path, type, target) {
     zip.file(path, '<Relationships xmlns="' + schema + 'package/2006/relationships">' +
       '<Relationship Id="rId1" Type="' + rel + '/' + type + '" Target="' + target + '"/></Relationships>');
   }
-  relationship('_rels/.rels', 'officeDocument', 'xl/workbook.xml');
-  relationship('xl/_rels/workbook.xml.rels', 'worksheet', 'worksheets/sheet1.xml');
+  relationship('_rels/.rels', 'officeDocument', main);
+  if (child) relationship(folder + '_rels/' + main.slice(folder.length) + '.rels', child.type, child.path);
+  return zip;
+}
+
+async function checkOfficeCommands(frame) {
+  // A different document must never replace the selected attachment under its original name.
+  await frame.getByRole('button', {name: '添付欄に反映'}).waitFor();
+  assert.equal(await frame.getByText(/^(File|ファイル)$/).filter({visible: true}).count(), 0);
+  const unblocked = await frame.locator('.edit-bar').evaluate(bar => {
+    const keys = [];
+    for (const modifier of ['ctrlKey', 'metaKey']) {
+      for (const key of ['n', 'o', 's']) {
+        const event = new KeyboardEvent('keydown', {key, [modifier]: true, bubbles: true, cancelable: true});
+        if (bar.dispatchEvent(event)) keys.push(modifier + '+' + key);
+      }
+    }
+    return keys;
+  });
+  assert.deepEqual(unblocked, []);
+}
+
+async function fitWorksheet() {
+  const type = 'spreadsheetml.sheet';
+  const zip = officePackage('xl/workbook.xml', type, {type: 'worksheet', path: 'worksheets/sheet1.xml'});
+  const xml = schema + 'spreadsheetml/2006/main';
   zip.file('xl/workbook.xml', '<workbook xmlns="' + xml + '" xmlns:r="' + rel + '">' +
     '<sheets><sheet name="出席" sheetId="1" r:id="rId1"/></sheets></workbook>');
   zip.file('xl/worksheets/sheet1.xml', '<worksheet xmlns="' + xml + '">' +
     '<sheetViews><sheetView zoomScale="110" workbookViewId="0"/></sheetViews>' +
     '<sheetData><row r="1"><c r="H1"><v>42</v></c></row></sheetData></worksheet>');
-  const {page, frame, picker} = await openSelection([{
-    name: '出席.xlsx', mimeType: types + 'sheet', buffer: await zip.generateAsync({type: 'nodebuffer'}),
+  const selection = await openSelection([{
+    name: '出席.xlsx', mimeType: office + type, buffer: await zip.generateAsync({type: 'nodebuffer'}),
   }]);
+  const {page, frame} = selection;
   const editor = frame.locator('xlsx-editor');
   const edit = frame.getByRole('button', {name: '編集', exact: true});
   await edit.waitFor({timeout: 30000});
@@ -329,13 +369,74 @@ async function fitWorksheet() {
   await normal.waitFor();
   assert(await zoom() < 100);
   await edit.click();
-  await frame.getByRole('button', {name: '添付欄に反映'}).click();
-  await page.waitForFunction(() => !window.__MBG_ACTIVE_UPLOAD_PREVIEW);
-  const saved = await Zip.loadAsync(await picker.evaluate(async input =>
-    Array.from(new Uint8Array(await input.files[0].arrayBuffer()))));
-  assert.match(await saved.file('xl/worksheets/sheet1.xml').async('text'), /zoomScale="110"/);
-  assert.equal(await page.evaluate(() => submitted), false);
-  await page.close();
+  await checkOfficeCommands(frame);
+  await editor.locator('.xg-tx').filter({hasText: /^42$/}).click();
+  await viewer.keyboard.type('785');
+  const saved = await Zip.loadAsync(await appliedBytes(selection, '出席.xlsx'));
+  const sheet = await saved.file('xl/worksheets/sheet1.xml').async('text');
+  assert.match(sheet, /zoomScale="110"/);
+  assert.match(sheet, /<c r="H1"[^>]*><v>785<\/v>/);
+}
+
+async function editDocument(extension) {
+  const slide = extension === 'pptx';
+  const type = slide ? 'presentationml.presentation' : 'wordprocessingml.document';
+  const name = '資料.' + extension;
+  const part = slide ? 'ppt/slides/slide1.xml' : 'word/document.xml';
+  const zip = slide
+    ? officePackage('ppt/presentation.xml', type, {type: 'slide', path: 'slides/slide1.xml'})
+    : officePackage(part, type);
+  if (slide) {
+    const ns = schema + 'presentationml/2006/main';
+    zip.file('ppt/presentation.xml', '<p:presentation xmlns:p="' + ns + '" xmlns:r="' + rel + '">' +
+      '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>' +
+      '<p:sldSz cx="9144000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
+    zip.file(part, '<p:sld xmlns:p="' + ns + '" xmlns:a="' + schema + 'drawingml/2006/main">' +
+      '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+      '<p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="6858000" cy="914400"/></a:xfrm></p:spPr>' +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>Lecture</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>');
+  } else {
+    zip.file(part, '<w:document xmlns:w="' + schema + 'wordprocessingml/2006/main">' +
+      '<w:body><w:p><w:r><w:t>Lecture</w:t></w:r></w:p></w:body></w:document>');
+  }
+  const selection = await openSelection([{
+    name, mimeType: office + type, buffer: await zip.generateAsync({type: 'nodebuffer'}),
+  }]);
+  const {page, frame} = selection;
+  const viewer = popup ? frame.page() : page;
+  await frame.getByRole('button', {name: '編集', exact: true}).click({timeout: 30000});
+  await checkOfficeCommands(frame);
+  if (slide) await frame.getByText('Lecture', {exact: true}).filter({visible: true}).last().dblclick();
+  else await frame.locator('.ProseMirror').click();
+  await frame.locator('[contenteditable=true]:visible').first().waitFor();
+  await viewer.keyboard.insertText('第2回');
+  const saved = await Zip.loadAsync(await appliedBytes(selection, name));
+  assert.match((await saved.file(part).async('text')).replace(/<[^>]+>/g, ''), /第2回/);
+}
+
+async function editAnnotation() {
+  const {PDFDocument, PDFName} = require('../../assets/js/upload_compression/pdf-lib.min.js');
+  const pdf = await PDFDocument.create();
+  pdf.addPage([600, 800]);
+  const selection = await openSelection([{
+    name: '講義.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  }]);
+  const {page, frame} = selection;
+  const viewer = popup ? frame.page() : page;
+  const click = name => frame.getByRole('button', {name, exact: true}).click();
+  await click('編集');
+  await click('テキストボックス');
+  assert.equal(await frame.getByRole('button', {name: '編集', exact: true}).count(), 0);
+  await viewer.mouse.click(380, 400);
+  await frame.locator('[contenteditable=true]:visible').waitFor();
+  await viewer.keyboard.insertText('出席 第2回');
+  const saved = await PDFDocument.load(await appliedBytes(selection, '講義.pdf'));
+  const annotations = saved.getPage(0).node.Annots().asArray();
+  assert.equal(annotations.length, 1);
+  const note = saved.context.lookup(annotations[0]);
+  assert.equal(note.lookup(PDFName.of('Subtype')).toString(), '/FreeText');
+  assert.equal(note.lookup(PDFName.of('Contents')).decodeText(), '出席 第2回');
 }
 
 async function localEdit() {
@@ -496,6 +597,9 @@ try {
   await textRoundTrip();
   await mixedBreaksAndReselection();
   await fitWorksheet();
+  await editDocument('docx');
+  await editDocument('pptx');
+  await editAnnotation();
   await localEdit();
   await rotatePhoto();
   await trimAudio();
