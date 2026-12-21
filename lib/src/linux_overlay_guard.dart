@@ -321,14 +321,19 @@ class LinuxOverlayGuardState extends State<LinuxOverlayGuard> {
     if (!_nativeHidden) return widget.child;
     final provider = _snapshot;
     if (provider == null) return const SizedBox.expand();
-    return SizedBox.expand(
-      child: Image.memory(
-        provider.bytes,
-        scale: provider.scale,
-        fit: BoxFit.fill,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.none,
-        excludeFromSemantics: true,
+    // Keep text at the captured scale if the window is resized behind a modal.
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: SizedBox.expand(
+        child: Image.memory(
+          provider.bytes,
+          scale: provider.scale,
+          fit: BoxFit.none,
+          alignment: Alignment.topLeft,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.none,
+          excludeFromSemantics: true,
+        ),
       ),
     );
   }

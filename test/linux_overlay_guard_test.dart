@@ -293,6 +293,8 @@ void main() {
       final provider = image.image as MemoryImage;
       expect(provider.bytes, same(bytes));
       expect(provider.scale, 2);
+      expect(image.fit, BoxFit.none);
+      expect(image.alignment, Alignment.topLeft);
       expect(image.gaplessPlayback, isTrue);
       expect(image.filterQuality, FilterQuality.none);
       expect(tester.getSize(find.byType(Image)), const Size(320, 200));
