@@ -403,7 +403,7 @@ jobs:
       - name: Install Linux dependencies
         run: |
           apt-get update
-          apt-get install -y git curl unzip xz-utils zip ca-certificates jq python3 file clang cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev liblzma-dev dpkg-dev binutils wget patchelf desktop-file-utils squashfs-tools glib-networking libglib2.0-bin libgdk-pixbuf2.0-bin librsvg2-common procps xvfb xauth dbus-x11 libgl1-mesa-dri ibus-gtk3 fcitx5-frontend-gtk3
+          apt-get install -y git curl unzip xz-utils zip ca-certificates jq python3 file clang cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev liblzma-dev dpkg-dev binutils wget patchelf desktop-file-utils squashfs-tools glib-networking libglib2.0-bin libgdk-pixbuf2.0-bin librsvg2-common procps xvfb xauth dbus-x11 libgl1-mesa-dri ibus-gtk3 fcitx5-frontend-gtk3 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
           git config --global --add safe.directory '*'
 
       - *checkout_release_commit

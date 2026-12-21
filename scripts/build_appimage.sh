@@ -5,7 +5,8 @@
 # workflow uses Ubuntu 22.04), after `flutter build linux --release`, with these
 # packages installed: libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0
 # glib-networking libglib2.0-bin librsvg2-common libgdk-pixbuf2.0-0 libgdk-pixbuf2.0-bin
-# ibus-gtk3 fcitx5-frontend-gtk3 file wget patchelf desktop-file-utils squashfs-tools.
+# ibus-gtk3 fcitx5-frontend-gtk3 gstreamer1.0-plugins-base
+# gstreamer1.0-plugins-good python3 file wget patchelf desktop-file-utils squashfs-tools.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -119,6 +120,24 @@ done
   sed "s|$appdir|@APPDIR@|g" > "$im_dst/../immodules.cache.in"
 LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" "${im_args[@]}"
 
+# Do not scan the host's GStreamer modules with the bundled, older GLib.
+# Include playback and conversion for Ogg, Opus, WebM, MP3 and WAV.
+gst="$appdir/usr/lib/gstreamer-1.0"
+mkdir -p "$gst"
+gst_args=()
+for plugin in coreelements app playback typefindfunctions autodetect volume \
+  audioconvert audioresample audiofx audioparsers audiorate audiomixer \
+  videoconvert videoscale videorate videobox videofilter compositor \
+  gio pulseaudio ogg vorbis opus matroska vpx wavparse mpg123 id3demux \
+  isomp4 subparse encoding wavenc; do
+  name="libgst$plugin.so"
+  cp "$lib_dir/gstreamer-1.0/$name" "$gst/"
+  gst_args+=(--library "$gst/$name")
+done
+cp "$lib_dir/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner" "$appdir/usr/bin/"
+LD_LIBRARY_PATH="$appdir/usr/lib" "$tools/linuxdeploy" --appdir "$appdir" \
+  "${gst_args[@]}" --executable "$appdir/usr/bin/gst-plugin-scanner"
+
 # Image loaders GTK uses for icons, and the GSettings schemas it refuses to
 # start without.
 pixbuf_src="$lib_dir/gdk-pixbuf-2.0/2.10.0"
@@ -133,6 +152,8 @@ GDK_PIXBUF_MODULEDIR="$pixbuf_dst/loaders" "$query_loaders" |
 mkdir -p "$appdir/usr/share/glib-2.0/schemas"
 cp -a /usr/share/glib-2.0/schemas/. "$appdir/usr/share/glib-2.0/schemas/"
 glib-compile-schemas "$appdir/usr/share/glib-2.0/schemas"
+
+python3 scripts/appimage_notices.py "$appdir" "$bundle"
 
 # Bundled libraries are found through RPATH instead of LD_LIBRARY_PATH, which
 # would leak into programs the app starts (xdg-open, gio) and break them when
@@ -172,6 +193,13 @@ sed "s|@APPDIR@|$here|g" "$here/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" 
 sed "s|@APPDIR@|$here|g" "$here/usr/lib/gtk-3.0/3.0.0/immodules.cache.in" > "$cache_dir/immodules.cache" || exit 1
 export GDK_PIXBUF_MODULE_FILE="$cache_dir/loaders.cache"
 export GTK_IM_MODULE_FILE="$cache_dir/immodules.cache"
+export GST_PLUGIN_PATH_1_0= GST_PLUGIN_PATH=
+export GST_PLUGIN_SYSTEM_PATH_1_0="$here/usr/lib/gstreamer-1.0"
+export GST_PLUGIN_SYSTEM_PATH="$GST_PLUGIN_SYSTEM_PATH_1_0"
+export GST_PLUGIN_SCANNER_1_0="$here/usr/bin/gst-plugin-scanner"
+export GST_PLUGIN_SCANNER="$GST_PLUGIN_SCANNER_1_0"
+export GST_REGISTRY_1_0="$cache_dir/registry.bin"
+export GST_REGISTRY="$GST_REGISTRY_1_0"
 
 cd "$here/usr" || exit 1
 exec "$here/usr/lib/morebettergakujo/morebettergakujo_flutter" "$@"
