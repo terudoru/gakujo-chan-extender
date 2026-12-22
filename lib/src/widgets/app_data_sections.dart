@@ -401,6 +401,7 @@ class AppSupportButton extends StatelessWidget {
 
   final Future<void> Function(Uri) onOpenUrl;
   static const _repo = 'https://github.com/terudoru/gakujo-chan-extender';
+  static const discussionsUrl = '$_repo/discussions';
 
   @override
   Widget build(BuildContext context) => SettingsActionGroup(
@@ -420,6 +421,11 @@ class AppSupportButton extends StatelessWidget {
           icon: icon,
           run: () => onOpenUrl(Uri.parse('$_repo/$path')),
         ),
+      SettingsAction(
+        label: 'みんなの投稿を見る',
+        icon: LucideIcons.messagesSquare,
+        run: () => onOpenUrl(Uri.parse(discussionsUrl)),
+      ),
       SettingsAction(
         label: 'コード変更の提案',
         description: 'Pull Request を作成',

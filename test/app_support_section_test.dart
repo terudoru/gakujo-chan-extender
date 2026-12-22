@@ -10,6 +10,7 @@ void main() {
     ('不具合を報告する', 'issues/new?template=bug.yml'),
     ('改善・新機能の要望', 'issues/new?template=request.yml'),
     ('使い方を質問する', 'discussions/new?category=q-a'),
+    ('みんなの投稿を見る', 'discussions'),
     ('コード変更の提案', 'compare'),
   ];
   test('the site and app link to the same checked-in GitHub templates', () {
@@ -18,6 +19,7 @@ void main() {
     expect(site, isNot(contains('<form')));
     for (final (_, target) in destinations) {
       expect(site, contains('href="$repo/$target"'));
+      if (target == 'discussions') continue;
       final path = switch (Uri.parse(target).queryParameters) {
         {'template': final template} => '.github/ISSUE_TEMPLATE/$template',
         {'category': final category} =>
@@ -47,7 +49,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('投稿は公開されます'), findsOneWidget);
       expect(find.textContaining('学籍番号'), findsOneWidget);
-      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.byType(ListTile), findsNWidgets(5));
       expect(find.byType(TextField), findsNothing);
       await tester.tap(find.text('キャンセル'));
       await tester.pumpAndSettle();

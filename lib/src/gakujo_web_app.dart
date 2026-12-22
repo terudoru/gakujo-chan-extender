@@ -3344,7 +3344,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _layoutItemEnabled(String id) {
     if (!_plannerItemVisible(id)) return false;
     if (id == 'settings') return !_isSettingsDialogOpen;
-    if (id == 'akiko') return true;
+    if (id == 'akiko' || id == 'discussions') return true;
     if (_calendarOperationGate.isRunning) return false;
     if (id == 'registrationAssist') {
       return _registrationAvailable &&
@@ -6891,6 +6891,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       case _ToolbarAction.reload:
         await _reloadPage();
         return;
+      case _ToolbarAction.discussions:
+        await _launchExternalUrl(Uri.parse(AppSupportButton.discussionsUrl));
+        return;
       case _ToolbarAction.addFavorite:
       case _ToolbarAction.copyUrl:
       case _ToolbarAction.openExternal:
@@ -6939,6 +6942,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         await _launchExternalUrl(Uri.parse(url));
         return;
       case _ToolbarAction.reload:
+      case _ToolbarAction.discussions:
       case _ToolbarAction.hostedPlanner:
       case _ToolbarAction.coursePlanner:
       case _ToolbarAction.copyCoursePlanner:

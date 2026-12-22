@@ -11,6 +11,7 @@ enum _ToolbarAction {
   copyUrl,
   openExternal,
   reload,
+  discussions,
 }
 
 enum _CalendarValidationAction { add, delete }

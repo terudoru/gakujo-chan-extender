@@ -155,6 +155,17 @@ void main() {
             page.notices,
             result == 'success' ? isEmpty : ['外部ブラウザで開けませんでした'],
           );
+          await page.tap(find.byTooltip('メニュー'));
+          await page.tap(find.text('アプリの質問・意見'));
+          expect(launches, hasLength(2));
+          expect(
+            launches.last.arguments,
+            containsPair(
+              'url',
+              'https://github.com/terudoru/gakujo-chan-extender/discussions',
+            ),
+          );
+          expect(launches.last.arguments, containsPair('useWebView', false));
           expect(tester.takeException(), isNull);
         } finally {
           await page.close();
