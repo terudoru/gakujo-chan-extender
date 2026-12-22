@@ -18,6 +18,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
   @override
   Future<GakujoLocalPrefs?> load() async => null;
@@ -164,15 +166,13 @@ void main() {
         String description,
         FutureOr<bool> Function() ready,
       ) async {
-        for (var i = 0; i < 150; i++) {
-          if (await ready()) return;
-          // File I/O runs on the real clock while the poll timer uses widget time.
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 15));
-        }
-        fail('Timed out waiting for $description');
+        // File I/O runs on the real clock while the poll timer uses widget time.
+        final done = await waitForRealIo(
+          tester,
+          ready,
+          fakeStep: const Duration(milliseconds: 15),
+        );
+        if (!done) fail('Timed out waiting for $description');
       }
 
       Future<void> emit(String type, Object value) async {
