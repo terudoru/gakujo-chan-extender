@@ -38,7 +38,7 @@ class StagedReleaseTest(unittest.TestCase):
         def run(args, **kwargs):
             calls.append(args)
             if len(calls) == 1:
-                return type('Response', (), {'returncode': 1, 'stdout': ''})()
+                return type('Response', (), {'returncode': 1, 'stdout': '', 'stderr': 'release not found'})()
             if args[2] == 'view':
                 return type('Response', (), {'stdout': json.dumps({'isDraft': True, 'assets': assets})})()
             return None
@@ -74,6 +74,17 @@ class StagedReleaseTest(unittest.TestCase):
                          [files[0], files[-1]])
         self.assertIn('--clobber', calls[1])
 
+    def test_published_or_unreadable_release_is_left_alone(self):
+        for response, message in (
+            ({'returncode': 0, 'stdout': json.dumps({'isDraft': False, 'assets': []})}, 'already published'),
+            ({'returncode': 1, 'stdout': '', 'stderr': 'HTTP 502'}, 'HTTP 502'),
+        ):
+            with patch.object(staged.subprocess, 'run') as run:
+                run.return_value = type('Response', (), response)()
+                with self.assertRaisesRegex(ValueError, message):
+                    staged.release('all', self.directory, self.tag, self.repo)
+                self.assertEqual(run.call_count, 1)
+
     def test_all_requires_every_linux_asset_before_creating_release(self):
         for suffix in ('-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage'):
             file = self.directory / f'MoreBetterGakujo-{self.tag}{suffix}'
@@ -92,7 +103,7 @@ class StagedReleaseTest(unittest.TestCase):
         for suffix in ('-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage'):
             (self.directory / f'MoreBetterGakujo-{tag}{suffix}').write_bytes(suffix.encode())
         with patch.object(staged.subprocess, 'run') as run:
-            run.side_effect = [type('Response', (), {'returncode': 1})(),
+            run.side_effect = [type('Response', (), {'returncode': 1, 'stderr': 'release not found'})(),
                                RuntimeError('create reached')]
             with self.assertRaisesRegex(RuntimeError, 'create reached'):
                 staged.release('all', self.directory, tag, self.repo)

@@ -55,6 +55,8 @@ Future<SettingsAction?> chooseSettingsAction(
           ),
         for (final action in actions)
           ListTile(
+            // Lines the icons up with the title.
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
             textColor: action.destructive
                 ? Theme.of(context).colorScheme.error
                 : null,
