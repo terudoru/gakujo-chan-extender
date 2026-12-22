@@ -526,9 +526,8 @@ void main() {
       fontFile = File(
         path.join(
           assets.path,
-          'tools',
-          'pdf_preview',
           'assets',
+          'fonts',
           'NotoSansCJK-Regular.ttc',
         ),
       );
