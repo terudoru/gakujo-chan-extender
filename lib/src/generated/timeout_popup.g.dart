@@ -335,7 +335,7 @@ const String gakujoTimeoutPopupJs = r'''
           const input = element;
           if (input.type === "file" && ((_f = input.files) == null ? void 0 : _f.length)) return true;
           if (/^(checkbox|radio)$/.test(input.type) && input.checked !== input.defaultChecked) return true;
-          if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) && !input.matches(":disabled") && !input.readOnly && input.getClientRects().length && input.value && input.value !== input.defaultValue) return true;
+          if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) && !input.matches(":disabled") && !input.readOnly && input.getClientRects().length && input.value !== input.defaultValue) return true;
         }
       }
       for (const frame2 of Array.from(doc.querySelectorAll("iframe, frame"))) {

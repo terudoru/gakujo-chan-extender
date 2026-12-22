@@ -30,7 +30,7 @@ function timeoutPopup() {
         if (/^(checkbox|radio)$/.test(input.type) && input.checked !== input.defaultChecked) return true;
         if (/^(textarea|text|search|email|url|tel|number)$/.test(input.type) &&
             !input.matches(':disabled') && !input.readOnly && input.getClientRects().length &&
-            input.value && input.value !== input.defaultValue) return true;
+            input.value !== input.defaultValue) return true;
       }
     }
     for (const frame of Array.from(doc.querySelectorAll('iframe, frame'))) {

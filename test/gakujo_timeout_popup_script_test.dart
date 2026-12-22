@@ -134,7 +134,7 @@ void main() {
     });
   }
 
-  for (final scenario in ['dirtyTop', 'iframeDirty']) {
+  for (final scenario in ['dirtyTop', 'clearedTop', 'iframeDirty']) {
     test('$scenario delays automatic reopening until input is reverted', () async {
       final result = await _evaluate(scenario, url: _expiredUrl);
       expect(result['messagesImmediately'], isEmpty);
