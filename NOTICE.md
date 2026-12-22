@@ -34,7 +34,7 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   `LICENSE` を参照してください。
 - `assets/js/upload_compression/`: 添付ファイル圧縮に使う pdf.js 3.11.174
   （Apache-2.0、Mozilla）、pdf-lib 1.17.1（MIT）、JSZip 3.10.1（MIT）。
-  qpdf 12.4.2 の WebAssembly 版（Apache-2.0、Emscripten 4.0.14 でビルド）は
+  qpdf 12.4.4 の WebAssembly 版（Apache-2.0、Emscripten 4.0.14 でビルド）は
   zlib 1.3.1 と IJG libjpeg 9f を含みます。This software is based in part on the work
   of the Independent JPEG Group.
   pdf.js の動的な字形評価を無効化し、worker の注釈、フォント対応表、
