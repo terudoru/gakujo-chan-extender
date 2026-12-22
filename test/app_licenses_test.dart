@@ -96,5 +96,8 @@ void main() {
     ]) {
       expect(packages, contains(package));
     }
+    // A separator inside a license text would surface as a nameless package.
+    expect(packages.where((name) => name.trim().isEmpty), isEmpty);
+    expect(packages.where((name) => name.endsWith(':')), isEmpty);
   });
 }

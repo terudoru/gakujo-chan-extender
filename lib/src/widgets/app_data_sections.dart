@@ -70,9 +70,12 @@ Future<SettingsAction?> chooseSettingsAction(
           ),
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('キャンセル'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('キャンセル'),
+            ),
           ),
         ),
       ],

@@ -117,30 +117,30 @@ class _HistoryDialogState extends State<_HistoryDialog> {
               icon: LucideIcons.logIn,
               message: '学情にログインしてください。',
             );
-            if (!phone) return state;
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    state,
-                    if (widget.onLogin case final onLogin?)
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          onLogin();
-                        },
-                        icon: const Icon(LucideIcons.logIn),
-                        label: const Text('ログイン画面'),
-                      ),
-                  ],
-                ),
+            final prompt = SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  state,
+                  if (widget.onLogin case final onLogin?)
+                    FilledButton.icon(
+                      style: phone
+                          ? FilledButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              visualDensity: VisualDensity.standard,
+                            )
+                          : null,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        onLogin();
+                      },
+                      icon: const Icon(LucideIcons.logIn),
+                      label: const Text('ログイン画面'),
+                    ),
+                ],
               ),
             );
+            return phone ? Center(child: prompt) : prompt;
           }
           if (snapshot.hasError) {
             return const DialogEmptyState(
