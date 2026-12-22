@@ -91,6 +91,30 @@ class _RestoringGoogleAuth extends Fake implements StarSyncGoogleAuth {
   }
 }
 
+class _CountingGoogleAuth extends Fake implements StarSyncGoogleAuth {
+  _CountingGoogleAuth(this.email);
+  final String email;
+  final expectedEmails = <String?>[];
+  @override
+  String? currentEmail;
+  @override
+  int generation = 0;
+  @override
+  Future<String?> restore({String? expectedEmail}) async {
+    expectedEmails.add(expectedEmail);
+    generation++;
+    return currentEmail = email;
+  }
+
+  @override
+  Future<String> accessToken({bool forceRefresh = false}) async {
+    throw const StarSyncGoogleAuthException(StarSyncGoogleAuthErrorKind.network);
+  }
+
+  @override
+  Future<bool> hasScope(String scope) async => true;
+}
+
 void main() {
   testWidgets(
     'toolbar copy reports the clipboard reply and retains the selected URL',
@@ -535,6 +559,32 @@ void main() {
           await page.close();
         }
       }
+
+      // Star sync and Drive saving must not restore the same login twice:
+      // the second restore ends the session a running sync already holds.
+      const email = 'shared@example.invalid';
+      final auth = _CountingGoogleAuth(email);
+      final page = _Toolbar(
+        tester,
+        ++viewId,
+        googleAuth: auth,
+        googleSyncEmail: email,
+        driveSavingEmail: email,
+      );
+      try {
+        await page.mount();
+        await page._waitFor(page.drivePreferenceRead, 'load Drive saving');
+        for (var i = 0; i < 100; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(auth.expectedEmails, [email]);
+        expect(auth.generation, 1);
+      } finally {
+        await page.close();
+      }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
     skip: !Platform.isWindows,
@@ -551,6 +601,7 @@ class _Toolbar {
     this.googleAuth,
     this.googleSyncEmail,
     this.plannerSharingEnabled,
+    this.driveSavingEmail,
   });
   final bool academicFixture;
   final Future<Object?> Function()? fetchHandler;
@@ -558,6 +609,8 @@ class _Toolbar {
   final StarSyncGoogleAuth? googleAuth;
   final String? googleSyncEmail;
   final bool? plannerSharingEnabled;
+  final String? driveSavingEmail;
+  final drivePreferenceRead = Completer<void>();
   final plannerPreferenceRecovered = Completer<void>();
   final plannerCaptureStarted = Completer<void>();
   final WidgetTester tester;
@@ -583,6 +636,7 @@ class _Toolbar {
     'net.yoshida.morebettergakujo/downloads',
   );
   static const _launcher = MethodChannel('plugins.flutter.io/url_launcher');
+  static const _paths = MethodChannel('plugins.flutter.io/path_provider');
   late final _view = MethodChannel('io.jns.webview.win/$id');
   late final _events = EventChannel('io.jns.webview.win/$id/events');
   final _menu = find.byTooltip('メニュー');
@@ -608,8 +662,14 @@ class _Toolbar {
           keyId: 'synthetic-key',
           boundAccount: 'synthetic-account',
         ).toJson()),
-      if (academicFixture)
+      if (academicFixture || driveSavingEmail != null)
         'more_better_gakujo_active_login_account': 'synthetic-account',
+      if (driveSavingEmail != null)
+        'drive_downloads_preference': jsonEncode({
+          'enabled': true,
+          'boundAccount': 'synthetic-account',
+          'boundGoogleEmail': driveSavingEmail,
+        }),
       if (googleAuth != null)
         'more_better_gakujo_planner_login_scope': jsonEncode({
           'account': 'synthetic-account',
@@ -628,6 +688,10 @@ class _Toolbar {
                 throw PlatformException(code: 'storage-startup-unavailable');
               }
               if (!plannerPreferenceRecovered.isCompleted) plannerPreferenceRecovered.complete();
+            }
+            if (key == 'drive_downloads_preference' &&
+                !drivePreferenceRead.isCompleted) {
+              drivePreferenceRead.complete();
             }
             if (key?.startsWith('planner_drive_capture_') == true &&
                 !plannerCaptureStarted.isCompleted) {
@@ -700,6 +764,11 @@ class _Toolbar {
     });
     for (final c in [_notifications, _downloads, _launcher]) {
       messenger.setMockMethodCallHandler(c, (_) async => null);
+    }
+    if (driveSavingEmail != null) {
+      final support = Directory.systemTemp.createTempSync('mbg_toolbar_');
+      addTearDown(() => support.deleteSync(recursive: true));
+      messenger.setMockMethodCallHandler(_paths, (_) async => support.path);
     }
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.getData') return {'text': _clipboard};
@@ -850,6 +919,7 @@ class _Toolbar {
       _notifications,
       _downloads,
       _launcher,
+      _paths,
       SystemChannels.platform,
     ]) {
       messenger.setMockMethodCallHandler(c, null);

@@ -2780,10 +2780,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (_starSyncEngine.config != null) {
           final epoch = _plannerShareEpoch;
           try {
-            _starSyncGoogleEmail = await _driveDownloadQueue.run(
-              () => _starSyncGoogleAuth.restore(
-                expectedEmail: _starSyncEngine.config?.googleEmail,
-              ),
+            _starSyncGoogleEmail = await _restoreGoogleUnlessSignedIn(
+              _starSyncEngine.config?.googleEmail,
             );
           } on Object catch (error) {
             developer.log('Failed to restore Google sign-in: ${error.runtimeType}',
@@ -8693,12 +8691,23 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
+  /// Star sync and Drive saving both restore Google at startup. A second
+  /// restore starts a new auth generation, which ends sessions the first one
+  /// already handed out and made a running sync report an expired login.
+  Future<String?> _restoreGoogleUnlessSignedIn(String? expectedEmail) =>
+      _driveDownloadQueue.run(() {
+        final current = _starSyncGoogleAuth.currentEmail;
+        if (current != null &&
+            (expectedEmail == null || sameGoogleAccount(expectedEmail, current))) {
+          return Future.value(current);
+        }
+        return _starSyncGoogleAuth.restore(expectedEmail: expectedEmail);
+      });
+
   Future<void> _restoreDriveDownloadsAccount() async {
     if (_driveDownloadPreference.enabled) {
-      _starSyncGoogleEmail = await _driveDownloadQueue.run(
-        () => _starSyncGoogleAuth.restore(
-          expectedEmail: _driveDownloadPreference.boundGoogleEmail,
-        ),
+      _starSyncGoogleEmail = await _restoreGoogleUnlessSignedIn(
+        _driveDownloadPreference.boundGoogleEmail,
       );
     }
     if (_driveDownloadPreference.enabled &&
