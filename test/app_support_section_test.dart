@@ -9,7 +9,7 @@ void main() {
   const destinations = [
     ('不具合を報告する', 'issues/new?template=bug.yml'),
     ('改善・新機能の要望', 'issues/new?template=request.yml'),
-    ('使い方を質問する', 'issues/new?template=question.yml'),
+    ('使い方を質問する', 'discussions/new?category=q-a'),
     ('コード変更の提案', 'compare'),
   ];
   test('the site and app link to the same checked-in GitHub templates', () {
@@ -18,10 +18,12 @@ void main() {
     expect(site, isNot(contains('<form')));
     for (final (_, target) in destinations) {
       expect(site, contains('href="$repo/$target"'));
-      final template = Uri.parse(target).queryParameters['template'];
-      final path = template == null
-          ? '.github/PULL_REQUEST_TEMPLATE.md'
-          : '.github/ISSUE_TEMPLATE/$template';
+      final path = switch (Uri.parse(target).queryParameters) {
+        {'template': final template} => '.github/ISSUE_TEMPLATE/$template',
+        {'category': final category} =>
+          '.github/DISCUSSION_TEMPLATE/$category.yml',
+        _ => '.github/PULL_REQUEST_TEMPLATE.md',
+      };
       expect(File(path).readAsStringSync(), contains('学籍番号'));
     }
   });

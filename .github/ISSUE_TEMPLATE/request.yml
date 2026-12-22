@@ -1,5 +1,6 @@
 name: 改善や新機能を提案する
 description: 今の機能を使いやすくしたいときや、新しい機能がほしいとき
+labels: [enhancement]
 body:
   - type: markdown
     attributes:

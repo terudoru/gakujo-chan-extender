@@ -1,5 +1,6 @@
 name: 不具合を報告する
 description: ボタンが反応しない、表示がおかしいなど、うまく動かないとき
+labels: [bug]
 body:
   - type: markdown
     attributes:

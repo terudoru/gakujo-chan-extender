@@ -9,3 +9,8 @@ assets/preview/NOTICES linguist-generated eol=lf
 # Built from web_scripts/ (TypeScript).
 assets/js/upload_compression/qpdf-worker.js linguist-generated
 lib/src/generated/** linguist-generated
+
+# Checks and tests compare these byte for byte, so Windows checkouts keep LF.
+lib/src/generated/** eol=lf
+assets/js/upload_compression/qpdf-worker.js eol=lf
+test/support/planner_handoff_multi.txt eol=lf

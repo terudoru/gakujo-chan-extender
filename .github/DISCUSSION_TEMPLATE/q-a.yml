@@ -1,5 +1,3 @@
-name: 使い方を質問する
-description: 設定の場所やアプリの操作がわからないとき
 body:
   - type: markdown
     attributes:
