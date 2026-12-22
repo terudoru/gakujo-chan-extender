@@ -4649,7 +4649,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.portal,
                   title: '学務情報システムの画面',
                   icon: LucideIcons.panelTop,
-                  subtitle: '開く画面・︙メニュー・自動圧縮',
+                  subtitle: '開く画面・メニュー・課題一覧・除外キーワード',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -4778,7 +4778,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                       settingsGroupDivider,
                       SettingsExpansionSection(
-                        title: '除外キーワード',
+                        title: '連絡の除外キーワード',
                         icon: LucideIcons.listFilter,
                         focusNodeOnExpand: messageExcludeKeywordFocusNode,
                         child: MessageExcludeKeywordsSection(
@@ -5072,7 +5072,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.integrations,
                   title: '外部連携',
                   icon: LucideIcons.calendarCheck,
-                  subtitle: 'カレンダー・外部サービス',
+                  subtitle: googleAvailable
+                      ? 'カレンダー・外部サービス・履修手帖'
+                      : 'カレンダー・外部サービス',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
