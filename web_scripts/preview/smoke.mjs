@@ -378,6 +378,45 @@ async function fitWorksheet() {
   assert.match(sheet, /<c r="H1"[^>]*><v>785<\/v>/);
 }
 
+// The app sends only a factor. Zooming must keep the text being read in place,
+// and trackpad steps below one percent must add up.
+async function zoomDocument() {
+  const type = 'wordprocessingml.document';
+  const zip = officePackage('word/document.xml', type);
+  zip.file('word/document.xml', '<w:document xmlns:w="' + schema + 'wordprocessingml/2006/main"><w:body>' +
+    Array.from({length: 150}, (_, i) => '<w:p><w:r><w:t>Line ' + i + '</w:t></w:r></w:p>').join('') +
+    '</w:body></w:document>');
+  const {page, frame} = await openSelection([{
+    name: '資料.docx', mimeType: office + type, buffer: await zip.generateAsync({type: 'nodebuffer'}),
+  }]);
+  await frame.getByRole('button', {name: '編集', exact: true}).waitFor({timeout: 30000});
+  const editor = frame.locator('docx-editor');
+  const line = frame.getByText('Line 75', {exact: true});
+  const offset = () => line.evaluate(el => {
+    const canvas = el.getRootNode().querySelector('.dve-canvas').getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return box.top + box.height / 2 - canvas.top - canvas.height / 2;
+  });
+  const percent = () => editor.evaluate(el => el.getStatusProps().zoom);
+  const zoomBy = async (factor, times) => {
+    for (let i = 0; i < times; i++) {
+      await page.evaluate(factor => window.__MBG_PREVIEW_ZOOM(factor), factor);
+      await editor.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+  };
+  await line.evaluate(el => el.scrollIntoView({block: 'center'}));
+  const start = await percent();
+  for (const factor of [1.2, 1 / 1.2, 1 / 1.2]) {
+    await zoomBy(factor, 2);
+    assert(Math.abs(await offset()) < 20, 'zoom should keep the centre line in place');
+  }
+  const before = await percent();
+  assert(before < start);
+  await zoomBy(1.004, 25);
+  assert(await percent() > before * 1.07, 'small zoom steps should add up');
+  await page.close();
+}
+
 async function editDocument(extension) {
   const slide = extension === 'pptx';
   const type = slide ? 'presentationml.presentation' : 'wordprocessingml.document';
@@ -405,7 +444,18 @@ async function editDocument(extension) {
   }]);
   const {page, frame} = selection;
   const viewer = popup ? frame.page() : page;
-  await frame.getByRole('button', {name: '編集', exact: true}).click({timeout: 30000});
+  const edit = frame.getByRole('button', {name: '編集', exact: true});
+  await edit.waitFor({timeout: 30000});
+  if (slide) {
+    const text = frame.locator('.pptxv-viewport').getByText('Lecture', {exact: true}).first();
+    const {width} = await text.boundingBox();
+    await page.evaluate(() => window.__MBG_PREVIEW_ZOOM(1.25));
+    await viewer.waitForTimeout(200);
+    assert((await text.boundingBox()).width > width * 1.2, 'the app zoom should reach slides');
+    await page.evaluate(() => window.__MBG_PREVIEW_ZOOM(.8));
+    await viewer.waitForTimeout(200);
+  }
+  await edit.click();
   await checkOfficeCommands(frame);
   if (slide) await frame.getByText('Lecture', {exact: true}).filter({visible: true}).last().dblclick();
   else await frame.locator('.ProseMirror').click();
@@ -597,6 +647,7 @@ try {
   await textRoundTrip();
   await mixedBreaksAndReselection();
   await fitWorksheet();
+  await zoomDocument();
   await editDocument('docx');
   await editDocument('pptx');
   await editAnnotation();
