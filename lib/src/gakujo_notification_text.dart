@@ -1,5 +1,6 @@
 /// The title holds only the kind: phones cut it to one line, which used to hide
-/// the assignment. The body has one item per line.
+/// the assignment. The body has one item per line, with the assignment first
+/// because a collapsed Android notification shows only the first line.
 ({String title, String body}) reminderNotificationText({
   required String kind,
   required String remaining,
@@ -10,7 +11,7 @@
   final label = kind.trim();
   return (
     title: '${label.isEmpty ? '課題' : label}（あと$remaining）',
-    body: _lines([course, assignment, dueText]),
+    body: _lines([assignment, course, dueText]),
   );
 }
 
@@ -28,7 +29,7 @@
     final kind = assignmentKind.trim();
     return (
       title: kind.isEmpty ? label : kind,
-      body: _lines([course, assignment, dueText]),
+      body: _lines([assignment, course, dueText]),
     );
   }
 
@@ -69,7 +70,7 @@ final _legacyDue = RegExp(r'^\d{4}[/年][^\n]*まで$');
     final gap = body.lastIndexOf('　');
     return (
       kind: '${reminder[2]}（${reminder[1]}）',
-      headline: _lines([if (gap > 0) body.substring(0, gap), reminder[3]!]),
+      headline: _lines([reminder[3]!, if (gap > 0) body.substring(0, gap)]),
       detail: body.substring(gap + 1),
     );
   }

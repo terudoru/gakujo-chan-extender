@@ -213,7 +213,7 @@ void main() {
       expect(call.method, 'notifyDeadline');
       expect(call.arguments, {
         'title': 'レポート',
-        'body': '物理学\n課題A\n2026/07/01 17:00まで',
+        'body': '課題A\n物理学\n2026/07/01 17:00まで',
         'url': 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
       });
       return true;

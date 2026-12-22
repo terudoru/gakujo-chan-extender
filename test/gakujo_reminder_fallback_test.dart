@@ -437,7 +437,7 @@ void main() {
       final arguments = call.arguments as Map;
       return (
         arguments['title'] as String,
-        (arguments['body'] as String).split('\n').reversed.elementAt(1),
+        (arguments['body'] as String).split('\n').first,
       );
     }
 
@@ -517,7 +517,7 @@ void main() {
 
       expect(shown().single.arguments, {
         'title': 'レポート（あと1時間）',
-        'body': '科目\n課題\n10/29 00:00まで',
+        'body': '課題\n科目\n10/29 00:00まで',
         'url': open.url,
       });
       expect((shown().single.arguments as Map)['title'], expected.title);

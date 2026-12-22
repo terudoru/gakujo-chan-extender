@@ -743,7 +743,7 @@ void main() {
           entries: Future.value([
             GakujoNotificationHistoryEntry(
               title: 'レポート（あと1日）',
-              body: '情報処理概論\n第3回レポート\n6/12 23:59まで',
+              body: '第3回レポート\n情報処理概論\n6/12 23:59まで',
               postedAt: DateTime(2026, 6, 11, 10),
             ),
             GakujoNotificationHistoryEntry(

@@ -46,15 +46,15 @@ void main() {
     for (final (title, body, expected) in [
       (
         'レポート',
-        '物理学\n課題A\n10/30まで',
-        (kind: 'レポート', headline: '物理学\n課題A', detail: '10/30まで'),
+        '課題A\n物理学\n10/30まで',
+        (kind: 'レポート', headline: '課題A\n物理学', detail: '10/30まで'),
       ),
       (
         '【あと1日】レポート 課題A',
         '物理学　II　10/30 23:59まで',
         (
           kind: 'レポート（あと1日）',
-          headline: '物理学　II\n課題A',
+          headline: '課題A\n物理学　II',
           detail: '10/30 23:59まで',
         ),
       ),

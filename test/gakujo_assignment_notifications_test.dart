@@ -732,7 +732,7 @@ void main() {
       );
       expect(
         reminders.map((r) => r.body),
-        List.filled(2, '情報処理概論Ａ II\n第三回\n10/28 16:31まで'),
+        List.filled(2, '第三回\n情報処理概論Ａ II\n10/28 16:31まで'),
       );
     });
 
