@@ -42,6 +42,44 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  group('history display', () {
+    for (final (title, body, expected) in [
+      (
+        'レポート',
+        '物理学\n課題A\n10/30まで',
+        (kind: 'レポート', headline: '物理学\n課題A', detail: '10/30まで'),
+      ),
+      (
+        '【あと1日】レポート 課題A',
+        '物理学　II　10/30 23:59まで',
+        (
+          kind: 'レポート（あと1日）',
+          headline: '物理学　II\n課題A',
+          detail: '10/30 23:59まで',
+        ),
+      ),
+      (
+        '小テスト 第三回',
+        '2026/10/30 23:59まで',
+        (kind: '小テスト', headline: '第三回', detail: '2026/10/30 23:59まで'),
+      ),
+      (
+        'レポート 提出について',
+        '以前届いた通知の本文',
+        (kind: null, headline: 'レポート 提出について', detail: '以前届いた通知の本文'),
+      ),
+    ]) {
+      test(title, () {
+        final entry = GakujoNotificationHistoryEntry(
+          title: title,
+          body: body,
+          postedAt: now,
+        );
+        expect(entry.display, expected);
+      });
+    }
+  });
+
   test(
     'only successful posts survive in desktop history, newest first',
     () async {
@@ -56,10 +94,12 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (call) async {
         expect(call.method, 'notifyDeadline');
         calls++;
-        switch ((call.arguments as Map)['title']) {
-          case '権限なし':
+        final arguments = call.arguments as Map;
+        expect(arguments['title'], '連絡通知');
+        switch (arguments['body']) {
+          case '権限なし\n通知本文':
             return false;
-          case '送信失敗':
+          case '送信失敗\n通知本文':
             throw PlatformException(code: 'notification_failed');
         }
         return true;
@@ -80,9 +120,12 @@ void main() {
         isTrue,
       );
       final reloaded = await service().loadHistory('a');
-      expect(reloaded.map((e) => e.title), ['リンクなし', '実験連絡']);
+      expect(reloaded.map((e) => e.title), ['連絡通知', '連絡通知']);
+      expect(reloaded.map((e) => e.body), [
+        'リンクなし\n通知本文',
+        '実験連絡\n通知本文',
+      ]);
       expect(reloaded.first.url, isNull);
-      expect(reloaded.first.body, '通知本文');
       expect(reloaded.last.postedAt, now);
       expect(reloaded.last.url, target);
       account = 'b';

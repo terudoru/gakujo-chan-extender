@@ -119,11 +119,14 @@ class _AppAboutSectionState extends State<AppAboutSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsSubheading('More Better Gakujo'),
+        const SettingsSubheading(
+          'More Better Gakujo',
+          icon: LucideIcons.graduationCap,
+        ),
         const SizedBox(height: 8),
         Text('バージョン ${_version ?? '—'}'),
         const SizedBox(height: 8),
-        SettingsSearchColumn(
+        SettingsSearchColumn.rows(
           children: [
             SettingsNavigationRow(
               label: 'アプリの説明',

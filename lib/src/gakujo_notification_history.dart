@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'gakujo_notification_text.dart';
 import 'secure_storage_factory.dart';
 import 'secure_storage_transaction.dart';
 
@@ -17,6 +18,9 @@ class GakujoNotificationHistoryEntry {
   final String body;
   final DateTime postedAt;
   final String? url;
+
+  ({String? kind, String headline, String detail}) get display =>
+      notificationHistoryDisplay(title, body);
 
   Map<String, Object?> toJson() => {
     'title': title,

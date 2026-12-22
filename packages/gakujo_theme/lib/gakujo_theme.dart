@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'gakujo_surfaces.dart';
 
 export 'gakujo_dropdown.dart';
+export 'gakujo_motion.dart';
 export 'gakujo_surfaces.dart';
 
 ThemeData gakujoTheme({
@@ -114,9 +115,7 @@ ThemeData _gakujoTheme({
       inputDecoratorIsFilled: false,
       tooltipRadius: 8,
       tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
-      chipSelectedSchemeColor: dark
-          ? SchemeColor.primaryContainer
-          : SchemeColor.surfaceContainerHigh,
+      chipSelectedSchemeColor: SchemeColor.primaryContainer,
       appBarBackgroundSchemeColor: SchemeColor.surface,
       appBarScrolledUnderElevation: 0,
     ),

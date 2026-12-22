@@ -197,17 +197,14 @@ class _SettingsActionGroupState extends State<SettingsActionGroup> {
       children: [
         if (chooser == null &&
             widget.actions.any((action) => action.choices.isNotEmpty))
-          SettingsSearchColumn(
+          SettingsSearchColumn.rows(
             children: [
-              for (final (index, action) in widget.actions.indexed)
+              for (final action in widget.actions)
                 if (action.choices.isNotEmpty)
                   SettingsNavigationRow(
                     label: action.label,
                     icon: action.icon,
                     onTap: _dataAction(action),
-                    showDivider:
-                        index + 1 < widget.actions.length &&
-                        widget.actions[index + 1].choices.isNotEmpty,
                   )
                 else
                   Align(
@@ -314,7 +311,7 @@ class AppBackupSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsSubheading('バックアップ'),
+        const SettingsSubheading('バックアップ', icon: LucideIcons.archive),
         const SizedBox(height: 8),
         const Text('ログイン情報・2FA秘密鍵は対象外'),
         const SizedBox(height: 8),
@@ -369,7 +366,10 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
   @override
   Widget build(BuildContext context) => SettingsSearchColumn(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    heading: const SettingsSubheading('アップデート'),
+    heading: const SettingsSubheading(
+      'アップデート',
+      icon: LucideIcons.download,
+    ),
     children: [
       Align(
         alignment: Alignment.centerLeft,
@@ -494,7 +494,7 @@ class AppDataShortcutsSection extends StatelessWidget {
   final Future<void> Function() onShowDataManagement;
 
   @override
-  Widget build(BuildContext context) => SettingsSearchColumn(
+  Widget build(BuildContext context) => SettingsSearchColumn.rows(
     children: [
       SettingsNavigationRow(
         label: '保存済み課題一覧',
@@ -530,18 +530,10 @@ class AppIntegrationSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSearchColumn(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => unawaited(onScheduleIntegration()),
-            icon: const Icon(LucideIcons.calendarCheck),
-            label: const SettingsSearchLabel('スケジュール連携'),
-          ),
-        ),
-      ],
+    return SettingsNavigationRow(
+      label: 'スケジュール連携',
+      icon: LucideIcons.calendarCheck,
+      onTap: () => unawaited(onScheduleIntegration()),
     );
   }
 }

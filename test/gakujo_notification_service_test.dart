@@ -189,8 +189,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'notifyDeadline');
       expect(call.arguments, {
-        'title': '課題A',
-        'body': '提出期限 2026/07/01 17:00',
+        'title': '提出期限',
+        'body': '課題A\n提出期限 2026/07/01 17:00',
         'url': 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
       });
       return false;
@@ -206,6 +206,94 @@ void main() {
     );
 
     expect(notified, isFalse);
+  });
+
+  test('detected coursework puts kind and assignment in separate fields', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'notifyDeadline');
+      expect(call.arguments, {
+        'title': 'レポート',
+        'body': '物理学\n課題A\n2026/07/01 17:00まで',
+        'url': 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
+      });
+      return true;
+    });
+
+    expect(
+      await GakujoNotificationService().notifyDeadline(
+        GakujoDeadlineEntry(
+          title: 'レポート 物理学 課題A',
+          url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
+          dueText: '2026/07/01 17:00まで',
+          detectedAt: DateTime.utc(2026, 6, 26),
+          source: 'レポート・小テスト',
+          course: '物理学',
+          assignment: '課題A',
+        ),
+      ),
+      isTrue,
+    );
+  });
+
+  test('detected notice removes only the first repeated headline', () async {
+    final payloads = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'notifyDeadline');
+      payloads.add(call.arguments as Map);
+      return true;
+    });
+
+    for (final dueText in ['実験連絡　 10/30まで  実験連絡', '実験連絡']) {
+      expect(
+        await GakujoNotificationService().notifyDeadline(
+          GakujoDeadlineEntry(
+            title: '実験連絡',
+            url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
+            dueText: dueText,
+            detectedAt: DateTime.utc(2026, 6, 26),
+            source: '連絡通知',
+          ),
+        ),
+        isTrue,
+      );
+    }
+
+    expect(payloads.map((payload) => payload['title']), ['連絡通知', '連絡通知']);
+    expect(payloads.map((payload) => payload['body']), [
+      '実験連絡\n10/30まで 実験連絡',
+      '実験連絡\n実験連絡',
+    ]);
+  });
+
+  test('detected coursework without a kind or course uses the source', () async {
+    final payloads = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'notifyDeadline');
+      payloads.add(call.arguments as Map);
+      return true;
+    });
+
+    for (final source in ['スケジュール', '']) {
+      expect(
+        await GakujoNotificationService().notifyDeadline(
+          GakujoDeadlineEntry(
+            title: '課題A',
+            url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
+            dueText: '2026/07/01 17:00まで',
+            detectedAt: DateTime.utc(2026, 6, 26),
+            source: source,
+            assignment: '課題A',
+          ),
+        ),
+        isTrue,
+      );
+    }
+
+    expect(payloads.map((payload) => payload['title']), ['スケジュール', '提出期限']);
+    expect(
+      payloads.map((payload) => payload['body']),
+      List.filled(2, '課題A\n2026/07/01 17:00まで'),
+    );
   });
 
   test('execution-key deadlines notify with a durable portal or category URL',

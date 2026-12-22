@@ -12,6 +12,7 @@ import 'settings_picker_row.dart';
 import 'settings_search.dart';
 import 'phone_dialog.dart';
 import 'settings_sections.dart';
+import 'settings_segments.dart';
 
 enum SettingsSectionId {
   login,
@@ -112,6 +113,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   bool _phone = false;
   bool _keyboardNavigation = false;
   bool _shortcutSearch = false;
+  bool _animatePane = false;
   bool get _searching => _searchTerms.isNotEmpty;
 
   SettingsPageSection _section(SettingsSectionId id) =>
@@ -156,7 +158,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     section.onShown?.call();
   }
 
-  void _select(SettingsSectionId id) {
+  void _select(SettingsSectionId id, {bool animate = true}) {
+    _animatePane = animate;
     _revealRevision++;
     if (_selected != id) {
       _saveSectionOffset();
@@ -251,7 +254,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }) async {
     final expandedAccordion = !_wide && !_accordion[id]!.isExpanded;
     if (_wide) {
-      _select(id);
+      // The target is measured right away, so the pane must not be moving.
+      _select(id, animate: false);
     } else {
       _accordion[id]!.expand();
     }
@@ -359,8 +363,9 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     if (terms.isNotEmpty) {
       for (final section in widget.sections) {
         final sectionText = compactSettingsLabel(section.title);
-        final remaining =
-            terms.where((term) => !sectionText.contains(term)).toList();
+        final remaining = terms
+            .where((term) => !sectionText.contains(term))
+            .toList();
         final titles = <String>{};
         for (final label in _labels(section.id)) {
           // Keep field boundaries even when the label itself contains spaces.
@@ -448,6 +453,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           _widgetText(title),
           _widgetText(subtitle),
         ),
+        SettingsSegment(:final label) => (label, ''),
         FilterChip(:final label) => (_widgetText(label), ''),
         InputChip(:final label) => (_widgetText(label), ''),
         ButtonStyleButton() => (_firstText(element), ''),
@@ -474,7 +480,13 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   Widget _body(SettingsPageSection section) => ListTileTheme(
-    data: ListTileTheme.of(context).copyWith(minTileHeight: 40),
+    data: ListTileTheme.of(context).copyWith(
+      minTileHeight: _phone ? 48 : 40,
+      titleTextStyle: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+      subtitleTextStyle: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
     child: KeyedSubtree(key: _sectionBodies[section.id], child: section.child),
   );
 
@@ -517,10 +529,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   );
 
   Widget _narrow({required bool showSearch}) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+    padding: EdgeInsets.fromLTRB(_phone ? 16 : 24, 12, _phone ? 16 : 24, 32),
     child: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -709,35 +721,43 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     final colors = theme.colorScheme;
     return _SettingsNavigationFocus(
       keyboardNavigation: _keyboardNavigation,
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          autofocus: selected,
-          dense: true,
-          visualDensity: VisualDensity.standard,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          minVerticalPadding: 6,
-          minTileHeight: _phone ? 48 : 40,
-          minLeadingWidth: 16,
-          horizontalTitleGap: 8,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: gakujoMotionOf(context),
+        curve: gakujoMotionCurve,
+        decoration: BoxDecoration(
+          color: colors.primary.withValues(alpha: selected ? .12 : 0),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            autofocus: selected,
+            dense: true,
+            visualDensity: VisualDensity.standard,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            minVerticalPadding: 6,
+            minTileHeight: _phone ? 48 : 40,
+            minLeadingWidth: 16,
+            horizontalTitleGap: 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            selected: selected,
+            focusColor: Colors.transparent,
+            leading: icon == null
+                ? null
+                : Icon(
+                    icon,
+                    size: 18,
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                  ),
+            titleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface,
+              fontWeight: selected ? FontWeight.w600 : null,
+            ),
+            title: title,
+            onTap: onTap,
           ),
-          selected: selected,
-          selectedTileColor: colors.onSurface.withValues(alpha: .08),
-          focusColor: Colors.transparent,
-          leading: icon == null
-              ? null
-              : Icon(
-                  icon,
-                  size: 18,
-                  color: selected ? colors.primary : colors.onSurfaceVariant,
-                ),
-          titleTextStyle: theme.textTheme.bodyMedium?.copyWith(
-            color: colors.onSurface,
-          ),
-          title: title,
-          onTap: onTap,
         ),
       ),
     );
@@ -749,14 +769,15 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       header: true,
       child: Row(
         children: [
-          Icon(
-            section.icon,
-            size: 22,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          Icon(section.icon, size: 22, color: theme.colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(section.title, style: theme.textTheme.titleLarge),
+            child: Text(
+              section.title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -768,7 +789,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
     child: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: 720),
         child: SizedBox(width: double.infinity, child: child),
       ),
     ),
@@ -795,14 +816,18 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
             terms: matches ? terms : const [],
             visible: _visibleResults,
             showAll: !matches || groups[section.id]!,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _heading(context, section),
-                SizedBox(height: _searching ? 10 : 20),
-                _body(section),
-                if (_searching) const SizedBox(height: 20),
-              ],
+            child: GakujoFadeIn(
+              active: _animatePane && !_searching && visible,
+              offset: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _heading(context, section),
+                  SizedBox(height: _searching ? 10 : 16),
+                  _body(section),
+                  if (_searching) const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         ),
@@ -892,8 +917,11 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           : Material(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: _narrow(
-                showSearch: _phone || constraints.maxWidth < 600 ||
-                    _searching || _shortcutSearch,
+                showSearch:
+                    _phone ||
+                    constraints.maxWidth < 600 ||
+                    _searching ||
+                    _shortcutSearch,
               ),
             );
     },

@@ -6,6 +6,7 @@ import '../gakujo_notification_history.dart';
 import '../gakujo_starred_message_query.dart';
 import 'dialog_empty_state.dart';
 import 'phone_dialog.dart';
+import 'settings_sections.dart';
 
 class NotificationHistoryDialog extends StatelessWidget {
   const NotificationHistoryDialog({
@@ -149,10 +150,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
           }
           final entries = snapshot.data;
           if (entries == null) {
-            return const SizedBox(
-              width: 280,
-              child: LinearProgressIndicator(),
-            );
+            return const SizedBox(width: 280, child: LinearProgressIndicator());
           }
           if (entries.isEmpty) {
             return DialogEmptyState(
@@ -164,7 +162,10 @@ class _HistoryDialogState extends State<_HistoryDialog> {
           final items = phone && terms.isNotEmpty
               ? entries.where((entry) {
                   return _searchIndex.matches(
-                    entry, terms, () => entry.title, () => entry.body,
+                    entry,
+                    terms,
+                    () => entry.title,
+                    () => entry.body,
                   );
                 }).toList()
               : entries;
@@ -175,44 +176,78 @@ class _HistoryDialogState extends State<_HistoryDialog> {
             );
           }
           final locale = MaterialLocalizations.of(context);
-          return SizedBox(
-            width: 512,
-            child: ListView.builder(
-              key: ValueKey((query, _newestFirst)),
-              shrinkWrap: !phone,
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final entry = phone && !_newestFirst
-                    ? items[items.length - 1 - index]
-                    : items[index];
-                final date = entry.postedAt.toLocal();
-                final time = locale.formatTimeOfDay(
-                  TimeOfDay.fromDateTime(date),
-                  alwaysUse24HourFormat: true,
-                );
-                final url = widget.targetUrl(entry.url);
-                return ExpansionTile(
-                  key: PageStorageKey<Object>(phone ? entry : index),
-                  title: Text(entry.title),
-                  subtitle: Text('${locale.formatCompactDate(date)} $time'),
-                  expandedAlignment: AlignmentDirectional.centerStart,
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                  collapsedIconColor: Theme.of(context)
-                      .colorScheme
-                      .onSurfaceVariant,
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  children: [
-                    if (entry.body.isNotEmpty)
-                      SelectionArea(child: Text(entry.body)),
-                    if (url != null)
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(url),
-                        child: const Text('元のページを開く'),
-                      ),
-                  ],
-                );
-              },
+          return GakujoFadeIn(
+            child: SizedBox(
+              width: 512,
+              child: ListView.builder(
+                key: ValueKey((query, _newestFirst)),
+                shrinkWrap: !phone,
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final entry = phone && !_newestFirst
+                      ? items[items.length - 1 - index]
+                      : items[index];
+                  final date = entry.postedAt.toLocal();
+                  final time = locale.formatTimeOfDay(
+                    TimeOfDay.fromDateTime(date),
+                    alwaysUse24HourFormat: true,
+                  );
+                  final url = widget.targetUrl(entry.url);
+                  final display = entry.display;
+                  final kind = display.kind;
+                  final theme = Theme.of(context);
+                  final colors = theme.colorScheme;
+                  final icon = switch (kind?.split('（').first) {
+                    '連絡通知' => LucideIcons.megaphone,
+                    final String label when label.endsWith('小テスト') =>
+                      LucideIcons.clipboardPen,
+                    final String label when label.endsWith('レポート') =>
+                      LucideIcons.fileText,
+                    final String label when label.endsWith('アンケート') =>
+                      LucideIcons.listChecks,
+                    _ => LucideIcons.bell,
+                  };
+                  return ExpansionTile(
+                    key: PageStorageKey<Object>(phone ? entry : index),
+                    leading: SettingsIconTile(icon, size: 32),
+                    title: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (kind != null)
+                          Text(
+                            kind,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        Text(display.headline),
+                      ],
+                    ),
+                    subtitle: Text('${locale.formatCompactDate(date)} $time'),
+                    expandedAlignment: AlignmentDirectional.centerStart,
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    iconColor: colors.onSurfaceVariant,
+                    collapsedIconColor: colors.onSurfaceVariant,
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    children: [
+                      if (display.detail.isNotEmpty)
+                        SelectionArea(
+                          child: Text(
+                            display.detail,
+                            style: const TextStyle(height: 1.6),
+                          ),
+                        ),
+                      if (url != null)
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(url),
+                          child: const Text('元のページを開く'),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           );
         },
