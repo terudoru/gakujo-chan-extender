@@ -436,7 +436,16 @@ jobs:
           done < <(find /opt/morebettergakujo -type f \( -name morebettergakujo_flutter -o -name '*.so*' \) -print0)
 
       - name: Start the AppImage
-        run: bash scripts/check_appimage.sh dist/*.AppImage
+        run: |
+          # A desktop login provides an unlocked default keyring. Without one,
+          # the app's first write waits for someone to answer the prompt that
+          # creates it, and nobody can answer it here.
+          keyrings="$HOME/.local/share/keyrings"
+          mkdir -p "$keyrings"
+          printf ci > "$keyrings/default"
+          printf '%s\n' '[keyring]' display-name=ci ctime=0 mtime=0 \
+            lock-on-idle=false lock-after=false > "$keyrings/ci.keyring"
+          bash scripts/check_appimage.sh dist/*.AppImage
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
