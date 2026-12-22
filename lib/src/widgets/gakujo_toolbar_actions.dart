@@ -50,6 +50,7 @@ IconData gakujoLayoutItemIcon(
     'registrationAssist' => LucideIcons.calendarPlus,
     'addFavorite' => LucideIcons.bookmarkPlus,
     'openExternal' => LucideIcons.externalLink,
+    'discussions' => LucideIcons.messageCircle,
     _ => LucideIcons.link,
   },
 };

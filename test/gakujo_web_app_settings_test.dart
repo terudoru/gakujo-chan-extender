@@ -2161,7 +2161,7 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, '保存先を確認'));
     await tester.tap(find.widgetWithText(OutlinedButton, '保存先を確認'));
     await tester.pumpAndSettle();
-    final report = find.byTooltip('報告・要望・質問');
+    final report = find.byTooltip('報告・要望');
     await tester.ensureVisible(report);
     await tester.tap(report);
     await tester.pumpAndSettle();

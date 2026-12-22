@@ -72,9 +72,9 @@ flutter build linux --debug
 
 ## 不具合・要望の受付
 
-アプリの設定画面と [報告ページ](../site/report/index.html) から GitHub の Issue フォーム、Discussions の Q&A、Pull Request 作成画面を開きます。報告の本文や診断情報をアプリから送信する処理はありません。
+アプリの設定画面と [報告ページ](../site/report/index.html) から GitHub の Issue フォーム、Discussions、wiki、Pull Request 作成画面を開きます。報告の本文や診断情報をアプリから送信する処理はありません。
 
-入力欄の定義は [.github/ISSUE_TEMPLATE](../.github/ISSUE_TEMPLATE) と [.github/DISCUSSION_TEMPLATE](../.github/DISCUSSION_TEMPLATE) にあります。Discussions のファイル名はカテゴリの slug と一致させます。ファイル名やカテゴリ名を変える場合は、報告ページと `AppSupportButton` のリンクも更新してください。アプリから開く URL は `flutter test test/app_support_section_test.dart` で確認できます。
+Issue の入力欄は [.github/ISSUE_TEMPLATE](../.github/ISSUE_TEMPLATE) にあります。ファイル名を変える場合は、報告ページと `AppSupportButton` のリンクも更新してください。アプリから開く URL は `flutter test test/app_support_section_test.dart` で確認できます。
 
 ## WebView に注入するスクリプト
 
