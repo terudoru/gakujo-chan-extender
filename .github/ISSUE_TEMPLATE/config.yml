@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: 使い方を調べる
     url: https://github.com/terudoru/gakujo-chan-extender/wiki
-    about: 使い方の質問には対応していません
+    about: 機能の説明と、困ったときの直し方
   - name: 開発について相談する
     url: https://github.com/terudoru/gakujo-chan-extender/discussions
     about: 実装の進め方、設計、まだまとまっていない案

@@ -8,8 +8,6 @@
 | 実装の相談、まだまとまっていない案 | [Discussions](https://github.com/terudoru/gakujo-chan-extender/discussions) の「開発」「アイデア」 |
 | 脆弱性 | [非公開の報告](SECURITY.md) |
 
-使い方の質問には対応していません。[wiki](https://github.com/terudoru/gakujo-chan-extender/wiki) を見てください。
-
 ## 変更を送る
 
 1. 小さな修正はそのまま Pull Request にする。画面や保存形式が変わるもの、数日かかるものは、書き始める前に Issue か Discussions の「開発」で相談する。
