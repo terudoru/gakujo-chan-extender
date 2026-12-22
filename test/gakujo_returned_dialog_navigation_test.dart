@@ -18,6 +18,8 @@ import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 const _portal = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
 const _home = '${_portal}campusportal.do?page=main&tabId=home';
 const _detail =
@@ -297,15 +299,13 @@ class _Page {
   }
 
   Future<void> waitFor(String what, bool Function() condition) async {
-    for (var i = 0; i < 150; i++) {
-      if (condition()) return;
-      // Page-finish asset reads also need real event-loop turns.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 10));
-    }
-    fail('Timed out waiting for $what');
+    // Page-finish asset reads also need real event-loop turns.
+    final done = await waitForRealIo(
+      tester,
+      condition,
+      fakeStep: const Duration(milliseconds: 10),
+    );
+    if (!done) fail('Timed out waiting for $what');
   }
 
   Future<void> finish(String url, {bool storageHeld = false}) async {
