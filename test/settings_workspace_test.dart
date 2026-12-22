@@ -8,11 +8,10 @@ import 'package:morebettergakujo_flutter/src/widgets/settings_sections.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 
 const _titles = [
-  'ログイン',
+  'アカウントと連携',
   '学務情報システムの画面',
   'ダウンロード',
   '通知',
-  '外部連携',
   '同期とバックアップ',
   '保存データ',
   'このアプリについて',
@@ -123,7 +122,7 @@ void main() {
       expect(find.byKey(SettingsWorkspace.searchKey), findsOneWidget);
       await tester.enterText(find.byKey(SettingsWorkspace.searchKey), 'ログイン');
       await tester.pumpAndSettle();
-      expect(find.textContaining('ログイン ›'), findsWidgets);
+      expect(find.textContaining('アカウントと連携 ›'), findsWidgets);
       expect(
         find.text(_titles[SettingsSectionId.downloads.index]),
         findsNothing,
@@ -202,7 +201,7 @@ void main() {
     expect(outlines(), findsNothing);
   });
 
-  testWidgets('wide settings show eight sidebar items and one pane', (
+  testWidgets('wide settings show seven sidebar items and one pane', (
     tester,
   ) async {
     SettingsSectionId? selected;
@@ -210,7 +209,7 @@ void main() {
     final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
     expect(
       find.descendant(of: sidebar, matching: find.byType(ListTile)),
-      findsNWidgets(8),
+      findsNWidgets(7),
     );
     expect(
       tester
@@ -254,7 +253,7 @@ void main() {
     await tester.tap(find.byTooltip('検索をクリア'));
     await tester.pumpAndSettle();
     expect(input, findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(8));
+    expect(find.byType(ExpansionTile), findsNWidgets(7));
   });
 
   testWidgets('backspace after resizing keeps search ready for a new query', (
@@ -333,10 +332,10 @@ void main() {
     final input = find.byKey(SettingsWorkspace.searchKey);
     await tester.enterText(input, '自動入力');
     await tester.pumpAndSettle();
-    expect(find.textContaining('ログイン ›'), findsOneWidget);
+    expect(find.textContaining('アカウントと連携 ›'), findsOneWidget);
     await _show(tester, 393, workspace: key, loginLabel: '端末の認証');
     expect(tester.widget<TextField>(input).controller!.text, '自動入力');
-    expect(find.textContaining('ログイン ›'), findsNothing);
+    expect(find.textContaining('アカウントと連携 ›'), findsNothing);
     expect(find.text('該当なし'), findsOneWidget);
   });
 
@@ -344,13 +343,13 @@ void main() {
     await _show(tester, 900);
     expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
     expect(find.byKey(SettingsWorkspace.searchKey), findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(8));
+    expect(find.byType(ExpansionTile), findsNWidgets(7));
     expect(find.text('ログイン自動入力'), findsNothing);
 
-    await tester.tap(find.text('ログイン'));
+    await tester.tap(find.text('アカウントと連携'));
     await tester.pumpAndSettle();
     expect(find.text('ログイン自動入力'), findsOneWidget);
-    await tester.tap(find.text('ログイン'));
+    await tester.tap(find.text('アカウントと連携'));
     await tester.pumpAndSettle();
     expect(find.text('ログイン自動入力'), findsNothing);
   });
@@ -431,7 +430,7 @@ void main() {
     expect(inPane('Google ドライブにも保存'), findsOneWidget);
     expect(inPane('保存データ'), findsOneWidget);
     expect(inPane('保存データの設定'), findsOneWidget);
-    expect(inPane('ログイン'), findsNothing);
+    expect(inPane('アカウントと連携'), findsNothing);
     expect(inPane('ログイン自動入力'), findsNothing);
     expect(
       find.widgetWithText(SwitchListTile, 'Google ドライブにも保存'),
@@ -443,7 +442,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(inPane('該当なし'), findsOneWidget);
     expect(inPane('ダウンロード'), findsNothing);
-    expect(inPane('ログイン'), findsNothing);
+    expect(inPane('アカウントと連携'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(inPane('ログイン自動入力'), findsOneWidget);

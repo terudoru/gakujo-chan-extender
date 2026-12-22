@@ -143,7 +143,9 @@ void checkNotificationNavigation(double width) {
 
   Future<void> openCalendar(WidgetTester tester) async {
     if (find.text('スケジュール連携').evaluate().isEmpty) {
-      await tapText(tester, '外部連携');
+      final section = find.text('アカウントと連携').first;
+      await tester.tap(section);
+      await settleUi(tester);
     }
     await tapText(tester, 'スケジュール連携');
     expect(find.text('Googleスケジュール連携'), findsOneWidget);
@@ -335,7 +337,6 @@ void checkNotificationNavigation(double width) {
       await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
       await tester.pump();
       await tester.pumpAndSettle();
-      await tapText(tester, '外部連携');
       await openCalendar(tester);
       await tapNotification(report);
       expect(loads, isEmpty);
@@ -421,7 +422,8 @@ void checkNotificationNavigation(double width) {
       // Hold the actual settings control's operation Future so we can observe
       // its completion even after the widget and its toolbar are gone.
       if (find.byType(AppIntegrationSection).evaluate().isEmpty) {
-        await tapText(tester, '外部連携');
+        await tester.tap(find.text('アカウントと連携').first);
+        await settleUi(tester);
       }
       final section = tester.widget<AppIntegrationSection>(
         find.byType(AppIntegrationSection),

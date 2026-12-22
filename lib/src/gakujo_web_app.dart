@@ -4252,7 +4252,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               if (state == null) return;
               unawaited(
                 state.reveal(
-                  SettingsSectionId.integrations,
+                  SettingsSectionId.login,
                   calendarSettingsKey,
                 ),
               );
@@ -4508,10 +4508,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               final sections = [
                 SettingsPageSection(
                   id: SettingsSectionId.login,
-                  title: 'ログイン',
+                  title: 'アカウントと連携',
                   icon: LucideIcons.circleUser,
-                  subtitle: 'ログイン情報・2FA・ログイン状態の維持',
-                  phoneSubtitle: 'ID・2FA・自動延長',
+                  subtitle: googleAvailable
+                      ? '学情・Google・カレンダー・外部サービス・履修手帖'
+                      : '学情・カレンダー・外部サービス',
+                  phoneSubtitle: '学情・Google・カレンダー',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -4640,6 +4642,97 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               if (dialogContext.mounted) setDialogState(() => protectionBusy = false);
                             }
                           },
+                        ),
+                      ],
+                      if (googleAvailable) ...[
+                        settingsGroupDivider,
+                        const SettingsSubheading('Google アカウント'),
+                        const SizedBox(height: 8),
+                        FutureBuilder<void>(
+                          future: _driveDownloadsLoad,
+                          builder: (context, snapshot) =>
+                              ListenableBuilder(
+                                listenable: _starSyncEngine.status,
+                                builder: (_, _) {
+                                  final email =
+                                      _starSyncGoogleAuth.currentEmail;
+                                  return Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(email ?? '未ログイン'),
+                                      ),
+                                      if (snapshot.connectionState ==
+                                          ConnectionState.done)
+                                        googleAccountButton(),
+                                    ],
+                                  );
+                                },
+                              ),
+                        ),
+                      ],
+                      settingsGroupDivider,
+                      AppIntegrationSection(
+                        key: calendarSettingsKey,
+                        onScheduleIntegration: _showScheduleIntegrationDialog,
+                      ),
+                      settingsGroupDivider,
+                      const SettingsSubheading('外部サービス'),
+                      const SizedBox(height: 8),
+                      SettingsSwitchTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        label: '外部サービスを開く前に確認',
+                        subtitle: const SettingsSearchLabel(
+                          'AKIKO（空き講義室検索・CIRCLE 運営）',
+                        ),
+                        value: !_externalServiceNoticeDismissed,
+                        onChanged: (confirm) async {
+                          await _setExternalServiceNoticeDismissed(!confirm);
+                          if (dialogContext.mounted) setDialogState(() {});
+                        },
+                      ),
+                      if (googleAvailable) ...[
+                        SettingsSwitchTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          label: '履修手帖と連携',
+                          value: _plannerShareEnabled,
+                          onChanged: !_plannerShareLoaded
+                              ? null
+                              : (value) async {
+                                  _plannerShareEpoch++;
+                                  _plannerShareRetry?.cancel();
+                                  _plannerShareRetry = null;
+                                  _plannerSharePending = false;
+                                  setState(() => _plannerShareEnabled = value);
+                                  setDialogState(() {});
+                                  try {
+                                    await SecureStorageFactory.create().write(
+                                      key: 'planner_drive_sharing_enabled',
+                                      value: '$value',
+                                    );
+                                    if (value) {
+                                      unawaited(_autoSharePlannerResults());
+                                    }
+                                  } on Object {
+                                    developer.log(
+                                      'Planner sharing setting could not be saved',
+                                    );
+                                    _showSnackBar('保存できませんでした');
+                                  }
+                                },
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            style: gakujoDestructiveStyle(context),
+                            onPressed: _starSyncGoogleAuth.currentEmail == null
+                                ? null
+                                : () => unawaited(_deleteSharedPlannerResults()),
+                            child: const SettingsSearchLabel(
+                              '履修手帖用のデータを削除',
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -5078,79 +5171,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   ),
                 ),
                 SettingsPageSection(
-                  id: SettingsSectionId.integrations,
-                  title: '外部連携',
-                  icon: LucideIcons.calendarCheck,
-                  subtitle: googleAvailable
-                      ? 'カレンダー・外部サービス・履修手帖'
-                      : 'カレンダー・外部サービス',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppIntegrationSection(
-                        key: calendarSettingsKey,
-                        onScheduleIntegration: _showScheduleIntegrationDialog,
-                      ),
-                      settingsGroupDivider,
-                      const SettingsSubheading('外部サービス'),
-                      const SizedBox(height: 8),
-                      SettingsSwitchTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        label: '外部サービスを開く前に確認',
-                        subtitle: const SettingsSearchLabel(
-                          'AKIKO（空き講義室検索・CIRCLE 運営）',
-                        ),
-                        value: !_externalServiceNoticeDismissed,
-                        onChanged: (confirm) async {
-                          await _setExternalServiceNoticeDismissed(!confirm);
-                          if (dialogContext.mounted) setDialogState(() {});
-                        },
-                      ),
-                      if (googleAvailable) ...[
-                        settingsGroupDivider,
-                        SettingsSwitchTile(
-                          label: '履修手帖と連携',
-                          value: _plannerShareEnabled,
-                          onChanged: !_plannerShareLoaded
-                              ? null
-                              : (value) async {
-                                  _plannerShareEpoch++;
-                                  _plannerShareRetry?.cancel();
-                                  _plannerShareRetry = null;
-                                  _plannerSharePending = false;
-                                  setState(() => _plannerShareEnabled = value);
-                                  setDialogState(() {});
-                                  try {
-                                    await SecureStorageFactory.create().write(
-                                      key: 'planner_drive_sharing_enabled',
-                                      value: '$value',
-                                    );
-                                    if (value) {
-                                      unawaited(_autoSharePlannerResults());
-                                    }
-                                  } on Object {
-                                    developer.log(
-                                      'Planner sharing setting could not be saved',
-                                    );
-                                    _showSnackBar('保存できませんでした');
-                                  }
-                                },
-                        ),
-                        TextButton(
-                          style: gakujoDestructiveStyle(context),
-                          onPressed: _starSyncGoogleAuth.currentEmail == null
-                              ? null
-                              : () => unawaited(_deleteSharedPlannerResults()),
-                          child: const SettingsSearchLabel(
-                            '履修手帖用のデータを削除',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                SettingsPageSection(
                   id: SettingsSectionId.sync,
                   title: '同期とバックアップ',
                   icon: LucideIcons.refreshCw,
@@ -5437,17 +5457,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     ),
                     title: const Text('設定'),
                     actions: [
-                      if (googleAvailable)
-                        FutureBuilder<void>(
-                          future: _driveDownloadsLoad,
-                          builder: (context, snapshot) =>
-                              snapshot.connectionState != ConnectionState.done
-                              ? const SizedBox.shrink()
-                              : ListenableBuilder(
-                                  listenable: _starSyncEngine.status,
-                                  builder: (_, _) => googleAccountButton(),
-                                ),
-                        ),
                       AppSupportButton(onOpenUrl: _launchExternalUrl),
                     ],
                   ),
@@ -5456,7 +5465,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       key: workspace,
                       sections: sections,
                       initialSection: openCalendar
-                          ? SettingsSectionId.integrations
+                          ? SettingsSectionId.login
                           : _lastSettingsSection,
                       onSelected: (section) => _lastSettingsSection = section,
                     ),

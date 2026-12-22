@@ -368,10 +368,7 @@ void checkSettingsShortcuts(double width) {
         await tap(report);
         expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
         await tap(find.text('キャンセル'));
-        final google = find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byTooltip('Google にログイン'),
-        );
+        final google = find.byTooltip('Google にログイン');
         if (const StarSyncGoogleAuthConfig().isAvailable) {
           // The Drive preference's file read completes outside fake time.
           for (var i = 0; i < 150 && google.evaluate().isEmpty; i++) {

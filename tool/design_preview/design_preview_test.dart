@@ -221,7 +221,7 @@ void main() {
         return matches;
       }
 
-      for (var index = 0; index < 8; index++) {
+      for (var index = 0; index < 7; index++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         expect(focusInside(SettingsWorkspace.sidebarKey), isTrue);
@@ -413,7 +413,7 @@ void main() {
         await tester.pumpAndSettle();
         if (_phoneSize == 'small') {
           final subtitle = tester.renderObject<RenderParagraph>(
-            find.text('ID・2FA・自動延長'),
+            find.text('学情・Google・カレンダー'),
           );
           expect(
             subtitle.getMaxIntrinsicWidth(double.infinity),
@@ -421,7 +421,7 @@ void main() {
           );
         }
         await capture('06-settings');
-        await revealAndTap('ログイン');
+        await revealAndTap('アカウントと連携');
         expect(find.text('保存済みの認証情報を削除'), findsNothing);
         expect(find.text('ログインの補助'), findsNothing);
         for (final label in ['ログイン補助', '2FA自動入力', 'セッション自動延長']) {
@@ -795,11 +795,10 @@ void main() {
     await captureSettingsKeyboard();
 
     for (final (label, name) in [
-      ('ログイン', '07-settings-login'),
+      ('アカウントと連携', '07-settings-login'),
       ('学務情報システムの画面', '08-settings-appearance'),
       ('通知', '09-settings-notifications'),
       ('ダウンロード', '14-settings-downloads'),
-      ('外部連携', '15-settings-integrations'),
       ('同期とバックアップ', '16-settings-sync'),
       ('保存データ', '17-settings-saved-data'),
     ]) {
@@ -866,7 +865,12 @@ void main() {
         await capture('19-settings-excluded-keywords');
         await revealAndTap('連絡の除外キーワード');
       }
-      if (name == '15-settings-integrations') {
+      if (name == '07-settings-login') {
+        await Scrollable.ensureVisible(
+          tester.element(find.text('スケジュール連携')),
+        );
+        await tester.pumpAndSettle();
+        await capture('15-settings-integrations');
         await revealAndTap('スケジュール連携');
         expect(find.text('Googleスケジュール連携'), findsOneWidget);
         await tap(find.text(GakujoCalendarImportMethod.automatic.label));

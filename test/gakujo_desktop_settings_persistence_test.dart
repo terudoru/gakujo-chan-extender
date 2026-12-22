@@ -19,7 +19,7 @@ void main() {
       final fixture = DesktopSettingsFixture(tester);
       await fixture.start();
       await fixture.openSettings();
-      await fixture.tap(find.text('外部連携'));
+      await fixture.tap(find.text('アカウントと連携').first);
       final sharing = find.widgetWithText(SettingsSwitchTile, '履修手帖と連携');
       expect(tester.widget<SettingsSwitchTile>(sharing).value, isTrue);
       fixture.beforeWrite = (key) async {
