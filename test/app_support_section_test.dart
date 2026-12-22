@@ -11,7 +11,7 @@ void main() {
     ('改善・新機能', 'issues/new?template=request.yml'),
     ('使い方', 'wiki'),
     ('Discussions', 'discussions'),
-    ('コード変更', 'compare'),
+    ('Pull Request', 'compare'),
   ];
   test('the site and app link to the same checked-in GitHub templates', () {
     final site = File('site/report/index.html').readAsStringSync();

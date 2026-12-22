@@ -545,7 +545,7 @@ void main() {
         expect(find.textContaining('投稿は公開されます'), findsOneWidget);
         expect(find.text('不具合'), findsOneWidget);
         await capture('10-support-choices');
-        final pullRequest = find.text('コード変更');
+        final pullRequest = find.text('Pull Request');
         await tester.ensureVisible(pullRequest);
         await tester.pumpAndSettle();
         expect(pullRequest.hitTestable(), findsOneWidget);
@@ -923,7 +923,7 @@ void main() {
       '不具合',
       '改善・新機能',
       '使い方',
-      'コード変更',
+      'Pull Request',
     ]) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }

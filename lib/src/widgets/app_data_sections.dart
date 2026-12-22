@@ -427,8 +427,7 @@ class AppSupportButton extends StatelessWidget {
         run: () => onOpenUrl(Uri.parse(discussionsUrl)),
       ),
       SettingsAction(
-        label: 'コード変更',
-        description: 'Pull Request',
+        label: 'Pull Request',
         icon: LucideIcons.gitPullRequest,
         run: () => onOpenUrl(Uri.parse('$_repo/compare')),
       ),
