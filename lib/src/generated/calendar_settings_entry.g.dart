@@ -240,7 +240,7 @@ const String gakujoCalendarSettingsEntryJs = r'''
 
   // web_scripts/src/calendar_settings_entry/main.ts
   var gakujoOrigin = "https://gakujo.iess.niigata-u.ac.jp";
-  var installed = Symbol.for("mbg.calendar-settings-entry");
+  var installed = /* @__PURE__ */ Symbol.for("mbg.calendar-settings-entry");
   function isScheduleTab(location) {
     return new URL(location.href).searchParams.get("tabId") === "sch";
   }

@@ -678,7 +678,7 @@ const String _coursePlannerFetchJsPrefix = r'''(function(__mbgConfig) {
       signal.removeEventListener("abort", abort);
     }
   }
-  var timedOut = Symbol("inquiry timed out");
+  var timedOut = /* @__PURE__ */ Symbol("inquiry timed out");
   async function get(path, signal, deadline, limit = requestTimeout) {
     const remaining = deadline - Date.now();
     if (signal.aborted || remaining <= 0) return null;

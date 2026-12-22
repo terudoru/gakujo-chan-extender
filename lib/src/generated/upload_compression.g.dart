@@ -420,7 +420,7 @@ const String _gakujoUploadCompressionJsPrefix = r'''(function(__mbgConfig) {
     }
   }
 `;
-  var styleKey = Symbol.for("mbg.injected-design.styles");
+  var styleKey = /* @__PURE__ */ Symbol.for("mbg.injected-design.styles");
   function installDesignStyles(doc) {
     var _a;
     const target = doc;
