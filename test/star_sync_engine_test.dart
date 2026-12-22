@@ -5652,6 +5652,70 @@ void main() {
     expect(_readSyncState(storage)['records'], contains('1|2|3'));
   });
 
+  test('an edit is sent when the app leaves the screen', () async {
+    final remote = _Transport();
+    final phone = _StarSyncDevice(remote);
+    final pc = _StarSyncDevice(remote);
+    await phone.engine.setUpWithDrive(config);
+    await pc.engine.setUpWithDrive(config);
+    await phone.engine.flushLocalChange();
+    final lists = remote.lists;
+    await phone.activity.upsertStarredMessage(_syncStar('3', 0));
+    phone.engine.scheduleSync();
+    await phone.engine.flushLocalChange();
+    expect(remote.lists, greaterThan(lists));
+    await pc.engine.syncNow();
+    expect((await pc.activity.loadStarredMessages()).single.id, '1|2|3');
+
+    final sent = remote.lists;
+    await phone.engine.flushLocalChange();
+    expect(remote.lists, sent);
+  });
+
+  test('opening the list fetches at once but not twice in a row', () async {
+    final remote = _Transport();
+    final storage = _Storage();
+    final activity = GakujoActivityStore(secureStorage: storage);
+    var now = DateTime.utc(2026);
+    final waiting = Completer<void>();
+    final phone = _StarSyncDevice(remote);
+    final engine = StarSyncEngine(
+      loginId: () => 'student',
+      activityStore: activity,
+      secureStorage: storage,
+      transportFactory: (_) => remote,
+      now: () => now,
+      delay: (_) {
+        waiting.complete();
+        return Completer<void>().future;
+      },
+    );
+    addTearDown(engine.dispose);
+    await engine.setUpWithDrive(config);
+    await phone.engine.setUpWithDrive(config);
+    await phone.starAndSync(_syncStar('3', 0));
+
+    // Within the two minutes that skip a resume.
+    now = now.add(const Duration(seconds: 60));
+    await engine.syncNow(trigger: StarSyncTrigger.resume);
+    expect(await activity.loadStarredMessages(), isEmpty);
+    await engine.syncNow(trigger: StarSyncTrigger.opened);
+    expect((await activity.loadStarredMessages()).single.id, '1|2|3');
+    final lists = remote.lists;
+    now = now.add(const Duration(seconds: 10));
+    await engine.syncNow(trigger: StarSyncTrigger.opened);
+    expect(remote.lists, lists);
+
+    // Ends the random wait of a resume that is already under way.
+    await phone.starAndSync(_syncStar('4', 1));
+    now = now.add(const Duration(minutes: 3));
+    final resumed = engine.syncNow(trigger: StarSyncTrigger.resume);
+    await waiting.future;
+    await engine.syncNow(trigger: StarSyncTrigger.opened);
+    await resumed;
+    expect(await activity.loadStarredMessages(), hasLength(2));
+  });
+
   test('a sync that leaves the star list alone writes no commit marker', () async {
     final remote = _Transport();
     final device = _StarSyncDevice(remote);

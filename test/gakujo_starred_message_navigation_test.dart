@@ -398,7 +398,11 @@ void main() {
       for (final layout in [TargetPlatform.windows, TargetPlatform.android]) {
         await withApp((app) async {
           await app.tap(find.byTooltip('スター付き連絡通知'));
-          expect(find.text(paused), findsNothing);
+          // Opening the list syncs, and says why it may be out of date.
+          await app.waitFor(
+            'sync on open',
+            () => find.text(paused).evaluate().isNotEmpty,
+          );
           if (layout == TargetPlatform.android) {
             tester.view.devicePixelRatio = 1;
             tester.view.physicalSize = const Size(390, 844);
@@ -426,7 +430,6 @@ void main() {
       // An expired Google login can be renewed right under the error.
       await withApp((app) async {
         await app.tap(find.byTooltip('スター付き連絡通知'));
-        await app.tap(find.byTooltip('今すぐ同期'));
         final error = find.text('Google へのログインが切れました');
         final button = find.widgetWithText(FilledButton, 'Google に再ログイン');
         await app.waitFor('expired login', () => button.evaluate().isNotEmpty);

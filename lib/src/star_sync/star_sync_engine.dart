@@ -35,7 +35,9 @@ class _CollectionTooLarge implements Exception {}
 class _CollectionCommitUncertain implements Exception {}
 class _AutomaticBackupCancelled implements Exception {}
 
-enum StarSyncTrigger { localChange, startup, resume, manual }
+/// [opened] is the student opening the starred list: it runs at once like
+/// [manual], but keeps to the cooldown and the automatic quota.
+enum StarSyncTrigger { localChange, startup, resume, opened, manual }
 
 enum StarSyncDriveSetup { created, needsLegacyReset }
 
@@ -400,6 +402,7 @@ class StarSyncEngine {
   StarSyncState? _state;
   Future<StarSyncResult>? _running;
   bool _followUp = false;
+  bool _unsentEdit = false;
   StarSyncTrigger _followUpTrigger = StarSyncTrigger.localChange;
   StarSyncTrigger? _wakeTrigger;
   Timer? _timer;
@@ -1349,8 +1352,10 @@ class StarSyncEngine {
   /// Timers start here: an edit they send was already noted when it was made,
   /// and a logout since then must not turn it into an edit by someone else.
   Future<StarSyncResult> _startSync(StarSyncTrigger trigger) async {
+    _unsentEdit = false;
     if (_running != null) {
       if ((trigger == StarSyncTrigger.localChange ||
+              trigger == StarSyncTrigger.opened ||
               trigger == StarSyncTrigger.manual) &&
           _backgroundWake != null) {
         _wakeTrigger = trigger;
@@ -1430,6 +1435,13 @@ class StarSyncEngine {
       return const StarSyncResult();
     }
     final now = _now();
+    if (trigger == StarSyncTrigger.opened &&
+        state.status == StarSyncStatus.ok &&
+        !state.pendingLocalChange &&
+        state.lastSyncAt != null &&
+        now.difference(state.lastSyncAt!).abs() < const Duration(seconds: 30)) {
+      return const StarSyncResult();
+    }
     final background =
         trigger == StarSyncTrigger.startup || trigger == StarSyncTrigger.resume;
     final inCooldown =
@@ -2681,6 +2693,7 @@ class StarSyncEngine {
       delay = Duration.zero;
     }
     if (trigger == StarSyncTrigger.localChange) {
+      _unsentEdit = true;
       unawaited(
         _queue
             .run(() async {
@@ -2704,6 +2717,19 @@ class StarSyncEngine {
             .catchError((Object _) {}),
       );
     });
+  }
+
+  /// Sends an edit still waiting for its timer. A phone stops the timer when
+  /// the app leaves the screen, which would keep the edit from other devices
+  /// until the app is opened here again.
+  Future<void> flushLocalChange() async {
+    if (!_unsentEdit || _config == null || canSync?.call() == false) return;
+    _timer?.cancel();
+    try {
+      await _startSync(StarSyncTrigger.localChange);
+    } on Object {
+      // The change stays pending, and the status holds the error.
+    }
   }
 
   void pauseTimers() {

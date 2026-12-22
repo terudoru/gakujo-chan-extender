@@ -2563,6 +2563,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     if (_isHiddenOrPaused(state)) {
       _appInBackground = true;
+      unawaited(_starSyncEngine.flushLocalChange());
       // Keep the failed navigation until the app is visible again.
       _offlineRetry.cancel();
     } else if (state == AppLifecycleState.resumed ||
@@ -2851,10 +2852,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<StarSyncResult> _syncStarsNow() async {
-    SecureStorageFactory.reopenLinuxKeyringGate();
+  Future<StarSyncResult> _syncStarsNow([
+    StarSyncTrigger trigger = StarSyncTrigger.manual,
+  ]) async {
+    if (trigger == StarSyncTrigger.manual) {
+      SecureStorageFactory.reopenLinuxKeyringGate();
+    }
     await _ensureStarSyncLoaded();
-    return _starSyncEngine.syncNow(trigger: StarSyncTrigger.manual);
+    return _starSyncEngine.syncNow(trigger: trigger);
   }
 
   Future<void> _restorePlannerGoogleSession() async {
