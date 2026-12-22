@@ -156,7 +156,7 @@ void main() {
             result == 'success' ? isEmpty : ['外部ブラウザで開けませんでした'],
           );
           await page.tap(find.byTooltip('メニュー'));
-          await page.tap(find.text('アプリについて話す'));
+          await page.tap(find.text('Discussions'));
           expect(launches, hasLength(2));
           expect(
             launches.last.arguments,

@@ -43,7 +43,7 @@ class GakujoToolbarLayout {
     'addFavorite': 'お気に入りに追加',
     'copyUrl': 'URLをコピー',
     'openExternal': '外部ブラウザで開く',
-    'discussions': 'アプリについて話す',
+    'discussions': 'Discussions',
   };
   String label(String id, {bool phone = false}) {
     if (phone && id == 'akiko') return 'AKIKO（空き講義室検索）';

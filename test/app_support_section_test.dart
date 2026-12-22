@@ -10,7 +10,7 @@ void main() {
     ('不具合を報告する', 'issues/new?template=bug.yml'),
     ('改善・新機能の要望', 'issues/new?template=request.yml'),
     ('使い方を調べる', 'wiki'),
-    ('みんなの投稿を見る', 'discussions'),
+    ('Discussions', 'discussions'),
     ('コード変更の提案', 'compare'),
   ];
   test('the site and app link to the same checked-in GitHub templates', () {

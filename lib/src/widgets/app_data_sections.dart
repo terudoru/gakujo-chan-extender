@@ -422,7 +422,7 @@ class AppSupportButton extends StatelessWidget {
           run: () => onOpenUrl(Uri.parse('$_repo/$path')),
         ),
       SettingsAction(
-        label: 'みんなの投稿を見る',
+        label: 'Discussions',
         icon: LucideIcons.messagesSquare,
         run: () => onOpenUrl(Uri.parse(discussionsUrl)),
       ),
