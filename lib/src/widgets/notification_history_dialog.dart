@@ -134,7 +134,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                           onLogin();
                         },
                         icon: const Icon(LucideIcons.logIn),
-                        label: const Text('ログイン画面を開く'),
+                        label: const Text('ログイン画面'),
                       ),
                   ],
                 ),
@@ -208,7 +208,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                     if (url != null)
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(url),
-                        child: const Text('元のページを開く'),
+                        child: const Text('元のページ'),
                       ),
                   ],
                 );

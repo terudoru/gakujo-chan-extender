@@ -110,9 +110,9 @@ void main() {
       ),
     );
     expect(find.text('アップデート v2.0.0（現在 1.0.0）'), findsOneWidget);
-    expect(find.text('更新内容を見る'), findsOneWidget);
+    expect(find.text('更新内容'), findsOneWidget);
     expect(find.text('閉じる'), findsOneWidget);
-    await tester.tap(find.text('更新内容を見る'));
+    await tester.tap(find.text('更新内容'));
     await tester.tap(find.text('閉じる'));
     expect(opened, isTrue);
     expect(dismissed, isTrue);

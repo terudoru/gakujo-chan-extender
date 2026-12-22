@@ -7,11 +7,11 @@ import 'package:morebettergakujo_flutter/src/widgets/app_data_sections.dart';
 void main() {
   const repo = 'https://github.com/terudoru/gakujo-chan-extender';
   const destinations = [
-    ('不具合を報告する', 'issues/new?template=bug.yml'),
-    ('改善・新機能の要望', 'issues/new?template=request.yml'),
-    ('使い方を調べる', 'wiki'),
+    ('不具合', 'issues/new?template=bug.yml'),
+    ('改善・新機能', 'issues/new?template=request.yml'),
+    ('使い方', 'wiki'),
     ('Discussions', 'discussions'),
-    ('コード変更の提案', 'compare'),
+    ('コード変更', 'compare'),
   ];
   test('the site and app link to the same checked-in GitHub templates', () {
     final site = File('site/report/index.html').readAsStringSync();

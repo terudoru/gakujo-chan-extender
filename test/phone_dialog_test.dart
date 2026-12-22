@@ -89,7 +89,7 @@ void main() {
       matching: find.byType(Scaffold),
     );
     expect(tester.getRect(dialog), const Rect.fromLTWH(0, 0, 393, 852));
-    final login = find.widgetWithText(FilledButton, 'ログイン画面を開く');
+    final login = find.widgetWithText(FilledButton, 'ログイン画面');
     expect(tester.getSize(login).height, greaterThanOrEqualTo(48));
     expect(tester.getCenter(login).dy, inInclusiveRange(426, 536));
     await tester.tap(login);

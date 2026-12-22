@@ -148,7 +148,7 @@ void main() {
     Future<void> chooseHistoryTarget() async {
       await tester.tap(find.byTooltip('通知履歴'));
       await tester.pumpAndSettle();
-      for (final text in ['確認用通知', '元のページを開く']) {
+      for (final text in ['確認用通知', '元のページ']) {
         final target = find.text(text);
         await tester.ensureVisible(target);
         await tester.tap(target);

@@ -513,7 +513,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     _showSnackBar(
       message,
       action: SnackBarAction(
-        label: '履修手帖を開く',
+        label: '履修手帖',
         onPressed: () =>
             unawaited(_handleToolbarAction(_ToolbarAction.coursePlanner)),
       ),

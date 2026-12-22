@@ -1,4 +1,4 @@
-name: 不具合を報告する
+name: 不具合
 description: ボタンが反応しない、表示がおかしいなど、うまく動かないとき
 labels: [bug]
 body:

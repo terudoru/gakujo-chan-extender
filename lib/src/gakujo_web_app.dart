@@ -6403,7 +6403,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               TextButton(
                 onPressed: () =>
                     unawaited(_launchExternalUrl(Uri.parse(info.releaseUrl))),
-                child: const Text('リリースページを開く'),
+                child: const Text('リリースページ'),
               ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),

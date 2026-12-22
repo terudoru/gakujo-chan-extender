@@ -412,9 +412,9 @@ class AppSupportButton extends StatelessWidget {
         '氏名・学籍番号・パスワード・成績・学情の画面は載せないでください。',
     actions: [
       for (final (label, icon, path) in const [
-        ('不具合を報告する', LucideIcons.bug, 'issues/new?template=bug.yml'),
-        ('改善・新機能の要望', LucideIcons.lightbulb, 'issues/new?template=request.yml'),
-        ('使い方を調べる', LucideIcons.bookOpen, 'wiki'),
+        ('不具合', LucideIcons.bug, 'issues/new?template=bug.yml'),
+        ('改善・新機能', LucideIcons.lightbulb, 'issues/new?template=request.yml'),
+        ('使い方', LucideIcons.bookOpen, 'wiki'),
       ])
         SettingsAction(
           label: label,
@@ -427,8 +427,8 @@ class AppSupportButton extends StatelessWidget {
         run: () => onOpenUrl(Uri.parse(discussionsUrl)),
       ),
       SettingsAction(
-        label: 'コード変更の提案',
-        description: 'Pull Request を作成',
+        label: 'コード変更',
+        description: 'Pull Request',
         icon: LucideIcons.gitPullRequest,
         run: () => onOpenUrl(Uri.parse('$_repo/compare')),
       ),
