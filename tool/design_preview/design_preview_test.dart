@@ -860,11 +860,11 @@ void main() {
         await capture('37-fixed-zoom-dropdown');
         await tap(up);
         expect(prefs.savedSettings!.desktopZoomSettings.fixedPercent, 100);
-        await revealAndTap('除外キーワード');
-        await Scrollable.ensureVisible(tester.element(find.text('除外キーワード')));
+        await revealAndTap('連絡の除外キーワード');
+        await Scrollable.ensureVisible(tester.element(find.text('連絡の除外キーワード')));
         await tester.pumpAndSettle();
         await capture('19-settings-excluded-keywords');
-        await revealAndTap('除外キーワード');
+        await revealAndTap('連絡の除外キーワード');
       }
       if (name == '15-settings-integrations') {
         await revealAndTap('スケジュール連携');
@@ -875,17 +875,7 @@ void main() {
         await capture('27-calendar-export');
         await closeRoute();
       }
-      if (name == '17-settings-saved-data') {
-        final rows = [
-          for (final label in ['ダウンロード記録', '保存済み課題一覧', '下書き', 'お気に入り', 'データ管理'])
-            tester.getRect(find.widgetWithText(ListTile, label)),
-        ];
-        for (final (index, row) in rows.indexed) {
-          expect(row.height, 40);
-          expect(row.left, rows.first.left);
-          expect(row.right, rows.first.right);
-          if (index > 0) expect(row.top, rows[index - 1].bottom);
-        }
+      if (name == '14-settings-downloads') {
         for (final (label, filename, row) in [
           ('ダウンロード履歴', '25-download-history', '講義資料.pdf'),
           ('失敗したダウンロード', '26-failed-downloads', '課題の説明.pdf'),
@@ -912,6 +902,18 @@ void main() {
           } else {
             await closeRoute();
           }
+        }
+      }
+      if (name == '17-settings-saved-data') {
+        final rows = [
+          for (final label in ['保存済み課題一覧', '下書き', 'お気に入り', 'データ管理'])
+            tester.getRect(find.widgetWithText(ListTile, label)),
+        ];
+        for (final (index, row) in rows.indexed) {
+          expect(row.height, 40);
+          expect(row.left, rows.first.left);
+          expect(row.right, rows.first.right);
+          if (index > 0) expect(row.top, rows[index - 1].bottom);
         }
       }
     }
