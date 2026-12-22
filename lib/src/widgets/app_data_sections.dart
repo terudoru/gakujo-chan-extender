@@ -410,15 +410,15 @@ class AppSupportButton extends StatelessWidget {
         'GitHub にログインして日本語で書けます。投稿は公開されます。'
         '氏名・学籍番号・パスワード・成績・学情の画面は載せないでください。',
     actions: [
-      for (final (label, icon, template) in const [
-        ('不具合を報告する', LucideIcons.bug, 'bug.yml'),
-        ('改善・新機能の要望', LucideIcons.lightbulb, 'request.yml'),
-        ('使い方を質問する', LucideIcons.messageCircle, 'question.yml'),
+      for (final (label, icon, path) in const [
+        ('不具合を報告する', LucideIcons.bug, 'issues/new?template=bug.yml'),
+        ('改善・新機能の要望', LucideIcons.lightbulb, 'issues/new?template=request.yml'),
+        ('使い方を質問する', LucideIcons.messageCircle, 'discussions/new?category=q-a'),
       ])
         SettingsAction(
           label: label,
           icon: icon,
-          run: () => onOpenUrl(Uri.parse('$_repo/issues/new?template=$template')),
+          run: () => onOpenUrl(Uri.parse('$_repo/$path')),
         ),
       SettingsAction(
         label: 'コード変更の提案',

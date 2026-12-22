@@ -17,10 +17,11 @@
 
 ## 開発
 
-コードの変更は [Pull Request](https://github.com/terudoru/gakujo-chan-extender/compare) で提案してください。はじめてビルドするときは [開発に参加する](https://github.com/terudoru/gakujo-chan-extender/wiki/開発に参加する) を見てください。
+参加のしかたは [CONTRIBUTING.md](CONTRIBUTING.md) にあります。相談は [Discussions](https://github.com/terudoru/gakujo-chan-extender/discussions) へどうぞ。
 
 | 資料 | 内容 |
 |---|---|
+| [wiki の「開発に参加する」](https://github.com/terudoru/gakujo-chan-extender/wiki/開発に参加する) | はじめてのビルド、アプリの仕組み |
 | [docs/development.md](docs/development.md) | 開発環境、ビルド、テスト、コードの構成 |
 | [docs/release.md](docs/release.md) | リリースの手順、署名、配布ファイル、Google OAuth クライアント |
 | [docs/star-sync.md](docs/star-sync.md) | 端末間同期の設計 |
