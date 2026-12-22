@@ -5542,6 +5542,133 @@ void main() {
     b.dispose();
   });
 
+  test('a missing Google login ends the sync and asks to sign in', () async {
+    final remote = _Transport();
+    final storage = _Storage();
+    var signedIn = true;
+    final engine = StarSyncEngine(
+      loginId: () => 'student',
+      activityStore: GakujoActivityStore(secureStorage: storage),
+      secureStorage: storage,
+      transportFactory: (_) => signedIn
+          ? remote
+          : throw const StarSyncGoogleAuthException(
+              StarSyncGoogleAuthErrorKind.notSignedIn,
+            ),
+    );
+    addTearDown(engine.dispose);
+    await engine.setUpWithDrive(config);
+    signedIn = false;
+    await engine.syncNow(trigger: StarSyncTrigger.localChange);
+    expect(engine.status.value.syncing, isFalse);
+    expect(engine.status.value.status, StarSyncStatus.needsGoogleSignIn);
+
+    signedIn = true;
+    await engine.syncNow();
+    expect(engine.status.value.status, StarSyncStatus.ok);
+  });
+
+  for (final source in ['cooldown', 'scheduled']) {
+    test('a $source timer during a logout does not require review', () async {
+      final remote = _Transport();
+      final storage = _Storage();
+      final activity = GakujoActivityStore(secureStorage: storage);
+      var now = DateTime.utc(2026);
+      String? account = 'student';
+      _TestTimer? timer;
+      final engine = StarSyncEngine(
+        loginId: () => account,
+        activityStore: activity,
+        secureStorage: storage,
+        transportFactory: (_) => remote,
+        now: () => now,
+        timerFactory: (_, callback) => timer = _TestTimer(callback),
+      );
+      addTearDown(engine.dispose);
+      await engine.setUpWithDrive(config);
+      await activity.upsertStarredMessage(_syncStar('3', 0));
+      timer = null;
+      if (source == 'cooldown') {
+        remote.serverFailures = 1;
+        await expectLater(
+          engine.syncNow(trigger: StarSyncTrigger.localChange),
+          throwsA(isA<StarSyncTransportException>()),
+        );
+      } else {
+        engine.scheduleSync();
+      }
+      await engine.runAccountChange(() async => account = null);
+      now = now.add(const Duration(minutes: 2));
+      timer!.fire();
+      await pumpEventQueue();
+      await engine.runAccountChange(() async => account = 'student');
+      await engine.syncNow();
+
+      expect(engine.status.value.status, StarSyncStatus.ok);
+      expect(_readSyncState(storage)['records'], contains('1|2|3'));
+    });
+  }
+
+  test('a resume during a cooldown rearms the retry after a restart', () async {
+    final remote = _Transport();
+    final storage = _Storage();
+    final activity = GakujoActivityStore(secureStorage: storage);
+    var now = DateTime.utc(2026);
+    String? account = 'student';
+    _TestTimer? timer;
+    StarSyncEngine open() {
+      final engine = StarSyncEngine(
+        loginId: () => account,
+        activityStore: activity,
+        secureStorage: storage,
+        transportFactory: (_) => remote,
+        now: () => now,
+        timerFactory: (_, callback) => timer = _TestTimer(callback),
+      );
+      addTearDown(engine.dispose);
+      return engine;
+    }
+
+    final first = open();
+    await first.setUpWithDrive(config);
+    await activity.upsertStarredMessage(_syncStar('3', 0));
+    remote.serverFailures = 1;
+    await expectLater(
+      first.syncNow(trigger: StarSyncTrigger.localChange),
+      throwsA(isA<StarSyncTransportException>()),
+    );
+    first.dispose();
+    timer = null;
+
+    account = null;
+    final restarted = open();
+    await restarted.load();
+    await restarted.runAccountChange(() async => account = 'student');
+    await restarted.syncNow(trigger: StarSyncTrigger.resume);
+    expect(timer, isNotNull);
+    now = now.add(const Duration(minutes: 2));
+    timer!.fire();
+    await pumpEventQueue();
+    expect(_readSyncState(storage)['records'], contains('1|2|3'));
+  });
+
+  test('a sync that leaves the star list alone writes no commit marker', () async {
+    final remote = _Transport();
+    final device = _StarSyncDevice(remote);
+    await device.engine.setUpWithDrive(config);
+    var marked = 0;
+    device.storage.onWriteValue = (key, value) {
+      if (key == starSyncStateKey &&
+          jsonDecode(value!)['pendingStarCommit'] == true) {
+        marked++;
+      }
+    };
+    await device.starAndSync(_syncStar('3', 0));
+    await device.engine.syncNow();
+    expect(marked, 0);
+    expect(device.state['records'], contains('1|2|3'));
+  });
+
   test('cooldown timer sends pending local change', () async {
     final remote = _Transport();
     final storage = _Storage();

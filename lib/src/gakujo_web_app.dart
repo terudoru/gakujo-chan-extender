@@ -180,16 +180,22 @@ class GakujoCollectionSyncScheduler {
   GakujoCollectionSyncScheduler({
     required this.canSync,
     required this.schedule,
+    this.noteChange,
     Timer Function(Duration, void Function())? timerFactory,
   }) : _timerFactory = timerFactory ?? Timer.new;
 
   final bool Function() canSync;
   final void Function(StarSyncTrigger, Duration) schedule;
+
+  /// Runs when the edit is made, before the wait: a logout in between must not
+  /// make it look like an edit by someone else.
+  final void Function()? noteChange;
   final Timer Function(Duration, void Function()) _timerFactory;
   Timer? _draftTimer;
 
   void localChange() {
     if (canSync()) {
+      noteChange?.call();
       schedule(StarSyncTrigger.localChange, const Duration(seconds: 5));
     }
   }
@@ -202,6 +208,7 @@ class GakujoCollectionSyncScheduler {
 
   void draftChanged() {
     if (!canSync()) return;
+    noteChange?.call();
     _draftTimer?.cancel();
     _draftTimer = _timerFactory(const Duration(seconds: 60), () {
       if (canSync()) schedule(StarSyncTrigger.localChange, Duration.zero);
@@ -2331,9 +2338,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
     _collectionSyncScheduler = GakujoCollectionSyncScheduler(
       canSync: () => _canSyncStars,
+      noteChange: () => _starSyncEngine.noteLocalChange(),
       schedule: (trigger, delay) => _starSyncEngine.scheduleSync(
         trigger: trigger,
         delay: delay,
+        noted: true,
         shouldSync: () => _canSyncStars,
       ),
     );

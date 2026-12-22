@@ -55,6 +55,13 @@ class StarSyncSetupRaceException extends StateError {
   StarSyncSetupRaceException() : super('Keyring changed during reset');
 }
 
+typedef _StarMerge = ({
+  List<GakujoStarredMessage> next,
+  Map<String, StarSyncRecord> records,
+  int clock,
+  bool changed,
+});
+
 class _AccountChanged implements Exception {
   const _AccountChanged();
 }
@@ -643,7 +650,7 @@ class StarSyncEngine {
       }
       if (canSync?.call() == false) return;
       unawaited(
-        syncNow(trigger: StarSyncTrigger.localChange)
+        _startSync(StarSyncTrigger.localChange)
             .catchError((Object _) => const StarSyncResult()),
       );
     });
@@ -839,9 +846,11 @@ class StarSyncEngine {
     }
   }
 
-  void _noteUnmatchedLocalChange(StarSyncTrigger trigger) {
+  /// Call when an edit is made. One made while the bound account is not
+  /// logged in needs the user's review before it can sync.
+  void noteLocalChange() {
     final state = _state;
-    if (trigger != StarSyncTrigger.localChange || _config == null ||
+    if (_config == null ||
         state == null ||
         (_currentAccount() != null && _currentAccount() == state.boundAccount)) {
       return;
@@ -1332,8 +1341,14 @@ class StarSyncEngine {
 
   Future<StarSyncResult> syncNow({
     StarSyncTrigger trigger = StarSyncTrigger.manual,
-  }) async {
-    _noteUnmatchedLocalChange(trigger);
+  }) {
+    if (trigger == StarSyncTrigger.localChange) noteLocalChange();
+    return _startSync(trigger);
+  }
+
+  /// Timers start here: an edit they send was already noted when it was made,
+  /// and a logout since then must not turn it into an edit by someone else.
+  Future<StarSyncResult> _startSync(StarSyncTrigger trigger) async {
     if (_running != null) {
       if ((trigger == StarSyncTrigger.localChange ||
               trigger == StarSyncTrigger.manual) &&
@@ -1494,8 +1509,9 @@ class StarSyncEngine {
         if (trigger == StarSyncTrigger.localChange) {
           state.pendingLocalChange = true;
           await _saveState();
-          _scheduleCooldown(state);
         }
+        // A restart before login leaves no timer for the pending change.
+        _scheduleCooldown(state);
         return const StarSyncResult();
       }
       if (trigger == StarSyncTrigger.startup ||
@@ -1528,7 +1544,7 @@ class StarSyncEngine {
     _cooldownTimer = _timerFactory(delay, () {
       if (canSync?.call() == false) return;
       unawaited(
-        syncNow(trigger: StarSyncTrigger.localChange)
+        _startSync(StarSyncTrigger.localChange)
             .catchError((Object _) => const StarSyncResult()),
       );
     });
@@ -1557,7 +1573,7 @@ class StarSyncEngine {
         return;
       }
       unawaited(
-        syncNow(trigger: StarSyncTrigger.localChange)
+        _startSync(StarSyncTrigger.localChange)
             .catchError((Object _) => const StarSyncResult()),
       );
     });
@@ -1581,11 +1597,13 @@ class StarSyncEngine {
     }
     if (!await _accountMatches(state)) return const StarSyncResult();
     _publish(syncing: true);
-    final transport = _transportFactory(config);
-    if (transport is StarSyncGoogleDriveTransport) {
-      transport.automatic = automatic;
-    }
+    StarSyncTransport? opened;
     try {
+      // Throws when Google is signed out, which the handlers below record.
+      final transport = opened = _transportFactory(config);
+      if (transport is StarSyncGoogleDriveTransport) {
+        transport.automatic = automatic;
+      }
       final keyEntries = await transport.list('stars');
       final matches = keyEntries.where((entry) => entry.path == _keyringPath);
       if (matches.isEmpty) throw StateError('missing keyring');
@@ -1744,12 +1762,11 @@ class StarSyncEngine {
       ], now: now);
       final writeGuard = _writeGuard(state);
       void checkCurrent() => _assertWriteCurrent(writeGuard);
-      final changed = await _commitLocalStars(state, () async {
-        late Map<String, StarSyncRecord> mergedRecords;
-        final applied = await activityStore.transformStarredMessages<bool>((
-          current,
-        ) async {
-          checkCurrent();
+      final remoteClock = clock;
+      final changed = await _commitLocalStars(
+        state,
+        (current) {
+          var clock = remoteClock;
           final reconciled = reconcileLocalStars(
             local: current,
             state: state.records,
@@ -1760,7 +1777,7 @@ class StarSyncEngine {
             bulkReplace: state.pendingBulkReplace,
             bulkReplaceStarIds: state.pendingBulkReplaceStarIds,
           );
-          mergedRecords = mergeStarSyncRecords([
+          var mergedRecords = mergeStarSyncRecords([
             reconciled.state,
             ...documents.map((e) => e.records),
           ], now: now);
@@ -1789,19 +1806,16 @@ class StarSyncEngine {
           }
           return (
             next: next,
-            result:
+            records: mergedRecords,
+            clock: clock,
+            changed:
                 jsonEncode(current.map((e) => e.toJson()).toList()) !=
                 jsonEncode(next.map((e) => e.toJson()).toList()),
           );
-        }, beforeWrite: checkCurrent);
-        state
-          ..records = mergedRecords
-          ..clock = clock
-          ..remoteCache = caches
-          ..pendingBulkReplace = false
-          ..pendingBulkReplaceStarIds = null;
-        return applied;
-      }, checkCurrent: checkCurrent);
+        },
+        remoteCache: caches,
+        checkCurrent: checkCurrent,
+      );
       checkCurrent();
       if (changed) {
         try {
@@ -1818,7 +1832,7 @@ class StarSyncEngine {
       final document = StarSyncDocument(
         deviceId: state.deviceId,
         writtenAt: now,
-        clock: clock,
+        clock: state.clock,
         records: state.records,
         account: state.boundAccount,
       );
@@ -1965,7 +1979,7 @@ class StarSyncEngine {
       _scheduleCooldown(state);
       rethrow;
     } finally {
-      transport.close();
+      opened?.close();
       _scheduleApplyRetry(state);
       _publish();
     }
@@ -1973,7 +1987,8 @@ class StarSyncEngine {
 
   Future<bool> _commitLocalStars(
     StarSyncState state,
-    Future<bool> Function() apply, {
+    _StarMerge Function(List<GakujoStarredMessage> current) merge, {
+    required Map<String, dynamic> remoteCache,
     required void Function() checkCurrent,
   }) {
     final local = activityStore.starredMessagesStorage;
@@ -1984,6 +1999,37 @@ class StarSyncEngine {
       final previousCache = state.remoteCache;
       final previousBulkReplace = state.pendingBulkReplace;
       final previousStarIds = state.pendingBulkReplaceStarIds;
+
+      void setBaseline(_StarMerge merged) => state
+        ..records = merged.records
+        ..clock = merged.clock
+        ..remoteCache = remoteCache
+        ..pendingBulkReplace = false
+        ..pendingBulkReplaceStarIds = null;
+      void restoreBaseline() => state
+        ..records = previousRecords
+        ..clock = previousClock
+        ..remoteCache = previousCache
+        ..pendingBulkReplace = previousBulkReplace
+        ..pendingBulkReplaceStarIds = previousStarIds;
+
+      final unchanged = merge(
+        await activityStore.loadStarredMessagesForBackup(),
+      );
+      if (!unchanged.changed) {
+        // Only the baseline changes, so there is no pair to keep together and
+        // no marker that a killed app could leave behind.
+        try {
+          checkCurrent();
+          setBaseline(unchanged);
+          await _saveState();
+          checkCurrent();
+        } on Object {
+          restoreBaseline();
+          rethrow;
+        }
+        return false;
+      }
 
       Future<void> clearMarker() async {
         state.pendingStarCommit = false;
@@ -2008,7 +2054,14 @@ class StarSyncEngine {
             ]),
           ],
           () async {
-            changed = await apply();
+            changed = await activityStore.transformStarredMessages<bool>((
+              current,
+            ) async {
+              checkCurrent();
+              final merged = merge(current);
+              setBaseline(merged);
+              return (next: merged.next, result: merged.changed);
+            }, beforeWrite: checkCurrent);
             checkCurrent();
             await _saveState();
           },
@@ -2016,12 +2069,7 @@ class StarSyncEngine {
           afterOperation: checkCurrent,
         );
       } on Object catch (error) {
-        state
-          ..records = previousRecords
-          ..clock = previousClock
-          ..remoteCache = previousCache
-          ..pendingBulkReplace = previousBulkReplace
-          ..pendingBulkReplaceStarIds = previousStarIds;
+        restoreBaseline();
         if (error is! BackupRollbackException) await clearMarker();
         rethrow;
       }
@@ -2616,13 +2664,15 @@ class StarSyncEngine {
     return '同期できませんでした';
   }
 
+  /// [noted] marks a change already reported through [noteLocalChange].
   void scheduleSync({
     Duration delay = const Duration(seconds: 5),
     StarSyncTrigger trigger = StarSyncTrigger.localChange,
     bool Function()? shouldSync,
     void Function(StarSyncResult)? onResult,
+    bool noted = false,
   }) {
-    _noteUnmatchedLocalChange(trigger);
+    if (trigger == StarSyncTrigger.localChange && !noted) noteLocalChange();
     if (_config == null) {
       return;
     }
@@ -2647,7 +2697,7 @@ class StarSyncEngine {
         return;
       }
       unawaited(
-        syncNow(trigger: trigger)
+        _startSync(trigger)
             .then<void>((result) {
               onResult?.call(result);
             })
