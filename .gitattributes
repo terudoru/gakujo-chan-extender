@@ -2,12 +2,10 @@
 assets/js/upload_compression/*.min.js linguist-vendored
 assets/js/upload_compression/pdf_viewer.js linguist-vendored
 assets/js/upload_compression/qpdf.js linguist-vendored
-assets/pdf_preview/web/** linguist-generated
 assets/preview/*.js linguist-generated eol=lf
 assets/preview/*.css linguist-generated eol=lf
 assets/preview/NOTICES linguist-generated eol=lf
 
 # Built from web_scripts/ (TypeScript).
 assets/js/upload_compression/qpdf-worker.js linguist-generated
-tools/pdf_preview/web/orientation.js linguist-generated
 lib/src/generated/** linguist-generated

@@ -117,10 +117,6 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Install PDF viewer dependencies for analysis
-        working-directory: tools/pdf_preview
-        run: flutter pub get
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -137,8 +133,6 @@ jobs:
             test/gakujo_pdf_preview_server_test.dart \
             test/gakujo_remote_file_preview_test.dart \
             test/gakujo_upload_preview_lifecycle_test.dart \
-            test/pdf_preview_outline_limits_test.dart \
-            test/pdf_preview_worker_cleanup_test.dart \
             test/gakujo_qpdf_worker_test.dart
           python3 -m unittest discover -s test -p staged_release_test.py -v
           python3 -m unittest discover -s test -p android_signing_output_test.py -v

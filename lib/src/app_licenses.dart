@@ -21,8 +21,8 @@ const _bundledLicenses = <(String, String)>[
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-9f'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-ijg'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-turbo'),
-  ('Noto Sans CJK', 'tools/pdf_preview/licenses/NotoSansCJK.txt'),
-  ('GNU Unifont', 'tools/pdf_preview/licenses/Unifont-OFL.txt'),
+  ('Noto Sans CJK', 'assets/licenses/NotoSansCJK.txt'),
+  ('GNU Unifont', 'assets/licenses/Unifont-OFL.txt'),
 ];
 
 const _pdfiumLicenses = <(String, String)>[
@@ -84,7 +84,7 @@ void registerBundledLicenses({AssetBundle? bundle}) {
     for (final (package, path) in [
       ..._bundledLicenses,
       for (final (package, file) in _pdfiumLicenses)
-        (package, 'tools/pdf_preview/licenses/pdfium/$file'),
+        (package, 'assets/licenses/pdfium/$file'),
     ]) {
       try {
         final data = await assets.load(path);
