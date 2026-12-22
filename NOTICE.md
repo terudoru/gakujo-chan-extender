@@ -48,7 +48,7 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
 - `third_party/flutter_secure_storage_windows`: flutter_secure_storage_windows 4.2.2
   （BSD 3-Clause）。Windows でのデータ消失を防ぐ修正をしています。
   ライセンスは同ディレクトリの `LICENSE` を参照してください。
-- `assets/preview/` は EmbedPDF 3.8.0（Apache-2.0、PDFium ベースの WebAssembly を含む）、
+- `assets/preview/` は EmbedPDF 3.9.0（Apache-2.0、PDFium ベースの WebAssembly を含む）、
   PhotoSwipe 5.4.4（MIT）、CodeMirror 6（MIT）を使用しています。
   Office の表示と編集には docx-vanilla-viewer、pptx-vanilla-viewer、xlsx-vanilla-viewer（Apache-2.0）、
   画像の編集には Cropper.js（MIT）、Markdown と CSV の表示には markdown-it、Papa Parse、
@@ -57,7 +57,7 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   ライセンスと第三者の告知は `assets/preview/NOTICES` と `tools/pdf_preview/licenses/pdfium/` にあります。
 - `assets/preview/` に含まれる次のライブラリは MPL-2.0 です。どちらも変更せずに結合・圧縮しています。
   ソースコードは次の場所から入手できます。
-  - Mediabunny 1.66.6: https://github.com/Vanilagy/mediabunny （npm: https://www.npmjs.com/package/mediabunny/v/1.66.6）
+  - Mediabunny 1.66.8: https://github.com/Vanilagy/mediabunny （npm: https://www.npmjs.com/package/mediabunny/v/1.66.8）
   - mtx-decompressor 1.9.0: https://github.com/ChristopherVR/mtx-decompressor （npm: https://www.npmjs.com/package/mtx-decompressor/v/1.9.0）
 - PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
   ライセンスは `tools/pdf_preview/licenses/` にあります。
