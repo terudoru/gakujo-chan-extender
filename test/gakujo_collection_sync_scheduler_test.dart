@@ -47,8 +47,10 @@ void main() {
   test('draft changes coalesce into a single sync after 60 seconds', () {
     final calls = <(StarSyncTrigger, Duration)>[];
     final timers = <_Timer>[];
+    var notes = 0;
     final scheduler = GakujoCollectionSyncScheduler(
       canSync: () => true,
+      noteChange: () => notes++,
       schedule: (trigger, delay) => calls.add((trigger, delay)),
       timerFactory: (duration, callback) {
         expect(duration, const Duration(seconds: 60));
@@ -68,9 +70,12 @@ void main() {
         isTrue,
       );
     }
+    // Noted while the account is still logged in, not when the timer fires.
+    expect(notes, 3);
     for (final timer in timers) {
       timer.fire();
     }
+    expect(notes, 3);
     expect(calls, [(StarSyncTrigger.localChange, Duration.zero)]);
     scheduler.dispose();
   });

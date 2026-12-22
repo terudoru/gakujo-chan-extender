@@ -110,6 +110,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     var sort = GakujoStarredMessageSort.starredNewest;
     Future<void> Function()? refreshStarredMessages;
     var syncing = false;
+    var syncedOnOpen = false;
     String? syncError;
     var needsGoogleLogin = false;
     var startedGoogleLogin = false;
@@ -128,8 +129,10 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 setDialogState(() => entries = updatedEntries);
               };
               _refreshOpenStarredMessages = refreshStarredMessages;
-              Future<void> syncStars() async {
-                if (syncing) return;
+              Future<void> syncStars([
+                StarSyncTrigger trigger = StarSyncTrigger.manual,
+              ]) async {
+                if (syncing || !dialogContext.mounted) return;
                 setDialogState(() {
                   syncing = true;
                   syncError = null;
@@ -138,7 +141,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 String? error;
                 var expired = false;
                 try {
-                  final result = await _syncStarsNow();
+                  final result = await _syncStarsNow(trigger);
                   error = starSyncIncompleteMessage(
                     _starSyncEngine.status.value, result,
                   );
@@ -154,6 +157,24 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                   syncError = error;
                   needsGoogleLogin = expired;
                 });
+              }
+
+              Future<void> syncOnOpen() async {
+                try {
+                  await _ensureStarSyncLoaded();
+                } on Object {
+                  return;
+                }
+                if (_starSyncEngine.config != null) {
+                  await syncStars(StarSyncTrigger.opened);
+                }
+              }
+
+              if (!syncedOnOpen) {
+                syncedOnOpen = true;
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => unawaited(syncOnOpen()),
+                );
               }
 
               Future<void> logInAndSync() async {
