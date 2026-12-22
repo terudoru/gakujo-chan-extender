@@ -45,7 +45,7 @@ class _FileBundle extends CachingAssetBundle {
 class _FontBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
-    if (key != 'tools/pdf_preview/assets/NotoSansCJK-Regular.ttc') {
+    if (key != 'assets/fonts/NotoSansCJK-Regular.ttc') {
       throw StateError('Unexpected asset');
     }
     return ByteData.sublistView(Uint8List.fromList([9, 1, 2, 3, 9]), 1, 4);
@@ -526,9 +526,8 @@ void main() {
       fontFile = File(
         path.join(
           assets.path,
-          'tools',
-          'pdf_preview',
           'assets',
+          'fonts',
           'NotoSansCJK-Regular.ttc',
         ),
       );

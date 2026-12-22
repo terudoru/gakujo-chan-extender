@@ -205,7 +205,7 @@ class GakujoPdfPreviewServer {
         data = await _entryPoint;
       } else {
         final asset = name.startsWith('assets/assets/')
-            ? 'tools/pdf_preview/${name.substring('assets/'.length)}'
+            ? 'assets/fonts/${name.substring('assets/assets/'.length)}'
             : 'assets/preview/$name';
         packagedFile = await _openPackagedAsset(asset);
         if (packagedFile == null) {

@@ -226,7 +226,7 @@ node --test web_scripts/preview/media_trim.test.mjs
 
 Linux では `python3 -m unittest discover -s test -p check_appimage_test.py` で、AppImage の起動確認が他のアプリの WebKit を誤検出しないことも確認します。
 
-入口は `assets/preview/index.html` です。同じディレクトリの JS、CSS、WebAssembly、ライセンスは `web_scripts/preview/build.mjs` が生成します。依存パッケージを更新したら、生成物とライセンスもコミットしてください。旧 Flutter Web ビューアの `assets/pdf_preview/web/` はアプリに同梱しません。
+入口は `assets/preview/index.html` です。同じディレクトリの JS、CSS、WebAssembly、ライセンスは `web_scripts/preview/build.mjs` が生成します。依存パッケージを更新したら、生成物とライセンスもコミットしてください。
 
 実際のループバックサーバーとブラウザーで確認するには、初回に `web_scripts/` で `npx playwright-core install chromium webkit` を実行し、リポジトリのルートから次のテストを実行します。
 
