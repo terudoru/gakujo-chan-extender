@@ -17,6 +17,8 @@ import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 const _origin = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
 const _url = '${_origin}campussquare.do?_eventId=download';
 const _fileName = 'handout.pdf';
@@ -47,15 +49,13 @@ Future<void> _waitFor(
   String description,
   FutureOr<bool> Function() condition,
 ) async {
-  for (var i = 0; i < 150; i++) {
-    if (await condition()) return;
-    // The real filesystem and page-finished asset reads run outside fake time.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 15));
-  }
-  fail('Timed out waiting for $description');
+  // The real filesystem and page-finished asset reads run outside fake time.
+  final done = await waitForRealIo(
+    tester,
+    condition,
+    fakeStep: const Duration(milliseconds: 15),
+  );
+  if (!done) fail('Timed out waiting for $description');
 }
 
 Future<void> _tap(WidgetTester tester, Finder target) async {

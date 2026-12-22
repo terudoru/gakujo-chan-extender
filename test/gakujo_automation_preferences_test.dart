@@ -18,6 +18,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import 'support/desktop_settings_fixture.dart';
 import 'support/preference_backup_fixture.dart';
+import 'support/real_io_wait.dart';
 
 class _InterruptedBackupFile extends Fake implements File {
   _InterruptedBackupFile(this.file, this.onWrite);
@@ -312,12 +313,7 @@ void main() {
         // macOS enables automatic backups after the first portal page allows
         // secure settings to load. The WebView and storage are mocked.
         await fixture.finishPageLoad();
-        for (var i = 0; i < 100 && interrupted == null; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump();
-        }
+        await waitForRealIo(tester, () => interrupted != null, fakeSteps: 100);
         expect(
           interrupted,
           isNotNull,
@@ -333,12 +329,7 @@ void main() {
         } else {
           await tester.pump(backupSettings.interval);
         }
-        for (var i = 0; i < 100 && oldest.existsSync(); i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump();
-        }
+        await waitForRealIo(tester, () => !oldest.existsSync(), fakeSteps: 100);
         expect(
           oldest.existsSync(),
           isFalse,

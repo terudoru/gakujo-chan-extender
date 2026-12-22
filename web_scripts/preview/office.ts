@@ -33,6 +33,121 @@ function phoneLayout(bar: HTMLElement, normal: string, compact: string, apply: (
   return () => fit;
 }
 
+type Point = {x: number; y: number};
+
+// Keep the content under the point in place while the viewer changes its scale.
+// Prefer the element there: paragraphs can wrap differently after a zoom.
+function holdContent(scroller: HTMLElement, page: Element | null | undefined, at: Point) {
+  const root = scroller.getRootNode() as Document | ShadowRoot;
+  const hit = root.elementFromPoint(at.x, at.y);
+  const anchors = [hit !== scroller && scroller.contains(hit) ? hit : null, page].flatMap(element => {
+    const box = element?.getBoundingClientRect();
+    return element && box?.width && box.height ?
+      [{element, x: (at.x - box.left) / box.width, y: (at.y - box.top) / box.height}] : [];
+  });
+  return () => {
+    const anchor = anchors.find(({element}) => element.isConnected);
+    if (!anchor) return;
+    const box = anchor.element.getBoundingClientRect();
+    scroller.scrollLeft += box.left + anchor.x * box.width - at.x;
+    scroller.scrollTop += box.top + anchor.y * box.height - at.y;
+  };
+}
+
+interface ZoomTarget {
+  scroller: () => HTMLElement | null | undefined;
+  get: () => number;
+  set: (percent: number) => void;
+  hold: (scroller: HTMLElement, at: Point) => () => void;
+  min: number;
+  max: number;
+}
+
+// Zoom commands arrive from the app without a position. Use the mouse position
+// if it is over the document, and the centre of the document otherwise.
+function connectZoom(host: HTMLElement, target: ZoomTarget, gestures: boolean) {
+  let mouse: Point | undefined;
+  let point: Point | undefined;
+  let exact = 0;
+  let factor = 1;
+  let frame = 0;
+  function apply() {
+    frame = 0;
+    const change = factor;
+    factor = 1;
+    const scroller = target.scroller();
+    if (signal.aborted || !scroller) return;
+    const current = target.get();
+    // The viewers round to whole percentages. Carry the remainder so that
+    // the small steps of a trackpad add up instead of disappearing.
+    if (Math.abs(exact - current) > .51) exact = current;
+    exact = Math.max(target.min, Math.min(target.max, exact * change));
+    if (Math.round(exact) === current) return;
+    const box = scroller.getBoundingClientRect();
+    const at = point && point.x >= box.left && point.x < box.right && point.y >= box.top && point.y < box.bottom ?
+      point : {x: box.left + scroller.clientWidth / 2, y: box.top + scroller.clientHeight / 2};
+    const restore = target.hold(scroller, at);
+    target.set(Math.round(exact));
+    restore();
+  }
+  function zoomBy(value: number, at = mouse) {
+    factor *= value;
+    point = at;
+    frame ||= requestAnimationFrame(apply);
+  }
+  preview.zoom = factor => zoomBy(factor);
+  signal.addEventListener('abort', () => cancelAnimationFrame(frame), {once: true});
+  window.addEventListener('pointermove', event => {
+    mouse = event.pointerType === 'touch' ? undefined : {x: event.clientX, y: event.clientY};
+  }, {capture: true, passive: true, signal});
+  document.documentElement.addEventListener('pointerleave', () => { mouse = undefined; }, {signal});
+  if (!gestures) return;
+  host.addEventListener('wheel', event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    zoomBy(Math.max(.75, Math.min(1.33, Math.exp(-event.deltaY * .01))), {x: event.clientX, y: event.clientY});
+  }, {capture: true, passive: false, signal});
+  let distance = 0;
+  const spread = ([a, b]: TouchList) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const targets = new Set<EventTarget>();
+  function measure(event: TouchEvent) {
+    distance = event.touches.length === 2 ? spread(event.touches) : 0;
+  }
+  function move(event: TouchEvent) {
+    if (!distance || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+    const [a, b] = event.touches;
+    const next = spread(event.touches);
+    if (!next) return;
+    zoomBy(next / distance, {x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2});
+    distance = next;
+  }
+  function end(event: TouchEvent) {
+    measure(event);
+    if (event.touches.length) return;
+    for (const node of targets) {
+      node.removeEventListener('touchmove', move as EventListener);
+      node.removeEventListener('touchend', end as EventListener);
+      node.removeEventListener('touchcancel', end as EventListener);
+    }
+    targets.clear();
+  }
+  host.addEventListener('touchstart', event => {
+    measure(event);
+    // A worksheet replaces its cells while zooming. Touch events keep going to
+    // the removed cell and no longer reach the host, so listen on it directly.
+    const node = event.composedPath()[0];
+    targets.add(node);
+    node.addEventListener('touchmove', move as EventListener, {passive: false, signal});
+    node.addEventListener('touchend', end as EventListener, {passive: true, signal});
+    node.addEventListener('touchcancel', end as EventListener, {passive: true, signal});
+  }, {capture: true, passive: true, signal});
+  // Before the viewer's own pinch, which would jump away from the fingers.
+  host.addEventListener('touchmove', move, {capture: true, passive: false, signal});
+}
+
 export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') {
   signal.throwIfAborted();
   const bar = document.createElement('div');
@@ -73,6 +188,14 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
     });
     signal.addEventListener('abort', () => deck.destroy(), {once: true});
     await ready;
+    // The viewer handles its own wheel and pinch. Connect the app's commands.
+    connectZoom(host, {
+      scroller: () => host.querySelector<HTMLElement>('.pptxv-viewport'),
+      get: () => Math.round(deck.getZoom() * 100),
+      set: percent => deck.setZoom(percent / 100),
+      hold: (scroller, at) => holdContent(scroller, scroller.firstElementChild, at),
+      min: 1, max: 1600,
+    }, false);
     enable = () => {
       deck.setReadOnly(false);
       deck.setEditable(true);
@@ -98,10 +221,14 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
         el.getNavigationProps().onViewModeChange(fit ? 'web' : mode);
         el.getStatusProps().onZoomChange(fit ? 100 : zoom);
       });
-      preview.zoom = factor => {
-        const status = el.getStatusProps();
-        status.onZoomChange(Math.round(status.zoom * factor));
-      };
+      const {minZoom, maxZoom} = el.getStatusProps();
+      connectZoom(host, {
+        scroller: () => el.shadowRoot?.querySelector<HTMLElement>('.dve-canvas'),
+        get: () => el.getStatusProps().zoom,
+        set: percent => el.getStatusProps().onZoomChange(percent),
+        hold: (scroller, at) => holdContent(scroller, scroller.querySelector('.dve-paper'), at),
+        min: minZoom, max: maxZoom,
+      }, true);
     } else {
       // Use the viewer's own zoom control so grid, charts and hit testing scale together.
       const sheet = () => el.workbook?.sheets[el.workbook.activeSheet];
@@ -143,7 +270,37 @@ export async function show(data: ArrayBuffer, format: 'docx' | 'xlsx' | 'pptx') 
           if (fitting() && !signal.aborted) setPhoneZoom(true);
         });
       }, {signal});
-      preview.zoom = factor => zoom((sheet()?.view.zoom ?? 100) * factor);
+      connectZoom(host, {
+        scroller: () => el.shadowRoot?.querySelector<HTMLElement>('.xg-scroller'),
+        get: () => sheet()?.view.zoom ?? 100,
+        set: zoom,
+        // Cells are recycled while scrolling, so locate the row and column.
+        hold: (scroller, at) => {
+          const current = sheet();
+          if (!current) return () => {};
+          const box = scroller.getBoundingClientRect();
+          const corner = el.shadowRoot?.querySelector<HTMLElement>('.xg-corner');
+          const x = Math.max(0, at.x - box.left - (corner?.offsetWidth ?? 0));
+          const y = Math.max(0, at.y - box.top - (corner?.offsetHeight ?? 0));
+          const before = createGridMetrics(current, {zoom: current.view.zoom ?? 100});
+          const left = scroller.scrollLeft + x;
+          const top = scroller.scrollTop + y;
+          const col = before.colAt(left);
+          const row = before.rowAt(top);
+          const inCol = (left - before.colLeft(col)) / (before.colLeft(col + 1) - before.colLeft(col) || 1);
+          const inRow = (top - before.rowTop(row)) / (before.rowTop(row + 1) - before.rowTop(row) || 1);
+          return () => {
+            const after = createGridMetrics(current, {zoom: current.view.zoom ?? 100});
+            const headX = corner?.offsetWidth ?? 0;
+            const headY = corner?.offsetHeight ?? 0;
+            scroller.scrollLeft = after.colLeft(col) + inCol * (after.colLeft(col + 1) - after.colLeft(col)) -
+              Math.max(0, at.x - box.left - headX);
+            scroller.scrollTop = after.rowTop(row) + inRow * (after.rowTop(row + 1) - after.rowTop(row)) -
+              Math.max(0, at.y - box.top - headY);
+          };
+        },
+        min: 10, max: 400,
+      }, true);
       // The slider writes to the workbook model. Don't persist the phone's
       // automatic fit when sharing or attaching, or override a manual zoom.
       save = async () => {
