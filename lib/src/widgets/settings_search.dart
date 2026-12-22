@@ -111,21 +111,15 @@ class SettingsSearchColumn extends StatelessWidget {
     return cards;
   }
 
-  List<Widget> _divided(BuildContext context, {required bool filtered}) {
-    // A filtered list can hide the row above a line, so it shows none.
-    final color = Theme.of(context).colorScheme.outlineVariant
-        .withValues(alpha: filtered ? 0 : .5);
-    return [
-      for (final (index, child) in children.indexed)
-        DecoratedBox(
-          key: child.key == null ? null : ObjectKey(child.key),
-          decoration: BoxDecoration(
-            border: index == 0 ? null : Border(top: BorderSide(color: color)),
-          ),
-          child: child,
-        ),
-    ];
-  }
+  // A filtered list can hide the row above a line, so it shows none.
+  List<Widget> _divided({required bool filtered}) => [
+    for (final (index, child) in children.indexed)
+      SettingsHairline(
+        key: child.key == null ? null : ObjectKey(child.key),
+        visible: index > 0 && !filtered,
+        child: child,
+      ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +131,6 @@ class SettingsSearchColumn extends StatelessWidget {
       _ColumnLayout.plain => children,
       _ColumnLayout.cards => _cards(),
       _ColumnLayout.rows => _divided(
-        context,
         filtered: !showAll && search?.showAll == false,
       ),
     };

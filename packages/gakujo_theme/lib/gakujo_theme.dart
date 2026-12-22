@@ -115,7 +115,9 @@ ThemeData _gakujoTheme({
       inputDecoratorIsFilled: false,
       tooltipRadius: 8,
       tooltipSchemeColor: SchemeColor.surfaceContainerHighest,
-      chipSelectedSchemeColor: SchemeColor.primaryContainer,
+      chipSelectedSchemeColor: dark
+          ? SchemeColor.primaryContainer
+          : SchemeColor.surfaceContainerHigh,
       appBarBackgroundSchemeColor: SchemeColor.surface,
       appBarScrolledUnderElevation: 0,
     ),
@@ -196,7 +198,18 @@ ThemeData _gakujoTheme({
                   : outline;
             }),
           )
-        : null,
+        : theme.chipTheme.copyWith(
+            color: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.selected) &&
+                      !states.contains(WidgetState.disabled)
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: .14),
+                      colors.surface,
+                    )
+                  : theme.chipTheme.color?.resolve(states),
+            ),
+          ),
     popupMenuTheme: surfaces.frostedOverlays
         ? theme.popupMenuTheme.copyWith(
             color: overlayColor,

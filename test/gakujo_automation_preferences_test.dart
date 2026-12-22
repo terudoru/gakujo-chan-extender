@@ -474,7 +474,7 @@ void main() {
         ),
       ),
     );
-    for (final label in ['1時間', '100世代', '学情の元の順']) {
+    for (final label in ['1時間', '100世代']) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
@@ -482,6 +482,13 @@ void main() {
     }
     expect(settings.intervalHours, 1);
     expect(settings.generations, 100);
+    // Five choices open from a dropdown.
+    final current = find.text(GakujoReportInitialSort.deadline.label);
+    await tester.ensureVisible(current);
+    await tester.tap(current);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('学情の元の順').last);
+    await tester.pumpAndSettle();
     expect(sort, GakujoReportInitialSort.original);
   });
 }

@@ -5492,9 +5492,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               ];
 
               return Dialog.fullscreen(
-                backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+                backgroundColor: settingsBackground(dialogContext),
                 child: Scaffold(
+                  backgroundColor: settingsBackground(dialogContext),
                   appBar: AppBar(
+                    backgroundColor: settingsBackground(dialogContext),
+                    shape: const Border(),
                     leading: GakujoIconButton(
                       icon: const Icon(LucideIcons.arrowLeftDir),
                       iconSize: _toolbarIconSize,
@@ -5520,7 +5523,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               );
             },
           );
-          return themes.wrap(SafeArea(child: content));
+          return themes.wrap(
+            Builder(
+              builder: (context) => ColoredBox(
+                color: settingsBackground(context),
+                child: SafeArea(child: content),
+              ),
+            ),
+          );
         },
       );
       await navigator.push(settingsPage);

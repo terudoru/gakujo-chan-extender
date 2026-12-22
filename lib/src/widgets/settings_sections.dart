@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -537,16 +538,21 @@ class SettingsRadioGroup<T> extends StatelessWidget {
                 ? [searchAlias, ...options.map((option) => option.$2)].join(' ')
                 : searchAlias,
           );
-          if (dropdown) return _dropdown(label, options);
-          final inline =
-              settingsTextWidth(
-                    context,
-                    heading,
-                    Theme.of(context).textTheme.bodyMedium,
-                  ) +
-                  24 +
-                  width <=
-              constraints.maxWidth;
+          final labelWidth = settingsTextWidth(
+            context,
+            heading,
+            Theme.of(context).textTheme.bodyMedium,
+          );
+          if (dropdown) {
+            return _dropdown(
+              context,
+              label,
+              labelWidth,
+              constraints.maxWidth,
+              options,
+            );
+          }
+          final inline = labelWidth + 24 + width <= constraints.maxWidth;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Flex(
@@ -568,29 +574,44 @@ class SettingsRadioGroup<T> extends StatelessWidget {
     );
   }
 
-  Widget _dropdown(Widget label, List<(T, String)> options) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      spacing: 16,
-      children: [
-        Expanded(flex: 2, child: label),
-        Expanded(
-          flex: 3,
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: GakujoDropdownButton<T>(
-              value: groupValue,
-              items: [
-                for (final (value, label) in options)
-                  DropdownMenuItem(value: value, child: Text(label)),
-              ],
-              onChanged: onChanged,
-            ),
-          ),
-        ),
+  Widget _dropdown(
+    BuildContext context,
+    Widget label,
+    double labelWidth,
+    double maxWidth,
+    List<(T, String)> options,
+  ) {
+    final style = Theme.of(context).textTheme.titleMedium;
+    final widest = options
+        .map((option) => settingsTextWidth(context, option.$2, style))
+        .reduce(math.max);
+    // The menu button adds its arrow and insets to the text.
+    final inline = labelWidth + 24 + widest + 48 <= maxWidth;
+    final button = GakujoDropdownButton<T>(
+      value: groupValue,
+      isExpanded: !inline,
+      items: [
+        for (final (value, label) in options)
+          DropdownMenuItem(value: value, child: Text(label)),
       ],
-    ),
-  );
+      onChanged: onChanged,
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: inline ? 4 : 8),
+      child: inline
+          ? Row(
+              children: [
+                Expanded(child: label),
+                button,
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [label, button],
+            ),
+    );
+  }
 
   Widget _list(BuildContext context, List<(T, String)> options) =>
       SettingsSearchColumn(

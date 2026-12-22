@@ -102,17 +102,26 @@ class GakujoReveal extends StatefulWidget {
 
 class _GakujoRevealState extends State<GakujoReveal>
     with SingleTickerProviderStateMixin {
-  late Widget? _shown = widget.child;
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: gakujoMotionDuration,
-    value: widget.child == null ? 0 : 1,
-  )..addStatusListener(_statusChanged);
-  late final _animation = CurvedAnimation(
-    parent: _controller,
-    curve: gakujoMotionCurve,
-    reverseCurve: Curves.easeInCubic,
-  );
+  Widget? _shown;
+  late final AnimationController _controller;
+  late final CurvedAnimation _animation;
+
+  // Not lazy: the first access could come after the child has changed.
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.child;
+    _controller = AnimationController(
+      vsync: this,
+      duration: gakujoMotionDuration,
+      value: widget.child == null ? 0 : 1,
+    )..addStatusListener(_statusChanged);
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: gakujoMotionCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
 
   void _statusChanged(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && mounted) {

@@ -530,7 +530,7 @@ void main() {
             'ログイン補助',
           );
           await tester.pumpAndSettle();
-          await tap(find.text('ログイン › ログイン補助'));
+          await tap(find.text('アカウントと連携 › ログイン補助'));
           expect(find.text('ログイン補助').hitTestable(), findsOneWidget);
           await tester.enterText(
             find.byKey(SettingsWorkspace.searchKey),

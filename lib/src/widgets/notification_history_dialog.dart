@@ -226,11 +226,14 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                       ],
                     ),
                     subtitle: Text('${locale.formatCompactDate(date)} $time'),
+                    shape: const Border(),
+                    collapsedShape: const Border(),
                     expandedAlignment: AlignmentDirectional.centerStart,
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     iconColor: colors.onSurfaceVariant,
                     collapsedIconColor: colors.onSurfaceVariant,
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    // Aligned with the title beside the icon.
+                    childrenPadding: const EdgeInsets.fromLTRB(60, 0, 16, 12),
                     children: [
                       if (display.detail.isNotEmpty)
                         SelectionArea(
