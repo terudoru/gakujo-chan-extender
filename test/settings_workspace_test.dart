@@ -12,6 +12,7 @@ const _titles = [
   '学務情報システムの画面',
   'ダウンロード',
   '通知',
+  'カレンダー',
   '同期とバックアップ',
   '保存データ',
   'このアプリについて',
@@ -201,7 +202,7 @@ void main() {
     expect(outlines(), findsNothing);
   });
 
-  testWidgets('wide settings show seven sidebar items and one pane', (
+  testWidgets('wide settings show eight sidebar items and one pane', (
     tester,
   ) async {
     SettingsSectionId? selected;
@@ -209,7 +210,7 @@ void main() {
     final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
     expect(
       find.descendant(of: sidebar, matching: find.byType(ListTile)),
-      findsNWidgets(7),
+      findsNWidgets(8),
     );
     expect(
       tester
@@ -253,7 +254,7 @@ void main() {
     await tester.tap(find.byTooltip('検索をクリア'));
     await tester.pumpAndSettle();
     expect(input, findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(7));
+    expect(find.byType(ExpansionTile), findsNWidgets(8));
   });
 
   testWidgets('backspace after resizing keeps search ready for a new query', (
@@ -343,7 +344,7 @@ void main() {
     await _show(tester, 900);
     expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
     expect(find.byKey(SettingsWorkspace.searchKey), findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(7));
+    expect(find.byType(ExpansionTile), findsNWidgets(8));
     expect(find.text('ログイン自動入力'), findsNothing);
 
     await tester.tap(find.text('アカウントと連携'));

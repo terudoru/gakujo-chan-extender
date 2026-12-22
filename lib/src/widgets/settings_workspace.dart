@@ -18,6 +18,7 @@ enum SettingsSectionId {
   portal,
   downloads,
   notifications,
+  calendar,
   sync,
   savedData,
   about,

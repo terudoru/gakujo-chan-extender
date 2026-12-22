@@ -526,7 +526,6 @@ class AppIntegrationSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsSearchColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      heading: const SettingsSubheading('カレンダー'),
       children: [
         Align(
           alignment: Alignment.centerLeft,

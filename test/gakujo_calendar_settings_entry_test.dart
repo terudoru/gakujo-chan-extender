@@ -49,7 +49,7 @@ void main() {
         await tester.pumpAndSettle();
         await fixture.postPageMessage('MbgCalendarSettings', 'open');
         expect(workspace, findsOneWidget);
-        expect(find.text('カレンダー').hitTestable(), findsOneWidget);
+        expect(find.text('カレンダー').hitTestable(), findsWidgets);
         expect(find.text('スケジュール連携').hitTestable(), findsOneWidget);
         Navigator.of(tester.element(workspace)).pop();
         await tester.pumpAndSettle();

@@ -4252,7 +4252,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               if (state == null) return;
               unawaited(
                 state.reveal(
-                  SettingsSectionId.login,
+                  SettingsSectionId.calendar,
                   calendarSettingsKey,
                 ),
               );
@@ -4511,9 +4511,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'アカウントと連携',
                   icon: LucideIcons.circleUser,
                   subtitle: googleAvailable
-                      ? '学情・Google・カレンダー・外部サービス・履修手帖'
-                      : '学情・カレンダー・外部サービス',
-                  phoneSubtitle: '学情・Google・カレンダー',
+                      ? '学情・Google・外部サービス・履修手帖'
+                      : '学情・外部サービス',
+                  phoneSubtitle: '学情・Google・外部サービス',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -4670,11 +4670,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               ),
                         ),
                       ],
-                      settingsGroupDivider,
-                      AppIntegrationSection(
-                        key: calendarSettingsKey,
-                        onScheduleIntegration: _showScheduleIntegrationDialog,
-                      ),
                       settingsGroupDivider,
                       const SettingsSubheading('外部サービス'),
                       const SizedBox(height: 8),
@@ -5171,6 +5166,21 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   ),
                 ),
                 SettingsPageSection(
+                  id: SettingsSectionId.calendar,
+                  title: 'カレンダー',
+                  icon: LucideIcons.calendarCheck,
+                  subtitle: '予定の書き出し',
+                  child: SettingsSearchColumn(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppIntegrationSection(
+                        key: calendarSettingsKey,
+                        onScheduleIntegration: _showScheduleIntegrationDialog,
+                      ),
+                    ],
+                  ),
+                ),
+                SettingsPageSection(
                   id: SettingsSectionId.sync,
                   title: '同期とバックアップ',
                   icon: LucideIcons.refreshCw,
@@ -5465,7 +5475,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       key: workspace,
                       sections: sections,
                       initialSection: openCalendar
-                          ? SettingsSectionId.login
+                          ? SettingsSectionId.calendar
                           : _lastSettingsSection,
                       onSelected: (section) => _lastSettingsSection = section,
                     ),

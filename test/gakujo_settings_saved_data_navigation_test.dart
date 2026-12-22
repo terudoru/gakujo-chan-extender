@@ -370,6 +370,8 @@ void checkSettingsShortcuts(double width) {
         await tap(find.text('キャンセル'));
         final google = find.byTooltip('Google にログイン');
         if (const StarSyncGoogleAuthConfig().isAvailable) {
+          // Narrow layouts keep the account section collapsed.
+          if (width < 1000) await tap(find.text('アカウントと連携'));
           // The Drive preference's file read completes outside fake time.
           for (var i = 0; i < 150 && google.evaluate().isEmpty; i++) {
             await tester.runAsync(
@@ -377,6 +379,8 @@ void checkSettingsShortcuts(double width) {
             );
             await tester.pump();
           }
+          await tester.ensureVisible(google);
+          await tester.pumpAndSettle();
           expect(google.hitTestable(), findsOneWidget);
           // Sign-in and its queue finish outside fake time.
           Future<void> until(bool Function() done) async {

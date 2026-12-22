@@ -221,7 +221,7 @@ void main() {
         return matches;
       }
 
-      for (var index = 0; index < 7; index++) {
+      for (var index = 0; index < 8; index++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         expect(focusInside(SettingsWorkspace.sidebarKey), isTrue);
@@ -413,7 +413,7 @@ void main() {
         await tester.pumpAndSettle();
         if (_phoneSize == 'small') {
           final subtitle = tester.renderObject<RenderParagraph>(
-            find.text('学情・Google・カレンダー'),
+            find.text('学情・Google・外部サービス'),
           );
           expect(
             subtitle.getMaxIntrinsicWidth(double.infinity),
@@ -798,6 +798,7 @@ void main() {
       ('アカウントと連携', '07-settings-login'),
       ('学務情報システムの画面', '08-settings-appearance'),
       ('通知', '09-settings-notifications'),
+      ('カレンダー', '15-settings-integrations'),
       ('ダウンロード', '14-settings-downloads'),
       ('同期とバックアップ', '16-settings-sync'),
       ('保存データ', '17-settings-saved-data'),
@@ -865,12 +866,7 @@ void main() {
         await capture('19-settings-excluded-keywords');
         await revealAndTap('連絡の除外キーワード');
       }
-      if (name == '07-settings-login') {
-        await Scrollable.ensureVisible(
-          tester.element(find.text('スケジュール連携')),
-        );
-        await tester.pumpAndSettle();
-        await capture('15-settings-integrations');
+      if (name == '15-settings-integrations') {
         await revealAndTap('スケジュール連携');
         expect(find.text('Googleスケジュール連携'), findsOneWidget);
         await tap(find.text(GakujoCalendarImportMethod.automatic.label));
