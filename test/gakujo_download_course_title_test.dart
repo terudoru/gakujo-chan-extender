@@ -20,6 +20,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 const _origin = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
 const _a = '${_origin}campussquare.do?_flowId=fictionalCourse-flow';
 const _url = '${_origin}campussquare.do?_eventId=download';
@@ -283,14 +285,13 @@ class _Portal {
   }
 
   Future<void> wait(String label, FutureOr<bool> Function() condition) async {
-    for (var i = 0; i < 300; i++) {
-      if (await condition()) return;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 15));
-    }
-    fail('Missing $label on $page (loads=$loads, reads=$reads)');
+    final done = await waitForRealIo(
+      tester,
+      condition,
+      fakeSteps: 300,
+      fakeStep: const Duration(milliseconds: 15),
+    );
+    if (!done) fail('Missing $label on $page (loads=$loads, reads=$reads)');
   }
 
   Future<void> event(String type, Object value) async {

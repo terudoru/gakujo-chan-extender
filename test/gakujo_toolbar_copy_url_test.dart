@@ -16,6 +16,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart' as win;
 
 import 'support/planner_multikind_fixture.dart';
+import 'support/real_io_wait.dart';
 
 const _portal = 'https://gakujo.iess.niigata-u.ac.jp';
 const _a =
@@ -744,12 +745,12 @@ class _Toolbar {
   }
 
   Future<void> _waitFor(Completer<void> signal, String reason) async {
-    for (var i = 0; i < 150 && !signal.isCompleted; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await waitForRealIo(
+      tester,
+      () => signal.isCompleted,
+      fakeStep: const Duration(milliseconds: 10),
+      realStep: const Duration(milliseconds: 5),
+    );
     expect(signal.isCompleted, isTrue, reason: reason);
   }
 

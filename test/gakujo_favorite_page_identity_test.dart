@@ -14,6 +14,8 @@ import 'package:morebettergakujo_flutter/src/generated/favorite_page_identity.g.
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import 'support/real_io_wait.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart' as win;
 
 const _origin = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
@@ -248,12 +250,13 @@ Future<void> _selectFavorite(
   }
 
   Future<void> waitFor(String label, bool Function() ready) async {
-    for (var i = 0; i < 100 && !ready(); i++) {
-      await tester.pump(const Duration(milliseconds: 15));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-    }
+    await waitForRealIo(
+      tester,
+      ready,
+      fakeSteps: 100,
+      fakeStep: const Duration(milliseconds: 15),
+      realStep: const Duration(milliseconds: 5),
+    );
     expect(ready(), isTrue, reason: '$scenario $label');
   }
 

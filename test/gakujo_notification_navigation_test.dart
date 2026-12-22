@@ -14,6 +14,8 @@ import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 class _TestPrefs extends Fake implements GakujoLocalPrefsStore {
   @override
   Future<GakujoLocalPrefs?> load() async => null;
@@ -200,12 +202,13 @@ void checkNotificationNavigation(double width) {
   ) async {
     // Page-finished processing reads script assets asynchronously. Keep the
     // fake clock well short of the deferred navigation's eight-second timeout.
-    for (var i = 0; i < 100 && !done(); i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 10));
-    }
+    await waitForRealIo(
+      tester,
+      done,
+      fakeSteps: 100,
+      fakeStep: const Duration(milliseconds: 10),
+      realStep: const Duration(milliseconds: 20),
+    );
     expect(done(), isTrue);
   }
 

@@ -14,6 +14,8 @@ import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
   @override
   Future<GakujoLocalPrefs?> load() async => null;
@@ -202,12 +204,13 @@ void main() {
     // restore that starts another navigation can finish the callback earlier.
     bool finished() =>
         historyReads > previousReads || loads.length > previousLoads;
-    for (var i = 0; i < 100 && !finished(); i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 15)),
-      );
-      await t.pump(const Duration(milliseconds: 10));
-    }
+    await waitForRealIo(
+      t,
+      finished,
+      fakeSteps: 100,
+      fakeStep: const Duration(milliseconds: 10),
+      realStep: const Duration(milliseconds: 15),
+    );
     expect(finished(), isTrue, reason: 'page-finished callback for $url');
   }
 
@@ -342,12 +345,13 @@ void main() {
             'loadingStateChanged',
             windows.LoadingState.navigationCompleted.index,
           );
-          for (var i = 0; i < 100 && loads.length == 1; i++) {
-            await t.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 15)),
-            );
-            await t.pump(const Duration(milliseconds: 10));
-          }
+          await waitForRealIo(
+            t,
+            () => loads.length != 1,
+            fakeSteps: 100,
+            fakeStep: const Duration(milliseconds: 10),
+            realStep: const Duration(milliseconds: 15),
+          );
           expect(loads, [isNot(report), report]);
         },
       );

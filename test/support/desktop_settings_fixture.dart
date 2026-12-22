@@ -13,6 +13,8 @@ import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart' as windows;
 
+import 'real_io_wait.dart';
+
 const desktopPageModeKey = 'more_better_gakujo_page_mode';
 const desktopSetupCompletedKey = 'more_better_gakujo_setup_completed';
 const desktopPlannerSharingKey = 'planner_drive_sharing_enabled';
@@ -79,12 +81,12 @@ class DesktopSettingsFixture {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 4));
       await tester.pumpAndSettle();
-      for (var i = 0; !disposed.isCompleted && i < 100; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 10));
-      }
+      await waitForRealIo(
+        tester,
+        () => disposed.isCompleted,
+        fakeSteps: 100,
+        fakeStep: const Duration(milliseconds: 10),
+      );
       for (final channel in [
         storage,
         plugin,

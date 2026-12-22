@@ -17,6 +17,8 @@ import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'support/real_io_wait.dart';
+
 const _history = 'more_better_gakujo_download_history';
 const _failures = 'more_better_gakujo_failed_downloads';
 const _favorites = 'more_better_gakujo_favorites';
@@ -370,21 +372,11 @@ void checkSettingsShortcuts(double width) {
         );
         if (const StarSyncGoogleAuthConfig().isAvailable) {
           // The Drive preference's file read completes outside fake time.
-          for (var i = 0; i < 150 && google.evaluate().isEmpty; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
-            );
-            await tester.pump();
-          }
+          await waitForRealIo(tester, () => google.evaluate().isNotEmpty);
           expect(google.hitTestable(), findsOneWidget);
           // Sign-in and its queue finish outside fake time.
           Future<void> until(bool Function() done) async {
-            for (var i = 0; i < 150 && !done(); i++) {
-              await tester.runAsync(
-                () => Future<void>.delayed(const Duration(milliseconds: 10)),
-              );
-              await tester.pump();
-            }
+            await waitForRealIo(tester, done);
             expect(done(), isTrue);
             await tester.pump();
           }
@@ -624,12 +616,12 @@ void checkSettingsShortcuts(double width) {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(minutes: 4));
         await tester.pumpAndSettle();
-        for (var i = 0; !disposed.isCompleted && i < 100; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 10));
-        }
+        await waitForRealIo(
+          tester,
+          () => disposed.isCompleted,
+          fakeSteps: 100,
+          fakeStep: const Duration(milliseconds: 10),
+        );
         expect(disposed.isCompleted, isTrue);
         for (final channel in [
           storage,

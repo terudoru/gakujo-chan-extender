@@ -16,6 +16,8 @@ import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 class _TestPrefs extends Fake implements GakujoLocalPrefsStore {
   @override
   Future<GakujoLocalPrefs?> load() async => null;
@@ -132,16 +134,13 @@ void main() {
       await tester.idle();
       await tester.pumpAndSettle();
       if (loginVisible) return;
-      for (
-        var i = 0;
-        i < 100 && historyReads == readsBefore && loads.length == loadsBefore;
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 10));
-      }
+      await waitForRealIo(
+        tester,
+        () => historyReads != readsBefore || loads.length != loadsBefore,
+        fakeSteps: 100,
+        fakeStep: const Duration(milliseconds: 10),
+        realStep: const Duration(milliseconds: 20),
+      );
       if (expectRestore && loads.length > loadsBefore) return;
       expect(historyReads, greaterThan(readsBefore));
     }

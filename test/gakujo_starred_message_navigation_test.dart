@@ -18,6 +18,8 @@ import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dar
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import 'support/real_io_wait.dart';
+
 const _portal = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
 const _home = '${_portal}campusportal.do?page=main&tabId=home';
 const _favorite = '${_portal}campusportal.do?page=main&tabId=sch';
@@ -207,15 +209,13 @@ class _Journey {
   }
 
   Future<void> waitFor(String description, bool Function() condition) async {
-    for (var i = 0; i < 150; i++) {
-      if (condition()) return;
-      // Page-finished asset reads run outside the widget tester's fake clock.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 10));
-    }
-    fail('Timed out waiting for $description');
+    // Page-finished asset reads run outside the widget tester's fake clock.
+    final done = await waitForRealIo(
+      tester,
+      condition,
+      fakeStep: const Duration(milliseconds: 10),
+    );
+    if (!done) fail('Timed out waiting for $description');
   }
 
   Future<void> finishPage(String url, {bool canGoBack = true}) async {

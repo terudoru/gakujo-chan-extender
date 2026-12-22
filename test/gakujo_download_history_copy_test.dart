@@ -13,6 +13,8 @@ import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'support/real_io_wait.dart';
+
 const _success = '保存場所をコピーしました';
 const _failure = '保存場所をコピーできませんでした';
 const _openError = 'Unable to open clipboard';
@@ -191,12 +193,7 @@ void main() {
         expect(app.mounted, isFalse);
         await tester.pump(const Duration(minutes: 4));
         // WebView initialization may still be waiting on a real asset read.
-        for (var i = 0; !viewDisposed && i < 150; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump();
-        }
+        await waitForRealIo(tester, () => viewDisposed);
         expect(viewDisposed, isTrue);
       }
 
@@ -307,12 +304,11 @@ void main() {
           expect(settings.isCurrent, isTrue);
           // The existence check runs on the real file system, outside fake time.
           final openFailure = find.text('ファイルを開けませんでした');
-          for (var i = 0; i < 150 && openFailure.evaluate().isEmpty; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
-            );
-            await tester.pumpAndSettle();
-          }
+          await waitForRealIo(
+            tester,
+            () => openFailure.evaluate().isNotEmpty,
+            pump: tester.pumpAndSettle,
+          );
           expect(openFailure.hitTestable(), findsOneWidget);
 
           for (final message in [_openError, _setError]) {
