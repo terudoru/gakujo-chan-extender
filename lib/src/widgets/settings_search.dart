@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
 import '../gakujo_app_settings.dart';
+import 'settings_card.dart';
 
 /// Filters presentation while leaving the original settings and their state mounted.
 class SettingsSearchScope extends InheritedWidget {
@@ -49,6 +50,8 @@ class SettingsSearchRow extends StatelessWidget {
   }
 }
 
+enum _ColumnLayout { plain, cards, rows }
+
 /// Rows may also be arranged into a single setting with a shared heading.
 class SettingsSearchColumn extends StatelessWidget {
   const SettingsSearchColumn({
@@ -58,21 +61,81 @@ class SettingsSearchColumn extends StatelessWidget {
     this.mainAxisSize = MainAxisSize.max,
     this.spacing = 0,
     this.crossAxisAlignment = CrossAxisAlignment.stretch,
-  });
+  }) : _layout = _ColumnLayout.plain;
 
+  /// Splits [children] into cards at each [settingsCardBreak].
+  const SettingsSearchColumn.cards({super.key, required this.children})
+    : heading = null,
+      mainAxisSize = MainAxisSize.max,
+      spacing = 12,
+      crossAxisAlignment = CrossAxisAlignment.stretch,
+      _layout = _ColumnLayout.cards;
+
+  /// Separates [children] with hairlines.
+  const SettingsSearchColumn.rows({
+    super.key,
+    required this.children,
+    this.heading,
+  }) : mainAxisSize = MainAxisSize.min,
+       spacing = 0,
+       crossAxisAlignment = CrossAxisAlignment.stretch,
+       _layout = _ColumnLayout.rows;
+
+  final _ColumnLayout _layout;
   final List<Widget> children;
   final Widget? heading;
   final MainAxisSize mainAxisSize;
   final double spacing;
   final CrossAxisAlignment crossAxisAlignment;
 
+  List<Widget> _cards() {
+    final cards = <Widget>[];
+    var run = <Widget>[];
+    void close() {
+      if (run.isEmpty) return;
+      cards.add(SettingsCard(child: SettingsSearchColumn(children: run)));
+      run = [];
+    }
+
+    for (final child in children) {
+      if (child is SettingsCardBreak) {
+        close();
+      } else if (child is SettingsCardGroup) {
+        close();
+        cards.add(child);
+      } else {
+        run.add(child);
+      }
+    }
+    close();
+    return cards;
+  }
+
+  // A filtered list can hide the row above a line, so it shows none.
+  List<Widget> _divided({required bool filtered}) => [
+    for (final (index, child) in children.indexed)
+      SettingsHairline(
+        key: child.key == null ? null : ObjectKey(child.key),
+        visible: index > 0 && !filtered,
+        child: child,
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final search = SettingsSearchScope.maybeOf(context);
+    final showAll =
+        _SearchGroup.showsAll(context) ||
+        (search?.visible.contains(context) ?? false);
+    final rows = switch (_layout) {
+      _ColumnLayout.plain => children,
+      _ColumnLayout.cards => _cards(),
+      _ColumnLayout.rows => _divided(
+        filtered: !showAll && search?.showAll == false,
+      ),
+    };
     return _SearchGroup(
-      showAll:
-          _SearchGroup.showsAll(context) ||
-          (search?.visible.contains(context) ?? false),
+      showAll: showAll,
       child: Column(
         mainAxisSize: mainAxisSize,
         spacing: spacing,
@@ -82,7 +145,7 @@ class SettingsSearchColumn extends StatelessWidget {
             Align(alignment: AlignmentDirectional.centerStart, child: header),
             const SizedBox(height: 8),
           ],
-          ...settingsSearchRows(children),
+          ...settingsSearchRows(rows),
         ],
       ),
     );
@@ -145,7 +208,9 @@ class SettingsSearchLabel extends StatelessWidget {
       for (final cluster in _clusters.allMatches(text)) {
         final value = cluster[0]!;
         if (value.trim().isEmpty) continue;
-        final length = value.length == 1 ? 1 : compactSettingsLabel(value).length;
+        final length = value.length == 1
+            ? 1
+            : compactSettingsLabel(value).length;
         for (var i = 0; i < length; i++) {
           sourceRanges.add((start: cluster.start, end: cluster.end));
         }

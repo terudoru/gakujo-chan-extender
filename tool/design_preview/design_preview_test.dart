@@ -530,7 +530,7 @@ void main() {
             'ログイン補助',
           );
           await tester.pumpAndSettle();
-          await tap(find.text('ログイン › ログイン補助'));
+          await tap(find.text('アカウントと連携 › ログイン補助'));
           expect(find.text('ログイン補助').hitTestable(), findsOneWidget);
           await tester.enterText(
             find.byKey(SettingsWorkspace.searchKey),
@@ -742,13 +742,13 @@ void main() {
           activeAccount: account,
           entries: Future.value([
             GakujoNotificationHistoryEntry(
-              title: '講義資料を公開しました',
-              body: '次回の授業までに資料を確認してください。',
+              title: 'レポート（あと1日）',
+              body: '第3回レポート\n情報処理概論\n6/12 23:59まで',
               postedAt: DateTime(2026, 6, 11, 10),
             ),
             GakujoNotificationHistoryEntry(
-              title: '課題の締切について',
-              body: '締切は金曜日です。',
+              title: '連絡通知',
+              body: '講義資料を公開しました\n2026/06/10 15:00 情報処理概論',
               postedAt: DateTime(2026, 6, 10, 15),
             ),
           ]),
@@ -910,7 +910,7 @@ void main() {
             tester.getRect(find.widgetWithText(ListTile, label)),
         ];
         for (final (index, row) in rows.indexed) {
-          expect(row.height, 40);
+          expect(row.height, 44);
           expect(row.left, rows.first.left);
           expect(row.right, rows.first.right);
           if (index > 0) expect(row.top, rows[index - 1].bottom);
@@ -940,7 +940,19 @@ void main() {
     expect(find.text('ライセンス'), findsOneWidget);
     expect(find.byTooltip('戻る'), findsOneWidget);
     await capture('12-licenses');
-    await tap(find.widgetWithText(ListTile, 'abseil'));
+    final abseil = find.widgetWithText(ListTile, 'abseil');
+    await tester.scrollUntilVisible(
+      abseil,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(LicensePage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tap(abseil);
     expect(
       find.descendant(
         of: find.byType(SliverAppBar),

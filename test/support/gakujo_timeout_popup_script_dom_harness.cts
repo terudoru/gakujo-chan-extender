@@ -173,13 +173,13 @@ const expiredUrl = '/campusweb/theme/default/Timeout.html';
 const passthrough = scenario === 'passthrough' || scenario === 'iframePassthrough';
 const target = scenario.startsWith('iframe') ? frameWindow : context;
 let dirtyControl: any;
-if (['dirtyTop', 'iframeDirty', 'manualDirty', 'selectedFile', 'injectedInput'].includes(scenario)) {
+if (['dirtyTop', 'clearedTop', 'iframeDirty', 'manualDirty', 'selectedFile', 'injectedInput'].includes(scenario)) {
   dirtyControl = new Element(scenario === 'selectedFile' || scenario === 'injectedInput'
     ? 'input' : 'textarea');
   dirtyControl.type = scenario === 'selectedFile' ? 'file'
     : scenario === 'injectedInput' ? 'text' : 'textarea';
-  dirtyControl.defaultValue = '';
-  dirtyControl.value = 'User input';
+  dirtyControl.defaultValue = scenario === 'clearedTop' ? 'Saved answer' : '';
+  dirtyControl.value = scenario === 'clearedTop' ? '' : 'User input';
   if (scenario === 'selectedFile') dirtyControl.files = [{}];
   if (scenario === 'injectedInput') dirtyControl.id = 'mbg-injected';
   (scenario === 'iframeDirty' ? frameDocument : doc).body.appendChild(dirtyControl);
@@ -233,7 +233,7 @@ if (scenario === 'manualDirty' || scenario === 'missingChannel' || scenario === 
 }
 tick();
 const messagesAfterTick = [...messages];
-if (scenario === 'dirtyTop' || scenario === 'iframeDirty') {
+if (scenario === 'dirtyTop' || scenario === 'clearedTop' || scenario === 'iframeDirty') {
   dirtyControl.value = dirtyControl.defaultValue;
   tick();
 }

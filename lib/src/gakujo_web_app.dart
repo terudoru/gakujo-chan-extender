@@ -140,6 +140,7 @@ import 'widgets/linux_download_strip.dart';
 import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
 import 'widgets/settings_search.dart';
+import 'widgets/settings_card.dart';
 import 'widgets/settings_sections.dart';
 import 'widgets/settings_workspace.dart';
 import 'widgets/notification_history_dialog.dart';
@@ -2930,19 +2931,17 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         ValueListenableBuilder(
           valueListenable: _status,
           builder: (context, status, _) => switch (status.kind) {
-            _StatusKind.hidden => const SizedBox.shrink(),
+            // The toolbar shows loading, so the page below keeps its size.
+            _StatusKind.hidden ||
+            _StatusKind.loading => const SizedBox.shrink(),
             _StatusKind.notice when defaultTargetPlatform == TargetPlatform.linux =>
               const SizedBox.shrink(),
-            _StatusKind.loading => const LinearProgressIndicator(
-              minHeight: 2,
-              semanticsLabel: 'ページを読み込み中',
-            ),
             _StatusKind.offline || _StatusKind.loadError
                 when phone && status.mainFrameError != null =>
               const SizedBox.shrink(),
             _StatusKind.notice ||
             _StatusKind.offline ||
-            _StatusKind.loadError => Material(
+            _StatusKind.loadError => GakujoFadeIn(child: Material(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Theme.of(context).colorScheme.surfaceContainerLow
                   : Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -2987,13 +2986,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   ),
                 ),
               ),
-            ),
+            )),
           },
         ),
       if (_availableUpdate != null &&
           _appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice) &&
           !compactPreviewForKeyboard)
-        _buildUpdateBanner(_availableUpdate!),
+        GakujoFadeIn(child: _buildUpdateBanner(_availableUpdate!)),
     ];
     Widget page = PopScope<void>(
       canPop: false,
@@ -3398,10 +3397,35 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   PreferredSizeWidget _wrapToolbar(PreferredSizeWidget toolbar) {
-    if (defaultTargetPlatform != TargetPlatform.linux) return toolbar;
     return PreferredSize(
       preferredSize: toolbar.preferredSize,
-      child: LinuxNativeToolbarTooltips(child: toolbar),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          if (defaultTargetPlatform == TargetPlatform.linux)
+            LinuxNativeToolbarTooltips(child: toolbar)
+          else
+            toolbar,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ValueListenableBuilder(
+              valueListenable: _status,
+              builder: (context, status, _) =>
+                  status.kind == _StatusKind.loading
+                  ? const GakujoFadeIn(
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        backgroundColor: Colors.transparent,
+                        semanticsLabel: 'ページを読み込み中',
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -3414,7 +3438,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final offline = kind == _StatusKind.offline;
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
-      child: Center(
+      child: GakujoFadeIn(offset: 8, child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -3431,7 +3455,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -4552,8 +4576,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ? '学情・Google・外部サービス・履修手帖'
                       : '学情・外部サービス',
                   phoneSubtitle: '学情・Google・外部サービス',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
                       LoginCredentialsSection(
                         loginIdController: loginIdController,
@@ -4579,7 +4602,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           }
                         },
                       ),
-                      settingsGroupDivider,
+                      settingsCardBreak,
                       TwoFactorSecretSection(
                         controller: secretController,
                         canSave: canSaveSecret,
@@ -4622,11 +4645,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           ],
                         ),
                       ],
-                      settingsGroupDivider,
+                      settingsCardBreak,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
                         title: isGakujoPhone(context) ? null : 'ログインの補助',
+                        icon: LucideIcons.zap,
                         flags: settingsLoginFeatureFlags,
                       ),
                       if (Platform.isAndroid || Platform.isIOS) ...[
@@ -4683,8 +4707,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         ),
                       ],
                       if (googleAvailable) ...[
-                        settingsGroupDivider,
-                        const SettingsSubheading('Google アカウント'),
+                        settingsCardBreak,
+                        const SettingsSubheading(
+                          'Google アカウント',
+                          icon: LucideIcons.circleUser,
+                        ),
                         const SizedBox(height: 8),
                         FutureBuilder<void>(
                           future: _driveDownloadsLoad,
@@ -4708,12 +4735,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               ),
                         ),
                       ],
-                      settingsGroupDivider,
-                      const SettingsSubheading('外部サービス'),
+                      settingsCardBreak,
+                      const SettingsSubheading(
+                        '外部サービス',
+                        icon: LucideIcons.externalLink,
+                      ),
                       const SizedBox(height: 8),
                       SettingsSwitchTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
                         label: '外部サービスを開く前に確認',
                         subtitle: const SettingsSearchLabel(
                           'AKIKO（空き講義室検索・CIRCLE 運営）',
@@ -4726,8 +4754,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       ),
                       if (googleAvailable) ...[
                         SettingsSwitchTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
                           label: '履修手帖と連携',
                           value: _plannerShareEnabled,
                           onChanged: !_plannerShareLoaded
@@ -4776,17 +4802,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '学務情報システムの画面',
                   icon: LucideIcons.panelTop,
                   subtitle: '開く画面・メニュー・課題一覧・除外キーワード',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(gakujoLayoutItemIcon('menu'), size: 18),
-                        title: const SettingsSearchLabel('ツールバーとメニューを編集'),
-                        trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                      SettingsNavigationRow(
+                        label: 'ツールバーとメニューを編集',
+                        icon: LucideIcons.slidersHorizontal,
                         onTap: () => unawaited(_editToolbarLinks(dialogContext)),
                       ),
-                      settingsGroupDivider,
+                      settingsCardBreak,
+                      SettingsSearchColumn.rows(children: [
                       GakujoPageModeSection(
                         pageMode: selectedPageMode,
                         onChanged: (mode) async {
@@ -4830,7 +4854,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           await _loadAllowedPageUrl(mode.startUrl);
                         },
                       ),
-                      settingsGroupGap,
                       GakujoStartupPageSection(
                         page: _appSettings.startupPage,
                         onChanged: (page) async {
@@ -4845,8 +4868,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           if (dialogContext.mounted) setDialogState(() {});
                         },
                       ),
+                      ]),
                       if (_supportsDesktopZoom) ...[
-                        settingsGroupGap,
+                        settingsCardBreak,
                         GakujoDesktopZoomSection(
                           settings: _appSettings.desktopZoomSettings,
                           onStartupChanged: (value) async {
@@ -4875,7 +4899,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
-                      settingsGroupGap,
+                      settingsCardBreak,
+                      SettingsSearchColumn.rows(children: [
                       GakujoReportInitialSortSection(
                         sort: _appSettings.reportInitialSort,
                         onChanged: (value) async {
@@ -4895,14 +4920,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           await _injectReportSorterIfAllowed();
                         },
                       ),
-                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
-                        title: 'レポート',
+                        title: null,
                         flags: settingsReportFeatureFlags,
                       ),
-                      settingsGroupDivider,
                       SettingsExpansionSection(
                         title: '連絡の除外キーワード',
                         icon: LucideIcons.listFilter,
@@ -4949,6 +4972,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ),
+                      ]),
                     ],
                   ),
                 ),
@@ -4968,9 +4992,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       );
                     }
                   },
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
+                      SettingsSearchColumn.rows(children: [
                       DownloadRecordsRow(
                         onShowDownloadHistory: () =>
                             _showDownloadHistoryDialog(settingsRoute),
@@ -4979,14 +5003,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onShowCourseMaterials: () =>
                             _showCourseMaterialsDialog(settingsRoute),
                       ),
-                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
                         title: null,
                         flags: settingsDownloadFeatureFlags,
                       ),
-                      settingsGroupDivider,
+                      ]),
+                      settingsCardBreak,
                       DownloadDestinationSection(
                         rootLabel: selectedDownloadSaveMode.needsConfiguredRoot
                             ? downloadRootCheckError ?? rootLabel
@@ -5050,7 +5074,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         },
                       ),
                       if (googleAvailable) ...[
-                        settingsGroupDivider,
+                        settingsCardBreak,
                         DriveDownloadSwitch(
                           value: _driveDownloadsEnabled,
                           signingIn: _driveSwitchSigningIn,
@@ -5116,31 +5140,26 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '通知',
                   icon: LucideIcons.bell,
                   subtitle: '提出期限・リマインド・連絡通知',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(LucideIcons.history, size: 18),
-                        title: const SettingsSearchLabel('通知履歴'),
-                        trailing: const Icon(
-                          LucideIcons.chevronRight,
-                          size: 18,
-                        ),
+                      SettingsSearchColumn.rows(children: [
+                      SettingsNavigationRow(
+                        label: '通知履歴',
+                        icon: LucideIcons.history,
                         onTap: () => unawaited(
                           _showNotificationHistory(
                             settingsRoute: settingsRoute,
                           ),
                         ),
                       ),
-                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
                         title: null,
                         flags: settingsNotificationFeatureFlags,
                       ),
-                      settingsGroupDivider,
+                      ]),
+                      settingsCardBreak,
                       NotificationTopicsSection(
                         topics: _appSettings.notificationTopics,
                         messages: _appSettings.messageNotification,
@@ -5208,8 +5227,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'カレンダー',
                   icon: LucideIcons.calendarCheck,
                   subtitle: '予定の書き出し',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
                       AppIntegrationSection(
                         key: calendarSettingsKey,
@@ -5223,11 +5241,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '同期とバックアップ',
                   icon: LucideIcons.refreshCw,
                   subtitle: '端末間の同期・バックアップ',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
-                      const SettingsSubheading('端末間の同期'),
-                      const SizedBox(height: 8),
                         StarSyncSection(
                           status: _starSyncEngine.status,
                           signingInElsewhere: _googleLoginRunning.value,
@@ -5400,11 +5415,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         title: null,
                         flags: settingsBackupFeatureFlags,
                       ),
-                      if (_appSettings.isFeatureEnabled(
-                        GakujoFeatureFlag.autoBackup,
-                      )) ...[
-                        settingsGroupGap,
-                        GakujoAutoBackupSection(
+                      GakujoReveal(
+                        child: !_appSettings.isFeatureEnabled(
+                          GakujoFeatureFlag.autoBackup,
+                        ) ? null : GakujoAutoBackupSection(
                           settings: _appSettings.autoBackupSettings,
                           onIntervalChanged: (value) async {
                             if (value == null) return;
@@ -5441,7 +5455,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             if (dialogContext.mounted) setDialogState(() {});
                           },
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -5450,8 +5464,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: '保存データ',
                   icon: LucideIcons.database,
                   subtitle: '課題一覧・下書き・お気に入り・データ管理',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
                       AppDataShortcutsSection(
                         onShowCachedReports: () =>
@@ -5470,19 +5483,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'このアプリについて',
                   icon: LucideIcons.info,
                   subtitle: 'バージョン・アップデート・診断情報',
-                  child: SettingsSearchColumn(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: SettingsSearchColumn.cards(
                     children: [
                       AppAboutSection(
                         onOpenUrl: (url) => unawaited(_launchExternalUrl(url)),
                       ),
-                      settingsGroupDivider,
+                      settingsCardBreak,
                       AppUpdateSection(
                         settings: _appSettings,
                         onFlagChanged: onFlagChanged,
                         onCheckUpdates: _checkForUpdates,
                       ),
-                      settingsGroupDivider,
+                      settingsCardBreak,
                       SettingsNavigationRow(
                         label: '診断情報を端末に保存',
                         icon: LucideIcons.packageOpen,
@@ -5494,9 +5506,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               ];
 
               return Dialog.fullscreen(
-                backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+                backgroundColor: settingsBackground(dialogContext),
                 child: Scaffold(
+                  backgroundColor: settingsBackground(dialogContext),
                   appBar: AppBar(
+                    backgroundColor: settingsBackground(dialogContext),
+                    shape: const Border(),
                     leading: GakujoIconButton(
                       icon: const Icon(LucideIcons.arrowLeftDir),
                       iconSize: _toolbarIconSize,
@@ -5522,7 +5537,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               );
             },
           );
-          return themes.wrap(SafeArea(child: content));
+          return themes.wrap(
+            Builder(
+              builder: (context) => ColoredBox(
+                color: settingsBackground(context),
+                child: SafeArea(child: content),
+              ),
+            ),
+          );
         },
       );
       await navigator.push(settingsPage);

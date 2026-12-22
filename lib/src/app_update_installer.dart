@@ -21,13 +21,17 @@ class AppUpdateCancelled implements Exception {
   const AppUpdateCancelled();
 }
 
-/// Tells a running download to stop at the next chunk.
+/// Stops a running download, including one still waiting for the server.
 class AppUpdateCancelToken {
-  bool _cancelled = false;
+  final _cancelled = Completer<void>();
 
-  bool get isCancelled => _cancelled;
+  bool get isCancelled => _cancelled.isCompleted;
 
-  void cancel() => _cancelled = true;
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!_cancelled.isCompleted) _cancelled.complete();
+  }
 }
 
 class _DigestSink implements Sink<Digest> {
@@ -82,10 +86,23 @@ class AppUpdateDownloader {
     final client = httpClientFactory?.call() ?? HttpClient();
     client.connectionTimeout = const Duration(seconds: 15);
     IOSink? sink;
+    final cancelled = cancelToken?.whenCancelled.then<Never>((_) {
+      // Ends a body that has stopped arriving.
+      client.close(force: true);
+      throw const AppUpdateCancelled();
+    });
+    cancelled?.ignore();
     try {
-      final request = await client.getUrl(asset.downloadUrl);
-      request.headers.set(HttpHeaders.userAgentHeader, 'MoreBetterGakujo');
-      final response = await request.close();
+      Future<HttpClientResponse> connect() async {
+        final request = await client.getUrl(asset.downloadUrl);
+        request.headers.set(HttpHeaders.userAgentHeader, 'MoreBetterGakujo');
+        return request.close();
+      }
+
+      final response = await Future.any([
+        connect().timeout(const Duration(seconds: 30)),
+        ?cancelled,
+      ]);
       if (response.statusCode < 200 || response.statusCode > 299) {
         throw AppUpdateDownloadException(
           'ダウンロードに失敗しました（HTTP ${response.statusCode}）',
@@ -131,6 +148,7 @@ class AppUpdateDownloader {
       if (await directory.exists()) {
         await directory.delete(recursive: true);
       }
+      if (cancelToken?.isCancelled ?? false) throw const AppUpdateCancelled();
       rethrow;
     } finally {
       client.close(force: true);

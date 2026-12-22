@@ -60,7 +60,9 @@ const notices = [
 async function licenseEntry(name, paths) {
   const licenses = await Promise.all(paths.map(async path => {
     const text = await readFile(resolve(modules, path), 'utf8');
-    return path + '\n\n' + text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim();
+    return path + '\n\n' + text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '')
+      // An 80-dash rule inside a license would split it into a nameless package.
+      .replace(/^-{80}$/gm, '-'.repeat(79)).trim();
   }));
   return name + '\n\n' + licenses.join('\n\n');
 }

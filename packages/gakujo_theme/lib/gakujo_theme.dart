@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'gakujo_surfaces.dart';
 
 export 'gakujo_dropdown.dart';
+export 'gakujo_motion.dart';
 export 'gakujo_surfaces.dart';
 
 ThemeData gakujoTheme({
@@ -197,7 +198,18 @@ ThemeData _gakujoTheme({
                   : outline;
             }),
           )
-        : null,
+        : theme.chipTheme.copyWith(
+            color: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.selected) &&
+                      !states.contains(WidgetState.disabled)
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: .14),
+                      colors.surface,
+                    )
+                  : theme.chipTheme.color?.resolve(states),
+            ),
+          ),
     popupMenuTheme: surfaces.frostedOverlays
         ? theme.popupMenuTheme.copyWith(
             color: overlayColor,

@@ -66,15 +66,30 @@ def release(mode: str, directory: Path, tag: str, repo: str, platform_commit: st
     if mode == 'all':
         # A draft remains invisible to users until every asset has been uploaded
         # and its server-side SHA-256 has been verified.
-        args = ['gh', 'release', 'create', tag, *map(str, files), '--repo', repo,
-                '--verify-tag', '--title', tag, '--notes', initial_notes(tag), '--draft']
-        if '-' in tag:
-            args.append('--prerelease')
-        subprocess.run(args, check=True)
         expected = {}
         for file in files:
             with file.open('rb') as stream:
                 expected[file.name] = 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
+        previous = subprocess.run(['gh', 'release', 'view', tag, '--repo', repo,
+                                   '--json', 'isDraft,assets'], capture_output=True, text=True)
+        if previous.returncode == 0:
+            found = json.loads(previous.stdout)
+            if not found.get('isDraft'):
+                raise ValueError(f'Release {tag} is already published')
+            # An earlier run stopped before publishing. Finish its draft.
+            digests = {asset.get('name'): asset.get('digest') for asset in found.get('assets', [])}
+            stale = [str(file) for file in files if digests.get(file.name) != expected[file.name]]
+            if stale:
+                subprocess.run(['gh', 'release', 'upload', tag, *stale, '--repo', repo,
+                                '--clobber'], check=True)
+        elif 'release not found' not in previous.stderr:
+            raise ValueError(f'Could not look up release {tag}: {previous.stderr.strip()}')
+        else:
+            args = ['gh', 'release', 'create', tag, *map(str, files), '--repo', repo,
+                    '--verify-tag', '--title', tag, '--notes', initial_notes(tag), '--draft']
+            if '-' in tag:
+                args.append('--prerelease')
+            subprocess.run(args, check=True)
         for attempt in range(6):
             response = subprocess.run(['gh', 'release', 'view', tag, '--repo', repo,
                                        '--json', 'isDraft,assets'], check=True,
@@ -92,8 +107,7 @@ def release(mode: str, directory: Path, tag: str, repo: str, platform_commit: st
                 raise ValueError('Draft assets do not match the verified build artifacts')
             time.sleep(5)
         args = ['gh', 'release', 'edit', tag, '--repo', repo, '--draft=false']
-        if '-' not in tag:
-            args.append('--latest')
+        args.append('--prerelease' if '-' in tag else '--latest')
         subprocess.run(args, check=True)
         return
 

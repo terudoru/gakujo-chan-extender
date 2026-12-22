@@ -37,19 +37,53 @@ class StagedReleaseTest(unittest.TestCase):
         calls = []
         def run(args, **kwargs):
             calls.append(args)
+            if len(calls) == 1:
+                return type('Response', (), {'returncode': 1, 'stdout': '', 'stderr': 'release not found'})()
             if args[2] == 'view':
                 return type('Response', (), {'stdout': json.dumps({'isDraft': True, 'assets': assets})})()
             return None
         with patch.object(staged.subprocess, 'run', side_effect=run):
             staged.release('all', self.directory, self.tag, self.repo)
-        self.assertEqual([args[2] for args in calls], ['create', 'view', 'edit'])
-        self.assertIn('--draft', calls[0])
-        self.assertIn('--verify-tag', calls[0])
-        self.assertEqual(len([x for x in calls[0] if x.endswith(('.dmg', '.apk', '.exe', '.zip', '.tar.gz', '.deb', '.AppImage'))]), 7)
-        self.assertIn('**Linux**', calls[0][calls[0].index('--notes') + 1])
-        self.assertIn(staged.IOS_PENDING, calls[0][calls[0].index('--notes') + 1])
+        self.assertEqual([args[2] for args in calls], ['view', 'create', 'view', 'edit'])
+        self.assertIn('--draft', calls[1])
+        self.assertIn('--verify-tag', calls[1])
+        self.assertEqual(len([x for x in calls[1] if x.endswith(('.dmg', '.apk', '.exe', '.zip', '.tar.gz', '.deb', '.AppImage'))]), 7)
+        self.assertIn('**Linux**', calls[1][calls[1].index('--notes') + 1])
+        self.assertIn(staged.IOS_PENDING, calls[1][calls[1].index('--notes') + 1])
         self.assertIn('--draft=false', calls[-1])
         self.assertIn('--latest', calls[-1])
+
+    def test_rerun_finishes_the_draft_left_by_a_failed_run(self):
+        files = [f'MoreBetterGakujo-{self.tag}{suffix}' for suffix in (
+            '.dmg', '.apk', '.exe', '.zip', '-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage')]
+        complete = [{'name': name, 'digest': 'sha256:' + hashlib.sha256(
+            (self.directory / name).read_bytes()).hexdigest()} for name in files]
+        partial = [{'name': files[0], 'digest': 'sha256:wrong'}, *complete[1:-1]]
+        calls = []
+        def run(args, **kwargs):
+            calls.append(args)
+            if args[2] == 'view':
+                assets = partial if len(calls) == 1 else complete
+                return type('Response', (), {
+                    'returncode': 0, 'stdout': json.dumps({'isDraft': True, 'assets': assets})})()
+            return None
+        with patch.object(staged.subprocess, 'run', side_effect=run):
+            staged.release('all', self.directory, self.tag, self.repo)
+        self.assertEqual([args[2] for args in calls], ['view', 'upload', 'view', 'edit'])
+        self.assertEqual([Path(arg).name for arg in calls[1] if Path(arg).name in files],
+                         [files[0], files[-1]])
+        self.assertIn('--clobber', calls[1])
+
+    def test_published_or_unreadable_release_is_left_alone(self):
+        for response, message in (
+            ({'returncode': 0, 'stdout': json.dumps({'isDraft': False, 'assets': []})}, 'already published'),
+            ({'returncode': 1, 'stdout': '', 'stderr': 'HTTP 502'}, 'HTTP 502'),
+        ):
+            with patch.object(staged.subprocess, 'run') as run:
+                run.return_value = type('Response', (), response)()
+                with self.assertRaisesRegex(ValueError, message):
+                    staged.release('all', self.directory, self.tag, self.repo)
+                self.assertEqual(run.call_count, 1)
 
     def test_all_requires_every_linux_asset_before_creating_release(self):
         for suffix in ('-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage'):
@@ -69,7 +103,8 @@ class StagedReleaseTest(unittest.TestCase):
         for suffix in ('-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage'):
             (self.directory / f'MoreBetterGakujo-{tag}{suffix}').write_bytes(suffix.encode())
         with patch.object(staged.subprocess, 'run') as run:
-            run.side_effect = RuntimeError('create reached')
+            run.side_effect = [type('Response', (), {'returncode': 1, 'stderr': 'release not found'})(),
+                               RuntimeError('create reached')]
             with self.assertRaisesRegex(RuntimeError, 'create reached'):
                 staged.release('all', self.directory, tag, self.repo)
             for suffix in ('-linux-x64.tar.gz', '-linux-amd64.deb', '-linux-x86_64.AppImage'):
@@ -117,6 +152,7 @@ class StagedReleaseTest(unittest.TestCase):
 
     def test_draft_with_incorrect_assets_is_never_published(self):
         with patch.object(staged.subprocess, 'run') as run, patch.object(staged.time, 'sleep'):
+            run.return_value.returncode = 0
             run.return_value.stdout = json.dumps({'isDraft': True, 'assets': []})
             with self.assertRaisesRegex(ValueError, 'do not match'):
                 staged.release('all', self.directory, self.tag, self.repo)

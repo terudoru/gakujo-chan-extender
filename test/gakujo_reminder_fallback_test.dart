@@ -433,6 +433,14 @@ void main() {
     Iterable<MethodCall> shown() =>
         calls.where((call) => call.method == 'notifyDeadline');
 
+    (String, String) shownTitleAndAssignment(MethodCall call) {
+      final arguments = call.arguments as Map;
+      return (
+        arguments['title'] as String,
+        (arguments['body'] as String).split('\n').first,
+      );
+    }
+
     GakujoReminder onTimeReminder(GakujoAssignment assignment) => planReminders(
           assignments: [assignment],
           topics: {GakujoNotificationTopic.coursework},
@@ -508,8 +516,8 @@ void main() {
       await Future.wait([sync(first), sync(first)]);
 
       expect(shown().single.arguments, {
-        'title': '【あと1時間】レポート 課題',
-        'body': '科目　10/29 00:00まで',
+        'title': 'レポート（あと1時間）',
+        'body': '課題\n科目\n10/29 00:00まで',
         'url': open.url,
       });
       expect((shown().single.arguments as Map)['title'], expected.title);
@@ -760,10 +768,10 @@ void main() {
       await sync(first, preferences: preferences);
 
       expect(
-        shown().map((call) => (call.arguments as Map)['title']),
+        shown().map(shownTitleAndAssignment),
         unorderedEquals([
-          '【あと1時間】レポート まもなく',
-          '【あと3時間】レポート 2時間後',
+          ('レポート（あと1時間）', 'まもなく'),
+          ('レポート（あと3時間）', '2時間後'),
         ]),
       );
       expect(await store.loadNotifiedDeadlineKeys(), hasLength(2));
@@ -778,8 +786,8 @@ void main() {
       await sync(coordinator(store));
 
       expect(
-        (shown().single.arguments as Map)['title'],
-        '【あと1時間】レポート 課題',
+        shownTitleAndAssignment(shown().single),
+        ('レポート（あと1時間）', '課題'),
       );
     });
 
@@ -795,8 +803,8 @@ void main() {
       );
 
       expect(
-        (shown().single.arguments as Map)['title'],
-        '【あと1日】レポート 課題',
+        shownTitleAndAssignment(shown().single),
+        ('レポート（あと1日）', '課題'),
       );
     });
 
@@ -835,14 +843,14 @@ void main() {
 
       await sync(first, topics: {GakujoNotificationTopic.survey});
       expect(
-        shown().map((call) => (call.arguments as Map)['title']),
-        ['【あと1時間】アンケート 授業評価'],
+        shown().map(shownTitleAndAssignment),
+        [('アンケート（あと1時間）', '授業評価')],
       );
       await sync(first, topics: {GakujoNotificationTopic.coursework});
       expect(shown(), hasLength(2));
       expect(
-        (shown().last.arguments as Map)['title'],
-        '【あと1時間】レポート 未提出',
+        shownTitleAndAssignment(shown().last),
+        ('レポート（あと1時間）', '未提出'),
       );
       await sync(
         first,
@@ -850,8 +858,8 @@ void main() {
       );
       expect(shown(), hasLength(3));
       expect(
-        (shown().last.arguments as Map)['title'],
-        '【あと1時間】レポート 提出済み',
+        shownTitleAndAssignment(shown().last),
+        ('レポート（あと1時間）', '提出済み'),
       );
     });
 
@@ -936,8 +944,8 @@ void main() {
       now = now.add(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 2));
 
-      expect(shown().map((call) => (call.arguments as Map)['title']),
-          ['【あと1時間】レポート unchanged']);
+      expect(shown().map(shownTitleAndAssignment),
+          [('レポート（あと1時間）', 'unchanged')]);
       expect(await store.loadNotifiedDeadlineKeys(), {
         'reminder|${unchanged.id}|${onTimeReminder(unchanged).at.millisecondsSinceEpoch}',
       });
@@ -968,8 +976,8 @@ void main() {
         now = now.add(const Duration(seconds: 2));
         await tester.pump(const Duration(seconds: 2));
 
-        expect(shown().map((call) => (call.arguments as Map)['title']),
-            ['【あと1時間】レポート read failed']);
+        expect(shown().map(shownTitleAndAssignment),
+            [('レポート（あと1時間）', 'read failed')]);
         expect(storage.failedReads, failRead ? 1 : 0);
       }
     });

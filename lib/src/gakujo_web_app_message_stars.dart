@@ -224,7 +224,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
               );
               final size = MediaQuery.sizeOf(context);
               final searchHeight =
-                  64 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
+                  72 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
                 controller: searchController,
                 decoration: InputDecoration(
@@ -316,7 +316,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                         child: SizedBox(
                           height: searchHeight,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                             child: search,
                           ),
                         ),
