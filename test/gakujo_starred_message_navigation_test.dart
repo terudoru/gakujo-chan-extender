@@ -427,7 +427,7 @@ void main() {
       await withApp((app) async {
         await app.tap(find.byTooltip('スター付き連絡通知'));
         await app.tap(find.byTooltip('今すぐ同期'));
-        final error = find.text('Google にログインしてください');
+        final error = find.text('Google へのログインが切れました');
         final button = find.widgetWithText(FilledButton, 'Google に再ログイン');
         await app.waitFor('expired login', () => button.evaluate().isNotEmpty);
         expect(
