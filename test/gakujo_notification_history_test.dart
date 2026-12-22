@@ -310,7 +310,7 @@ void main() {
     await tester.tap(find.text('本文のみ'));
     await tester.pumpAndSettle();
     expect(find.text('以前届いた通知の本文'), findsOneWidget);
-    expect(find.text('元のページを開く'), findsNothing);
+    expect(find.text('元のページ'), findsNothing);
     active.value = 'b';
     await tester.pumpAndSettle();
     expect(find.text('以前届いた通知の本文'), findsNothing);

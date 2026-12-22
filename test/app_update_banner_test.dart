@@ -42,7 +42,7 @@ void main() {
         final height = tester.getSize(find.byType(AppUpdateBanner)).height;
         if (scale == 1) expect(height, width < 600 ? 52 : 32);
         expect(height, greaterThanOrEqualTo(32));
-        final details = find.text(width < 600 ? '詳細' : '更新内容を見る');
+        final details = find.text(width < 600 ? '詳細' : '更新内容');
         if (width < 600) {
           final buttons = find.byWidgetPredicate(
             (widget) => widget is FilledButton || widget is IconButton,

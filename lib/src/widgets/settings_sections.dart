@@ -989,7 +989,7 @@ class NotificationTopicsSection extends StatelessWidget {
                           if (onOpenNotificationSettings != null)
                             TextButton(
                               onPressed: onOpenNotificationSettings,
-                              child: const Text('端末の通知設定を開く'),
+                              child: const Text('端末の通知設定'),
                             ),
                         ],
                       )

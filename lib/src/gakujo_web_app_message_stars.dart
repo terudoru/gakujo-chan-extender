@@ -438,7 +438,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                                     ),
                                     const PopupMenuItem(
                                       value: 'saved',
-                                      child: Text('保存した内容を表示'),
+                                      child: Text('保存した内容'),
                                     ),
                                     PopupMenuItem(
                                       value: 'remove',

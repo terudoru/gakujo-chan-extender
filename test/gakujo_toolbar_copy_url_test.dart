@@ -156,7 +156,7 @@ void main() {
             result == 'success' ? isEmpty : ['外部ブラウザで開けませんでした'],
           );
           await page.tap(find.byTooltip('メニュー'));
-          await page.tap(find.text('アプリについて話す'));
+          await page.tap(find.text('Discussions'));
           expect(launches, hasLength(2));
           expect(
             launches.last.arguments,
@@ -211,7 +211,7 @@ void main() {
           findsOneWidget,
         );
         expect(importer.home.isCurrent, isTrue);
-        await importer.tap(find.text('履修手帖を開く'));
+        await importer.tap(find.text('履修手帖'));
         expect(
           launches.last.arguments,
           containsPair('url', 'https://gakujo.terudoru.com/syllabus/'),
@@ -266,7 +266,7 @@ void main() {
         );
         expect(copied.split('\n'), hasLength(4));
         expect(find.textContaining('4件コピー完了'), findsOneWidget);
-        await autoFetch.tap(find.text('履修手帖を開く'));
+        await autoFetch.tap(find.text('履修手帖'));
         expect(launches, hasLength(1));
         expect(
           launches.single.arguments,

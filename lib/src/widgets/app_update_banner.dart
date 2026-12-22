@@ -109,7 +109,7 @@ class AppUpdateBanner extends StatelessWidget {
                     TextButton(
                       style: buttonStyle,
                       onPressed: onOpen,
-                      child: Text(updateInApp ? '更新' : '更新内容を見る'),
+                      child: Text(updateInApp ? '更新' : '更新内容'),
                     ),
                     TextButton(
                       style: buttonStyle,

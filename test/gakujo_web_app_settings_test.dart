@@ -495,7 +495,7 @@ void main() {
       await show(TargetPlatform.linux);
       expect(find.text('通知する提出期限'), findsOneWidget);
       expect(find.text('端末の設定で通知が許可されていません'), findsOneWidget);
-      expect(find.text('端末の通知設定を開く'), findsOneWidget);
+      expect(find.text('端末の通知設定'), findsOneWidget);
       expect(find.text('締切前のリマインド'), findsOneWidget);
       expect(find.text('起動中のみ通知'), findsOneWidget);
       expect(tester.widget<SwitchListTile>(
@@ -557,7 +557,7 @@ void main() {
     }
 
     final warning = find.text('端末の設定で通知が許可されていません');
-    final button = find.text('端末の通知設定を開く');
+    final button = find.text('端末の通知設定');
     await show();
     expect(warning, findsNothing);
     expect(button, findsNothing);
@@ -2165,7 +2165,7 @@ void main() {
     await tester.ensureVisible(report);
     await tester.tap(report);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '不具合を報告する'));
+    await tester.tap(find.widgetWithText(ListTile, '不具合'));
     await tester.pumpAndSettle();
     await tester.pump();
 
