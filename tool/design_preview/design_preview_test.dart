@@ -543,9 +543,9 @@ void main() {
         }
         await tap(find.byTooltip('報告・要望'));
         expect(find.textContaining('投稿は公開されます'), findsOneWidget);
-        expect(find.text('不具合を報告する'), findsOneWidget);
+        expect(find.text('不具合'), findsOneWidget);
         await capture('10-support-choices');
-        final pullRequest = find.text('コード変更の提案');
+        final pullRequest = find.text('Pull Request');
         await tester.ensureVisible(pullRequest);
         await tester.pumpAndSettle();
         expect(pullRequest.hitTestable(), findsOneWidget);
@@ -653,12 +653,12 @@ void main() {
       await tester.pumpAndSettle();
 
       await tap(find.byTooltip('報告・要望'));
-      expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
+      expect(find.text('不具合').hitTestable(), findsOneWidget);
       expect(find.textContaining('投稿は公開されます'), findsOneWidget);
       await capture('10-support-choices');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.text('不具合を報告する'), findsNothing);
+      expect(find.text('不具合'), findsNothing);
       semantics.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -920,10 +920,10 @@ void main() {
 
     await tap(find.byTooltip('報告・要望'));
     for (final label in [
-      '不具合を報告する',
-      '改善・新機能の要望',
-      '使い方を調べる',
-      'コード変更の提案',
+      '不具合',
+      '改善・新機能',
+      '使い方',
+      'Pull Request',
     ]) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }

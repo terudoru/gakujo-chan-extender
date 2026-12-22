@@ -181,7 +181,7 @@ Future<void> _askForInstallPermission(
             Navigator.of(dialogContext).pop();
             unawaited(installer.openInstallSettings().catchError((_) => false));
           },
-          child: const Text('設定を開く'),
+          child: const Text('設定'),
         ),
       ],
     ),
@@ -208,7 +208,7 @@ Future<void> _showFailure(
             Navigator.of(dialogContext).pop();
             unawaited(openReleasePage());
           },
-          child: const Text('リリースページを開く'),
+          child: const Text('リリースページ'),
         ),
       ],
     ),

@@ -368,7 +368,7 @@ void checkSettingsShortcuts(double width) {
           findsOneWidget,
         );
         await tap(report);
-        expect(find.text('不具合を報告する').hitTestable(), findsOneWidget);
+        expect(find.text('不具合').hitTestable(), findsOneWidget);
         await tap(find.text('キャンセル'));
         final google = find.byTooltip('Google にログイン');
         if (const StarSyncGoogleAuthConfig().isAvailable) {
@@ -478,7 +478,7 @@ void checkSettingsShortcuts(double width) {
           ModalRoute<dynamic>? cover;
           if (key == _favorites) {
             await tap(find.byTooltip('報告・要望'));
-            cover = ModalRoute.of(tester.element(find.text('不具合を報告する')))!;
+            cover = ModalRoute.of(tester.element(find.text('不具合')))!;
             expect(current.isCurrent, isFalse);
             expect(current.isActive, isTrue);
           }
