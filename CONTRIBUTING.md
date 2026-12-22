@@ -5,9 +5,10 @@
 | 内容 | 場所 |
 |---|---|
 | 不具合、具体的な要望 | [Issue](https://github.com/terudoru/gakujo-chan-extender/issues/new/choose) |
-| 使い方の質問 | [Discussions の Q&A](https://github.com/terudoru/gakujo-chan-extender/discussions/categories/q-a) |
 | 実装の相談、まだまとまっていない案 | [Discussions](https://github.com/terudoru/gakujo-chan-extender/discussions) の「開発」「アイデア」 |
 | 脆弱性 | [非公開の報告](SECURITY.md) |
+
+使い方の質問には対応していません。[wiki](https://github.com/terudoru/gakujo-chan-extender/wiki) を見てください。
 
 ## 変更を送る
 

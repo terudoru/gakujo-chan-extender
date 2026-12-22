@@ -9,7 +9,7 @@ void main() {
   const destinations = [
     ('不具合を報告する', 'issues/new?template=bug.yml'),
     ('改善・新機能の要望', 'issues/new?template=request.yml'),
-    ('使い方を質問する', 'discussions/new?category=q-a'),
+    ('使い方を調べる', 'wiki'),
     ('みんなの投稿を見る', 'discussions'),
     ('コード変更の提案', 'compare'),
   ];
@@ -19,13 +19,11 @@ void main() {
     expect(site, isNot(contains('<form')));
     for (final (_, target) in destinations) {
       expect(site, contains('href="$repo/$target"'));
-      if (target == 'discussions') continue;
-      final path = switch (Uri.parse(target).queryParameters) {
-        {'template': final template} => '.github/ISSUE_TEMPLATE/$template',
-        {'category': final category} =>
-          '.github/DISCUSSION_TEMPLATE/$category.yml',
-        _ => '.github/PULL_REQUEST_TEMPLATE.md',
-      };
+      if (target == 'discussions' || target == 'wiki') continue;
+      final template = Uri.parse(target).queryParameters['template'];
+      final path = template == null
+          ? '.github/PULL_REQUEST_TEMPLATE.md'
+          : '.github/ISSUE_TEMPLATE/$template';
       expect(File(path).readAsStringSync(), contains('学籍番号'));
     }
   });
@@ -44,7 +42,7 @@ void main() {
           ),
         ),
       );
-      final button = find.byTooltip('報告・要望・質問');
+      final button = find.byTooltip('報告・要望');
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.textContaining('投稿は公開されます'), findsOneWidget);

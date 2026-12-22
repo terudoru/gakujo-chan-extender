@@ -405,7 +405,7 @@ class AppSupportButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsActionGroup(
-    chooser: (label: '報告・要望・質問', icon: LucideIcons.bug),
+    chooser: (label: '報告・要望', icon: LucideIcons.bug),
     chooserIconOnly: true,
     chooserDescription:
         'GitHub にログインして日本語で書けます。投稿は公開されます。'
@@ -414,7 +414,7 @@ class AppSupportButton extends StatelessWidget {
       for (final (label, icon, path) in const [
         ('不具合を報告する', LucideIcons.bug, 'issues/new?template=bug.yml'),
         ('改善・新機能の要望', LucideIcons.lightbulb, 'issues/new?template=request.yml'),
-        ('使い方を質問する', LucideIcons.messageCircle, 'discussions/new?category=q-a'),
+        ('使い方を調べる', LucideIcons.bookOpen, 'wiki'),
       ])
         SettingsAction(
           label: label,

@@ -357,7 +357,7 @@ void checkSettingsShortcuts(double width) {
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         final report = find.descendant(
           of: find.byType(AppBar),
-          matching: find.byTooltip('報告・要望・質問'),
+          matching: find.byTooltip('報告・要望'),
         );
         expect(report.hitTestable(), findsOneWidget);
         expect(
@@ -477,7 +477,7 @@ void checkSettingsShortcuts(double width) {
           expect(fresh.started.isCompleted, isTrue);
           ModalRoute<dynamic>? cover;
           if (key == _favorites) {
-            await tap(find.byTooltip('報告・要望・質問'));
+            await tap(find.byTooltip('報告・要望'));
             cover = ModalRoute.of(tester.element(find.text('不具合を報告する')))!;
             expect(current.isCurrent, isFalse);
             expect(current.isActive, isTrue);

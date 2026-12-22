@@ -13,7 +13,7 @@
 | [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 使える機能と、止め方 |
 | [授業カレンダー連携](https://github.com/terudoru/gakujo-chan-extender/wiki/授業カレンダー連携) | 授業の予定をカレンダーに入れる |
 | [同期とバックアップ](https://github.com/terudoru/gakujo-chan-extender/wiki/同期とバックアップ) | 端末間の同期、Google ドライブ保存、履修手帖との連携 |
-| [困ったとき](https://github.com/terudoru/gakujo-chan-extender/wiki/困ったとき) | 症状ごとの直し方と、不具合・要望・質問の送り方 |
+| [困ったとき](https://github.com/terudoru/gakujo-chan-extender/wiki/困ったとき) | 症状ごとの直し方と、不具合・要望の送り方 |
 
 ## 開発
 
