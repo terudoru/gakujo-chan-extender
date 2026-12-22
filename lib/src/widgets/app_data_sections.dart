@@ -430,59 +430,66 @@ class AppSupportButton extends StatelessWidget {
   );
 }
 
-class AppDataShortcutsSection extends StatelessWidget {
-  const AppDataShortcutsSection({
+class DownloadRecordsRow extends StatelessWidget {
+  const DownloadRecordsRow({
     super.key,
     required this.onShowDownloadHistory,
     required this.onShowFailedDownloads,
     required this.onShowCourseMaterials,
-    required this.onShowCachedReports,
-    required this.onShowDrafts,
-    required this.onShowFavorites,
-    required this.onShowDataManagement,
-    required this.onSaveDiagnostics,
   });
 
   final Future<void> Function() onShowDownloadHistory;
   final Future<void> Function() onShowFailedDownloads;
   final Future<void> Function() onShowCourseMaterials;
+
+  @override
+  Widget build(BuildContext context) => SettingsNavigationRow(
+    label: 'ダウンロード記録',
+    icon: LucideIcons.history,
+    onTap: () async {
+      final choice = await chooseSettingsAction(
+        context,
+        title: 'ダウンロード記録',
+        actions: [
+          SettingsAction(
+            label: 'ダウンロード履歴',
+            icon: LucideIcons.history,
+            run: onShowDownloadHistory,
+          ),
+          SettingsAction(
+            label: '失敗したダウンロード',
+            icon: LucideIcons.circleAlert,
+            run: onShowFailedDownloads,
+          ),
+          SettingsAction(
+            label: '授業ごとの資料',
+            icon: LucideIcons.folders,
+            run: onShowCourseMaterials,
+          ),
+        ],
+      );
+      await choice?.run();
+    },
+  );
+}
+
+class AppDataShortcutsSection extends StatelessWidget {
+  const AppDataShortcutsSection({
+    super.key,
+    required this.onShowCachedReports,
+    required this.onShowDrafts,
+    required this.onShowFavorites,
+    required this.onShowDataManagement,
+  });
+
   final Future<void> Function() onShowCachedReports;
   final Future<void> Function() onShowDrafts;
   final Future<void> Function() onShowFavorites;
   final Future<void> Function() onShowDataManagement;
-  final Future<void> Function() onSaveDiagnostics;
 
   @override
   Widget build(BuildContext context) => SettingsSearchColumn(
     children: [
-      SettingsNavigationRow(
-        label: 'ダウンロード記録',
-        icon: LucideIcons.history,
-        onTap: () async {
-          final choice = await chooseSettingsAction(
-            context,
-            title: 'ダウンロード記録',
-            actions: [
-              SettingsAction(
-                label: 'ダウンロード履歴',
-                icon: LucideIcons.history,
-                run: onShowDownloadHistory,
-              ),
-              SettingsAction(
-                label: '失敗したダウンロード',
-                icon: LucideIcons.circleAlert,
-                run: onShowFailedDownloads,
-              ),
-              SettingsAction(
-                label: '授業ごとの資料',
-                icon: LucideIcons.folders,
-                run: onShowCourseMaterials,
-              ),
-            ],
-          );
-          await choice?.run();
-        },
-      ),
       SettingsNavigationRow(
         label: '保存済み課題一覧',
         icon: LucideIcons.clipboardList,
@@ -502,11 +509,6 @@ class AppDataShortcutsSection extends StatelessWidget {
         label: 'データ管理',
         icon: LucideIcons.database,
         onTap: () => unawaited(onShowDataManagement()),
-      ),
-      SettingsNavigationRow(
-        label: '診断情報を端末に保存',
-        icon: LucideIcons.packageOpen,
-        onTap: () => unawaited(onSaveDiagnostics()),
       ),
     ],
   );

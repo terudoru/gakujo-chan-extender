@@ -211,7 +211,7 @@ void main() {
             await tap(
               find.descendant(
                 of: find.byKey(SettingsWorkspace.sidebarKey),
-                matching: find.text('保存データ'),
+                matching: find.text('ダウンロード'),
               ),
             );
             settings = ModalRoute.of(tester.element(button))!;

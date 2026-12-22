@@ -243,7 +243,7 @@ void main() {
           tester,
           find.descendant(
             of: find.byKey(SettingsWorkspace.sidebarKey),
-            matching: find.text('保存データ'),
+            matching: find.text('ダウンロード'),
           ),
         );
       }

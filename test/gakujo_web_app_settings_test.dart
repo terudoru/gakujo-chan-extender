@@ -2222,21 +2222,26 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AppDataShortcutsSection(
-            onShowDownloadHistory: () async => calls.add('history'),
-            onShowFailedDownloads: () async => calls.add('failed'),
-            onShowCourseMaterials: () async => calls.add('materials'),
-            onShowCachedReports: () async => calls.add('reports'),
-            onShowDrafts: () async => calls.add('drafts'),
-            onShowFavorites: () async => calls.add('favorites'),
-            onShowDataManagement: () async => calls.add('data'),
-            onSaveDiagnostics: () async => calls.add('diagnostics'),
+          body: Column(
+            children: [
+              DownloadRecordsRow(
+                onShowDownloadHistory: () async => calls.add('history'),
+                onShowFailedDownloads: () async => calls.add('failed'),
+                onShowCourseMaterials: () async => calls.add('materials'),
+              ),
+              AppDataShortcutsSection(
+                onShowCachedReports: () async => calls.add('reports'),
+                onShowDrafts: () async => calls.add('drafts'),
+                onShowFavorites: () async => calls.add('favorites'),
+                onShowDataManagement: () async => calls.add('data'),
+              ),
+            ],
           ),
         ),
       ),
     );
 
-    expect(find.byType(ListTile), findsNWidgets(6));
+    expect(find.byType(ListTile), findsNWidgets(5));
     final downloads = find.widgetWithText(ListTile, 'ダウンロード記録');
     for (final label in ['ダウンロード履歴', '失敗したダウンロード', '授業ごとの資料']) {
       await tester.tap(downloads);
@@ -2248,7 +2253,6 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, '下書き'));
     await tester.tap(find.widgetWithText(ListTile, 'お気に入り'));
     await tester.tap(find.widgetWithText(ListTile, 'データ管理'));
-    await tester.tap(find.widgetWithText(ListTile, '診断情報を端末に保存'));
     await tester.pump();
 
     expect(
@@ -2261,7 +2265,6 @@ void main() {
         'drafts',
         'favorites',
         'data',
-        'diagnostics'
       ],
     );
   });

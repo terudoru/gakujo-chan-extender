@@ -4539,6 +4539,56 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           }
                         },
                       ),
+                      settingsGroupDivider,
+                      TwoFactorSecretSection(
+                        controller: secretController,
+                        canSave: canSaveSecret,
+                        onChanged: (value) {
+                          secretInput = value;
+                          setDialogState(() {});
+                        },
+                        onSave: () async {
+                          final saved = await _saveTwoFactorSecretInput(secretInput);
+                          if (saved) await refreshSavedTwoFactorSecret();
+                          if (dialogContext.mounted) {
+                            setDialogState(() {});
+                          }
+                        },
+                      ),
+                      if (!isGakujoPhone(context) ||
+                          _appSettings.hasLoginCredentials ||
+                          hasSavedTwoFactorSecret != false) ...[
+                        const SizedBox(height: 12),
+                        SettingsActionGroup(
+                          chooser: (
+                            label: '保存済みの認証情報を削除',
+                            icon: LucideIcons.trash2,
+                          ),
+                          actions: [
+                            SettingsAction(
+                              label: 'ログイン情報を削除',
+                              destructive: true,
+                              icon: LucideIcons.logIn,
+                              description: 'ログインの自動入力が止まります。',
+                              run: clearLoginCredentials,
+                            ),
+                            SettingsAction(
+                              label: '2FA秘密鍵を削除',
+                              destructive: true,
+                              icon: LucideIcons.shieldOff,
+                              description: '2段階認証の自動入力が止まります。',
+                              run: clearTwoFactorSecret,
+                            ),
+                          ],
+                        ),
+                      ],
+                      settingsGroupDivider,
+                      FeatureFlagsSection(
+                        settings: _appSettings,
+                        onChanged: onFlagChanged,
+                        title: isGakujoPhone(context) ? null : 'ログインの補助',
+                        flags: settingsLoginFeatureFlags,
+                      ),
                       if (Platform.isAndroid || Platform.isIOS) ...[
                         SecretProtectionSection(
                           enabled: protectionEnabled,
@@ -4592,56 +4642,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
-                      settingsGroupDivider,
-                      TwoFactorSecretSection(
-                        controller: secretController,
-                        canSave: canSaveSecret,
-                        onChanged: (value) {
-                          secretInput = value;
-                          setDialogState(() {});
-                        },
-                        onSave: () async {
-                          final saved = await _saveTwoFactorSecretInput(secretInput);
-                          if (saved) await refreshSavedTwoFactorSecret();
-                          if (dialogContext.mounted) {
-                            setDialogState(() {});
-                          }
-                        },
-                      ),
-                      if (!isGakujoPhone(context) ||
-                          _appSettings.hasLoginCredentials ||
-                          hasSavedTwoFactorSecret != false) ...[
-                        const SizedBox(height: 12),
-                        SettingsActionGroup(
-                          chooser: (
-                            label: '保存済みの認証情報を削除',
-                            icon: LucideIcons.trash2,
-                          ),
-                          actions: [
-                            SettingsAction(
-                              label: 'ログイン情報を削除',
-                              destructive: true,
-                              icon: LucideIcons.logIn,
-                              description: 'ログインの自動入力が止まります。',
-                              run: clearLoginCredentials,
-                            ),
-                            SettingsAction(
-                              label: '2FA秘密鍵を削除',
-                              destructive: true,
-                              icon: LucideIcons.shieldOff,
-                              description: '2段階認証の自動入力が止まります。',
-                              run: clearTwoFactorSecret,
-                            ),
-                          ],
-                        ),
-                      ],
-                      settingsGroupDivider,
-                      FeatureFlagsSection(
-                        settings: _appSettings,
-                        onChanged: onFlagChanged,
-                        title: isGakujoPhone(context) ? null : 'ログインの補助',
-                        flags: settingsLoginFeatureFlags,
-                      ),
                     ],
                   ),
                 ),
@@ -4830,8 +4830,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.downloads,
                   title: 'ダウンロード',
                   icon: LucideIcons.folderDown,
-                  subtitle: '保存方法・保存先・Google ドライブ',
-                  phoneSubtitle: '保存先・Google ドライブ',
+                  subtitle: '記録・保存方法・保存先・Google ドライブ',
+                  phoneSubtitle: '記録・保存先・Google ドライブ',
                   onShown: () {
                     if (_appSettings.downloadSaveMode.needsConfiguredRoot) {
                       unawaited(
@@ -4845,6 +4845,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      DownloadRecordsRow(
+                        onShowDownloadHistory: () =>
+                            _showDownloadHistoryDialog(settingsRoute),
+                        onShowFailedDownloads: () =>
+                            _showFailedDownloadsDialog(settingsRoute),
+                        onShowCourseMaterials: () =>
+                            _showCourseMaterialsDialog(settingsRoute),
+                      ),
+                      settingsGroupDivider,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
@@ -5372,23 +5381,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.savedData,
                   title: '保存データ',
                   icon: LucideIcons.database,
-                  subtitle: '履歴・資料・下書き・お気に入り',
+                  subtitle: '課題一覧・下書き・お気に入り・データ管理',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AppDataShortcutsSection(
-                        onShowDownloadHistory: () =>
-                            _showDownloadHistoryDialog(settingsRoute),
-                        onShowFailedDownloads: () =>
-                            _showFailedDownloadsDialog(settingsRoute),
-                        onShowCourseMaterials: () =>
-                            _showCourseMaterialsDialog(settingsRoute),
                         onShowCachedReports: () =>
                             _showCachedReportsDialog(settingsRoute: settingsRoute),
                         onShowDrafts: () => _showReportDraftsDialog(settingsRoute),
                         onShowFavorites: () =>
                             _showFavoritesDialog(settingsRoute: settingsRoute),
-                        onSaveDiagnostics: _saveDiagnostics,
                         onShowDataManagement: () =>
                             _showDataManagementDialog(settingsRoute),
                       ),
@@ -5399,7 +5401,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.about,
                   title: 'このアプリについて',
                   icon: LucideIcons.info,
-                  subtitle: 'バージョン・アップデート',
+                  subtitle: 'バージョン・アップデート・診断情報',
                   child: SettingsSearchColumn(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -5411,6 +5413,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         settings: _appSettings,
                         onFlagChanged: onFlagChanged,
                         onCheckUpdates: _checkForUpdates,
+                      ),
+                      settingsGroupDivider,
+                      SettingsNavigationRow(
+                        label: '診断情報を端末に保存',
+                        icon: LucideIcons.packageOpen,
+                        onTap: () => unawaited(_saveDiagnostics()),
                       ),
                     ],
                   ),

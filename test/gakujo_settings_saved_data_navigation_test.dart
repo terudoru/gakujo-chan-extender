@@ -270,13 +270,17 @@ void checkSettingsShortcuts(double width) {
         await tester.pumpAndSettle();
       }
 
+      final downloadsShortcut = find.widgetWithText(ListTile, 'ダウンロード記録');
       Future<ModalRoute<dynamic>> settings(Finder shortcut) async {
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
-        if (shortcut.evaluate().isEmpty) await tap(find.text('保存データ'));
+        if (shortcut.evaluate().isEmpty) {
+          final section =
+              shortcut == downloadsShortcut ? 'ダウンロード' : '保存データ';
+          await tap(find.text(section).first);
+        }
         return ModalRoute.of(tester.element(shortcut))!;
       }
 
-      final downloadsShortcut = find.widgetWithText(ListTile, 'ダウンロード記録');
       Future<Finder> savedDataAction(String title, Finder shortcut) async {
         if (shortcut != downloadsShortcut) return shortcut;
         await tap(shortcut);
