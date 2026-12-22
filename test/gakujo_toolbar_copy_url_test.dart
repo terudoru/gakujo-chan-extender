@@ -543,8 +543,12 @@ void main() {
         try {
           await page.mount();
           await page._waitFor(auth.tried, 'restore Google login on startup');
-          expect(page.plannerCaptureStarted.isCompleted, isFalse);
-          await tester.pump(const Duration(minutes: 5));
+          if (configuredEmail == null) {
+            expect(page.plannerCaptureStarted.isCompleted, isFalse);
+            await tester.pump(const Duration(minutes: 5));
+          }
+          // Star sync retries a failed restore before its first sync, so a
+          // brief startup failure does not leave the login looking expired.
           await page._waitFor(auth.restored, 'retry the same Google login');
           if (sharingPreference != null) {
             await page._waitFor(page.plannerPreferenceRecovered, 'retry reading the sharing preference');

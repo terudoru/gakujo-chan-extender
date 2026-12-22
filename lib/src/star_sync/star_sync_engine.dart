@@ -301,6 +301,7 @@ class StarSyncEngine {
     this.loginId,
     this.accountHash,
     this.canSync,
+    this.beforeSync,
     this.canUploadAutomaticBackup,
     this.onLocalStarsChanged,
     this.clearDraftsBefore,
@@ -373,6 +374,10 @@ class StarSyncEngine {
   final String? Function()? loginId;
   final String? Function()? accountHash;
   final bool Function()? canSync;
+
+  /// Awaited before each sync run, so a run that a timer starts cannot use the
+  /// Google account before the app has finished restoring it.
+  final Future<void> Function()? beforeSync;
   // Independent of collection sync; read again after automatic-backup waits.
   final bool Function()? canUploadAutomaticBackup;
   final void Function()? onLocalStarsChanged;
@@ -1358,6 +1363,11 @@ class StarSyncEngine {
   Future<StarSyncResult> _runAndFollowUp(StarSyncTrigger trigger) async {
     var result = const StarSyncResult();
     var changed = false;
+    try {
+      await beforeSync?.call();
+    } on Object {
+      // The sync reports the account state itself.
+    }
     do {
       _followUp = false;
       try {

@@ -517,6 +517,33 @@ void _failNextWrite(
 void main() {
   const config = StarSyncConfig();
 
+  test('a sync waits for beforeSync before using the transport', () async {
+    final storage = _Storage();
+    final remote = _Transport();
+    var transports = 0;
+    Completer<void>? gate;
+    final engine = StarSyncEngine(
+      loginId: () => 'student',
+      activityStore: GakujoActivityStore(secureStorage: storage),
+      secureStorage: storage,
+      transportFactory: (_) {
+        transports++;
+        return remote;
+      },
+      beforeSync: () => gate?.future ?? Future<void>.value(),
+    );
+    addTearDown(engine.dispose);
+    await engine.setUpWithDrive(config);
+    transports = 0;
+    gate = Completer<void>();
+    final sync = engine.syncNow(trigger: StarSyncTrigger.localChange);
+    await pumpEventQueue();
+    expect(transports, 0);
+    gate.complete();
+    await sync;
+    expect(transports, greaterThan(0));
+  });
+
   group('settings collection persistence', () {
     for (final restart in [false, true]) {
       for (final fail in [false, true]) {

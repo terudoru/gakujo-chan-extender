@@ -2097,6 +2097,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _driveDownloadQueue = StorageOperationQueue();
   late final StarSyncEngine _starSyncEngine;
   Future<void>? _starSyncLoad;
+  bool _starSyncGoogleRestoreFailed = false;
   late final GakujoNotificationService _notificationService;
   late final GakujoDeadlineNotificationCoordinator
       _deadlineNotificationCoordinator;
@@ -2287,6 +2288,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     unawaited(_loadPlannerSharing());
     _driveDownloadsLoad = _loadDriveDownloadsPreference();
     _starSyncEngine = StarSyncEngine(
+      beforeSync: _restoreGoogleBeforeSync,
       setupGuard: (config) => StarSyncGoogleAuthSession(
         _starSyncGoogleAuth, email: config.googleEmail,
       ).checkCurrent,
@@ -2784,6 +2786,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               _starSyncEngine.config?.googleEmail,
             );
           } on Object catch (error) {
+            _starSyncGoogleRestoreFailed = true;
             developer.log('Failed to restore Google sign-in: ${error.runtimeType}',
                 name: 'MoreBetterGakujo');
             if (mounted && epoch == _plannerShareEpoch &&
@@ -2799,6 +2802,29 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     } on Object {
       _starSyncLoad = null;
       rethrow;
+    }
+  }
+
+  /// Runs before every star sync. A sync that a timer starts during startup
+  /// must not find the Google account missing only because restoring it is
+  /// still waiting (macOS can ask for Keychain access after an update) or
+  /// failed once; either way the sync would record an expired login.
+  Future<void> _restoreGoogleBeforeSync() async {
+    final load = _starSyncLoad;
+    if (load == null) return;
+    await load;
+    final config = _starSyncEngine.config;
+    if (!_starSyncGoogleRestoreFailed || config == null ||
+        _starSyncGoogleAuth.currentEmail != null) {
+      return;
+    }
+    try {
+      final email = await _restoreGoogleUnlessSignedIn(config.googleEmail);
+      _starSyncGoogleRestoreFailed = false;
+      if (email != null && mounted) setState(() => _starSyncGoogleEmail = email);
+    } on Object catch (error) {
+      developer.log('Failed to restore Google sign-in: ${error.runtimeType}',
+          name: 'MoreBetterGakujo');
     }
   }
 
@@ -8589,6 +8615,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   );
 
   Future<String> _signInGoogle({bool enablingDriveSaving = false}) {
+    _starSyncGoogleRestoreFailed = false;
     final cancelGeneration = _googleCancelGeneration;
     return _driveDownloadQueue.runExclusive(() async {
     if (cancelGeneration != _googleCancelGeneration) {
@@ -8650,6 +8677,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<bool> _signOutGoogle({bool warn = true}) async {
+    _starSyncGoogleRestoreFailed = false;
     _plannerShareEpoch++;
     if (warn) {
       // The warning is a courtesy; it must never keep the sign-out from running.
