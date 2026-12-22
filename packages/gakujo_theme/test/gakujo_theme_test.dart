@@ -335,6 +335,32 @@ void main() {
     },
   );
 
+  testWidgets('dropdowns open at once with reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gakujoTheme(platform: TargetPlatform.windows),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: GakujoDropdownButton<int>(
+            value: 1,
+            items: const [
+              DropdownMenuItem(value: 1, child: Text('First')),
+              DropdownMenuItem(value: 2, child: Text('Second')),
+            ],
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('First'));
+    await tester.pump();
+    final route = ModalRoute.of(tester.element(find.text('Second')))!;
+    expect(route.transitionDuration, Duration.zero);
+  });
+
   for (final reduceMotion in [false, true]) {
     testWidgets('page and dialog motion with disableAnimations=$reduceMotion', (
       tester,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_search.dart';
@@ -112,6 +113,65 @@ Future<void> _show(
 }
 
 void main() {
+  testWidgets('search drops a setting that closes while it is listed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: open,
+            builder: (_, value, _) => SettingsWorkspace(
+              initialSection: SettingsSectionId.portal,
+              onSelected: (_) {},
+              sections: [
+                SettingsPageSection(
+                  id: SettingsSectionId.portal,
+                  title: '画面',
+                  subtitle: '',
+                  icon: LucideIcons.settings,
+                  child: SettingsSearchColumn(
+                    children: [
+                      SwitchListTile(
+                        title: const SettingsSearchLabel('表示倍率を固定'),
+                        value: value,
+                        onChanged: (next) => open.value = next,
+                      ),
+                      GakujoReveal(
+                        child: value
+                            ? const ListTile(
+                                title: SettingsSearchLabel('固定の表示倍率'),
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '表示倍率');
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('› 固定の表示倍率', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('› 固定の表示倍率', findRichText: true), findsNothing);
+    expect(
+      find.textContaining('› 表示倍率を固定', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'phone search clears with Escape and reveals actionable results',
     (tester) async {

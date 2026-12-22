@@ -433,6 +433,8 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
     final labels = <_SettingLabel>[];
     void visit(Element element, List<Element> rows, (Element, Widget)? group) {
       final widget = element.widget;
+      // Its last child stays mounted only until the closing animation ends.
+      if (widget is GakujoReveal && widget.child == null) return;
       if (widget is SettingsSearchRow) rows = [...rows, element];
       if (widget case SettingsSearchColumn(heading: final heading?)) {
         group = (element, heading);
