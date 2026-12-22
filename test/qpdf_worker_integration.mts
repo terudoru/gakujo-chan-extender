@@ -152,7 +152,7 @@ const encryptionModule: any = await createModule({
   },
 });
 assert.equal(encryptionModule.callMain(['--version']), 0);
-assert.match(versionOutput, /qpdf version 12\.4\.2/);
+assert.match(versionOutput, /qpdf version 12\.4\.4/);
 encryptionModule.FS.writeFile('/input.pdf', original);
 assert.equal(encryptionModule.callMain(['/input.pdf', '--encrypt', '', 'owner', '256', '--', '/encrypted.pdf']), 0);
 const encryptedEvents: any = await compress(encryptionModule.FS.readFile('/encrypted.pdf'));
