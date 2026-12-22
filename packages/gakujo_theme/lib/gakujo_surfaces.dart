@@ -488,6 +488,9 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
       elevation: frost ? 0 : null,
       surfaceTintColor: Colors.transparent,
       menuPadding: EdgeInsets.zero,
+      popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       items: [
         _PopupPanel<T>(
           items,

@@ -322,6 +322,9 @@ class _CustomToolbarState extends State<GakujoCustomToolbar> {
         : (details) async {
             final choice = await showMenu<bool>(
               context: context,
+              popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+                  ? AnimationStyle.noAnimation
+                  : null,
               position: RelativeRect.fromLTRB(
                 details.globalPosition.dx,
                 details.globalPosition.dy,

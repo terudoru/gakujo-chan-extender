@@ -11,6 +11,7 @@ import 'gakujo_app_settings.dart';
 import 'gakujo_assignment.dart';
 import 'gakujo_dated_activity.dart';
 import 'gakujo_notification_history.dart';
+import 'gakujo_notification_text.dart';
 import 'secure_storage_transaction.dart';
 
 typedef DeadlineNotificationTappedCallback = FutureOr<void> Function(
@@ -253,14 +254,19 @@ List<GakujoReminder> planReminders({
       int idFor(String assignmentId) => '$assignmentId|${offset.storageValue}'
           .codeUnits
           .fold<int>(17, (hash, unit) => (hash * 31 + unit) & 0x3fffffff);
+      final text = reminderNotificationText(
+        kind: assignment.kind,
+        remaining: offset.label.replaceAll('前', ''),
+        assignment: assignment.title,
+        course: assignment.course,
+        dueText: '${shown.month}/${shown.day} '
+            '${two(shown.hour)}:${two(shown.minute)}まで',
+      );
       final reminder = GakujoReminder(
         // Stable across runs so a reminder is replaced, not duplicated.
         id: idFor(assignmentId),
-        title: '【あと${offset.label.replaceAll('前', '')}】'
-            '${assignment.kind} ${assignment.title}',
-        body: '${assignment.course}　'
-            '${shown.month}/${shown.day} '
-            '${two(shown.hour)}:${two(shown.minute)}まで',
+        title: text.title,
+        body: text.body,
         url: assignment.url,
         at: at,
         dueAt: due,
@@ -584,9 +590,17 @@ class GakujoNotificationService {
   }
 
   Future<bool> notifyDeadline(GakujoDeadlineEntry entry) {
-    return _show(
+    final text = deadlineNotificationText(
       title: entry.title,
-      body: entry.dueText,
+      source: entry.source,
+      assignment: entry.assignment,
+      assignmentKind: entry.assignmentKind,
+      course: entry.course,
+      dueText: entry.dueText,
+    );
+    return _show(
+      title: text.title,
+      body: text.body,
       url: durableGakujoLink(entry.url, entry.source),
       account: entry.notificationAccount,
     );

@@ -311,6 +311,26 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
   :is(.mbg-preview-dialog .mbg-preview-button--primary, .mbg-design-button.mbg-design-primary):enabled:hover {
     background: linear-gradient(var(--mbg-preview-hover), var(--mbg-preview-hover)) var(--mbg-preview-primary);
   }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button) {
+      transition: background-color .15s ease-out, border-color .15s ease-out,
+        color .15s ease-out, opacity .15s ease-out, transform .15s ease-out;
+    }
+    :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button):enabled:active {
+      transform: scale(.97);
+      transition-duration: .05s;
+    }
+    :is(.mbg-preview-dialog .mbg-preview-button, .mbg-design-button) svg {
+      transition: fill .15s ease-out;
+    }
+    :is(.mbg-preview-dialog .mbg-preview-field, .mbg-design-field) {
+      transition: border-color .15s ease-out;
+    }
+    .mbg-preview-dialog::before { animation: mbg-design-fade .18s ease-out; }
+    .mbg-preview-dialog > .mbg-preview-bar { animation: mbg-design-enter .2s cubic-bezier(.2, 0, 0, 1); }
+  }
+  @keyframes mbg-design-fade { from { opacity: 0; } }
+  @keyframes mbg-design-enter { from { opacity: 0; transform: translateY(-6px); } }
   .mbg-design-button[aria-pressed="true"] {
     color: var(--mbg-preview-primary);
   }

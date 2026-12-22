@@ -477,7 +477,9 @@ Future<void> _verifyBackgroundMessageScan(WidgetTester tester) async {
     );
     expect(app.assignmentFetches, greaterThan(1));
     expect(app.messageFetches, greaterThan(beforeRetry));
-    expect(app.deliveredNotifications.single.arguments['title'], '資料を公開しました');
+    final notification = app.deliveredNotifications.single.arguments as Map;
+    expect(notification['title'], '連絡通知');
+    expect(notification['body'], '資料を公開しました\n$posted - 授業連絡 教材担当');
     final assignmentAttempts = app.assignmentFetches;
     final messageAttempts = app.messageFetches;
     await app.finish(_favorite);
@@ -548,7 +550,9 @@ Future<void> _verifyKeywordReadReconciliation(
     if (complete) {
       expect(app.deliveredNotifications, isEmpty);
     } else {
-      expect(app.deliveredNotifications.single.arguments['title'], cached.title);
+      final notification = app.deliveredNotifications.single.arguments as Map;
+      expect(notification['title'], '連絡通知');
+      expect(notification['body'], '${cached.title}\n$posted');
     }
   } finally {
     await tester.pumpWidget(const SizedBox());

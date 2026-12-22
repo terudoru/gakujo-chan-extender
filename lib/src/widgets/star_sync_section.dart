@@ -14,6 +14,7 @@ import '../star_sync/star_sync_transport.dart';
 import 'app_data_sections.dart';
 import 'dialog_empty_state.dart';
 import 'settings_sections.dart';
+import 'settings_card.dart';
 import 'settings_search.dart';
 
 String _units(int value) => value.toString().replaceAllMapped(
@@ -94,7 +95,8 @@ String _date(DateTime date) {
   return '${d.year}/${two(d.month)}/${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 }
 
-class StarSyncSection extends StatefulWidget {
+class StarSyncSection extends StatefulWidget
+    implements SettingsCardGroup {
   const StarSyncSection({
     super.key,
     required this.status,
@@ -655,12 +657,13 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         valueListenable: widget.status,
         builder: (context, status, _) {
           final drive = _canUseDriveBackup(status);
-          return SettingsSearchColumn(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          return SettingsSearchColumn.cards(
             children: [
+              const SettingsSubheading('端末間の同期', icon: LucideIcons.refreshCw),
+              const SizedBox(height: 8),
               _buildSync(context, status),
               if (widget.onCreateFileBackup != null || drive) ...[
-                settingsGroupDivider,
+                settingsCardBreak,
                 AppBackupSection(
                   onCreateBackup: widget.onCreateFileBackup,
                   onImportSettingsFromFile: widget.onImportBackupFile,
@@ -813,6 +816,8 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         if (widget.googleEmail() != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: const Icon(LucideIcons.circleUser, size: 18),
+            minLeadingWidth: 18,
             title: SettingsSearchLabel(widget.googleEmail()!),
             trailing: const GakujoTooltip(
               message: 'アカウント変更は同期を無効にして再設定',
@@ -839,17 +844,15 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             'report-drafts': 'レポート下書き',
             'notified-deadlines': '通知済みの締切',
           }.entries)
-            GakujoFocusOutline(
-              child: SettingsSwitchTile(
-                key: ValueKey(item.key),
-                label: item.value,
-                value: widget.collectionEnabled!(item.key),
-                onChanged: _busy || status.syncing
-                    ? null
-                    : (value) => _run(() async {
-                        await widget.onCollectionChanged!(item.key, value);
-                      }),
-              ),
+            SettingsSwitchTile(
+              key: ValueKey(item.key),
+              label: item.value,
+              value: widget.collectionEnabled!(item.key),
+              onChanged: _busy || status.syncing
+                  ? null
+                  : (value) => _run(() async {
+                      await widget.onCollectionChanged!(item.key, value);
+                    }),
             ),
         ],
         if (_error != null) _errorLine(_error!),

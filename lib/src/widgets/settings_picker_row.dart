@@ -41,7 +41,8 @@ class SettingsPickerRow extends StatelessWidget {
                     label,
                     style: theme.textTheme.bodyMedium,
                   );
-                  final stacked = constraints.maxWidth <
+                  final stacked =
+                      constraints.maxWidth <
                       MediaQuery.textScalerOf(context).scale(240);
                   final display = current != null
                       ? _PickerValue(current, stacked: stacked)

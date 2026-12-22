@@ -98,6 +98,41 @@ void main() {
     expect(dialog, findsNothing);
   });
 
+  testWidgets(
+    'signed-out notification history offers the login page on desktop',
+    (tester) async {
+      final active = ValueNotifier<String?>(null);
+      addTearDown(active.dispose);
+      var openedLogin = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showGakujoPhoneDialog<void>(
+                context: context,
+                builder: (_) => NotificationHistoryDialog(
+                  account: null,
+                  activeAccount: active,
+                  entries: Future.value([]),
+                  targetUrl: (_) => null,
+                  onLogin: () => openedLogin = true,
+                ),
+              ),
+              child: const Text('履歴を開く'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('履歴を開く'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'ログイン画面'));
+      await tester.pumpAndSettle();
+      expect(openedLogin, isTrue);
+      expect(find.byType(NotificationHistoryDialog), findsNothing);
+    },
+  );
+
   testWidgets('existing dialogs stay full screen on narrow desktop', (
     tester,
   ) async {

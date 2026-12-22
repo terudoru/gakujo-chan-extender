@@ -726,11 +726,36 @@ void main() {
       expect(
         [for (final r in reminders) '${r.title} @ ${r.at}'],
         [
-          '【あと1日】小テスト 第三回 @ ${_jst(2026, 10, 27, 16, 31)}',
-          '【あと1時間】小テスト 第三回 @ ${_jst(2026, 10, 28, 15, 31)}',
+          '小テスト（あと1日） @ ${_jst(2026, 10, 27, 16, 31)}',
+          '小テスト（あと1時間） @ ${_jst(2026, 10, 28, 15, 31)}',
         ],
       );
-      expect(reminders.first.body, '情報処理概論Ａ II　10/28 16:31まで');
+      expect(
+        reminders.map((r) => r.body),
+        List.filled(2, '第三回\n情報処理概論Ａ II\n10/28 16:31まで'),
+      );
+    });
+
+    test('reminders omit a missing course and fall back to 課題', () {
+      final assignment = GakujoAssignment(
+        kind: '',
+        title: '自由課題',
+        status: '未提出',
+        course: '',
+        dueAt: _jst(2026, 10, 30, 23, 59),
+        capturedAt: now,
+        url: open.url,
+      );
+      final reminder = planReminders(
+        assignments: [assignment],
+        topics: {GakujoNotificationTopic.coursework},
+        preferences: const GakujoNotificationPreferences(
+          reminderOffsets: {GakujoReminderOffset.oneDay},
+        ),
+        now: now,
+      ).single;
+      expect(reminder.title, '課題（あと1日）');
+      expect(reminder.body, '自由課題\n10/30 23:59まで');
     });
 
     test('follow the chosen times and topics', () {

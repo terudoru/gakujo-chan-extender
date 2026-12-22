@@ -2285,7 +2285,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'スケジュール連携'));
+    await tester.tap(find.widgetWithText(SettingsNavigationRow, 'スケジュール連携'));
     await tester.pump();
 
     expect(opened, isTrue);

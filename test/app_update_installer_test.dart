@@ -145,11 +145,9 @@ void main() {
         expect(file.path, apkFile().path);
         expect(await file.readAsBytes(), body);
         expect(seen.last, body.length);
-        expect(
-          apkFile().parent.listSync().map((e) => e.path),
-          [file.path],
-          reason: 'no partial file may remain',
-        );
+        expect(apkFile().parent.listSync().map((e) => e.path), [
+          file.path,
+        ], reason: 'no partial file may remain');
       },
     );
 
@@ -206,6 +204,36 @@ void main() {
       );
       expect(Directory('${cache.path}/app_update').existsSync(), isFalse);
     });
+
+    for (final sendHeaders in [false, true]) {
+      test(
+        'cancelling ends a stalled download (headers: $sendHeaders)',
+        () async {
+          final waiting = Completer<void>();
+          respond = (request) async {
+            if (sendHeaders) {
+              request.response.contentLength = body.length;
+              request.response.add(body.sublist(0, 100));
+              await request.response.flush();
+            }
+            waiting.complete();
+          };
+          final token = AppUpdateCancelToken();
+          final result = expectLater(
+            downloader().download(
+              assetFor(body),
+              cancelToken: token,
+              onProgress: (_, _) {},
+            ),
+            throwsA(isA<AppUpdateCancelled>()),
+          );
+          await waiting.future;
+          token.cancel();
+          await result.timeout(const Duration(seconds: 5));
+          expect(Directory('${cache.path}/app_update').existsSync(), isFalse);
+        },
+      );
+    }
 
     test('removes an older download before starting', () async {
       Directory('${cache.path}/app_update').createSync(recursive: true);
