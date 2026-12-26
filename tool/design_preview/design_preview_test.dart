@@ -3,6 +3,7 @@
 // Add --dart-define=GAKUJO_PHONE_SIZE=small (320 x 640) or landscape (852 x 393).
 // Add --dart-define=GAKUJO_DARK=true for the matching dark capture.
 // Pass --dart-define=GAKUJO_LARGE_TEXT=true for 150% text and keyboard checks.
+// Pass --dart-define=GAKUJO_IMAGE_SCALE=2 for sharper README and wiki images.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
@@ -30,6 +31,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_notification_history.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/google_drive_file_saver.dart';
 import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
@@ -48,6 +50,7 @@ const _phone = bool.fromEnvironment('GAKUJO_PHONE');
 const _dark = bool.fromEnvironment('GAKUJO_DARK');
 const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
 const _phoneSize = String.fromEnvironment('GAKUJO_PHONE_SIZE');
+const _imageScale = 0.0 + int.fromEnvironment('GAKUJO_IMAGE_SCALE', defaultValue: 1);
 final _previewSize = !_phone
     ? const Size(1280, 800)
     : switch (_phoneSize) {
@@ -158,7 +161,7 @@ void main() {
       final boundary =
           frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final file = await tester.runAsync(() async {
-        final image = await boundary.toImage();
+        final image = await boundary.toImage(pixelRatio: _imageScale);
         try {
           final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
           await output.create(recursive: true);
@@ -1133,7 +1136,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final syncStatus = ValueNotifier(
-      const StarSyncStatusSnapshot(enabled: true),
+      StarSyncStatusSnapshot(
+        enabled: true,
+        status: StarSyncStatus.ok,
+        lastSyncAt: DateTime(2026, 12, 15, 9, 30),
+      ),
     );
     addTearDown(syncStatus.dispose);
     var hasBackup = false;
@@ -1159,7 +1166,9 @@ void main() {
             child: StarSyncSection(
               status: syncStatus,
               googleAvailable: true,
-              googleEmail: () => null,
+              googleEmail: () => 'student@example.com',
+              collectionEnabled: (_) => true,
+              onCollectionChanged: (_, _) async {},
               onGoogleSignIn: ({
                 required clearLocalStars,
                 required expectedAccount,
@@ -1206,6 +1215,9 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await capture('52-drive-sync');
+    await tester.ensureVisible(find.text('バックアップから復元'));
     await tester.pumpAndSettle();
     await tap(find.text('バックアップから復元'));
     expect(find.text('バックアップはありません'), findsOneWidget);
