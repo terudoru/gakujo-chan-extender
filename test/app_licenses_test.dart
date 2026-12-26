@@ -89,6 +89,7 @@ void main() {
       'freetype',
       'Noto Sans CJK',
       'GNU Unifont',
+      'Sparkle',
       // Only in the PDF preview viewer's notices.
       'EmbedPDF',
       'PhotoSwipe',

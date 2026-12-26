@@ -61,5 +61,7 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   - mtx-decompressor 1.9.0: https://github.com/ChristopherVR/mtx-decompressor （npm: https://www.npmjs.com/package/mtx-decompressor/v/1.9.0）
 - PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
   ライセンスは `assets/licenses/` にあります。
+- macOS 版のアプリ内更新に Sparkle 2.9.6（MIT、https://github.com/sparkle-project/Sparkle）を使用しています。
+  bsdiff、sais-lite、Ed25519 などの第三者のコードを含みます。ライセンスは `assets/licenses/Sparkle.txt` にあります。
 
 アプリ内では「設定 > このアプリについて > オープンソースライセンス」でこれらと依存パッケージのライセンスを表示できます。
