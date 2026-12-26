@@ -19,18 +19,25 @@ const ATTRIBUTE = 'data-mbg-privacy';
 const STYLE_ID = 'mbg-privacy-style';
 const OWN_KEY = '__mbgPrivacyOwn';
 const COVER = '#8a9099';
-const LABEL = '(?:(?:学生|本人|保護者|保証人|漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[（(]?(?:漢字|カナ|フリガナ|英字|ローマ字)[）)]?)?|フリガナ|ふりがな|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|(?:現|本人|帰省先|保護者)?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?)';
-const labelOnly = new RegExp('^' + LABEL + '[:：]?$', 'i');
-const labelled = new RegExp(LABEL + '\\s*[:：]\\s*([^\\s、,，。|｜]+(?:[ \\u3000][^\\s\\d、,，。|｜:：]{1,10}(?![^\\s]*[:：]))?)', 'gi');
+const LABEL = '(?:(?:学生|本人|保護者|保証人|漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[(]?(?:漢字|カナ|かな|フリガナ|英字|英語|ローマ字)[)]?)?|フリガナ|ふりがな|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|(?:現|本人|帰省先|保護者)?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?)';
+const labelOnly = new RegExp('^' + LABEL + ':?$', 'i');
+const PUBLIC = '(?:科目名?|授業科目名?|開講番号|所属|学年|成績|評価|評点|単位数?|年度|学期|提出期限|日付|GPA)';
+const publicLabel = new RegExp('^' + PUBLIC + ':?$', 'i');
+const publicField = new RegExp('^' + PUBLIC, 'i');
+const studentId = '[A-Za-z]?\\d{2}[A-Za-z]\\d{3,4}[A-Za-z]';
+const leadingId = new RegExp('^(?:' + studentId + '|\\d{6,12})\\s+');
+const titles = new WeakMap<Element, string>();
 const patterns = [
+  // Keep the next field visible even when several fields share a line.
+  new RegExp(LABEL + '(?:\\s*:\\s*|\\s+)([^\\s、,。|:]+(?:[ \\t]+(?!' + LABEL + '|' + PUBLIC + '|\\d{4}[年/-])[^\\s、,。|:]+){0,5})', 'gi'),
+  /(?:^|[\s、,。!]|ようこそ)(?!皆|みな|学生の|保護者|各位)([一-龠々ぁ-んァ-ヶーA-Za-z・]{2,16}?(?:\s+[一-龠々ぁ-んァ-ヶーA-Za-z・]{1,16}?)?)(?=\s*(?:さん|様))/g,
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
-  /\b[A-Za-z]?\d{2}[A-Za-z]\d{3,4}[A-Za-z]\b/g,
-  /\b0\d{1,4}[-(]\d{1,4}[-)]\d{3,4}\b/g,
+  new RegExp('\\b' + studentId + '\\b', 'g'),
+  /\b0(?:\d{1,4}[-(]\d{1,4}[-)]\d{3,4}|\d{9,10})\b/g,
 ];
-const greeting = /^\s*(?!皆|みな|学生の|保護者|各位)[^\s\d、。]{1,12}(?:[ \u3000][^\s\d、。]{1,12})?\s*(?:さん|様)\s*$/;
 
 function compact(text: string) {
-  return text.replace(/[\s\u3000]+/g, '');
+  return text.normalize('NFKC').replace(/\s+/g, '');
 }
 
 function wordPattern(words: string[]) {
@@ -40,73 +47,147 @@ function wordPattern(words: string[]) {
   return parts.length ? new RegExp(parts.join('|'), 'gi') : null;
 }
 
-function eachMatch(pattern: RegExp, text: string, visit: (start: number, end: number) => void) {
-  pattern.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text))) {
-    if (!match[0]) { pattern.lastIndex += 1; continue; }
-    const value = match[1] === undefined ? match[0] : match[1];
-    const end = match.index + match[0].length;
-    visit(end - value.length, end);
+// Match a line of inline text as a unit, mapping offsets back to the original
+// UTF-16 text. In particular, half-width ｶﾞ becomes a single ガ.
+function matches(raw: string, matchers: RegExp[], visit?: (start: number, end: number) => void) {
+  const contractions: number[] = [];
+  const text = raw.replace(/[ｦ-ﾝ][ﾞﾟ]|[！-～｡-ﾟ　]/g, (part, index) => {
+    const folded = part.normalize('NFKC');
+    if (folded.length < part.length) contractions.push(index);
+    return folded;
+  });
+  const original = (offset: number) => {
+    for (const index of contractions) if (offset > index) offset++;
+    return offset;
+  };
+  for (const pattern of matchers) {
+    pattern.lastIndex = 0;
+    if (!visit) {
+      if (pattern.test(text)) return true;
+      continue;
+    }
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(text))) {
+      const value = match[1] || match[0];
+      const end = match.index + match[0].length;
+      visit(original(end - value.length), original(end));
+    }
   }
+  return false;
 }
 
-// The cells next to, or below, a label such as 氏名.
-function labelledCells(doc: Document): Element[] {
-  const found: Element[] = [];
-  const add = (cell: Element | null | undefined) => {
-    if (cell && !labelOnly.test(compact(cell.textContent || ''))) found.push(cell);
+// cellIndex counts DOM siblings, not the displayed columns under a heading.
+function columnValues(heading: HTMLTableCellElement, add: (cell: Element) => void) {
+  const table = heading.closest('table');
+  if (!table) return;
+  const occupied: number[] = [];
+  let start = -1;
+  Array.from(table.rows).forEach((row, index) => {
+    if (!row.sectionRowIndex) occupied.length = 0;
+    let column = 0;
+    for (const cell of Array.from(row.cells)) {
+      while (occupied[column] > index) column++;
+      const end = column + cell.colSpan;
+      if (cell === heading) start = column;
+      else if (start >= 0 && column >= start && end <= start + heading.colSpan &&
+        cell.localName === 'td' && row.parentElement?.localName === 'tbody') add(cell);
+      if (cell.rowSpan !== 1) {
+        for (let i = column; i < end; i++) occupied[i] = cell.rowSpan ? index + cell.rowSpan : Infinity;
+      }
+      column = end;
+    }
+  });
+}
+
+function labelledCells(doc: Document, words: string[], own: string[]) {
+  const found = new Set<Element>();
+  const add = (cell: Element | null, label?: Element) => {
+    if (!cell || cell.querySelector('table')) return;
+    const value = compact(cell.textContent || '');
+    if (labelOnly.test(value) || publicLabel.test(value)) return;
+    found.add(cell);
+    // A roster column isn't an identity source. Never learn other rows, a
+    // select's concatenated options, or a birthday as a name on another page.
+    if (!label || compact(label.textContent || '').startsWith('生年月日') ||
+      cell.matches('input,select,textarea') || cell.querySelector('input,select,textarea') ||
+      value.length < 2 || value.length > 30 || /^\d{1,4}$/.test(value)) return;
+    words.push(value);
+    const table = label.closest('table');
+    if (table && table.rows.length < 40 && /(?:学籍|在籍|学生証?)番号/.test(compact(table.textContent || ''))) own.push(value);
   };
-  doc.querySelectorAll('th,td,dt,label').forEach(cell => {
-    const text = cell.textContent || '';
+  doc.querySelectorAll('th,td,dt,label,div,span').forEach(cell => {
+    let text = cell.textContent || '';
+    const control = cell.localName === 'label' ? (cell as HTMLLabelElement).control : null;
+    if (control && cell.contains(control)) text = text.replace(control.textContent || '', '');
     if (text.length > 60 || !labelOnly.test(compact(text))) return;
-    if (cell.localName === 'label') {
-      const control = (cell as HTMLLabelElement).control;
-      if (control) add(control);
+    const next = cell.nextElementSibling;
+    if (cell.localName === 'label') return add(control || next, cell);
+    const field = cell.querySelector('input:not([type=hidden]),select,textarea');
+    if (field) return add(field);
+    if (cell.querySelector('table')) return;
+    if (!cell.matches('th,td')) {
+      const second = next?.nextElementSibling;
+      const given = compact(second?.textContent || '');
+      if (next?.localName === 'span' && second?.localName === 'span' && /氏名|名前|姓名/.test(text) &&
+        /^[一-龠々ぁ-んァ-ヶーA-Za-z]{1,12}$/.test(given) && !publicField.test(given) && !labelOnly.test(given)) {
+        add(next);
+        add(second);
+        const name = compact(next.textContent || '') + given;
+        if (name.length <= 30) words.push(name);
+      } else add(next, cell);
       return;
     }
-    const next = cell.nextElementSibling;
-    if (cell.localName === 'dt') return add(next);
-    const row = cell.parentElement as HTMLTableRowElement;
-    const heading = !next || next.localName === 'th' && Array.from(row.children).every(item => item.localName === 'th') ||
-      labelOnly.test(compact(next.textContent || ''));
-    if (!heading) return add(next);
-    const column = (cell as HTMLTableCellElement).cellIndex;
-    const table = row.closest('table');
-    if (!table) return;
-    Array.from(table.rows).forEach(other => {
-      if (other.rowIndex > row.rowIndex) add(other.cells[column]);
-    });
+    const neighbour = next && compact(next.textContent || '');
+    const row = cell.parentElement;
+    if (!next || row?.parentElement?.localName === 'thead' || (next.localName === 'th' && !row?.querySelector(':scope > td')) ||
+      (neighbour && (labelOnly.test(neighbour) || publicLabel.test(neighbour)))) {
+      columnValues(cell as HTMLTableCellElement, add);
+    } else {
+      add(next, cell);
+    }
   });
   return found;
 }
 
-// The PC portal names the user beside its logout control.
-function userArea(doc: Document): Element[] {
+// The phone header may contain just a profile link and no #logout.
+function userArea(doc: Document, cells: Set<Element>, words: string[]) {
+  const nameText = (el: Element) => (el.textContent || '').trim().normalize('NFKC').replace(leadingId, '');
+  const addName = (el: Element) => {
+    const value = compact(nameText(el)).replace(/(?:さん|様)$/, '');
+    if (value.length < 2 || value.length > 30 || publicField.test(value) || labelOnly.test(value)) return;
+    cells.add(el);
+    words.push(value);
+  };
+  doc.querySelectorAll('#userName,.userName,#user-name,.user-name,.username,.login-user,.student-name').forEach(addName);
+  doc.querySelectorAll('header,#header,[role=banner]').forEach(header => {
+    header.querySelectorAll('a,span,p,div').forEach(el => {
+      if (/^[一-龠々ァ-ヶー]{1,8}\s+[一-龠々ぁ-んァ-ヶー]{1,8}$/.test(nameText(el))) addName(el);
+    });
+  });
   const logout = doc.getElementById('logout');
   let area = logout && logout.parentElement;
   while (area && area !== doc.body) {
     const rest = compact(area.textContent || '').replace(compact(logout!.textContent || ''), '');
-    if (rest.length > 60) return [];
+    if (rest.length > 60) return;
     if (rest) {
-      return Array.from(area.children).filter(child => !child.contains(logout) && !!(child.textContent || '').trim());
+      for (const child of Array.from(area.children)) {
+        const value = compact(nameText(child));
+        if (!child.contains(logout) && !child.matches('nav,ul,table,button') &&
+          /^(?:[一-龠々ぁ-んァ-ヶーA-Za-z・]{2,24}|\d{6,12})$/.test(value)) addName(child);
+      }
+      return;
     }
     area = area.parentElement;
   }
-  return [];
 }
 
 // Names from a table that also has a student number belong to the user, so
 // remember them until the web view closes and cover them on other pages.
-function ownWords(cells: Element[], values: string[]): string[] {
+function ownWords(values: string[]): string[] {
   let own: string[] = [];
   try {
     own = JSON.parse(sessionStorage.getItem(OWN_KEY) || '[]');
-    const personal = cells.some(cell => {
-      const table = cell.closest('table');
-      return !!table && /(?:学籍|在籍|学生証?)番号/.test(table.textContent || '') && table.rows.length < 40;
-    });
-    if (personal) {
+    if (values.length) {
       own = Array.from(new Set(own.concat(values))).slice(-20);
       sessionStorage.setItem(OWN_KEY, JSON.stringify(own));
     }
@@ -119,10 +200,14 @@ function clearDocument(doc: Document) {
     (doc.defaultView as MaskWindow | null)?.CSS?.highlights?.delete(NAME);
     doc.getElementById(STYLE_ID)?.remove();
     doc.querySelectorAll('[' + ATTRIBUTE + ']').forEach(element => element.removeAttribute(ATTRIBUTE));
+    doc.querySelectorAll('[title=""]').forEach(element => {
+      const title = titles.get(element);
+      if (title) element.setAttribute('title', title);
+    });
   } catch (_) {}
 }
 
-function maskDocument(doc: Document, words: RegExp | null, cells: Element[]) {
+function maskDocument(doc: Document, words: RegExp | null, cells: Set<Element>) {
   const view = doc.defaultView as MaskWindow | null;
   if (!view || !doc.body) return;
   if (!doc.getElementById(STYLE_ID)) {
@@ -131,6 +216,7 @@ function maskDocument(doc: Document, words: RegExp | null, cells: Element[]) {
     // Older web views drop an unknown selector's whole rule, so keep them apart.
     style.textContent =
       '[' + ATTRIBUTE + '],[' + ATTRIBUTE + '] *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:' + COVER + '!important;text-shadow:none!important}' +
+      '[' + ATTRIBUTE + ']::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}' +
       'img[' + ATTRIBUTE + ']{filter:brightness(0) opacity(.5)!important}' +
       '::highlight(' + NAME + '){color:transparent;-webkit-text-fill-color:transparent;background-color:' + COVER + ';text-shadow:none}';
     (doc.head || doc.documentElement).appendChild(style);
@@ -140,7 +226,11 @@ function maskDocument(doc: Document, words: RegExp | null, cells: Element[]) {
   const ranges: Range[] = [];
   const registry = view.CSS && view.CSS.highlights;
   const Highlight = view.Highlight;
-  const matchers = words ? [words, labelled].concat(patterns) : [labelled as RegExp].concat(patterns);
+  const matchers = words ? [words, ...patterns] : patterns;
+  const inCell = (element: Element | null) => {
+    for (let el = element; el; el = el.parentElement) if (cells.has(el)) return true;
+    return false;
+  };
   const cover = (node: Text, start: number, end: number) => {
     if (registry && Highlight) {
       const range = doc.createRange();
@@ -152,29 +242,68 @@ function maskDocument(doc: Document, words: RegExp | null, cells: Element[]) {
     }
   };
 
+  // Join sibling spans and links, never the contents of adjacent table cells.
+  const line: Text[] = [];
+  const flush = () => {
+    if (!line.length) return;
+    const raw = line.map(node => node.data).join('');
+    const hidden = new Uint8Array(raw.length);
+    matches(raw, matchers, (start, end) => hidden.fill(1, start, end));
+    let offset = 0;
+    for (const node of line) {
+      for (let i = 0; i < node.length;) {
+        if (!hidden[offset + i]) { i++; continue; }
+        const start = i++;
+        while (i < node.length && hidden[offset + i]) i++;
+        if (node.data.slice(start, i).trim()) cover(node, start, i);
+      }
+      offset += node.length;
+    }
+    line.length = 0;
+  };
+  let block: Element | null = null;
   const walker = doc.createTreeWalker(doc.body, 4 /* text */);
   let node: Text | null;
   while ((node = walker.nextNode() as Text | null)) {
     const text = node.data;
     const parent = node.parentElement;
-    if (!text.trim() || !parent || /^(?:script|style|noscript|textarea|option)$/.test(parent.localName)) continue;
-    if (greeting.test(text) || cells.some(cell => cell.contains(node))) {
-      cover(node, 0, text.length);
+    if (!parent || /^(?:script|style|noscript|textarea|option)$/.test(parent.localName)) continue;
+    const container = parent.closest('td,th,div,p,li,dt,dd,header,section,button,label,body');
+    if (container !== block) flush();
+    block = container;
+    if (inCell(parent)) {
+      flush();
+      if (text.trim()) cover(node, 0, text.length);
       continue;
     }
-    matchers.forEach(pattern => eachMatch(pattern, text, (start, end) => cover(node!, start, end)));
+    line.push(node);
   }
+  flush();
 
   doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select').forEach(control => {
     if (/^(?:hidden|password|checkbox|radio|file|image)$/.test(control.type)) return;
-    const value = control.localName === 'select'
-      ? (control as HTMLSelectElement).selectedOptions[0]?.text || ''
-      : control.value;
-    let hit = !!value.trim() && cells.some(cell => cell.contains(control));
-    matchers.forEach(pattern => eachMatch(pattern, value, () => { hit = true; }));
-    if (hit) covered.add(control);
+    const select = control as HTMLSelectElement;
+    const values = control.localName === 'select'
+      ? Array.from(select.multiple || select.size > 1 ? select.options : select.selectedOptions, option => option.label)
+      : [control.value || control.getAttribute('placeholder') || ''];
+    if (inCell(control) || labelOnly.test(compact(control.getAttribute('aria-label') || '')) ||
+      labelOnly.test(compact(control.getAttribute('placeholder') || '')) ||
+      values.some(value => matches(value, matchers))) covered.add(control);
   });
-  cells.forEach(cell => cell.querySelectorAll('img').forEach(image => covered.add(image)));
+  // Native title tooltips can't be styled. Restore them on disposal unless
+  // the page has since supplied a different title.
+  doc.querySelectorAll('[title]').forEach(element => {
+    const title = element.getAttribute('title');
+    if (title && (inCell(element) || matches(title, matchers))) {
+      titles.set(element, title);
+      element.setAttribute('title', '');
+    }
+  });
+  cells.forEach(cell => {
+    // A link paints its underline across the spans inside it.
+    if (!(registry && Highlight) && cell.localName === 'a') covered.add(cell);
+    cell.querySelectorAll('img').forEach(image => covered.add(image));
+  });
 
   doc.querySelectorAll('[' + ATTRIBUTE + ']').forEach(element => {
     if (!covered.has(element)) element.removeAttribute(ATTRIBUTE);
@@ -195,19 +324,17 @@ function install() {
   if (!__mbgConfig.enabled) return;
 
   const run = () => {
-    const pages: { doc: Document; cells: Element[] }[] = [];
+    const pages: { doc: Document; cells: Set<Element> }[] = [];
     const words = __mbgConfig.words.slice();
+    const own: string[] = [];
     collectPageDocuments(window).forEach(doc => {
       try {
-        const cells = labelledCells(doc);
-        // A name in a table also covers the same name in the page header.
-        const values = cells.map(cell => compact(cell.textContent || ''))
-          .filter(value => value.length >= 3 && value.length <= 30 && !/^\d{1,4}$/.test(value));
-        words.push(...values, ...ownWords(cells, values));
-        pages.push({ doc, cells: cells.concat(userArea(doc)) });
+        const cells = labelledCells(doc, words, own);
+        userArea(doc, cells, words);
+        pages.push({ doc, cells });
       } catch (_) {}
     });
-    const pattern = wordPattern(Array.from(new Set(words)));
+    const pattern = wordPattern(Array.from(new Set(words.concat(ownWords(own)))));
     pages.forEach(page => {
       try { maskDocument(page.doc, pattern, page.cells); } catch (_) {}
     });

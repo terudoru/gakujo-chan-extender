@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('web_scripts/package.json', root));
 const { chromium } = require('playwright-core');
+const { PNG } = require('pngjs');
 const dart = readFileSync(fileURLToPath(new URL('lib/src/generated/privacy_mask.g.dart', root)), 'utf8');
 const part = name => dart.match(new RegExp(`_gakujoPrivacyMaskJs${name} =\\s*r'''([\\s\\S]*?)''';`))[1].replace(/^\r?\n/, '');
 const script = config => part('Prefix') + JSON.stringify(config) + part('Suffix');
@@ -21,14 +22,111 @@ const page1 = `<!doctype html><meta charset=utf-8><body><div id=header><span id=
 <div><div><p id=who>理学部 仮名 三郎</p></div><ul id=logout><li>ログアウト</li></ul></div>
 <iframe id=main-frame-if width=900 height=420 srcdoc='${frame.replace(/'/g, '&#39;')}'></iframe></body>`;
 
+const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
+<header><a href="#"><span data-hide>仮空</span> <span data-hide>緑子</span></a>
+  <span data-hide>Ｓ９９Ｚ００１Ｘ 例田 風太</span>
+  <a data-show href="#">科目名</a><button data-show>ログアウト</button></header>
+<p>ようこそ、<a data-hide href="#">例野 風子</a>さん。<span data-show>学生の皆様</span></p>
+<div><span data-hide>見本</span> <span data-hide>空也</span><span>様</span></div>
+<p data-show>仕様</p><p data-show>皆さん</p>
+<dl><dt>氏名（カナ）</dt><dd data-hide>ｶﾞｸｼﾞｮ ﾚｲ</dd>
+  <dt>氏名（ローマ字）</dt><dd data-hide>GAKUJO Rei</dd>
+  <dt>住所</dt><dd data-hide>架空県 見本市 例町一丁目</dd>
+  <dt data-show>所属</dt><dd data-show>架空学部</dd></dl>
+<div><div>学籍番号</div><div data-hide>９８７６５４３２</div></div>
+<div><span>電話番号：</span><a data-hide href="tel:00011112222">０００－１１１１－２２２２</a></div>
+<p><a href="#"><span data-hide>ガクジョ</span> <b data-hide>レイ</b></a></p>
+<p data-hide>Ｇａｋｕｊｏ　Ｒｅｉ</p><p data-hide>98765432</p>
+<p><span data-hide>ｶﾞｸｼﾞｮ ﾚｲ</span> <b data-show>評価 優</b></p>
+<p data-hide>Ｓ９９Ｚ００１Ｘ</p><p data-hide>０９０１２３４５６７８</p>
+<p data-hide>ｔｅｓｔ＠ｅｘａｍｐｌｅ．ｃｏｍ</p>
+<table><tr><td data-hide="見本 美月">氏名：見本 美月</td><td data-show>学年 3</td></tr>
+  <tr><td data-hide="架空県 空町 2-3-4">現住所：架空県 空町 2-3-4</td></tr>
+  <tr><td data-hide="12345678">学籍番号 12345678</td></tr>
+  <tr><td><span>氏名</span><span data-hide>空川</span> <span data-hide>青子</span> <span data-show>成績 A</span></td></tr>
+  <tr><td>氏名：<a data-hide href="#">例田 秋子</a></td></tr></table>
+<table><tr><td><table>
+  <thead><tr><th rowspan=2>科目名</th><th colspan=2>履修者</th><th rowspan=2>評価</th></tr>
+    <tr><th>氏名</th><th>学籍番号</th></tr></thead>
+  <tr><td rowspan=2 data-show>情報科学入門</td><td data-hide>例山 春子</td><td data-hide>12345670</td><td data-show>A</td></tr>
+  <tr><td data-hide>例山 夏子</td><td data-hide>12345671</td><td data-show>B</td></tr>
+  <tfoot><tr><td colspan=4 data-show>平均点 82</td></tr></tfoot>
+</table></td></tr></table>
+<table><tr><th colspan=2>科目名</th><th>学籍番号</th><th>成績</th></tr>
+  <tr><td data-show>253G1234</td><td data-show>情報科学</td><td data-hide>12345672</td><td data-show>優</td></tr></table>
+<p data-show>開講番号 ２５３Ｇ１２３４ 提出期限 2026/12/21</p>
+<div><span data-show>所属</span><span data-show>学年</span><span data-show>成績 優</span>
+  <span data-show>2026/12/21</span><span data-show>253G1234</span><ul id=logout><li>ログアウト</li></ul></div>
+<form>
+  <label for=notes>住所</label><textarea id=notes data-hide name=address>架空県 空町 2-3-4</textarea>
+  <label>現住所<textarea data-hide name=home>架空町 空通り</textarea></label>
+  <textarea data-hide name=memo>連絡先は test@example.com です</textarea>
+  <label>氏名<input data-hide name=full value="例田 雪子"></label>
+  <input data-hide type=button value="ガクジョ レイ">
+  <input data-hide type=button value="仮空緑子">
+  <input data-hide name=recipient placeholder="氏名" value="例井 桃子">
+  <div>住所<input data-hide name=street value="架空市 見本町"></div>
+  <input data-hide name=contact placeholder="test@example.com">
+  <select data-hide multiple name=users><option selected>全員</option><option selected>ガクジョ レイ</option></select>
+  <select data-hide size=2 name=list><option selected>全員</option><option>ガクジョ レイ</option></select>
+  <button title="ガクジョ レイ" data-show type=submit>送信</button>
+  <input data-show name=course value="253G1234"><textarea data-show name=score>成績 優</textarea>
+</form>`;
+
+async function checkProfile(browser, highlights) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+  if (!highlights) await page.addInitScript(() => { delete window.Highlight; });
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: profile }));
+  await page.goto('https://gakujo.example/profile');
+  const snapshot = () => page.evaluate(() => [
+    document.body.innerText, document.body.textContent, [...new FormData(document.forms[0])],
+    [...document.forms[0].elements].map(el => [el.value, el.placeholder]),
+  ]);
+  const before = await snapshot();
+  await page.evaluate(script({ enabled: true, words: [] }));
+  const failures = await page.evaluate(() => {
+    const ranges = [...(CSS.highlights.get('mbg-privacy') || [])];
+    const failures = [];
+    for (const el of document.querySelectorAll('[data-hide],[data-show]')) {
+      const masked = !!el.closest('[data-mbg-privacy]');
+      const hidden = ranges.filter(r => el.contains(r.startContainer)).map(r => r.toString()).join('').trim();
+      if (el.hasAttribute('data-show')) {
+        if (masked || hidden) failures.push('overmasked ' + (el.value || el.textContent));
+      } else if (el.matches('input,textarea,select')) {
+        const style = getComputedStyle(el, el.placeholder ? '::placeholder' : null);
+        if (!masked || style.webkitTextFillColor !== 'rgba(0, 0, 0, 0)') failures.push('control ' + el.outerHTML);
+      } else if (!masked && hidden !== (el.dataset.hide || el.textContent)) {
+        failures.push(el.textContent + ' covered [' + hidden + ']');
+      }
+    }
+    if (document.querySelector('form button').title) failures.push('tooltip');
+    return failures;
+  });
+  assert.deepEqual(failures, []);
+  assert.deepEqual(await snapshot(), before);
+  // Also check the painted pixels inside the link, since a registered range
+  // alone does not guarantee that the browser actually suppressed the ink.
+  const { data, width, height } = PNG.sync.read(await page.locator('header span').first().screenshot());
+  const colors = new Set();
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) colors.add(data.readUInt32BE((y * width + x) * 4));
+  }
+  assert.equal(colors.size, 1, 'the name should be painted over with a solid color');
+  await page.evaluate(script({ enabled: false, words: [] }));
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(await page.locator('form button').getAttribute('title'), 'ガクジョ レイ');
+  await page.close();
+}
+
 const browser = await chromium.launch({ channel: process.env.MBG_BROWSER || 'msedge' });
 try {
   for (const highlights of [true, false]) {
+    await checkProfile(browser, highlights);
     const page = await browser.newPage();
     // Without the Highlight API the script covers whole elements instead.
     if (!highlights) await page.addInitScript(() => { delete window.Highlight; });
     // A real origin, so the page has sessionStorage.
-    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: route.request().url().endsWith('/other') ? '<meta charset=utf-8><p id=own>架空花子</p><p id=course>情報科学入門</p>' : page1 }));
+    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: route.request().url().endsWith('/other') ? '<meta charset=utf-8><p id=own>架空花子</p><p id=course>情報科学入門</p><p id=other>見本 太郎</p>' : page1 }));
     await page.goto('https://gakujo.example/');
     const inner = page.frames()[1];
     await inner.waitForSelector('#plain');
@@ -43,13 +141,14 @@ try {
       }
       return [...new Set(ids)].sort();
     });
-    await page.evaluate(script({ enabled: true, words: ['ab12345'] }));
+    await page.evaluate(script({ enabled: true, words: [] }));
     assert.deepEqual(await masked(), ['column', 'hello', 'mail', 'name', 'number', 'tel', 'user', 'who']);
     assert.deepEqual(await text(), before, 'the page text must not change');
     if (process.env.MBG_SHOT) await page.screenshot({ path: process.env.MBG_SHOT + (highlights ? '-highlight' : '-fallback') + '.png' });
 
     // Content added later is covered too.
-    await inner.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<p id=late>AB12345</p>'); });
+    await page.evaluate(script({ enabled: true, words: ['ab12345'] }));
+    await inner.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<p id=late>ＡＢ１２３４５</p>'); });
     await page.waitForFunction(() => {
       const marks = frames[0].CSS.highlights.get('mbg-privacy');
       return frames[0].document.querySelector('#late[data-mbg-privacy]') ||
