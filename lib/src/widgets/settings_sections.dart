@@ -341,6 +341,7 @@ class LoginCredentialsSection extends StatelessWidget {
     super.key,
     required this.isConfigured,
     required this.canSave,
+    this.hideLoginId = false,
     required this.onLoginIdChanged,
     required this.onPasswordChanged,
     this.onClear,
@@ -353,6 +354,7 @@ class LoginCredentialsSection extends StatelessWidget {
   final TextEditingController? passwordController;
   final bool isConfigured;
   final bool canSave;
+  final bool hideLoginId;
   final ValueChanged<String> onLoginIdChanged;
   final ValueChanged<String> onPasswordChanged;
   final Future<void> Function()? onClear;
@@ -377,6 +379,7 @@ class LoginCredentialsSection extends StatelessWidget {
           const SizedBox(height: 12),
           TextField(
             controller: loginIdController,
+            obscureText: hideLoginId,
             decoration: const InputDecoration(
               label: SettingsSearchLabel('ログインID'),
             ),

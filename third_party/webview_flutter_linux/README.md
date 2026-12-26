@@ -17,6 +17,7 @@ Local changes, marked "More Better Gakujo patch":
   WebKit's normal and cache-bypassing reloads for views without a handler.
 - Allow a view to opt into saving user-initiated blob exports from an HTTPS
   directory. WebKit downloads the file without navigating away from the page.
+- Expose `addUserScript` for scripts that run in every frame at document start.
 
 When upgrading, re-apply these changes or drop the vendored copy if upstream
 covers them.

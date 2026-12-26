@@ -59,6 +59,7 @@ void main() {
         'messageStars',
         'copyUrl',
         'openExternal',
+        'hidePersonalInfo',
         'divider',
         'reload',
         'discussions',
@@ -88,7 +89,13 @@ void main() {
       ],
     });
     expect(layout.toolbar, ['notificationHistory', 'settings', 'spacer', 'spacer']);
-    expect(layout.menu, ['reload', 'discussions', 'divider', 'divider']);
+    expect(layout.menu, [
+      'reload',
+      'discussions',
+      'hidePersonalInfo',
+      'divider',
+      'divider',
+    ]);
   });
   test('v1 adds missing items once and preserves an existing placement', () {
     final legacy = {
@@ -103,7 +110,7 @@ void main() {
       'settings',
       'menu',
     ]);
-    expect(migrated.menu, ['copyUrl', 'discussions']);
+    expect(migrated.menu, ['copyUrl', 'hidePersonalInfo', 'discussions']);
     final saved = migrated.toJson();
     expect(saved['version'], 2);
     expect(
@@ -117,7 +124,12 @@ void main() {
       'menu': ['discussions', 'copyUrl', 'notificationHistory'],
     });
     expect(existing.toolbar, legacy['toolbar']);
-    expect(existing.menu, ['discussions', 'copyUrl', 'notificationHistory']);
+    expect(existing.menu, [
+      'hidePersonalInfo',
+      'discussions',
+      'copyUrl',
+      'notificationHistory',
+    ]);
   });
   test('v2 restores newly known defaults but keeps deliberate removals', () {
     final saved = GakujoToolbarLayout(
