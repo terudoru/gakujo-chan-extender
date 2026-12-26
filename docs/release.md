@@ -24,13 +24,24 @@ GitHub Releases に配布ファイルを出すメンテナー向けの資料で�
 | ジョブ | 配布ファイル | ジョブの中で確かめること |
 |---|---|---|
 | `android` | `.apk` | `flutter analyze`、Windows と Android の境界のテスト、APK の署名と版の番号（versionCode は 71 より大きいこと） |
-| `macos` | `.dmg` | macOS のキーチェーンのテスト、`flutter test`、アプリの構成と起動 |
+| `macos` | `.dmg`、`appcast.xml` | macOS のキーチェーンのテスト、`flutter test`、アプリの構成と起動、DMG の更新署名 |
 | `windows` | `.exe`（インストーラー）、`.zip`（ポータブル版） | インストーラーで旧版から更新できること |
 | `linux` | `-linux-x64.tar.gz`、`-linux-amd64.deb`、`-linux-x86_64.AppImage` | パッケージの内容、deb のインストール、実行ファイルとライブラリの依存関係、AppImage の起動 |
 
 アプリの更新通知は、配布ファイルの拡張子で自分の OS 向けのファイルがあるかを判断するので、拡張子を変えるときは `AppUpdateInfo.hasInstallerFor` も直す。iOS 版は IPA を追加した時点で通知される。
 
+端末に対応する更新方法があれば「更新」が表示され、それ以外はリリースページが開く。iOS 版は SHA-256 が登録された IPA を、検出したサイドロード用アプリに渡せる。LiveContainer の通常モードでは IPA の URL をコピーし、再起動後にインストールする。
+
 macOS の DMG は Developer ID で署名していません。利用者は初回に「プライバシーとセキュリティ」で「このまま開く」を選びます。
+
+### macOS のアプリ内更新
+
+更新には Sparkle 2.9.6 を使用します。
+アプリの「更新」を押すと、Sparkle が GitHub Releases の最新正式版を確認します。
+
+DMG の署名に使う EdDSA 秘密鍵（32 バイトのシードを base64 でエンコードしたもの）は、GitHub Actions の Repository secret `SPARKLE_ED_PRIVATE_KEY` に登録し、バックアップは 1Password に保管します。リリースジョブは、ビルド済みアプリの `Info.plist` に埋め込まれた公開鍵で署名を検証し、DMG と `appcast.xml` を一緒に公開します。
+
+秘密鍵とバックアップを失った場合は、新しい公開鍵を組み込んだ DMG を配布し、macOS の利用者に一度手動で更新してもらう必要があります。
 
 ### iOS/iPadOS 版をあとから追加する
 
@@ -118,6 +129,8 @@ https://raw.githubusercontent.com/terudoru/gakujo-chan-extender/main/distributio
 
 AppImage は `bash scripts/build_appimage.sh` で作ります。Ubuntu 22.04 の上で、`flutter build linux --release` の出力に GTK、WebKitGTK、libsoup などを同梱します。glibc と GPU ドライバー（libgbm、libGL など）は同梱せず、実行する環境のものを使います。そのため、ビルドに使った Ubuntu 22.04 より古い glibc の環境では動きません。
 
+AppImage はファイルと配置先に書き込み権限があれば、アプリ内で同じ名前のまま更新し、自動で再起動します。書き込み権限がない場合と deb・tar.gz での利用時は、リリースページを開きます。
+
 WebKitGTK は補助プロセスの場所をライブラリに固定していて、環境変数では変えられません。そのため、スクリプトは `libwebkit2gtk` の中の `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1` を、同じ長さの相対パス `././/lib/x86_64-linux-gnu/webkit2gtk-4.1` に書き換え、`AppRun` が `AppDir/usr` に移ってから起動します。同梱ライブラリは `LD_LIBRARY_PATH` ではなく RPATH で見つけます。`LD_LIBRARY_PATH` は、アプリが起動する `gio` などに引き継がれて壊すためです。
 
 AppImage にはビルド環境の GTK 入力モジュールと、Ogg、Opus、WebM、WAV、MP3 向けの GStreamer プラグインを収録します。起動ごとに専用のキャッシュを作り、ブラウザーやメールソフトを開くときは元の環境に戻します。展開先の `usr/share/doc/ubuntu-packages.tsv` で同梱パッケージのバージョンを、同じ階層の各パッケージの `copyright` でライセンスを確認できます。
@@ -141,6 +154,7 @@ flutter build windows --release
 
 - アプリを `Program Files` に入れ、スタートメニューの項目とアンインストーラーを登録する。デスクトップのショートカットは任意
 - 更新は Inno Setup の通常の上書き更新で行う。前の版のアンインストーラーを管理者権限で動かすことはしない
+- インストーラー版のアプリ内更新では、確認後に上書きの進み具合を表示し、完了すると元のユーザー権限で起動する。ポータブル版ではリリースページを開く
 - 利用者ごとのアプリのデータは、`%AppData%` のようにインストール先の外に置く
 
 ### 更新時の古いファイルの削除

@@ -1,5 +1,7 @@
-"""Exercise two real Inno upgrades against a disposable synthetic installation."""
+"""Exercise non-elevated Inno upgrades against disposable installations."""
 
+import ctypes
+from ctypes import wintypes
 import hashlib
 import os
 from pathlib import Path
@@ -7,7 +9,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import uuid
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +21,106 @@ ISCC = Path(os.environ.get('INNO_ISCC_PATH') or
 
 @unittest.skipUnless(os.name == 'nt' and ISCC.is_file(), 'Inno Setup 6 is required')
 class WindowsInstallerUpgradeTest(unittest.TestCase):
+    def test_silent_update_waits_then_relaunches_only_with_update_switch(self):
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            self.skipTest('the relaunch test requires an unelevated caller')
+        scratch = ROOT / 'build' / 'installer-upgrade-tests'
+        scratch.mkdir(parents=True, exist_ok=True)
+        case = Path(tempfile.mkdtemp(prefix='case-', dir=scratch)).resolve()
+        self.addCleanup(self._remove_case, case, scratch.resolve())
+        source, installed, output = (case / name for name in (
+            'source', 'custom install', 'output',
+        ))
+        source.mkdir()
+        output.mkdir()
+
+        exe = source / 'morebettergakujo_flutter.exe'
+        fixture = case / 'relaunch.cs'
+        fixture.write_text('''
+using System;
+using System.IO;
+using System.Security.Principal;
+
+public static class RelaunchFixture {
+    public static void Main() {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        bool elevated = new WindowsPrincipal(WindowsIdentity.GetCurrent())
+            .IsInRole(WindowsBuiltInRole.Administrator);
+        File.WriteAllText(Path.Combine(dir, "relaunched.txt"),
+            (elevated ? "elevated:" : "original:") +
+            File.ReadAllText(Path.Combine(dir, "version.txt")));
+    }
+}
+''', encoding='utf-8')
+        subprocess.run([
+            'powershell', '-NoProfile', '-NonInteractive', '-Command',
+            "$ErrorActionPreference='Stop'; Add-Type -Path $env:MBG_FIXTURE "
+            '-OutputAssembly $env:MBG_FIXTURE_EXE -OutputType WindowsApplication',
+        ], env={**os.environ, 'MBG_FIXTURE': str(fixture), 'MBG_FIXTURE_EXE': str(exe)},
+            check=True, capture_output=True, timeout=60)
+
+        def build(version):
+            (source / 'version.txt').write_text(version)
+            subprocess.run([
+                str(ISCC), '/Qp', '/DInstallerTestMode=1',
+                f'/DMyAppVersion={version}', f'/DMyAppVersionInfo={version}.0',
+                f'/DInstallerTestRoot={installed}', f'/DMyBuildDir={source}',
+                f'/DMyOutputDir={output}', f'/DMyOutputBaseFilename={version}',
+                str(ROOT / 'distribution/windows/morebettergakujo.iss'),
+            ], check=True, capture_output=True, timeout=120)
+            return output / (version + '.exe')
+
+        args = ['/SILENT', '/SP-', '/NOCANCEL', '/NORESTART', f'/DIR={installed}']
+        first = build('1.0.0')
+        subprocess.run([str(first), *args], check=True, timeout=120)
+        marker = installed / 'relaunched.txt'
+        self.assertFalse(marker.exists())
+
+        second = build('2.0.0')
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateEventW.argtypes = (
+            wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel.CreateEventW.restype = wintypes.HANDLE
+        kernel.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        event_name = 'Local\\Yoshida.MoreBetterGakujo.Update.' + uuid.uuid4().hex
+        event = kernel.CreateEventW(None, True, False, event_name)
+        self.assertTrue(event)
+        self.addCleanup(kernel.CloseHandle, event)
+        mutex = kernel.CreateMutexW(
+            None, False, 'Local\\Yoshida.MoreBetterGakujo.Instance.InstallerTest')
+        self.assertTrue(mutex)
+        log = case / 'update.log'
+        setup = None
+        try:
+            try:
+                setup = subprocess.Popen([str(second), *args, f'/MBGUPDATE={event_name}',
+                                          f'/LOG={log}'])
+                self.assertEqual(kernel.WaitForSingleObject(event, 8000), 0,
+                                 log.read_text(errors='replace') if log.exists() else '')
+                with self.assertRaises(PermissionError):
+                    second.open('r+b').close()
+                time.sleep(0.5)
+                self.assertEqual((installed / 'version.txt').read_text(), '1.0.0')
+                self.assertFalse(marker.exists())
+            finally:
+                kernel.CloseHandle(mutex)
+            self.assertEqual(setup.wait(timeout=30), 0)
+        finally:
+            if setup is not None and setup.poll() is None:
+                setup.kill()
+                setup.wait(timeout=10)
+
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if marker.exists() and marker.read_text() == 'original:2.0.0':
+                break
+            time.sleep(0.1)
+        self.assertTrue(marker.exists(), 'setup did not start the installed app')
+        self.assertEqual(marker.read_text(), 'original:2.0.0')
+
     def test_upgrade_replaces_loaded_dll_and_cleans_up_after_release(self):
         system = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32'
         v1_dll, v2_dll = system / 'version.dll', system / 'msimg32.dll'

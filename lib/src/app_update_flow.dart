@@ -3,40 +3,148 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 import 'app_update_installer.dart';
+import 'app_update_method.dart';
 import 'app_update_service.dart';
-
-/// Answers on Android that the app may install the update itself.
-bool canUpdateInApp(AppUpdateInfo info, TargetPlatform platform) =>
-    platform == TargetPlatform.android && info.androidApk != null;
 
 String _formatMegabytes(int bytes) =>
     '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-enum _UpdateChoice { update, releasePage }
+enum _UpdateChoice { update, releasePage, copyIpa }
 
-/// Asks, downloads and verifies the new APK, then opens the Android installer.
-/// Anything that goes wrong ends with the option to use the release page.
-Future<void> runAndroidUpdate({
+Future<void> runAppUpdate({
   required BuildContext context,
   required AppUpdateInfo info,
+  required AppUpdateMethod? method,
   required AppUpdateDownloader downloader,
-  required AndroidAppInstaller installer,
   required Future<void> Function() openReleasePage,
+  required bool Function() protectPreviewEdit,
+  required Future<void> Function() exitApp,
+  Future<bool> Function(String) openStoreLink = _openStoreLink,
 }) async {
-  final apk = info.androidApk;
-  if (apk == null) {
-    await openReleasePage();
-    return;
+  switch (method) {
+    case null:
+      await openReleasePage();
+    case AppUpdateDownload():
+      await _runDownloadUpdate(
+        context: context,
+        info: info,
+        method: method,
+        downloader: downloader,
+        openReleasePage: openReleasePage,
+        protectPreviewEdit: protectPreviewEdit,
+        exitApp: exitApp,
+      );
+    case AppUpdateStore():
+      await _runStoreUpdate(context, method, openStoreLink, openReleasePage);
+    case AppUpdateNative():
+      try {
+        await method.start();
+      } on AppUpdateCancelled {
+        return;
+      } on Object {
+        if (context.mounted) {
+          await _showFailure(context, '更新を開始できませんでした。', openReleasePage);
+        }
+      }
   }
+}
+
+// A parsed Uri lowercases BariStore's command, including the IPA path.
+Future<bool> _openStoreLink(String url) =>
+    launchUrlString(url, mode: LaunchMode.externalApplication);
+
+Future<void> _runStoreUpdate(
+  BuildContext context,
+  AppUpdateStore method,
+  Future<bool> Function(String) openStoreLink,
+  Future<void> Function() openReleasePage,
+) async {
+  final copyIpaUrl = method.copyIpaUrl;
+  final choice = await showGakujoDialog<Object>(
+    context: context,
+    builder: (dialogContext) => GakujoAlertDialog(
+      title: const Text('更新に使うアプリ'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (copyIpaUrl != null)
+            const Text('LiveContainer を再起動し、コピーした URL からインストールしてください。'),
+          if (copyIpaUrl != null)
+            TextButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(_UpdateChoice.copyIpa),
+              child: const Text('IPA の URL をコピー'),
+            ),
+          for (final link in method.links)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(link),
+              child: Text(link.name),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              Navigator.of(dialogContext).pop(_UpdateChoice.releasePage),
+          child: const Text('リリースページ'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('キャンセル'),
+        ),
+      ],
+    ),
+  );
+  if (choice == _UpdateChoice.releasePage) {
+    await openReleasePage();
+  } else if (choice == _UpdateChoice.copyIpa &&
+      copyIpaUrl != null &&
+      context.mounted) {
+    try {
+      await Clipboard.setData(ClipboardData(text: copyIpaUrl.toString()));
+    } on Object {
+      if (context.mounted) {
+        await _showFailure(context, 'URL をコピーできませんでした。', openReleasePage);
+      }
+    }
+  } else if (choice is AppUpdateStoreLink && context.mounted) {
+    try {
+      if (await openStoreLink(choice.url)) return;
+    } on Object {
+      // Launcher errors get the same fallback as a rejected link.
+    }
+    if (context.mounted) {
+      await _showFailure(context, '${choice.name} を開けませんでした。', openReleasePage);
+    }
+  }
+}
+
+Future<void> _runDownloadUpdate({
+  required BuildContext context,
+  required AppUpdateInfo info,
+  required AppUpdateDownload method,
+  required AppUpdateDownloader downloader,
+  required Future<void> Function() openReleasePage,
+  required bool Function() protectPreviewEdit,
+  required Future<void> Function() exitApp,
+}) async {
+  final installer = method.installer;
+  final asset = method.asset;
+  final requiresAppExit = installer.requiresAppExit;
+  if (requiresAppExit && protectPreviewEdit()) return;
   final choice = await showGakujoDialog<_UpdateChoice>(
     context: context,
     builder: (dialogContext) => GakujoAlertDialog(
       title: const Text('アップデート'),
       content: Text(
         '${info.latestVersion} をダウンロードして更新します'
-        '（${_formatMegabytes(apk.size)}）',
+        '（${_formatMegabytes(asset.size)}）'
+        '${requiresAppExit ? '\nアプリが再起動します。' : ''}',
       ),
       actions: [
         TextButton(
@@ -64,12 +172,10 @@ Future<void> runAndroidUpdate({
   if (!context.mounted) return;
 
   try {
-    if (!await installer.canInstall()) {
-      if (!context.mounted) return;
-      await _askForInstallPermission(context, installer);
-      return;
-    }
-  } on PlatformException {
+    if (!await installer.requestPermission(context)) return;
+  } on AppUpdateCancelled {
+    return;
+  } on Object {
     if (!context.mounted) return;
     await _showFailure(context, 'インストールの許可を確認できませんでした。', openReleasePage);
     return;
@@ -78,13 +184,13 @@ Future<void> runAndroidUpdate({
 
   final token = AppUpdateCancelToken();
   final progress = ValueNotifier<double?>(null);
-  BuildContext? progressContext;
+  ModalRoute<void>? progressRoute;
   unawaited(
     showGakujoDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        progressContext = dialogContext;
+        progressRoute = ModalRoute.of(dialogContext);
         return PopScope(
           canPop: false,
           child: GakujoAlertDialog(
@@ -100,8 +206,8 @@ Future<void> runAndroidUpdate({
                   Text(
                     value == null
                         ? '準備しています'
-                        : '${(value * apk.size / (1024 * 1024)).toStringAsFixed(1)}'
-                              ' / ${_formatMegabytes(apk.size)}',
+                        : '${(value * asset.size / (1024 * 1024)).toStringAsFixed(1)}'
+                              ' / ${_formatMegabytes(asset.size)}',
                   ),
                 ],
               ),
@@ -116,25 +222,55 @@ Future<void> runAndroidUpdate({
   );
 
   void closeProgress() {
-    final dialogContext = progressContext;
-    if (dialogContext != null && dialogContext.mounted) {
-      Navigator.of(dialogContext).pop();
+    final route = progressRoute;
+    final navigator = route?.navigator;
+    if (route == null || navigator == null || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
     }
-    progressContext = null;
+    progressRoute = null;
   }
 
   var downloaded = false;
   try {
+    // Build the progress dialog even if the download completes immediately.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!context.mounted) {
+      closeProgress();
+      return;
+    }
     final file = await downloader.download(
-      apk,
+      asset,
+      localFileName: method.localFileName,
       cancelToken: token,
       onProgress: (received, total) => progress.value = received / total,
     );
     downloaded = true;
     closeProgress();
-    await installer.install(file);
+    if (!context.mounted || (requiresAppExit && protectPreviewEdit())) return;
+    await installer.install(file, asset);
+    if (requiresAppExit && context.mounted) await exitApp();
   } on AppUpdateCancelled {
     closeProgress();
+  } on AppUpdateRestartException {
+    closeProgress();
+    if (context.mounted) {
+      await showGakujoDialog<void>(
+        context: context,
+        builder: (dialogContext) => GakujoAlertDialog(
+          title: const Text('アップデート完了'),
+          content: const Text('再起動できませんでした。アプリを開き直してください。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('閉じる'),
+            ),
+          ],
+        ),
+      );
+    }
   } on AppUpdateDownloadException catch (error) {
     closeProgress();
     if (context.mounted) {
@@ -157,35 +293,6 @@ Future<void> runAndroidUpdate({
   } finally {
     progress.dispose();
   }
-}
-
-Future<void> _askForInstallPermission(
-  BuildContext context,
-  AndroidAppInstaller installer,
-) {
-  return showGakujoDialog<void>(
-    context: context,
-    builder: (dialogContext) => GakujoAlertDialog(
-      title: const Text('インストールの許可が必要です'),
-      content: const Text(
-        'アプリ内でアップデートするには、このアプリに「この提供元のアプリを許可」を設定してください。'
-        '許可したあと、もう一度「更新」を押してください。',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('キャンセル'),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(dialogContext).pop();
-            unawaited(installer.openInstallSettings().catchError((_) => false));
-          },
-          child: const Text('設定'),
-        ),
-      ],
-    ),
-  );
 }
 
 Future<void> _showFailure(

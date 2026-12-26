@@ -57,7 +57,7 @@ class AppUpdateInfo {
     required this.releaseUrl,
     required this.hasUpdate,
     this.assetNames = const [],
-    this.androidApk,
+    this.assets = const [],
   });
 
   final String currentVersion;
@@ -66,9 +66,14 @@ class AppUpdateInfo {
   final bool hasUpdate;
   final List<String> assetNames;
 
-  /// The APK the app may download and install itself; null when the release
-  /// has none or GitHub gave no usable digest for it.
-  final AppUpdateAsset? androidApk;
+  final List<AppUpdateAsset> assets;
+
+  AppUpdateAsset? assetForSuffix(String suffix) {
+    final lowercaseSuffix = suffix.toLowerCase();
+    return assets
+        .where((asset) => asset.name.toLowerCase().endsWith(lowercaseSuffix))
+        .firstOrNull;
+  }
 
   // iOS builds are attached later, so the latest release may lack an installer.
   bool hasInstallerFor(TargetPlatform platform) {
@@ -77,7 +82,7 @@ class AppUpdateInfo {
       TargetPlatform.iOS => ['.ipa'],
       TargetPlatform.macOS => ['.dmg'],
       TargetPlatform.windows => ['.exe', '.zip'],
-      TargetPlatform.linux => ['.tar.gz', '.deb'],
+      TargetPlatform.linux => ['.appimage', '.tar.gz', '.deb'],
       TargetPlatform.fuchsia => <String>[],
     };
     return assetNames.any(
@@ -155,39 +160,22 @@ class AppUpdateService {
           decoded['prerelease'] == true ||
           decoded['draft'] == true ||
           latest.contains('-');
-      final assets = decoded['assets'];
-      final assetNames = assets is List
-          ? assets
-                .whereType<Map>()
-                .where(
-                  (asset) =>
-                      !asset.containsKey('state') ||
-                      asset['state'] == 'uploaded',
-                )
-                .map((asset) => asset['name'])
-                .whereType<String>()
-                .toList()
-          : <String>[];
-      final androidApk = assets is List
-          ? assets
-                .whereType<Map>()
-                .where(
-                  (asset) =>
-                      !asset.containsKey('state') ||
-                      asset['state'] == 'uploaded',
-                )
-                .where(
-                  (asset) =>
-                      asset['name'] is String &&
-                      (asset['name'] as String).toLowerCase().endsWith('.apk'),
-                )
-                .map(AppUpdateAsset.tryParse)
-                .whereType<AppUpdateAsset>()
-                .firstOrNull
-          : null;
+      final rawAssets = decoded['assets'];
+      final uploadedAssets = rawAssets is List
+          ? rawAssets.whereType<Map>().where(
+              (asset) =>
+                  !asset.containsKey('state') || asset['state'] == 'uploaded',
+            )
+          : const <Map>[];
       return AppUpdateInfo(
-        assetNames: assetNames,
-        androidApk: androidApk,
+        assetNames: uploadedAssets
+            .map((asset) => asset['name'])
+            .whereType<String>()
+            .toList(),
+        assets: uploadedAssets
+            .map(AppUpdateAsset.tryParse)
+            .whereType<AppUpdateAsset>()
+            .toList(),
         currentVersion: currentVersion,
         latestVersion: tag.isEmpty ? latest : tag,
         releaseUrl:

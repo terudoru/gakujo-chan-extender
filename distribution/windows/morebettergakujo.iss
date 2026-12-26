@@ -103,9 +103,13 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; AppUserModelID:
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+#endif
+
 [Run]
+#ifndef InstallerTestMode
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 #endif
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser skipifnotsilent; Check: RelaunchAfterUpdate
 
 [Code]
 const
@@ -114,12 +118,29 @@ const
   DirectoryAttribute = $10;
   InvalidAttributes = $FFFFFFFF;
   LockedMarker = '.mbg-locked-';
+  ShareRead = 1;
+  OpenExisting = 3;
+  ReadAttributes = $80;
+  GenericRead = $80000000;
+  OpenReparsePoint = $00200000;
+  BackupSemantics = $02000000;
+  EventModifyState = 2;
+  SynchronizeAccess = $00100000;
+  AccessDenied = 5;
+  UpdateEventPrefix = 'Local\Yoshida.MoreBetterGakujo.Update.';
+#ifdef InstallerTestMode
+  InstanceMutex = 'Local\Yoshida.MoreBetterGakujo.Instance.InstallerTest';
+#else
+  InstanceMutex = 'Local\Yoshida.MoreBetterGakujo.Instance';
+#endif
 
 var
   PreviousFiles, CurrentFiles: TArrayOfString;
   TrackingOK, RemoveOldFiles: Boolean;
   PromptedInstallRoot: String;
   LockedCounter: Integer;
+  UpdateRelaunch: Boolean;
+  UpdateSource, UpdateSourceDir: LongWord;
 
 function GetFileAttributesW(Name: String): LongWord;
   external 'GetFileAttributesW@kernel32.dll stdcall';
@@ -132,6 +153,56 @@ function CreateFileW(Name: String; Access, Share: LongWord; Security: LongWord;
   external 'CreateFileW@kernel32.dll stdcall';
 function CloseHandle(Handle: LongWord): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
+function OpenEventW(Access: LongWord; Inherit: Boolean; Name: String): LongWord;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Handle: LongWord): Boolean;
+  external 'SetEvent@kernel32.dll stdcall';
+function OpenMutexW(Access: LongWord; Inherit: Boolean; Name: String): LongWord;
+  external 'OpenMutexW@kernel32.dll stdcall';
+
+function RelaunchAfterUpdate: Boolean;
+begin
+  Result := UpdateRelaunch;
+end;
+
+function SignalAppUpdate(const Name: String): Boolean;
+var I: Integer; Event: LongWord; Source: String;
+begin
+  Result := False;
+  if (Length(Name) <> Length(UpdateEventPrefix) + 32) or
+     (Copy(Name, 1, Length(UpdateEventPrefix)) <> UpdateEventPrefix) then exit;
+  for I := Length(UpdateEventPrefix) + 1 to Length(Name) do
+    if Pos(Name[I], '0123456789abcdef') = 0 then exit;
+
+  Event := OpenEventW(EventModifyState, False, Name);
+  if Event = 0 then exit;
+  try
+    { Keep the verified source pinned while Setup reads the payload, including
+      after the old application exits and releases its handles. }
+    Source := ExpandConstant('{srcexe}');
+    UpdateSourceDir := CreateFileW(ExtractFileDir(Source), ReadAttributes,
+      ShareRead, 0, OpenExisting, BackupSemantics or OpenReparsePoint, 0);
+    if UpdateSourceDir = InvalidAttributes then exit;
+    UpdateSource := CreateFileW(Source, GenericRead, ShareRead, 0,
+      OpenExisting, OpenReparsePoint, 0);
+    if UpdateSource = InvalidAttributes then exit;
+    Result := SetEvent(Event);
+  finally
+    CloseHandle(Event);
+  end;
+end;
+
+function UpdateAppIsRunning: Boolean;
+var Mutex: LongWord;
+begin
+  Mutex := OpenMutexW(SynchronizeAccess, False, InstanceMutex);
+  if Mutex <> 0 then begin
+    CloseHandle(Mutex);
+    Result := True;
+  end else
+    { A different administrator account may lack access to the mutex. }
+    Result := DLLGetLastError = AccessDenied;
+end;
 
 function TrustedRoot: Boolean;
 var Root, Expected: String;
@@ -272,14 +343,48 @@ begin
 end;
 
 function InitializeSetup: Boolean;
+var UpdateEvent: String; I: Integer;
 begin
   Result := True;
   RemoveOldFiles := True;
+  UpdateEvent := ExpandConstant('{param:MBGUPDATE|}');
+  if WizardSilent and (UpdateEvent <> '') then begin
+#ifdef InstallerTestMode
+    if IsAdmin then begin
+#else
+    { Inno 6 adds /SPAWNWND when it elevates itself. Without the original
+      process, runasoriginaluser would fall back to the elevated token. }
+    if not IsAdmin or (Pos(' /SPAWNWND=$', Uppercase(GetCmdTail)) = 0) then begin
+#endif
+      Log('In-app update requires the original unelevated Setup process.');
+      Result := False;
+      exit;
+    end;
+    UpdateRelaunch := SignalAppUpdate(UpdateEvent);
+    if not UpdateRelaunch then begin
+      Log('Failed to acknowledge the in-app update.');
+      Result := False;
+      exit;
+    end;
+    { Restart Manager and the locked-file fallback still apply if exit is slow. }
+    for I := 1 to 150 do begin
+      if not UpdateAppIsRunning then break;
+      Sleep(100);
+    end;
+  end;
 #ifdef InstallerTestMode
   AskAboutOldFiles('{#InstallerTestRoot}');
 #else
   AskAboutOldFiles(ExpandConstant('{autopf}\{#MyAppName}'));
 #endif
+end;
+
+procedure DeinitializeSetup;
+begin
+  if (UpdateSource <> 0) and (UpdateSource <> InvalidAttributes) then
+    CloseHandle(UpdateSource);
+  if (UpdateSourceDir <> 0) and (UpdateSourceDir <> InvalidAttributes) then
+    CloseHandle(UpdateSourceDir);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
