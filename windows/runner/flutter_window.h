@@ -35,6 +35,8 @@ class FlutterWindow : public Win32Window {
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       notification_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      window_channel_;
   std::string pending_notification_url_;
   bool pending_notification_url_taken_ = false;
 };
