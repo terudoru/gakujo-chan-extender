@@ -20,6 +20,23 @@ void main() {
     });
   }
 
+  test('macOS settings menu item opens the settings', () async {
+    final menu = await File('macos/Runner/Base.lproj/MainMenu.xib')
+        .readAsString();
+    final delegate = await File('macos/Runner/AppDelegate.swift')
+        .readAsString();
+    expect(
+      menu,
+      matches(
+        RegExp(
+          r'title="設定…"[^>]*[^/]>\s*<connections>\s*'
+          r'<action selector="openAppSettings:" target="Voe-Tx-rLC"',
+        ),
+      ),
+    );
+    expect(delegate, contains('@IBAction func openAppSettings('));
+  });
+
   test('macOS menu bar titles are Japanese', () async {
     final menu = await File('macos/Runner/Base.lproj/MainMenu.xib')
         .readAsString();

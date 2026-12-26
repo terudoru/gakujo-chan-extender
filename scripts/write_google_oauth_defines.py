@@ -33,6 +33,9 @@ def main():
             print(f"::error::{name} is not a Google OAuth client ID")
             return 1
         values[name] = value
+    # The app version has no beta suffix, so release builds also carry the tag.
+    if release_tag := os.environ.get("RELEASE_TAG", "").strip():
+        values["RELEASE_TAG"] = release_tag
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")

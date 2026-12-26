@@ -5,6 +5,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../app_update_service.dart';
 import 'settings_sections.dart';
 import 'settings_search.dart';
 
@@ -33,7 +34,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
     try {
       final version =
           await (widget.loadVersion?.call() ??
-              PackageInfo.fromPlatform().then((info) => info.version));
+              PackageInfo.fromPlatform().then((info) => installedAppVersion(info.version)));
       if (mounted) setState(() => _version = version);
     } on Object {
       // The rest of the section remains available.

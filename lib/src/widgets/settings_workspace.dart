@@ -189,7 +189,12 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   KeyEventResult handlePageKey(FocusNode node, KeyEvent event) {
-    const find = SingleActivator(LogicalKeyboardKey.keyF, control: true);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final find = SingleActivator(
+      LogicalKeyboardKey.keyF,
+      control: !mac,
+      meta: mac,
+    );
     if (find.accepts(event, HardwareKeyboard.instance)) {
       if (!_wide) {
         if (_sectionOpen) _backToList();

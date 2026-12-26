@@ -15,6 +15,10 @@ class AppDelegate: FlutterAppDelegate {
     super.applicationDidFinishLaunching(notification)
   }
 
+  @IBAction func openAppSettings(_ sender: Any?) {
+    (mainFlutterWindow as? MainFlutterWindow)?.nativeBridges.openSettings()
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
   }
@@ -30,12 +34,21 @@ final class MacosNativeBridges {
   private let notificationsBridge = AppleNotificationsBridge()
   private let calendarBridge = AppleCalendarBridge()
   private let inputFocusBridge = MacosInputFocusBridge()
+  private var menuChannel: FlutterMethodChannel?
+
+  func openSettings() {
+    menuChannel?.invokeMethod("openSettings", arguments: nil)
+  }
 
   func rememberLaunchResponse(_ response: UNNotificationResponse) {
     notificationsBridge.rememberLaunchResponse(response)
   }
 
   func register(controller: FlutterViewController, mainWindow: NSWindow) {
+    menuChannel = FlutterMethodChannel(
+      name: "net.yoshida.morebettergakujo/menu",
+      binaryMessenger: controller.engine.binaryMessenger
+    )
     downloadsBridge.register(messenger: controller.engine.binaryMessenger)
     notificationsBridge.register(messenger: controller.engine.binaryMessenger)
     calendarBridge.register(messenger: controller.engine.binaryMessenger)
