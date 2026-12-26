@@ -285,7 +285,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                 appBarActions: phone
                     ? [
                         syncButton,
-                        SizedBox.square(
+                        if (entries.isNotEmpty) SizedBox.square(
                           dimension: 48,
                           child: PopupMenuButton<GakujoStarredMessageSort>(
                             tooltip: '並べ替え',
@@ -310,7 +310,7 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                         const SizedBox(width: 8),
                       ]
                     : null,
-                appBarBottom: phone
+                appBarBottom: phone && entries.isNotEmpty
                     ? PreferredSize(
                         preferredSize: Size.fromHeight(searchHeight),
                         child: SizedBox(
@@ -330,19 +330,23 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (!phone) ...[
-                        search,
-                        const SizedBox(height: 12),
+                        if (entries.isNotEmpty) ...[
+                          search,
+                          const SizedBox(height: 12),
+                        ],
                         Wrap(
                           spacing: 16,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text('${visible.length} / ${entries.length} 件'),
-                            sortControl,
+                            if (entries.isNotEmpty) ...[
+                              Text('${visible.length} / ${entries.length} 件'),
+                              sortControl,
+                            ],
                             syncButton,
                           ],
                         ),
                       ],
-                      if (!phone) const Divider(),
+                      if (!phone && entries.isNotEmpty) const Divider(),
                       if (syncError != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),

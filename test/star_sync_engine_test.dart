@@ -796,7 +796,7 @@ void main() {
         receiver.failStateAfterFavoriteWrite();
         await receiver.engine.syncNow();
         expect(receiver.storage.failWriteKeyOnce, isNull);
-        expect(receiver.engine.status.value.lastError, contains('collections'));
+        expect(receiver.engine.status.value.lastError, contains('を同期できませんでした'));
         await _deleteSyncedFavorite(source);
         var receiving = receiver;
         if (restart) {
@@ -834,7 +834,7 @@ void main() {
       final (:source, :receiver) = await _favoriteSyncPair();
       receiver.storage.failWriteKeyOnce = _FavoriteSyncDevice.favoritesKey;
       await receiver.engine.syncNow();
-      expect(receiver.engine.status.value.lastError, contains('collections'));
+      expect(receiver.engine.status.value.lastError, contains('を同期できませんでした'));
       expect(await receiver.activity.loadFavoritesForBackup(), isEmpty);
       await _deleteSyncedFavorite(source);
       await receiver.engine.syncNow();
@@ -904,7 +904,7 @@ void main() {
           expect(receiver.storage.values[_FavoriteSyncDevice.favoritesKey], before);
           expect(jsonDecode(receiver.storage.values[starSyncStateKey]!)
               ['collectionStates']['favorites'], stateBefore);
-          expect(receiver.engine.status.value.lastError, contains('collections'));
+          expect(receiver.engine.status.value.lastError, contains('を同期できませんでした'));
           await receiver.engine.syncNow();
           expect(await receiver.activity.loadFavoritesForBackup(),
               hasLength(existing ? 2 : 1));
@@ -5537,7 +5537,7 @@ void main() {
     draftsA.entries = {'draft': List.filled(9 * 1024 * 1024, 'x').join()};
     await a.syncNow();
     expect(remote.files[path], before);
-    expect(a.status.value.lastError, '同期データが大きすぎるため、一部の項目を同期できませんでした');
+    expect(a.status.value.lastError, 'draftsのデータが大きすぎて同期できませんでした');
     a.dispose();
     b.dispose();
   });
@@ -6525,7 +6525,7 @@ void main() {
     final before = Map<String, List<int>>.from(remote.files);
     bData.failApply = true;
     await b.syncNow();
-    expect(b.status.value.lastError, contains('collections'));
+    expect(b.status.value.lastError, contains('を同期できませんでした'));
     for (final path in before.keys.where((p) => p.startsWith('sync/drafts/'))) {
       expect(remote.files[path], before[path]);
     }

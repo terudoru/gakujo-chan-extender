@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../star_sync/star_sync_collections.dart';
 import '../star_sync/star_sync_config.dart';
 import '../star_sync/star_sync_crypto.dart';
 import '../star_sync/star_sync_engine.dart';
@@ -32,6 +33,8 @@ bool starSyncNeedsSignIn(Object error) => switch (error) {
   _ => false,
 };
 
+const _loginIdMissing = 'ログインIDが保存されていません';
+
 String starSyncErrorMessage(Object error) => _errorText(error);
 
 /// Why a manual sync that did not throw still could not fetch every star.
@@ -57,7 +60,7 @@ String _errorText(Object error) {
     return '学務情報システムにログイン';
   }
   if (error is StarSyncAccountRequiredException) {
-    return '設定の「ログイン」でIDを保存';
+    return _loginIdMissing;
   }
   if (error is StarSyncKeyringMismatchException) return '同期データの鍵が一致しません';
   if (error is FormatException || error is StarSyncFormatException) {
@@ -102,6 +105,7 @@ class StarSyncSection extends StatefulWidget
     required this.status,
     this.signingInElsewhere = false,
     this.onBusyChanged,
+    this.onOpenLoginSettings,
     this.onCreateFileBackup,
     this.onImportBackupFile,
     this.onBackup,
@@ -137,6 +141,7 @@ class StarSyncSection extends StatefulWidget
   /// The Drive switch elsewhere on the screen must wait while this section
   /// signs in or sets up, or turning it off could sign out mid-setup.
   final ValueChanged<bool>? onBusyChanged;
+  final VoidCallback? onOpenLoginSettings;
   final Future<void> Function()? onCreateFileBackup;
   final Future<void> Function()? onImportBackupFile;
   final Future<void> Function()? onBackup;
@@ -292,10 +297,25 @@ class _StarSyncSectionState extends State<StarSyncSection> {
     }
   });
 
-  Widget _errorLine(String message) => Text(
-    message,
-    style: TextStyle(color: Theme.of(context).colorScheme.error),
-  );
+  Widget _errorLine(String message) {
+    final text = Text(
+      message,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    );
+    if (message != _loginIdMissing || widget.onOpenLoginSettings == null) {
+      return text;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text,
+        TextButton(
+          onPressed: widget.onOpenLoginSettings,
+          child: const Text('ログインIDを保存'),
+        ),
+      ],
+    );
+  }
 
   Widget _reSignInButton() => FilledButton(
     onPressed: _busy ? null : _reSignInGoogle,
@@ -723,7 +743,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           ],
           // Local data is per device, not per Gakujo account.
           const Text('同期内容は他の利用者にも表示。共用端末では同期しない'),
-          if (_error != null) Text(_error!),
+          if (_error != null) _errorLine(_error!),
           if (_busy && !_choosingGoogleSetup) _googleProgress(),
           if (status.lastError != null) Text(status.lastError!),
         ],
@@ -750,7 +770,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('停止中にこの端末で行った変更も同期しますか？'),
-          if (_error != null) Text(_error!),
+          if (_error != null) _errorLine(_error!),
           if (_busy) const LinearProgressIndicator(),
           FilledButton(
             onPressed: _busy ? null : _chooseResume,
@@ -840,12 +860,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             widget.onCollectionChanged != null) ...[
           const SizedBox(height: 8),
           const SettingsSubheading('同期する項目'),
-          for (final item in const {
-            'favorites': 'お気に入り',
-            'settings': '設定',
-            'report-drafts': 'レポート下書き',
-            'notified-deadlines': '通知済みの締切',
-          }.entries)
+          for (final item in starSyncCollectionLabels.entries)
             SettingsSwitchTile(
               key: ValueKey(item.key),
               label: item.value,
