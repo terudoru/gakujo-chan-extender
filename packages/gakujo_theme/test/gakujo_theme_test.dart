@@ -232,6 +232,45 @@ void main() {
     expect(selection, 3);
   });
 
+  testWidgets('a menu moves together with its rows', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gakujoTheme(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: GakujoPopupMenuButton<int>(
+            child: const Text('Open options'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 1, child: Text('Option')),
+            ],
+          ),
+        ),
+      ),
+    );
+    final option = find.text('Option');
+    double opacity() => tester
+        .widgetList<FadeTransition>(
+          find.ancestor(of: option, matching: find.byType(FadeTransition)),
+        )
+        .fold(1, (value, fade) => value * fade.opacity.value);
+    double width() => tester.getRect(find.byType(BackdropFilter)).width;
+
+    await tester.tap(find.text('Open options'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final opening = width();
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    expect(opening, inExclusiveRange(width() * .9, width()));
+
+    await tester.tapAt(const Offset(700, 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(option, findsNothing);
+  });
+
   testWidgets('popup focus highlight follows the opening input', (
     tester,
   ) async {

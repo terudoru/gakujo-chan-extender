@@ -81,51 +81,54 @@ class _LinuxSnackBarStripState extends State<LinuxSnackBarStrip> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final bar = theme.snackBarTheme;
-    return Align(
-      alignment: Alignment.center,
-      heightFactor: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(gakujoSnackBarMargin),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: gakujoSnackBarMaxWidth),
-          child: Material(
-            color: bar.backgroundColor ?? colors.surfaceContainerLow,
-            shape: bar.shape,
-            child: DefaultTextStyle(
-              style: theme.textTheme.bodyMedium!.copyWith(
-                color: colors.onSurface,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+    return GakujoFadeIn(
+      key: ObjectKey(widget.snackBar),
+      child: Align(
+        alignment: Alignment.center,
+        heightFactor: 1,
+        child: Padding(
+          padding: const EdgeInsets.all(gakujoSnackBarMargin),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: gakujoSnackBarMaxWidth),
+            child: Material(
+              color: bar.backgroundColor ?? colors.surfaceContainerLow,
+              shape: bar.shape,
+              child: DefaultTextStyle(
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: colors.onSurface,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: widget.snackBar.content,
                       ),
-                      child: widget.snackBar.content,
                     ),
-                  ),
-                  if (action != null)
-                    TextButton(
-                      onPressed: () {
-                        if (_dismissed) return;
-                        _dismiss();
-                        action.onPressed();
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: action.textColor ?? colors.primary,
-                        backgroundColor: action.backgroundColor,
+                    if (action != null)
+                      TextButton(
+                        onPressed: () {
+                          if (_dismissed) return;
+                          _dismiss();
+                          action.onPressed();
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: action.textColor ?? colors.primary,
+                          backgroundColor: action.backgroundColor,
+                        ),
+                        child: Text(action.label),
                       ),
-                      child: Text(action.label),
+                    IconButton(
+                      tooltip: '閉じる',
+                      onPressed: _dismiss,
+                      color: colors.onSurface,
+                      icon: const Icon(LucideIcons.x),
                     ),
-                  IconButton(
-                    tooltip: '閉じる',
-                    onPressed: _dismiss,
-                    color: colors.onSurface,
-                    icon: const Icon(LucideIcons.x),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

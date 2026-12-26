@@ -178,6 +178,7 @@ const String gakujoTimeoutPopupJs = r'''
       transition: border-color .15s ease-out;
     }
     .mbg-preview-dialog::before { animation: mbg-design-fade .18s ease-out; }
+    .mbg-design-popup,
     .mbg-preview-dialog > .mbg-preview-bar { animation: mbg-design-enter .2s cubic-bezier(.2, 0, 0, 1); }
   }
   @keyframes mbg-design-fade { from { opacity: 0; } }
@@ -362,6 +363,7 @@ const String gakujoTimeoutPopupJs = r'''
         banner = document.createElement("div");
         banner.id = "mbg-timeout-banner";
         banner.setAttribute("role", "status");
+        banner.className = "mbg-design-popup";
         styleInjected(banner, document, "glass");
         banner.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;box-sizing:border-box;padding:12px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-height:100vh;overflow:auto;";
         (document.body || document.documentElement).appendChild(banner);

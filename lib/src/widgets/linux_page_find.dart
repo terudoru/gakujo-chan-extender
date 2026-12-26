@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 
 import '../web_view_service.dart';
 import 'linux_find_bar.dart';
@@ -82,14 +83,16 @@ class LinuxPageFind extends ChangeNotifier {
     builder: (context, _) => !_visible
         ? const SizedBox.shrink()
         : LinuxNativeToolbarTooltips(
-            child: LinuxFindBar(
-              controller: _query,
-              focusNode: _focus,
-              matches: _matches,
-              found: _found,
-              onRequestKeyboard: () => unawaited(_page.releaseLinuxFocus()),
-              onFind: _search,
-              onClose: () => close(focusPage: true),
+            child: GakujoFadeIn(
+              child: LinuxFindBar(
+                controller: _query,
+                focusNode: _focus,
+                matches: _matches,
+                found: _found,
+                onRequestKeyboard: () => unawaited(_page.releaseLinuxFocus()),
+                onFind: _search,
+                onClose: () => close(focusPage: true),
+              ),
             ),
           ),
   );
