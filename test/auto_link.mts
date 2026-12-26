@@ -48,6 +48,23 @@ document.querySelector('p')!.append('追記 https://example.com/new。');
 linkifyDocument(document);
 assert.equal(document.querySelectorAll('a').length, 4);
 
+// Text that runs straight on after an address stays out of the link.
+const { document: notice } = parseHTML(`<html><body>
+  <p>リポジトリ(https://example.ac.jp/)は利用できます。</p>
+  <p>検索(https://example.com/c/u7aokr)から検索・閲覧できます。</p>
+  <p>各サイト(https://example.ac.jp/tool/?type=book#top)にて</p>
+  <p>A(https://a.example.com/x)とB(https://b.example.com/y[1])まで</p>
+  <p>https://example.org/wiki/Item_(B)を参照 [https://example.org/z] https://example.org/資料/1.pdf</p>
+</body></html>`);
+const noticeText = notice.body.textContent;
+linkifyDocument(notice);
+assert.equal(notice.body.textContent, noticeText);
+assert.deepEqual(Array.from(notice.querySelectorAll('a'), anchor => anchor.textContent), [
+  'https://example.ac.jp/', 'https://example.com/c/u7aokr', 'https://example.ac.jp/tool/?type=book#top',
+  'https://a.example.com/x', 'https://b.example.com/y[1]',
+  'https://example.org/wiki/Item_(B)', 'https://example.org/z', 'https://example.org/資料/1.pdf',
+]);
+
 // The app's macOS PDF preview and same-origin dialogs use window.open too.
 const opened: string[] = [];
 const nativePopups: string[] = [];
