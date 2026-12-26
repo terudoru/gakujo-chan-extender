@@ -46,7 +46,7 @@ void main() {
     );
   });
 
-  test('macOS packages and signs the pinned Sparkle framework', () {
+  test('macOS links the pinned Sparkle framework', () {
     final project = File('macos/Runner.xcodeproj/project.pbxproj')
         .readAsStringSync();
     expect(project, contains('https://github.com/sparkle-project/Sparkle'));
@@ -61,8 +61,6 @@ void main() {
       ['10.15', '10.15', '10.15'],
     );
     expect(project, contains('Sparkle in Frameworks'));
-    expect(project, contains('Sparkle in Bundle Framework'));
-    expect(project, contains('CodeSignOnCopy'));
     expect(project, contains('MacosUpdateBridge.swift in Sources'));
   });
 

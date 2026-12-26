@@ -34,7 +34,6 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		889AA2703101000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 889AA2703101000000000002 /* Sparkle */; };
-		889AA2703101000000000003 /* Sparkle in Bundle Framework */ = {isa = PBXBuildFile; productRef = 889AA2703101000000000002 /* Sparkle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		889AA2703101000000000005 /* MacosUpdateBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 889AA2703101000000000006 /* MacosUpdateBridge.swift */; };
 /* End PBXBuildFile section */
 
@@ -62,7 +61,6 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				889AA2703101000000000003 /* Sparkle in Bundle Framework */,
 			);
 			name = "Bundle Framework";
 			runOnlyForDeploymentPostprocessing = 0;
