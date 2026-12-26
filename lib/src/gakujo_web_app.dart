@@ -134,6 +134,7 @@ import 'widgets/dialog_empty_state.dart';
 import 'widgets/drive_save_folder_dialog.dart';
 import 'widgets/gakujo_gpa_taunt.dart';
 import 'widgets/gakujo_toolbar_actions.dart';
+import 'widgets/keyword_list_dialog.dart';
 import 'widgets/phone_dialog.dart';
 import 'widgets/linux_page_find.dart';
 import 'widgets/linux_download_strip.dart';
@@ -4258,10 +4259,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final secretController = TextEditingController();
     final loginIdController = TextEditingController();
     final loginPasswordController = TextEditingController();
-    var messageExcludeKeywordInput = '';
-    final messageExcludeKeywordController = TextEditingController();
-    var messageNotificationKeywordInput = '';
-    final messageNotificationKeywordController = TextEditingController();
     final googleAvailable = const StarSyncGoogleAuthConfig().isAvailable;
     final workspace = GlobalKey<SettingsWorkspaceState>();
     final calendarSettingsKey = GlobalKey();
@@ -4274,9 +4271,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     String? downloadRootCheckError;
     var googleSetupHadSession = false;
     int? googleSetupAuthGeneration;
-    final messageExcludeKeywordFocusNode = FocusNode(
-      debugLabel: 'message-exclude-keyword',
-    );
     ModalRoute<void>? dialogRoute;
     try {
       await _prepareSettingsDialogInput();
@@ -4326,9 +4320,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               final canSaveSecret = secretInput.trim().isNotEmpty;
               final canSaveLoginCredentials = loginIdInput.trim().isNotEmpty &&
                   loginPasswordInput.isNotEmpty;
-              final canAddMessageExcludeKeyword =
-                  messageExcludeKeywordInput.trim().isNotEmpty;
-
               Future<void> refreshDownloadRoot(
                 Future<DownloadDestinationSettings> Function() action, {
                 bool checking = false,
@@ -4567,15 +4558,28 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 );
               }
 
+              Future<bool> saveExcludedKeywords(
+                List<String> Function(List<String>) update,
+              ) async {
+                final saved = await _trySaveSettings(() => _saveMessageExcludeKeywords(update));
+                if (saved && dialogContext.mounted) setDialogState(() {});
+                return saved;
+              }
+
+              Future<bool> saveMessageNotifications(MessageNotificationUpdate update) async {
+                final saved = await _trySaveSettings(() => _saveMessageNotification(update));
+                if (saved && dialogContext.mounted) setDialogState(() {});
+                return saved;
+              }
+
               final sections = [
                 SettingsPageSection(
                   id: SettingsSectionId.login,
                   title: 'アカウントと連携',
                   icon: LucideIcons.circleUser,
                   subtitle: googleAvailable
-                      ? '学情・Google・外部サービス・履修手帖'
-                      : '学情・外部サービス',
-                  phoneSubtitle: '学情・Google・外部サービス',
+                      ? '学情・Google・外部連携'
+                      : '学情・外部連携',
                   child: SettingsSearchColumn.cards(
                     children: [
                       LoginCredentialsSection(
@@ -4602,6 +4606,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           }
                         },
                       ),
+                      FeatureFlagsSection(
+                        settings: _appSettings,
+                        onChanged: onFlagChanged,
+                        title: null,
+                        flags: [GakujoFeatureFlag.loginAutofill],
+                      ),
                       settingsCardBreak,
                       TwoFactorSecretSection(
                         controller: secretController,
@@ -4618,40 +4628,18 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           }
                         },
                       ),
-                      if (!isGakujoPhone(context) ||
-                          _appSettings.hasLoginCredentials ||
-                          hasSavedTwoFactorSecret != false) ...[
-                        const SizedBox(height: 12),
-                        SettingsActionGroup(
-                          chooser: (
-                            label: '保存済みの認証情報を削除',
-                            icon: LucideIcons.trash2,
-                          ),
-                          actions: [
-                            SettingsAction(
-                              label: 'ログイン情報を削除',
-                              destructive: true,
-                              icon: LucideIcons.logIn,
-                              description: 'ログインの自動入力が止まります。',
-                              run: clearLoginCredentials,
-                            ),
-                            SettingsAction(
-                              label: '2FA秘密鍵を削除',
-                              destructive: true,
-                              icon: LucideIcons.shieldOff,
-                              description: '2段階認証の自動入力が止まります。',
-                              run: clearTwoFactorSecret,
-                            ),
-                          ],
-                        ),
-                      ],
+                      FeatureFlagsSection(
+                        settings: _appSettings,
+                        onChanged: onFlagChanged,
+                        title: null,
+                        flags: [GakujoFeatureFlag.twoFactorAutofill],
+                      ),
                       settingsCardBreak,
                       FeatureFlagsSection(
                         settings: _appSettings,
                         onChanged: onFlagChanged,
-                        title: isGakujoPhone(context) ? null : 'ログインの補助',
-                        icon: LucideIcons.zap,
-                        flags: settingsLoginFeatureFlags,
+                        title: null,
+                        flags: [GakujoFeatureFlag.sessionExtender],
                       ),
                       if (Platform.isAndroid || Platform.isIOS) ...[
                         SecretProtectionSection(
@@ -4706,13 +4694,41 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
+                      if (!isGakujoPhone(context) ||
+                          _appSettings.hasLoginCredentials ||
+                          hasSavedTwoFactorSecret != false) ...[
+                        const SizedBox(height: 4),
+                        SettingsActionGroup(
+                          chooser: (
+                            label: '保存済みの認証情報を削除',
+                            icon: LucideIcons.trash2,
+                          ),
+                          actions: [
+                            SettingsAction(
+                              label: 'ログイン情報を削除',
+                              destructive: true,
+                              icon: LucideIcons.logIn,
+                              description: 'ログインの自動入力が止まります。',
+                              run: clearLoginCredentials,
+                            ),
+                            SettingsAction(
+                              label: '2FA秘密鍵を削除',
+                              destructive: true,
+                              icon: LucideIcons.shieldOff,
+                              description: '2段階認証の自動入力が止まります。',
+                              run: clearTwoFactorSecret,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       if (googleAvailable) ...[
                         settingsCardBreak,
                         const SettingsSubheading(
                           'Google アカウント',
                           icon: LucideIcons.circleUser,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         FutureBuilder<void>(
                           future: _driveDownloadsLoad,
                           builder: (context, snapshot) =>
@@ -4740,7 +4756,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         '外部サービス',
                         icon: LucideIcons.externalLink,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       SettingsSwitchTile(
                         label: '外部サービスを開く前に確認',
                         subtitle: const SettingsSearchLabel(
@@ -4799,16 +4815,24 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsPageSection(
                   id: SettingsSectionId.portal,
-                  title: '学務情報システムの画面',
+                  title: 'ツールバーと画面',
+                  startsGroup: true,
                   icon: LucideIcons.panelTop,
-                  subtitle: '開く画面・メニュー・課題一覧・除外キーワード',
+                  subtitle: 'ツールバー・開く画面・お気に入り',
                   child: SettingsSearchColumn.cards(
                     children: [
+                      SettingsSearchColumn.rows(children: [
                       SettingsNavigationRow(
                         label: 'ツールバーとメニューを編集',
                         icon: LucideIcons.slidersHorizontal,
                         onTap: () => unawaited(_editToolbarLinks(dialogContext)),
                       ),
+                      SettingsNavigationRow(
+                        label: 'お気に入り',
+                        icon: LucideIcons.bookmark,
+                        onTap: () => unawaited(_showFavoritesDialog(settingsRoute: settingsRoute)),
+                      ),
+                      ]),
                       settingsCardBreak,
                       SettingsSearchColumn.rows(children: [
                       GakujoPageModeSection(
@@ -4899,6 +4923,28 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           },
                         ),
                       ],
+                    ],
+                  ),
+                ),
+                SettingsPageSection(
+                  id: SettingsSectionId.coursework,
+                  title: '課題と連絡',
+                  subtitle: '課題一覧・下書き・除外キーワード',
+                  icon: LucideIcons.clipboardList,
+                  child: SettingsSearchColumn.cards(
+                    children: [
+                      SettingsSearchColumn.rows(children: [
+                      SettingsNavigationRow(
+                        label: '保存済み課題一覧',
+                        icon: LucideIcons.clipboardList,
+                        onTap: () => unawaited(_showCachedReportsDialog(settingsRoute: settingsRoute)),
+                      ),
+                      SettingsNavigationRow(
+                        label: '下書き',
+                        icon: LucideIcons.filePenLine,
+                        onTap: () => unawaited(_showReportDraftsDialog(settingsRoute)),
+                      ),
+                      ]),
                       settingsCardBreak,
                       SettingsSearchColumn.rows(children: [
                       GakujoReportInitialSortSection(
@@ -4926,53 +4972,29 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         title: null,
                         flags: settingsReportFeatureFlags,
                       ),
-                      SettingsExpansionSection(
-                        title: '連絡の除外キーワード',
-                        icon: LucideIcons.listFilter,
-                        focusNodeOnExpand: messageExcludeKeywordFocusNode,
-                        child: MessageExcludeKeywordsSection(
-                          keywords: _appSettings.messageExcludeKeywords,
-                          controller: messageExcludeKeywordController,
-                          focusNode: messageExcludeKeywordFocusNode,
-                          canAdd: canAddMessageExcludeKeyword,
-                          onChanged: (value) {
-                            messageExcludeKeywordInput = value;
-                            setDialogState(() {});
-                          },
-                          onAdd: () async {
-                            final keyword = messageExcludeKeywordInput;
-                            if (!await _trySaveSettings(
-                              () => _saveMessageExcludeKeywords(
-                                (current) => [...current, keyword],
-                              ),
-                            )) {
-                              return;
-                            }
-                            messageExcludeKeywordInput = '';
-                            messageExcludeKeywordController.clear();
-                            if (!dialogContext.mounted) {
-                              return;
-                            }
-                            setDialogState(() {});
-                          },
-                          onRemove: (keyword) async {
-                            if (!await _trySaveSettings(
-                              () => _saveMessageExcludeKeywords(
-                                (current) => current
-                                    .where((value) => value != keyword)
-                                    .toList(),
-                              ),
-                            )) {
-                              return;
-                            }
-                            if (!dialogContext.mounted) {
-                              return;
-                            }
-                            setDialogState(() {});
-                          },
-                        ),
-                      ),
                       ]),
+                      settingsCardBreak,
+                      SettingsNavigationRow(
+                        label: '連絡の除外キーワード',
+                        subtitle: _appSettings.messageExcludeKeywords.isEmpty
+                            ? '未設定'
+                            : _appSettings.messageExcludeKeywords.join('、'),
+                        icon: LucideIcons.listFilter,
+                        onTap: () => unawaited(showGakujoPhoneDialog<void>(
+                          context: dialogContext,
+                          builder: (_) => KeywordListDialog(
+                            title: '連絡の除外キーワード',
+                            hintText: '例: アンケート',
+                            keywords: () => _appSettings.messageExcludeKeywords,
+                            onAdd: (keyword) => saveExcludedKeywords(
+                              (current) => [...current, keyword],
+                            ),
+                            onRemove: (keyword) => saveExcludedKeywords(
+                              (current) => current.where((value) => value != keyword).toList(),
+                            ),
+                          ),
+                        )),
+                      ),
                     ],
                   ),
                 ),
@@ -4980,8 +5002,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.downloads,
                   title: 'ダウンロード',
                   icon: LucideIcons.folderDown,
-                  subtitle: '記録・保存方法・保存先・Google ドライブ',
-                  phoneSubtitle: '記録・保存先・Google ドライブ',
+                  subtitle: googleAvailable ? '記録・保存先・Google ドライブ' : '記録・保存先',
                   onShown: () {
                     if (_appSettings.downloadSaveMode.needsConfiguredRoot) {
                       unawaited(
@@ -5123,10 +5144,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             }
                           },
                         ),
-                        if (_driveDownloadsEnabled && _starSyncGoogleEmail != null)
-                          DriveSaveFolderTile(
+                        DriveSaveFolderTile(
                             name: _driveDownloadPreference.folderNameFor(_starSyncGoogleEmail),
-                            onChange: () async {
+                            onChange: !_driveDownloadsEnabled || _starSyncGoogleEmail == null ? null : () async {
                               await _chooseDriveSaveFolder(dialogContext);
                               if (dialogContext.mounted) setDialogState(() {});
                             },
@@ -5142,7 +5162,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   subtitle: '提出期限・リマインド・連絡通知',
                   child: SettingsSearchColumn.cards(
                     children: [
-                      SettingsSearchColumn.rows(children: [
                       SettingsNavigationRow(
                         label: '通知履歴',
                         icon: LucideIcons.history,
@@ -5152,13 +5171,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           ),
                         ),
                       ),
-                      FeatureFlagsSection(
-                        settings: _appSettings,
-                        onChanged: onFlagChanged,
-                        title: null,
-                        flags: settingsNotificationFeatureFlags,
-                      ),
-                      ]),
                       settingsCardBreak,
                       NotificationTopicsSection(
                         topics: _appSettings.notificationTopics,
@@ -5182,25 +5194,28 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             setDialogState(() {});
                           }
                         },
-                        keywordController: messageNotificationKeywordController,
-                        canAddKeyword: messageNotificationKeywordInput
-                            .trim()
-                            .isNotEmpty,
-                        onKeywordInputChanged: (value) {
-                          messageNotificationKeywordInput = value;
-                          setDialogState(() {});
-                        },
-                        onMessagesChanged: (update) async {
-                          if (!await _trySaveSettings(
-                            () => _saveMessageNotification(update),
-                          )) {
-                            return false;
-                          }
-                          if (dialogContext.mounted) {
-                            setDialogState(() {});
-                          }
-                          return true;
-                        },
+                        onToggleNotifications: (enabled) => unawaited(
+                          onFlagChanged(GakujoFeatureFlag.deadlineNotifications, enabled),
+                        ),
+                        onOpenKeywords: () => unawaited(showGakujoPhoneDialog<void>(
+                          context: dialogContext,
+                          builder: (_) => KeywordListDialog(
+                            title: '通知するキーワード',
+                            hintText: '例: 授業連絡、休講、締切',
+                            keywords: () => _appSettings.messageNotification.keywords,
+                            onAdd: (keyword) => saveMessageNotifications(
+                              (current) => current.copyWith(
+                                keywords: normalizeMessageExcludeKeywords([...current.keywords, keyword]),
+                              ),
+                            ),
+                            onRemove: (keyword) => saveMessageNotifications(
+                              (current) => current.copyWith(
+                                keywords: current.keywords.where((value) => value != keyword).toList(),
+                              ),
+                            ),
+                          ),
+                        )),
+                        onMessagesChanged: saveMessageNotifications,
                         notificationsEnabled: _appSettings.isFeatureEnabled(
                           GakujoFeatureFlag.deadlineNotifications,
                         ),
@@ -5238,9 +5253,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 ),
                 SettingsPageSection(
                   id: SettingsSectionId.sync,
-                  title: '同期とバックアップ',
+                  title: '同期とデータ管理',
+                  startsGroup: true,
                   icon: LucideIcons.refreshCw,
-                  subtitle: '端末間の同期・バックアップ',
+                  subtitle: '同期・バックアップ・削除',
                   child: SettingsSearchColumn.cards(
                     children: [
                         StarSyncSection(
@@ -5409,16 +5425,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             }
                           },
                         ),
-                      FeatureFlagsSection(
-                        settings: _appSettings,
-                        onChanged: onFlagChanged,
-                        title: null,
-                        flags: settingsBackupFeatureFlags,
-                      ),
-                      GakujoReveal(
-                        child: !_appSettings.isFeatureEnabled(
-                          GakujoFeatureFlag.autoBackup,
-                        ) ? null : GakujoAutoBackupSection(
+                      GakujoAutoBackupSection(
+                          enabled: _appSettings.isFeatureEnabled(GakujoFeatureFlag.autoBackup),
+                          onEnabledChanged: (enabled) => unawaited(
+                            onFlagChanged(GakujoFeatureFlag.autoBackup, enabled),
+                          ),
                           settings: _appSettings.autoBackupSettings,
                           onIntervalChanged: (value) async {
                             if (value == null) return;
@@ -5454,26 +5465,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             );
                             if (dialogContext.mounted) setDialogState(() {});
                           },
-                        ),
                       ),
-                    ],
-                  ),
-                ),
-                SettingsPageSection(
-                  id: SettingsSectionId.savedData,
-                  title: '保存データ',
-                  icon: LucideIcons.database,
-                  subtitle: '課題一覧・下書き・お気に入り・データ管理',
-                  child: SettingsSearchColumn.cards(
-                    children: [
-                      AppDataShortcutsSection(
-                        onShowCachedReports: () =>
-                            _showCachedReportsDialog(settingsRoute: settingsRoute),
-                        onShowDrafts: () => _showReportDraftsDialog(settingsRoute),
-                        onShowFavorites: () =>
-                            _showFavoritesDialog(settingsRoute: settingsRoute),
-                        onShowDataManagement: () =>
-                            _showDataManagementDialog(settingsRoute),
+                      settingsCardBreak,
+                      SettingsNavigationRow(
+                        label: 'データ管理',
+                        icon: LucideIcons.database,
+                        onTap: () => unawaited(_showDataManagementDialog(settingsRoute)),
                       ),
                     ],
                   ),
@@ -5482,7 +5479,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   id: SettingsSectionId.about,
                   title: 'このアプリについて',
                   icon: LucideIcons.info,
-                  subtitle: 'バージョン・アップデート・診断情報',
+                  subtitle: 'アップデート・診断情報',
                   child: SettingsSearchColumn.cards(
                     children: [
                       AppAboutSection(
@@ -5507,32 +5504,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
               return Dialog.fullscreen(
                 backgroundColor: settingsBackground(dialogContext),
-                child: Scaffold(
-                  backgroundColor: settingsBackground(dialogContext),
-                  appBar: AppBar(
-                    backgroundColor: settingsBackground(dialogContext),
-                    shape: const Border(),
-                    leading: GakujoIconButton(
-                      icon: const Icon(LucideIcons.arrowLeftDir),
-                      iconSize: _toolbarIconSize,
-                      tooltip: '閉じる',
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                    ),
-                    title: const Text('設定'),
-                    actions: [
-                      AppSupportButton(onOpenUrl: _launchExternalUrl),
-                    ],
-                  ),
-                  body: SafeArea(
-                    child: SettingsWorkspace(
-                      key: workspace,
-                      sections: sections,
-                      initialSection: openCalendar
-                          ? SettingsSectionId.calendar
-                          : _lastSettingsSection,
-                      onSelected: (section) => _lastSettingsSection = section,
-                    ),
-                  ),
+                child: SettingsWorkspace(
+                  key: workspace,
+                  sections: sections,
+                  initialSection: openCalendar
+                      ? SettingsSectionId.calendar
+                      : _lastSettingsSection,
+                  onSelected: (section) => _lastSettingsSection = section,
+                  actions: [AppSupportButton(onOpenUrl: _launchExternalUrl)],
                 ),
               );
             },
@@ -5541,7 +5520,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             Builder(
               builder: (context) => ColoredBox(
                 color: settingsBackground(context),
-                child: SafeArea(child: content),
+                child: content,
               ),
             ),
           );
@@ -5558,9 +5537,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _isSettingsDialogOpen = false;
         });
       }
-      messageExcludeKeywordController.dispose();
-      messageExcludeKeywordFocusNode.dispose();
-      messageNotificationKeywordController.dispose();
       secretController.dispose();
       loginIdController.dispose();
       loginPasswordController.dispose();

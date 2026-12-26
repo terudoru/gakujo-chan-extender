@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 
 class _LocalPrefs extends GakujoLocalPrefsStore {
   @override
@@ -152,7 +153,7 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.comma);
           await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
           await tester.pumpAndSettle();
-          final section = find.text('学務情報システムの画面');
+          final section = find.text('ツールバーと画面');
           for (
             var frame = 0;
             frame < 20 && section.evaluate().isEmpty;
@@ -183,6 +184,10 @@ void main() {
           expect(store.settings.desktopZoomSettings.lastPercent, initial);
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tester.pumpAndSettle();
+          if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
+            await tester.tap(find.byTooltip('閉じる'));
+            await tester.pumpAndSettle();
+          }
         }
         await tester.tap(find.byTooltip(RegExp(r'^拡大(?: \(|$)')));
         await tester.pumpAndSettle();

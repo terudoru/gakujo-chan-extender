@@ -11,6 +11,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
@@ -143,11 +144,24 @@ void checkNotificationNavigation(double width) {
     await settleUi(tester);
   }
 
+  final settingsBack = find.descendant(
+    of: find.byType(SettingsWorkspace),
+    matching: find.byTooltip('戻る'),
+  );
+
+  Future<void> openSection(WidgetTester tester, String title) async {
+    // A narrow window shows one section at a time, so return to the list.
+    if (settingsBack.evaluate().isNotEmpty) {
+      await tester.tap(settingsBack);
+      await settleUi(tester);
+    }
+    await tester.tap(find.text(title).first);
+    await settleUi(tester);
+  }
+
   Future<void> openCalendar(WidgetTester tester) async {
     if (find.text('スケジュール連携').evaluate().isEmpty) {
-      final section = find.text('カレンダー').first;
-      await tester.tap(section);
-      await settleUi(tester);
+      await openSection(tester, 'カレンダー');
     }
     await tapText(tester, 'スケジュール連携');
     expect(find.text('Googleスケジュール連携'), findsOneWidget);
@@ -345,7 +359,7 @@ void checkNotificationNavigation(double width) {
       expect(loads, isEmpty);
       await closeCalendar(tester);
       await startPage(tester, report);
-      await tapText(tester, '学務情報システムの画面');
+      await openSection(tester, 'ツールバーと画面');
       await tapText(tester, 'モバイル版');
       await tapNotification(notices);
       await tapNotification(schedule);
@@ -409,7 +423,7 @@ void checkNotificationNavigation(double width) {
       await closeCalendar(tester);
       await tapNotification(schedule);
       if (find.text('デスクトップ版').evaluate().isEmpty) {
-        await tapText(tester, '学務情報システムの画面');
+        await openSection(tester, 'ツールバーと画面');
       }
       await tapText(tester, 'デスクトップ版');
       expect(loads, [report]);
@@ -425,8 +439,7 @@ void checkNotificationNavigation(double width) {
       // Hold the actual settings control's operation Future so we can observe
       // its completion even after the widget and its toolbar are gone.
       if (find.byType(AppIntegrationSection).evaluate().isEmpty) {
-        await tester.tap(find.text('カレンダー').first);
-        await settleUi(tester);
+        await openSection(tester, 'カレンダー');
       }
       final section = tester.widget<AppIntegrationSection>(
         find.byType(AppIntegrationSection),

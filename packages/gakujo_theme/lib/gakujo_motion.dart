@@ -89,84 +89,150 @@ class _GakujoFadeInState extends State<GakujoFadeIn>
   );
 }
 
-/// Opens and closes optional content, keeping the last child while it closes.
-class GakujoReveal extends StatefulWidget {
-  const GakujoReveal({super.key, required this.child});
+/// Stacked notices that fade in and out while the others make room.
+class GakujoNoticeColumn<T extends Object> extends StatefulWidget {
+  const GakujoNoticeColumn({
+    super.key,
+    required this.items,
+    required this.itemBuilder,
+    required this.frameBuilder,
+    this.animateSize = true,
+  });
 
-  /// Null hides the content.
-  final Widget? child;
+  final List<T> items;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+
+  /// Wraps the column while it has anything to show.
+  final Widget Function(BuildContext context, Widget column) frameBuilder;
+
+  /// Turn off next to a WebView, which must not be resized per frame.
+  final bool animateSize;
 
   @override
-  State<GakujoReveal> createState() => _GakujoRevealState();
+  State<GakujoNoticeColumn<T>> createState() => _GakujoNoticeColumnState<T>();
 }
 
-class _GakujoRevealState extends State<GakujoReveal>
-    with SingleTickerProviderStateMixin {
-  Widget? _shown;
-  late final AnimationController _controller;
-  late final CurvedAnimation _animation;
+class _GakujoNotice<T extends Object> {
+  _GakujoNotice(this.item, this.controller)
+    : animation = CurvedAnimation(
+        parent: controller,
+        curve: gakujoMotionCurve,
+        reverseCurve: gakujoMotionCurve.flipped,
+      );
 
-  // Not lazy: the first access could come after the child has changed.
-  @override
-  void initState() {
-    super.initState();
-    _shown = widget.child;
-    _controller = AnimationController(
-      vsync: this,
-      duration: gakujoMotionDuration,
-      value: widget.child == null ? 0 : 1,
-    )..addStatusListener(_statusChanged);
-    _animation = CurvedAnimation(
-      parent: _controller,
-      curve: gakujoMotionCurve,
-      reverseCurve: Curves.easeInCubic,
+  final T item;
+  final AnimationController controller;
+  final CurvedAnimation animation;
+  bool leaving = false;
+
+  void dispose() {
+    animation.dispose();
+    controller.dispose();
+  }
+}
+
+class _GakujoNoticeColumnState<T extends Object>
+    extends State<GakujoNoticeColumn<T>>
+    with TickerProviderStateMixin {
+  late List<_GakujoNotice<T>> _notices = [
+    for (final item in widget.items) _create(item, 1),
+  ];
+
+  _GakujoNotice<T> _create(T item, double value) {
+    final notice = _GakujoNotice(
+      item,
+      AnimationController(
+        vsync: this,
+        duration: gakujoMotionDuration,
+        value: value,
+      ),
     );
-  }
-
-  void _statusChanged(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed && mounted) {
-      setState(() => _shown = widget.child);
-    }
+    notice.controller.addStatusListener((status) {
+      if (status != AnimationStatus.dismissed || !notice.leaving) return;
+      setState(() => _notices.remove(notice));
+      notice.dispose();
+    });
+    return notice;
   }
 
   @override
-  void didUpdateWidget(GakujoReveal oldWidget) {
+  void didUpdateWidget(GakujoNoticeColumn<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.child != null) _shown = widget.child;
-    final visible = widget.child != null;
-    if (visible == (oldWidget.child != null)) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _shown = widget.child;
-      _controller.value = visible ? 1 : 0;
-    } else if (visible) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
+    final still = MediaQuery.disableAnimationsOf(context);
+    final previous = _notices;
+    final next = <_GakujoNotice<T>>[];
+    for (final item in widget.items) {
+      var notice = previous
+          .where((notice) => !notice.leaving && notice.item == item)
+          .firstOrNull;
+      if (notice == null) {
+        notice = _create(item, still ? 1 : 0);
+        if (!still) notice.controller.forward();
+      }
+      next.add(notice);
     }
+    for (final (index, notice) in previous.indexed) {
+      if (next.contains(notice)) continue;
+      if (still || notice.controller.value == 0) {
+        notice.dispose();
+        continue;
+      }
+      // Leaves from below the notice it was under.
+      next.insert(
+        index == 0 ? 0 : next.indexOf(previous[index - 1]) + 1,
+        notice,
+      );
+      if (!notice.leaving) {
+        notice.leaving = true;
+        notice.controller.reverse();
+      }
+    }
+    _notices = next;
   }
 
   @override
   void dispose() {
-    _animation.dispose();
-    _controller.dispose();
+    for (final notice in _notices) {
+      notice.dispose();
+    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final child = _shown;
-    if (child == null) return const SizedBox.shrink();
-    final closing = widget.child == null;
-    return IgnorePointer(
-      ignoring: closing,
-      child: ExcludeFocus(
-        excluding: closing,
-        child: SizeTransition(
-          sizeFactor: _animation,
-          alignment: AlignmentDirectional.topStart,
-          child: FadeTransition(opacity: _animation, child: child),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _notices.isEmpty
+      ? const SizedBox.shrink()
+      : widget.frameBuilder(
+          context,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final notice in _notices)
+                AnimatedBuilder(
+                  key: ObjectKey(notice),
+                  animation: notice.animation,
+                  builder: (context, child) => Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: widget.animateSize
+                        ? notice.animation.value
+                        : 1,
+                    child: Transform.translate(
+                      offset: Offset(0, -12 * (1 - notice.animation.value)),
+                      child: child,
+                    ),
+                  ),
+                  child: IgnorePointer(
+                    ignoring: notice.leaving,
+                    child: ExcludeSemantics(
+                      excluding: notice.leaving,
+                      child: FadeTransition(
+                        opacity: notice.animation,
+                        child: widget.itemBuilder(context, notice.item),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
 }

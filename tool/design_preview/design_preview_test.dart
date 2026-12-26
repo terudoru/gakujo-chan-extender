@@ -33,6 +33,7 @@ import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.dart';
+import 'package:morebettergakujo_flutter/src/widgets/keyboard_dismiss.dart';
 import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
@@ -110,7 +111,7 @@ void main() {
                 supportedLocales: const [gakujoLocale],
                 localizationsDelegates: GlobalMaterialLocalizations.delegates,
                 builder: (context, child) {
-                  final app = gakujoMotionBuilder(context, child);
+                  final app = GakujoKeyboardDismiss(child: gakujoMotionBuilder(context, child));
                   return _largeText
                       ? MediaQuery(
                           data: MediaQuery.of(context)
@@ -413,11 +414,17 @@ void main() {
         await tester.pumpAndSettle();
         if (_phoneSize == 'small') {
           final subtitle = tester.renderObject<RenderParagraph>(
-            find.text('学情・Google・外部サービス'),
+            find.textContaining(RegExp('^学情・')),
           );
+          // The longer subtitle, shown when Google sign-in is available.
+          final painter = TextPainter(
+            text: TextSpan(text: '学情・Google・外部連携', style: subtitle.text.style),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          addTearDown(painter.dispose);
           expect(
-            subtitle.getMaxIntrinsicWidth(double.infinity),
-            lessThanOrEqualTo(subtitle.size.width),
+            painter.width,
+            lessThanOrEqualTo(subtitle.constraints.maxWidth),
           );
         }
         await capture('06-settings');
@@ -524,22 +531,39 @@ void main() {
             isTrue,
           );
         }
-        if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
-          await tester.enterText(
-            find.byKey(SettingsWorkspace.searchKey),
-            'ログイン補助',
-          );
-          await tester.pumpAndSettle();
-          await tap(find.text('アカウントと連携 › ログイン補助'));
-          expect(find.text('ログイン補助').hitTestable(), findsOneWidget);
-          await tester.enterText(
-            find.byKey(SettingsWorkspace.searchKey),
-            '提出期限',
-          );
-          await tester.pumpAndSettle();
-          await capture('39-settings-search-results');
-        } else {
-          await capture('39-settings-search-unavailable');
+        final sectionBack = find.descendant(
+          of: find.byType(SettingsWorkspace),
+          matching: find.byTooltip('戻る'),
+        );
+        final search = find.byKey(SettingsWorkspace.searchKey);
+        await tap(sectionBack);
+        await tester.enterText(search, 'ログイン補助');
+        await tester.pumpAndSettle();
+        await tap(find.text('アカウントと連携 › ログイン補助'));
+        expect(find.text('ログイン補助').hitTestable(), findsOneWidget);
+        await tap(sectionBack);
+        await tester.enterText(search, '提出期限');
+        await tester.pumpAndSettle();
+        expect(find.text('通知 › 提出期限の通知').hitTestable(), findsOneWidget);
+        await capture('39-settings-search-results');
+        await tap(find.byTooltip('検索をクリア'));
+        for (final (label, name) in [
+          ('ツールバーと画面', '08-settings-appearance'),
+          ('課題と連絡', '17-settings-coursework'),
+          ('ダウンロード', '14-settings-downloads'),
+          ('通知', '09-settings-notifications'),
+          ('カレンダー', '15-settings-integrations'),
+          ('同期とデータ管理', '16-settings-sync'),
+          ('このアプリについて', '18-settings-about'),
+        ]) {
+          await revealAndTap(label);
+          await capture(name);
+          if (label == '課題と連絡') {
+            await revealAndTap('連絡の除外キーワード');
+            await capture('19-settings-excluded-keywords');
+            await closeRoute();
+          }
+          await tap(sectionBack);
         }
         await tap(find.byTooltip('報告・要望'));
         expect(find.textContaining('投稿は公開されます'), findsOneWidget);
@@ -554,7 +578,7 @@ void main() {
         await closeRoute();
         await tapPhoneAction('設定');
         await tester.pumpAndSettle();
-        await revealAndTap('学務情報システムの画面');
+        await revealAndTap('ツールバーと画面');
         await revealAndTap('ツールバーとメニューを編集');
         final editorTitle = tester.renderObject<RenderParagraph>(
           find.text('配置を編集'),
@@ -639,7 +663,7 @@ void main() {
       final sidebar = find.byKey(SettingsWorkspace.sidebarKey);
       await captureSettingsKeyboard();
       for (final (label, name) in [
-        ('学務情報システムの画面', '08-settings-appearance'),
+        ('ツールバーと画面', '08-settings-appearance'),
         ('ダウンロード', '14-settings-downloads'),
       ]) {
         await tap(find.descendant(of: sidebar, matching: find.text(label)));
@@ -796,12 +820,12 @@ void main() {
 
     for (final (label, name) in [
       ('アカウントと連携', '07-settings-login'),
-      ('学務情報システムの画面', '08-settings-appearance'),
+      ('ツールバーと画面', '08-settings-appearance'),
       ('通知', '09-settings-notifications'),
       ('カレンダー', '15-settings-integrations'),
       ('ダウンロード', '14-settings-downloads'),
-      ('同期とバックアップ', '16-settings-sync'),
-      ('保存データ', '17-settings-saved-data'),
+      ('同期とデータ管理', '16-settings-sync'),
+      ('課題と連絡', '17-settings-coursework'),
     ]) {
       await tap(sidebarSection(label));
       await capture(name);
@@ -860,11 +884,11 @@ void main() {
         await capture('37-fixed-zoom-dropdown');
         await tap(up);
         expect(prefs.savedSettings!.desktopZoomSettings.fixedPercent, 100);
+      }
+      if (name == '17-settings-coursework') {
         await revealAndTap('連絡の除外キーワード');
-        await Scrollable.ensureVisible(tester.element(find.text('連絡の除外キーワード')));
-        await tester.pumpAndSettle();
         await capture('19-settings-excluded-keywords');
-        await revealAndTap('連絡の除外キーワード');
+        await closeRoute();
       }
       if (name == '15-settings-integrations') {
         await revealAndTap('スケジュール連携');
@@ -1033,8 +1057,8 @@ void main() {
     await tester.pumpAndSettle();
     await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
     expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
-    expect(find.byType(ExpansionTile), findsWidgets);
-    await capture('41-settings-accordion-900');
+    expect(find.byType(SettingsNavigationRow), findsNWidgets(8));
+    await capture('41-settings-list-900');
     await tap(find.byTooltip('閉じる'));
     tester.view.physicalSize = const Size(1280, 800);
     await tester.pumpAndSettle();
@@ -1127,7 +1151,7 @@ void main() {
       showGakujoDialog<void>(
         context: tester.element(find.byType(Scaffold)),
         builder: (context) => GakujoAlertDialog(
-          title: const Text('同期とバックアップ'),
+          title: const Text('同期とデータ管理'),
           scrollable: true,
           content: SizedBox(
             width: 520,

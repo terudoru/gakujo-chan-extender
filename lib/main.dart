@@ -13,6 +13,7 @@ import 'src/gakujo_web_app.dart';
 import 'src/linux_overlay_guard.dart';
 import 'src/web_view_popup_dismissal.dart';
 import 'src/web_view_service.dart';
+import 'src/widgets/keyboard_dismiss.dart';
 
 const gakujoLocale = Locale('ja');
 
@@ -98,7 +99,8 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
       locale: gakujoLocale,
       supportedLocales: const [gakujoLocale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: gakujoMotionBuilder,
+      builder: (context, child) =>
+          GakujoKeyboardDismiss(child: gakujoMotionBuilder(context, child)),
       navigatorObservers: [_linuxOverlayObserver, _webViewPopupObserver],
       title: 'More Better Gakujo',
       theme: buildGakujoTheme(

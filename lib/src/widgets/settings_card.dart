@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
 
+import 'phone_dialog.dart';
+
 /// Starts the next card in a [SettingsSearchColumn.cards] list.
 class SettingsCardBreak extends StatelessWidget {
   const SettingsCardBreak({super.key});
@@ -17,6 +19,13 @@ abstract interface class SettingsCardGroup {}
 
 /// Hover and focus shapes of the rows extend this far past the card's text.
 const _bleed = 8.0;
+
+/// Rows and headings share these heights, so cards start and end alike.
+double settingsRowHeight(BuildContext context) =>
+    isGakujoPhone(context) ? 56 : 48;
+
+double settingsTwoLineRowHeight(BuildContext context) =>
+    isGakujoPhone(context) ? 68 : 64;
 
 /// One tone for the header, sidebar and page, so only the cards stand out.
 Color settingsBackground(BuildContext context) {
@@ -64,7 +73,7 @@ class SettingsCard extends StatelessWidget {
         color: settingsCardColor(context),
         borderRadius: _radius,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: child,
         ),
       ),
@@ -153,15 +162,26 @@ class SettingsScrollFade extends StatelessWidget {
 
 /// Lets a row's ink reach past the text column while its label stays aligned.
 class SettingsBleed extends StatelessWidget {
-  const SettingsBleed({super.key, required this.child});
+  const SettingsBleed({
+    super.key,
+    required this.child,
+    this.start = _bleed,
+    this.end = _bleed,
+  });
 
   final Widget child;
+
+  /// Insets that offset the empty margin some controls carry around them.
+  final double start;
+  final double end;
 
   @override
   Widget build(BuildContext context) => _Bleed(
     child: GakujoFocusOutline(
       child: ListTileTheme.merge(
-        contentPadding: const EdgeInsets.symmetric(horizontal: _bleed),
+        contentPadding: EdgeInsetsDirectional.only(start: start, end: end),
+        // Keeps wrapped labels off the hairlines.
+        minVerticalPadding: isGakujoPhone(context) ? 12 : 10,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(gakujoControlRadius),
         ),

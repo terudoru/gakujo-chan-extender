@@ -24,8 +24,10 @@ class SettingsSegments<T> extends StatelessWidget {
     super.key,
     required this.groupValue,
     required this.options,
+    this.enabled = true,
   });
 
+  final bool enabled;
   final T groupValue;
   final List<(T, String)> options;
 
@@ -36,14 +38,18 @@ class SettingsSegments<T> extends StatelessWidget {
       Theme.of(context).textTheme.bodyMedium
           ?.copyWith(fontWeight: FontWeight.w600);
 
-  double widthOf(BuildContext context) {
+  /// The width with room around each label, or null when even the
+  /// tightest fit is wider than [maxWidth].
+  double? widthWithin(BuildContext context, double maxWidth) {
     final style = _style(context);
     final widest = options.fold<double>(
       0,
       (width, option) =>
           math.max(width, settingsTextWidth(context, option.$2, style)),
     );
-    return math.max(widest + 24, 56) * options.length + 2 * _inset;
+    double width(double padding, double min) =>
+        math.max(widest + padding, min) * options.length + 2 * _inset;
+    return width(24, 56) > maxWidth ? null : math.min(width(32, 60), maxWidth);
   }
 
   @override
@@ -103,6 +109,7 @@ class SettingsSegments<T> extends StatelessWidget {
                       value: value,
                       label: label,
                       selected: index == selected,
+                      enabled: enabled,
                       height: phone ? 42 : 30,
                     ),
                   ),
@@ -122,12 +129,14 @@ class SettingsSegment<T> extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.height,
+    this.enabled = true,
   });
 
   final T value;
   final String label;
   final bool selected;
   final double height;
+  final bool enabled;
 
   @override
   State<SettingsSegment<T>> createState() => _SettingsSegmentState<T>();
@@ -160,7 +169,7 @@ class _SettingsSegmentState<T> extends State<SettingsSegment<T>> {
             focusNode: _focus,
             autofocus: false,
             groupRegistry: RadioGroup.maybeOf<T>(context),
-            enabled: true,
+            enabled: widget.enabled,
             builder: (context, _) => ConstrainedBox(
               constraints: BoxConstraints(minHeight: widget.height),
               child: Center(
@@ -171,7 +180,9 @@ class _SettingsSegmentState<T> extends State<SettingsSegment<T>> {
                     fontWeight: widget.selected
                         ? FontWeight.w600
                         : FontWeight.w400,
-                    color: emphasized
+                    color: !widget.enabled
+                        ? Theme.of(context).disabledColor
+                        : emphasized
                         ? colors.onSurface
                         : colors.onSurfaceVariant,
                   ),

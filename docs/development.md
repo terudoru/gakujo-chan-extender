@@ -188,7 +188,7 @@ flutter build apk --debug
 | アプリ内の更新確認 | GitHub Releases の最新版を1日1回自動で確認し、新しい版があればバナーから配布ページを開ける。手動でも確認できる | `lib/src/app_update_service.dart`, `lib/src/gakujo_web_app.dart`, `lib/src/widgets/app_update_banner.dart` |
 | 自動バックアップ | 設定、履歴、お気に入り、課題のキャッシュを定期的にローカルの JSON に保存する。機能の設定でオフにできる | `lib/src/gakujo_app_settings.dart`, `lib/src/gakujo_web_app.dart` |
 | 課題の期限の OS 通知 | 新しい提出期限を見つけたら OS の通知を出す。Android/iOS/macOS はネイティブの通知、Windows はトーストで通知し、必要に応じてタスクトレイのバルーン通知を使う。機能の設定でオフにできる | `lib/src/gakujo_app_settings.dart`, `lib/src/gakujo_notification_service.dart`, `android/app/src/main/kotlin/net/yoshida/morebettergakujo/MainActivity.kt`, `ios/Runner/AppDelegate.swift`, `macos/Runner/AppDelegate.swift`, `windows/runner/flutter_window.cpp` |
-| 診断情報を端末に保存 | 設定の「保存データ」で軽量版か詳細版を選び、端末に JSON ファイルを保存する | `lib/src/gakujo_web_app_diagnostics.dart` |
+| 診断情報を端末に保存 | 設定の「このアプリについて」で軽量版か詳細版を選び、端末に JSON ファイルを保存する | `lib/src/gakujo_web_app_diagnostics.dart` |
 | データ管理画面 | 履歴、失敗キュー、お気に入り、期限、課題のキャッシュの件数を見て、まとめて削除できる | `lib/src/gakujo_web_app.dart` |
 | 端末間の同期 | 設計は [star-sync.md](star-sync.md) | `lib/src/star_sync/`, `lib/src/widgets/star_sync_section.dart` |
 

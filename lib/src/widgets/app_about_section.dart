@@ -123,7 +123,7 @@ class _AppAboutSectionState extends State<AppAboutSection> {
           'More Better Gakujo',
           icon: LucideIcons.graduationCap,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text('バージョン ${_version ?? '—'}'),
         const SizedBox(height: 8),
         SettingsSearchColumn.rows(

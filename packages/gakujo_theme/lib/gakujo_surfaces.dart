@@ -5,6 +5,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'gakujo_motion.dart';
+
 class GakujoSurfaceTheme extends ThemeExtension<GakujoSurfaceTheme> {
   const GakujoSurfaceTheme({
     this.windowBackdrop = false,
@@ -482,19 +484,29 @@ class _GakujoPopupMenuButtonState<T> extends State<GakujoPopupMenuButton<T>> {
         maxHeight: height,
       ),
       requestFocus: widget.requestFocus,
-      clipBehavior: Clip.antiAlias,
-      color: frost ? Colors.transparent : null,
-      // The backdrop would sample the transparent route's own shadow.
-      elevation: frost ? 0 : null,
+      // The panel draws the surface, so it can move together with its rows.
+      shape: const RoundedRectangleBorder(),
+      color: Colors.transparent,
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       menuPadding: EdgeInsets.zero,
       popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
-          : null,
+          : const AnimationStyle(
+              duration: gakujoMotionDuration,
+              // Skips the SDK motion, which grows an empty box first.
+              curve: Threshold(0),
+              reverseCurve: Threshold(0),
+            ),
       items: [
         _PopupPanel<T>(
           items,
           frosted: frost,
+          // Grows out of the corner next to the button.
+          origin: Alignment(
+            rect.left > overlay.size.width - rect.right ? 1 : -1,
+            openAbove ? 1 : -1,
+          ),
           viewportHeight: height,
           rowHeight: widget.rowHeight,
           pointerOpened: _pointerActivation,
@@ -562,6 +574,7 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
   const _PopupPanel(
     this.entries, {
     required this.frosted,
+    required this.origin,
     required this.viewportHeight,
     required this.rowHeight,
     required this.pointerOpened,
@@ -570,6 +583,7 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
 
   final List<PopupMenuEntry<T>> entries;
   final bool frosted;
+  final Alignment origin;
   final double viewportHeight;
   final double rowHeight;
   final bool pointerOpened;
@@ -585,7 +599,19 @@ class _PopupPanel<T> extends PopupMenuEntry<T> {
   State<_PopupPanel<T>> createState() => _PopupPanelState<T>();
 }
 
-class _PopupPanelState<T> extends State<_PopupPanel<T>> {
+class _PopupPanelState<T> extends State<_PopupPanel<T>>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: gakujoMotionDuration,
+  );
+  late final _motion = CurvedAnimation(
+    parent: _controller,
+    curve: gakujoMotionCurve,
+    reverseCurve: gakujoMotionCurve.flipped,
+  );
+  late final _scale = Tween(begin: .92, end: 1.0).animate(_motion);
+  Animation<double>? _route;
   final _scrollController = ScrollController();
   final _rowsFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
   late bool _showFocusHighlight = !widget.pointerOpened;
@@ -605,6 +631,23 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    _route = ModalRoute.of(context)!.animation!
+      ..addStatusListener(_followRoute);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  void _followRoute(AnimationStatus status) {
+    if (status == AnimationStatus.reverse) _controller.reverse();
+  }
+
   KeyEventResult _handleKeyEvent(KeyEvent event) {
     if (!_showFocusHighlight &&
         event is KeyDownEvent &&
@@ -620,6 +663,9 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
     if (widget.pointerOpened) {
       FocusManager.instance.removeEarlyKeyEventHandler(_handleKeyEvent);
     }
+    _route?.removeStatusListener(_followRoute);
+    _motion.dispose();
+    _controller.dispose();
     _rowsFocus.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -664,14 +710,36 @@ class _PopupPanelState<T> extends State<_PopupPanel<T>> {
         ),
       ),
     );
-    return widget.frosted
-        ? GakujoFrostedSurface(
-            color:
-                menu.color ??
-                theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
-            child: viewport,
-          )
-        : viewport;
+    final panel = Material(
+      type: MaterialType.card,
+      clipBehavior: Clip.antiAlias,
+      shape:
+          menu.shape ??
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      color: widget.frosted
+          ? Colors.transparent
+          : menu.color ?? theme.colorScheme.surfaceContainer,
+      // The backdrop would sample a shadow of the transparent surface.
+      elevation: widget.frosted ? 0 : menu.elevation ?? 3,
+      shadowColor: menu.shadowColor ?? theme.colorScheme.shadow,
+      surfaceTintColor: Colors.transparent,
+      child: widget.frosted
+          ? GakujoFrostedSurface(
+              color:
+                  menu.color ??
+                  theme.colorScheme.surfaceContainerLow.withValues(alpha: .88),
+              child: viewport,
+            )
+          : viewport,
+    );
+    return FadeTransition(
+      opacity: _motion,
+      child: ScaleTransition(
+        scale: _scale,
+        alignment: widget.origin,
+        child: panel,
+      ),
+    );
   }
 }
 
