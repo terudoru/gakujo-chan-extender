@@ -313,6 +313,26 @@ bool FlutterWindow::OnCreate() {
         result->NotImplemented();
       });
   notification_channel_ = std::move(notifications_channel);
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "net.yoshida.morebettergakujo/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [hwnd = GetHandle()](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
+        if (call.method_name() != "closeWindow") {
+          result->NotImplemented();
+          return;
+        }
+        if (!PostMessageW(hwnd, WM_CLOSE, 0, 0)) {
+          result->Error("window_close_failed");
+          return;
+        }
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -330,6 +350,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   DeleteAllDeadlineNotifications(GetHandle());
   notification_channel_.reset();
+  window_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

@@ -632,7 +632,15 @@ static void window_method_call_cb(FlMethodChannel* channel,
                                   gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
   const gchar* method = fl_method_call_get_name(method_call);
-  if (g_strcmp0(method, "secretServiceStatus") == 0) {
+  if (g_strcmp0(method, "closeWindow") == 0) {
+    if (self->window == nullptr) {
+      fl_method_call_respond_error(method_call, "window_close_failed", nullptr,
+                                   nullptr, nullptr);
+      return;
+    }
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    gtk_window_close(self->window);
+  } else if (g_strcmp0(method, "secretServiceStatus") == 0) {
     g_bus_get(G_BUS_TYPE_SESSION, nullptr, secret_service_bus_cb,
               g_object_ref(method_call));
   } else if (g_strcmp0(method, "hasMailClient") == 0) {
