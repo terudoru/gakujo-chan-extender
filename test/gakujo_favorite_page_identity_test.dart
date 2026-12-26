@@ -389,7 +389,7 @@ Future<void> _selectFavorite(
     final row = favorites.first;
     if (scenario != _Case.disposeDuringWrite) {
       await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
-      final savedData = find.text('保存データ');
+      final savedData = find.text('ツールバーと画面');
       await waitFor(
         'Settings route settled',
         () => savedData.evaluate().any(

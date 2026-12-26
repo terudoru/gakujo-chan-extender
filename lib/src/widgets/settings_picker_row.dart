@@ -58,6 +58,15 @@ class SettingsPickerRow extends StatelessWidget {
                       children: [title, display],
                     );
                   }
+                  if (current == null) {
+                    return Row(
+                      children: [
+                        Expanded(child: title),
+                        const SizedBox(width: 8),
+                        display,
+                      ],
+                    );
+                  }
                   return Row(
                     children: [
                       Expanded(flex: 2, child: title),

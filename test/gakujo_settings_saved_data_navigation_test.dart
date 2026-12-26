@@ -15,6 +15,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_report_draft_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'support/real_io_wait.dart';
@@ -273,14 +274,26 @@ void checkSettingsShortcuts(double width) {
       }
 
       final downloadsShortcut = find.widgetWithText(ListTile, 'ダウンロード記録');
-      Future<ModalRoute<dynamic>> settings(Finder shortcut) async {
+      Future<ModalRoute<dynamic>> settings(Finder shortcut, String section) async {
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
         if (shortcut.evaluate().isEmpty) {
-          final section =
-              shortcut == downloadsShortcut ? 'ダウンロード' : '保存データ';
           await tap(find.text(section).first);
         }
         return ModalRoute.of(tester.element(shortcut))!;
+      }
+
+      // A narrow window returns from the section to the list before closing.
+      Future<void> backToList() async {
+        final back = find.descendant(
+          of: find.byType(SettingsWorkspace),
+          matching: find.byTooltip('戻る'),
+        );
+        if (back.hitTestable().evaluate().isNotEmpty) await tap(back);
+      }
+
+      Future<void> closeSettings() async {
+        await backToList();
+        await tap(close);
       }
 
       Future<Finder> savedDataAction(String title, Finder shortcut) async {
@@ -372,7 +385,7 @@ void checkSettingsShortcuts(double width) {
         await tap(find.text('キャンセル'));
         final google = find.byTooltip('Google にログイン');
         if (const StarSyncGoogleAuthConfig().isAvailable) {
-          // Narrow layouts keep the account section collapsed.
+          // Narrow layouts open with the list of sections.
           if (width < 1000) await tap(find.text('アカウントと連携'));
           // The Drive preference's file read completes outside fake time.
           await waitForRealIo(tester, () => google.evaluate().isNotEmpty);
@@ -408,7 +421,7 @@ void checkSettingsShortcuts(double width) {
         } else {
           expect(google, findsNothing);
         }
-        await tap(close);
+        await closeSettings();
         tester.view.physicalSize = Size(width, 2300);
         await tester.pumpAndSettle();
 
@@ -425,7 +438,13 @@ void checkSettingsShortcuts(double width) {
             'ダウンロード履歴' || '失敗したダウンロード' || '授業ごとの資料' => downloadsShortcut,
             _ => find.widgetWithText(ListTile, title),
           };
-          final owner = await settings(shortcut);
+          final section = switch (title) {
+            'ダウンロード履歴' || '失敗したダウンロード' || '授業ごとの資料' => 'ダウンロード',
+            'お気に入り' => 'ツールバーと画面',
+            'データ管理' => '同期とデータ管理',
+            _ => '課題と連絡',
+          };
+          final owner = await settings(shortcut, section);
           final read = pending = _PendingRead(key);
           final action = await savedDataAction(title, shortcut);
           final before = observer.pushes.length;
@@ -433,6 +452,7 @@ void checkSettingsShortcuts(double width) {
           expect(read.started.isCompleted, isTrue, reason: title);
           expect(observer.pushes.length, before);
           final atHold = operations.length;
+          await backToList();
           if (title == '失敗したダウンロード' || title == 'データ管理') {
             expect(await tester.binding.handlePopRoute(), isTrue);
             await tester.pumpAndSettle();
@@ -451,7 +471,7 @@ void checkSettingsShortcuts(double width) {
             await tap(home);
             expect(loads.skip(previousLoads), [gakujoHomePortalUrl]);
           }
-          final newOwner = key == _favorites ? await settings(shortcut) : null;
+          final newOwner = key == _favorites ? await settings(shortcut, section) : null;
           if (newOwner != null) await tap(shortcut);
           if (key != null) expect(operations.length, atHold, reason: title);
           final pushes = observer.pushes.length;
@@ -468,10 +488,10 @@ void checkSettingsShortcuts(double width) {
             expect(find.text(marker).hitTestable(), findsOneWidget);
             await tap(close);
             expect(newOwner.isCurrent, isTrue);
-            await tap(close);
+            await closeSettings();
           }
 
-          final current = await settings(shortcut);
+          final current = await settings(shortcut, section);
           final fresh = pending = _PendingRead(key);
           await tap(await savedDataAction(title, shortcut));
           expect(fresh.started.isCompleted, isTrue);
@@ -531,7 +551,7 @@ void checkSettingsShortcuts(double width) {
             await tap(find.text('キャンセル'));
           }
           expect(current.isCurrent, isTrue);
-          await tap(close);
+          await closeSettings();
           expect({for (final k in original.keys) k: data[k]}, original);
         }
 
@@ -541,7 +561,7 @@ void checkSettingsShortcuts(double width) {
           ('お気に入り', _favorites, 'Fixture timetable'),
         ]) {
           final shortcut = find.widgetWithText(ListTile, title);
-          final owner = await settings(shortcut);
+          final owner = await settings(shortcut, title == 'お気に入り' ? 'ツールバーと画面' : '課題と連絡');
           rejectRead = key;
           await tap(shortcut);
           expect(owner.isCurrent, isTrue, reason: title);
@@ -551,7 +571,7 @@ void checkSettingsShortcuts(double width) {
           await tap(shortcut);
           expect(find.text(marker).hitTestable(), findsOneWidget);
           await tap(close);
-          await tap(close);
+          await closeSettings();
         }
         for (final (title, key, marker, clearLabel, failure, empty) in [
           (
@@ -564,7 +584,7 @@ void checkSettingsShortcuts(double width) {
           ),
         ]) {
           final otherKey = key == _history ? _failures : _history;
-          final settingsRoute = await settings(downloadsShortcut);
+          final settingsRoute = await settings(downloadsShortcut, 'ダウンロード');
           await tap(await savedDataAction(title, downloadsShortcut));
           final clear = find.widgetWithText(TextButton, clearLabel);
           final dialog = ModalRoute.of(tester.element(clear))!;
@@ -609,7 +629,7 @@ void checkSettingsShortcuts(double width) {
           expect(data.containsKey(key), isFalse);
           expect(data[otherKey], otherValue);
           expect(tester.takeException(), isNull);
-          await tap(close);
+          await closeSettings();
         }
       } finally {
         final release = pending?.release;

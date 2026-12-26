@@ -1,3 +1,4 @@
+import 'package:morebettergakujo_flutter/src/widgets/keyword_list_dialog.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -458,7 +459,6 @@ void main() {
   testWidgets('Linux and Windows show notification controls and reminders',
       (tester) async {
     final permission = ValueNotifier<bool?>(false);
-    final keywords = TextEditingController();
     try {
       Future<void> show(TargetPlatform platform) async {
         debugDefaultTargetPlatformOverride = platform;
@@ -466,10 +466,6 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: Column(children: [
-                FeatureFlagsSection(
-                  settings: const GakujoAppSettings(),
-                  onChanged: (_, _) {},
-                ),
                 NotificationTopicsSection(
                   topics: const {},
                   messages: const GakujoMessageNotificationSettings(),
@@ -480,9 +476,8 @@ void main() {
                   onOpenNotificationSettings: () {},
                   onChanged: (_, _) {},
                   onMessagesChanged: (_) async => true,
-                  keywordController: keywords,
-                  canAddKeyword: false,
-                  onKeywordInputChanged: (_) {},
+                  onToggleNotifications: (_) {},
+                  onOpenKeywords: () {},
                   preferences: const GakujoNotificationPreferences(),
                   onPreferencesChanged: (_) async {},
                 ),
@@ -516,16 +511,13 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
       await tester.pumpWidget(const SizedBox.shrink());
       permission.dispose();
-      keywords.dispose();
     }
   });
 
-  testWidgets('notification denial warning follows permission and app settings',
+  testWidgets('notification denial warning follows OS permission',
       (tester) async {
     final permission = ValueNotifier<bool?>(null);
-    final keywords = TextEditingController();
     addTearDown(permission.dispose);
-    addTearDown(keywords.dispose);
     var opened = 0;
 
     Future<void> show(
@@ -545,9 +537,8 @@ void main() {
                   : null,
               onChanged: (_, _) {},
               onMessagesChanged: (_) async => true,
-              keywordController: keywords,
-              canAddKeyword: false,
-              onKeywordInputChanged: (_) {},
+              onToggleNotifications: (_) {},
+              onOpenKeywords: () {},
               preferences: const GakujoNotificationPreferences(),
               onPreferencesChanged: (_) async {},
             ),
@@ -572,8 +563,8 @@ void main() {
     expect(button, findsNothing);
     permission.value = false;
     await show(enabled: false);
-    expect(warning, findsNothing);
-    expect(button, findsNothing);
+    expect(warning, findsOneWidget);
+    expect(button, findsOneWidget);
     await show(canOpenSettings: false);
     expect(warning, findsOneWidget);
     expect(button, findsNothing);
@@ -959,59 +950,41 @@ void main() {
   testWidgets(
       'deleting a keyword preserves the draft and only a saved add clears it',
       (tester) async {
-    final controller = TextEditingController();
-    addTearDown(controller.dispose);
-    var messages = const GakujoMessageNotificationSettings(
-      mode: GakujoMessageNotificationMode.keywords,
-      keywords: ['アンケート'],
-    );
-    var input = '';
+    var keywords = ['アンケート'];
     final addSave = Completer<void>();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: StatefulBuilder(builder: (context, setState) {
-          return SingleChildScrollView(
-            child: NotificationTopicsSection(
-              topics: const {},
-              messages: messages,
-              notificationsEnabled: true,
-              onChanged: (_, _) {},
-              onMessagesChanged: (update) async {
-                final next = update(messages);
-                if (next.keywords.contains('集中講義')) await addSave.future;
-                setState(() => messages = next);
-                return true;
-              },
-              keywordController: controller,
-              canAddKeyword: input.trim().isNotEmpty,
-              onKeywordInputChanged: (value) => setState(() => input = value),
-              preferences: const GakujoNotificationPreferences(),
-              onPreferencesChanged: (_) async {},
-            ),
-          );
-        }),
+        body: KeywordListDialog(
+          title: '通知するキーワード',
+          hintText: 'キーワード',
+          keywords: () => keywords,
+          onAdd: (keyword) async {
+            await addSave.future;
+            keywords = [...keywords, keyword];
+            return true;
+          },
+          onRemove: (keyword) async {
+            keywords = keywords.where((value) => value != keyword).toList();
+            return true;
+          },
+        ),
       ),
     ));
-    await tester.enterText(find.byType(TextField), '集中講義');
+    final field = find.byType(TextField);
+    String draft() => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+    await tester.enterText(field, '集中講義');
+    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
     await tester.pump();
-    tester
-        .widget<InputChip>(find.widgetWithText(InputChip, 'アンケート'))
-        .onDeleted!();
-    await tester.pump();
-    expect(messages.keywords, isEmpty);
-    expect(controller.text, '集中講義');
-    expect(input, '集中講義');
+    expect(keywords, isEmpty);
+    expect(draft(), '集中講義');
 
-    tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
-        .onPressed!();
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
     await tester.pump();
-    expect(controller.text, '集中講義');
+    expect(draft(), '集中講義');
     addSave.complete();
     await tester.pump();
-    expect(messages.keywords, ['集中講義']);
-    expect(controller.text, isEmpty);
-    expect(input, isEmpty);
+    expect(keywords, ['集中講義']);
+    expect(draft(), isEmpty);
   });
 
   testWidgets('queued notification keyword edits compose from the same build',
@@ -1020,40 +993,39 @@ void main() {
       mode: GakujoMessageNotificationMode.keywords,
       keywords: ['アンケート', '説明会'],
     );
-    final controller = TextEditingController(text: '集中講義');
-    addTearDown(controller.dispose);
     final firstSave = Completer<void>();
     final operations = StorageOperationQueue();
     final pending = <Future<void>>[];
     final saves = <GakujoMessageNotificationSettings>[];
+    Future<bool> save(MessageNotificationUpdate update) {
+      final saved = operations.runExclusive(() async {
+        final next = update(messages);
+        saves.add(next);
+        if (saves.length == 1) await firstSave.future;
+        messages = next;
+      });
+      pending.add(saved);
+      return saved.then((_) => true);
+    }
+
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: NotificationTopicsSection(
-            topics: const {},
-            messages: messages,
-            notificationsEnabled: true,
-            onChanged: (_, _) {},
-            onMessagesChanged: (update) {
-              final saved = operations.runExclusive(() async {
-                final next = update(messages);
-                saves.add(next);
-                if (saves.length == 1) await firstSave.future;
-                messages = next;
-              });
-              pending.add(saved);
-              return saved.then((_) => true);
-            },
-            keywordController: controller,
-            canAddKeyword: true,
-            onKeywordInputChanged: (_) {},
-            preferences: const GakujoNotificationPreferences(),
-            onPreferencesChanged: (_) async {},
-          ),
+        body: KeywordListDialog(
+          title: '通知するキーワード',
+          hintText: 'キーワード',
+          keywords: () => messages.keywords,
+          onAdd: (keyword) => save((current) => current.copyWith(
+            keywords: [...current.keywords, keyword],
+          )),
+          onRemove: (keyword) => save((current) => current.copyWith(
+            keywords: current.keywords.where((value) => value != keyword).toList(),
+          )),
         ),
       ),
     ));
-
+    await tester.enterText(find.byType(TextField), '集中講義');
+    final controller = tester.widget<EditableText>(find.byType(EditableText)).controller;
+    await tester.pump();
     tester
         .widget<InputChip>(find.widgetWithText(InputChip, 'アンケート'))
         .onDeleted!();
@@ -1063,11 +1035,7 @@ void main() {
     tester
         .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
         .onPressed!();
-    tester
-        .widget<RadioGroup<GakujoMessageNotificationMode>>(
-          find.byType(RadioGroup<GakujoMessageNotificationMode>),
-        )
-        .onChanged(GakujoMessageNotificationMode.deadlines);
+    unawaited(save((current) => current.copyWith(mode: GakujoMessageNotificationMode.deadlines)));
     await tester.pump();
     expect(saves, hasLength(1));
     expect(controller.text, '集中講義');
@@ -1084,7 +1052,7 @@ void main() {
     ]);
     expect(messages.mode, GakujoMessageNotificationMode.deadlines);
     expect(messages.keywords, ['集中講義']);
-    expect(controller.text, isEmpty);
+    expect(controller.text, '別の入力');
   });
 
   testWidgets(
@@ -1199,8 +1167,6 @@ void main() {
     final saves = <GakujoNotificationPreferences>[];
     final operations = StorageOperationQueue();
     final pending = <Future<void>>[];
-    final keywords = TextEditingController();
-    addTearDown(keywords.dispose);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
@@ -1210,9 +1176,8 @@ void main() {
             notificationsEnabled: true,
             onChanged: (_, _) {},
             onMessagesChanged: (_) async => true,
-            keywordController: keywords,
-            canAddKeyword: false,
-            onKeywordInputChanged: (_) {},
+            onToggleNotifications: (_) {},
+            onOpenKeywords: () {},
             preferences: preferences,
             onPreferencesChanged: (update) {
               preferences = update(preferences);
@@ -1766,113 +1731,49 @@ void main() {
     );
   });
 
-  testWidgets('message exclude keyword section exposes add and remove actions',
-      (tester) async {
-    final controller = TextEditingController(text: '説明会');
-    var changedText = '';
-    var addCount = 0;
-    var removedKeyword = '';
-
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MessageExcludeKeywordsSection(
-            keywords: const ['アンケート'],
-            controller: controller,
-            canAdd: true,
-            onChanged: (value) {
-              changedText = value;
-            },
-            onAdd: () async {
-              addCount += 1;
-            },
-            onRemove: (keyword) async {
-              removedKeyword = keyword;
-            },
-          ),
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets('keyword dialog add, remove and autofocus on $platform', (tester) async {
+      tester.view.physicalSize = const Size(393, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var keywords = ['アンケート'];
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(platform: platform),
+        home: KeywordListDialog(
+          title: '連絡の除外キーワード',
+          hintText: '例: アンケート',
+          keywords: () => keywords,
+          onAdd: (keyword) async {
+            keywords = [...keywords, keyword];
+            return true;
+          },
+          onRemove: (keyword) async {
+            keywords = keywords.where((value) => value != keyword).toList();
+            return true;
+          },
         ),
-      ),
-    );
-
-    expect(find.text('通知キーワードに一致すれば表示'), findsNothing);
-    expect(find.text('アンケート'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), '集中講義');
-    expect(changedText, '集中講義');
-
-    await tester.tap(find.widgetWithText(FilledButton, '追加'));
-    await tester.pump();
-    expect(addCount, 1);
-
-    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
-    await tester.pump();
-    expect(removedKeyword, 'アンケート');
-  });
-
-  testWidgets('message exclude keyword input takes focus when section opens',
-      (tester) async {
-    final controller = TextEditingController();
-    final focusNode = FocusNode();
-    addTearDown(controller.dispose);
-    addTearDown(focusNode.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SettingsExpansionSection(
-            subtitle: 'セクションの説明',
-            title: '連絡通知フィルタ',
-            icon: Icons.filter_alt_outlined,
-            focusNodeOnExpand: focusNode,
-            child: MessageExcludeKeywordsSection(
-              keywords: const [],
-              controller: controller,
-              focusNode: focusNode,
-              canAdd: false,
-              onChanged: (_) {},
-              onAdd: () async {},
-              onRemove: (_) async {},
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.text('連絡通知フィルタ'));
-    await tester.pumpAndSettle();
-
-    final editableText = tester.widget<EditableText>(find.byType(EditableText));
-    expect(find.text('セクションの説明'), findsOneWidget);
-    expect(editableText.focusNode.hasFocus, isTrue);
-
-    tester.testTextInput.enterText('集中講義');
-    await tester.pump();
-    expect(controller.text, '集中講義');
-  });
-
-  testWidgets('settings expansion section hides and reveals its content',
-      (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SettingsExpansionSection(
-            title: '表示設定',
-            icon: Icons.web_asset_outlined,
-            child: Text('表示版の設定内容'),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('表示設定'), findsOneWidget);
-    expect(find.text('表示版の設定内容'), findsNothing);
-
-    await tester.tap(find.text('表示設定'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('表示版の設定内容'), findsOneWidget);
-  });
+      ));
+      await tester.pumpAndSettle();
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, platform == TargetPlatform.windows);
+      expect(
+        find.widgetWithText(TextButton, '閉じる'),
+        platform == TargetPlatform.windows ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('通知キーワードに一致すれば表示'), findsNothing);
+      expect(find.widgetWithText(InputChip, 'アンケート'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '集中講義');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
+      await tester.pumpAndSettle();
+      expect(keywords, ['アンケート', '集中講義']);
+      expect(editable.controller.text, isEmpty);
+      tester.widget<InputChip>(find.widgetWithText(InputChip, 'アンケート')).onDeleted!();
+      await tester.pumpAndSettle();
+      expect(keywords, ['集中講義']);
+    });
+  }
 
   testWidgets('secret save is disabled until input is present', (tester) async {
     var saved = false;
@@ -2229,12 +2130,17 @@ void main() {
                 onShowFailedDownloads: () async => calls.add('failed'),
                 onShowCourseMaterials: () async => calls.add('materials'),
               ),
-              AppDataShortcutsSection(
-                onShowCachedReports: () async => calls.add('reports'),
-                onShowDrafts: () async => calls.add('drafts'),
-                onShowFavorites: () async => calls.add('favorites'),
-                onShowDataManagement: () async => calls.add('data'),
-              ),
+              for (final (label, action) in [
+                ('保存済み課題一覧', 'reports'),
+                ('下書き', 'drafts'),
+                ('お気に入り', 'favorites'),
+                ('データ管理', 'data'),
+              ])
+                SettingsNavigationRow(
+                  label: label,
+                  icon: LucideIcons.database,
+                  onTap: () => calls.add(action),
+                ),
             ],
           ),
         ),

@@ -4,7 +4,7 @@
 
 ## 現在の状態
 
-- 実装は `lib/src/star_sync/` と、設定画面の「同期とバックアップ」（`lib/src/widgets/star_sync_section.dart`）
+- 実装は `lib/src/star_sync/` と、設定画面の「同期とデータ管理」（`lib/src/widgets/star_sync_section.dart`）
 
 ## 確定した仕様
 

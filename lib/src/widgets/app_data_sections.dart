@@ -483,47 +483,6 @@ class DownloadRecordsRow extends StatelessWidget {
   );
 }
 
-class AppDataShortcutsSection extends StatelessWidget {
-  const AppDataShortcutsSection({
-    super.key,
-    required this.onShowCachedReports,
-    required this.onShowDrafts,
-    required this.onShowFavorites,
-    required this.onShowDataManagement,
-  });
-
-  final Future<void> Function() onShowCachedReports;
-  final Future<void> Function() onShowDrafts;
-  final Future<void> Function() onShowFavorites;
-  final Future<void> Function() onShowDataManagement;
-
-  @override
-  Widget build(BuildContext context) => SettingsSearchColumn.rows(
-    children: [
-      SettingsNavigationRow(
-        label: '保存済み課題一覧',
-        icon: LucideIcons.clipboardList,
-        onTap: () => unawaited(onShowCachedReports()),
-      ),
-      SettingsNavigationRow(
-        label: '下書き',
-        icon: LucideIcons.filePenLine,
-        onTap: () => unawaited(onShowDrafts()),
-      ),
-      SettingsNavigationRow(
-        label: 'お気に入り',
-        icon: LucideIcons.bookmark,
-        onTap: () => unawaited(onShowFavorites()),
-      ),
-      SettingsNavigationRow(
-        label: 'データ管理',
-        icon: LucideIcons.database,
-        onTap: () => unawaited(onShowDataManagement()),
-      ),
-    ],
-  );
-}
-
 class AppIntegrationSection extends StatelessWidget {
   const AppIntegrationSection({
     super.key,

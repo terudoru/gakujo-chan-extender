@@ -1,3 +1,4 @@
+import 'package:morebettergakujo_flutter/src/widgets/keyword_list_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -143,25 +144,22 @@ void main() {
       (tester) async {
     final storage = _FailingSecureStorage()..failWrites = true;
     final store = GakujoAppSettingsStore(secureStorage: storage);
-    final controller = TextEditingController();
-    addTearDown(controller.dispose);
     const original = GakujoMessageNotificationSettings(
       mode: GakujoMessageNotificationMode.keywords,
       keywords: ['既存'],
     );
     var messages = original;
-    var input = '';
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: StatefulBuilder(builder: (context, setState) {
           return SingleChildScrollView(
-            child: NotificationTopicsSection(
-              topics: const {},
-              messages: messages,
-              notificationsEnabled: true,
-              onChanged: (_, _) {},
-              onMessagesChanged: (update) async {
-                final next = update(messages);
+            child: KeywordListDialog(
+              title: '通知するキーワード',
+              hintText: 'キーワード',
+              keywords: () => messages.keywords,
+              onRemove: (_) async => false,
+              onAdd: (keyword) async {
+                final next = messages.copyWith(keywords: [...messages.keywords, keyword]);
                 final saved = await saveGakujoSettingsSafely(
                   () => store.saveMessageNotification(next),
                   showSnackBar: (message) {
@@ -173,11 +171,6 @@ void main() {
                 if (saved) setState(() => messages = next);
                 return saved;
               },
-              keywordController: controller,
-              canAddKeyword: input.trim().isNotEmpty,
-              onKeywordInputChanged: (value) => setState(() => input = value),
-              preferences: const GakujoNotificationPreferences(),
-              onPreferencesChanged: (_) async {},
             ),
           );
         }),
@@ -186,13 +179,13 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '集中講義');
     await tester.pump();
+    final controller = tester.widget<EditableText>(find.byType(EditableText)).controller;
     final addButton = find.widgetWithText(FilledButton, '追加');
     await tester.ensureVisible(addButton);
     await tester.tap(addButton);
     await tester.pumpAndSettle();
     expect(messages, same(original));
     expect(controller.text, '集中講義');
-    expect(input, '集中講義');
     expect(storage.values, isEmpty);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text('設定を保存できません。時間をおいて再試行してください'), findsOneWidget);
@@ -203,7 +196,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(messages.keywords, ['既存', '集中講義']);
     expect(controller.text, isEmpty);
-    expect(input, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

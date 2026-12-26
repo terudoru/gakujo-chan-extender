@@ -353,7 +353,7 @@ class _Page {
       await tap(find.text('Beta'));
     } else {
       await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
-      await tap(find.text('保存データ'));
+      await tap(find.text(kind == 'favorites' ? 'ツールバーと画面' : '課題と連絡'));
       final favorite = kind == 'favorites';
       await tap(
         find.widgetWithText(ListTile, favorite ? 'お気に入り' : '保存済み課題一覧'),
