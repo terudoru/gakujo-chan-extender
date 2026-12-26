@@ -82,7 +82,7 @@ class AppUpdateInfo {
       TargetPlatform.iOS => ['.ipa'],
       TargetPlatform.macOS => ['.dmg'],
       TargetPlatform.windows => ['.exe', '.zip'],
-      TargetPlatform.linux => ['.tar.gz', '.deb'],
+      TargetPlatform.linux => ['.appimage', '.tar.gz', '.deb'],
       TargetPlatform.fuchsia => <String>[],
     };
     return assetNames.any(

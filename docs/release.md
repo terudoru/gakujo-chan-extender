@@ -120,6 +120,8 @@ https://raw.githubusercontent.com/terudoru/gakujo-chan-extender/main/distributio
 
 AppImage は `bash scripts/build_appimage.sh` で作ります。Ubuntu 22.04 の上で、`flutter build linux --release` の出力に GTK、WebKitGTK、libsoup などを同梱します。glibc と GPU ドライバー（libgbm、libGL など）は同梱せず、実行する環境のものを使います。そのため、ビルドに使った Ubuntu 22.04 より古い glibc の環境では動きません。
 
+AppImage はファイルと配置先に書き込み権限があれば、アプリ内で同じ名前のまま更新し、自動で再起動します。書き込み権限がない場合と deb・tar.gz での利用時は、リリースページを開きます。
+
 WebKitGTK は補助プロセスの場所をライブラリに固定していて、環境変数では変えられません。そのため、スクリプトは `libwebkit2gtk` の中の `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1` を、同じ長さの相対パス `././/lib/x86_64-linux-gnu/webkit2gtk-4.1` に書き換え、`AppRun` が `AppDir/usr` に移ってから起動します。同梱ライブラリは `LD_LIBRARY_PATH` ではなく RPATH で見つけます。`LD_LIBRARY_PATH` は、アプリが起動する `gio` などに引き継がれて壊すためです。
 
 AppImage にはビルド環境の GTK 入力モジュールと、Ogg、Opus、WebM、WAV、MP3 向けの GStreamer プラグインを収録します。起動ごとに専用のキャッシュを作り、ブラウザーやメールソフトを開くときは元の環境に戻します。展開先の `usr/share/doc/ubuntu-packages.tsv` で同梱パッケージのバージョンを、同じ階層の各パッケージの `copyright` でライセンスを確認できます。

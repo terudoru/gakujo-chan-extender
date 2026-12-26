@@ -254,6 +254,23 @@ Future<void> _runDownloadUpdate({
     if (requiresAppExit && context.mounted) await exitApp();
   } on AppUpdateCancelled {
     closeProgress();
+  } on AppUpdateRestartException {
+    closeProgress();
+    if (context.mounted) {
+      await showGakujoDialog<void>(
+        context: context,
+        builder: (dialogContext) => GakujoAlertDialog(
+          title: const Text('アップデート完了'),
+          content: const Text('再起動できませんでした。アプリを開き直してください。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('閉じる'),
+            ),
+          ],
+        ),
+      );
+    }
   } on AppUpdateDownloadException catch (error) {
     closeProgress();
     if (context.mounted) {

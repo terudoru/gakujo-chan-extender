@@ -161,6 +161,7 @@ void main() {
     'before installation',
     'cancelled',
     'failed',
+    'restart failed',
     'installed',
   ]) {
     testWidgets('installer with app exit: $stage', (tester) async {
@@ -169,6 +170,7 @@ void main() {
       final installer = _Installer(() async {
         if (stage == 'cancelled') throw const AppUpdateCancelled();
         if (stage == 'failed') throw StateError('Installer failed');
+        if (stage == 'restart failed') throw const AppUpdateRestartException();
       });
       var editing = stage == 'before confirmation';
       var exited = false;
@@ -203,14 +205,20 @@ void main() {
       }
       final failure = find.text('アップデートできませんでした');
       expect(failure, stage == 'failed' ? findsOneWidget : findsNothing);
-      if (stage == 'failed') {
+      expect(
+        find.text('再起動できませんでした。アプリを開き直してください。'),
+        stage == 'restart failed' ? findsOneWidget : findsNothing,
+      );
+      if (stage == 'failed' || stage == 'restart failed') {
         await tester.tap(find.text('閉じる'));
         await tester.pumpAndSettle();
       }
       await result;
       expect(
         installer.installs.length,
-        ['cancelled', 'failed', 'installed'].contains(stage) ? 1 : 0,
+        ['cancelled', 'failed', 'restart failed', 'installed'].contains(stage)
+            ? 1
+            : 0,
       );
       if (installer.installs.isNotEmpty) {
         final (file, asset) = installer.installs.single;

@@ -36,6 +36,11 @@ class AppUpdateCancelled implements Exception {
   const AppUpdateCancelled();
 }
 
+/// The update is installed, but the user needs to reopen the application.
+class AppUpdateRestartException implements Exception {
+  const AppUpdateRestartException();
+}
+
 final class AppUpdateStore extends AppUpdateMethod {
   const AppUpdateStore(this.links) : copyIpaUrl = null;
   const AppUpdateStore.copyIpa(Uri ipaUrl)
