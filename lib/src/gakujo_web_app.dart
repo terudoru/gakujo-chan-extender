@@ -45,7 +45,6 @@ import 'course_planner_handoff.dart';
 import 'generated/registration_assist.g.dart';
 import 'registration_handoff.dart';
 import 'generated/privacy_mask.g.dart';
-import 'widgets/privacy_mask_dialog.dart';
 import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
 import 'gakujo_keyboard_shortcuts.dart';
@@ -3377,9 +3376,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   bool _hidesPersonalInfo = false;
 
-  /// Kept only until the app closes, so the name is never stored.
-  List<String> _privacyMaskWords = const [];
-
   String _layoutItemLabel(
     GakujoToolbarLayout layout,
     String id, {
@@ -3394,25 +3390,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   String _privacyMaskScript() => gakujoPrivacyMaskJs({
     'enabled': _hidesPersonalInfo,
     'words': [
-      ..._privacyMaskWords,
       ?_appSettings.savedLoginId,
       ?_starSyncGoogleAuth.currentEmail,
     ],
   });
 
   Future<void> _togglePersonalInfo() async {
-    if (!_hidesPersonalInfo) {
-      final words = await showPrivacyMaskDialog(
-        context,
-        words: _privacyMaskWords,
-      );
-      if (words == null || !mounted) return;
-      _privacyMaskWords = words;
-    }
     setState(() => _hidesPersonalInfo = !_hidesPersonalInfo);
-    if (!_canRunPageScripts) return;
     try {
-      await _controller.runJavaScript(_privacyMaskScript());
+      if (_canRunPageScripts) {
+        await _controller.runJavaScript(_privacyMaskScript());
+      }
+      if (mounted && _hidesPersonalInfo) {
+        _showSnackBar('氏名・学籍番号・連絡先を隠しました（成績とPDFは対象外）。撮影前に確認してください');
+      }
     } on Object catch (error) {
       developer.log(
         'Failed to change the privacy mask: ${error.runtimeType}',

@@ -491,10 +491,8 @@ void main() {
         await app.finishPage(_favorite);
         expect(app.maskScripts, isEmpty);
         await choose('個人情報を隠す');
-        await tester.enterText(find.byType(TextField), '架空 花子');
-        await app.tap(find.widgetWithText(FilledButton, '隠す'));
         expect(app.maskScripts.single, contains('"enabled":true'));
-        expect(app.maskScripts.single, contains('架空 花子'));
+        expect(find.textContaining('氏名・学籍番号・連絡先を隠しました'), findsOneWidget);
         await app.finishPage(_home);
         expect(app.maskScripts, hasLength(2));
         await choose('個人情報を表示');

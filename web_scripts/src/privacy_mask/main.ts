@@ -17,6 +17,7 @@ declare global {
 const NAME = 'mbg-privacy';
 const ATTRIBUTE = 'data-mbg-privacy';
 const STYLE_ID = 'mbg-privacy-style';
+const OWN_KEY = '__mbgPrivacyOwn';
 const COVER = '#8a9099';
 const LABEL = '(?:(?:学生|本人|保護者|保証人|漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[（(]?(?:漢字|カナ|フリガナ|英字|ローマ字)[）)]?)?|フリガナ|ふりがな|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|(?:現|本人|帰省先|保護者)?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?)';
 const labelOnly = new RegExp('^' + LABEL + '[:：]?$', 'i');
@@ -78,6 +79,39 @@ function labelledCells(doc: Document): Element[] {
     });
   });
   return found;
+}
+
+// The PC portal names the user beside its logout control.
+function userArea(doc: Document): Element[] {
+  const logout = doc.getElementById('logout');
+  let area = logout && logout.parentElement;
+  while (area && area !== doc.body) {
+    const rest = compact(area.textContent || '').replace(compact(logout!.textContent || ''), '');
+    if (rest.length > 60) return [];
+    if (rest) {
+      return Array.from(area.children).filter(child => !child.contains(logout) && !!(child.textContent || '').trim());
+    }
+    area = area.parentElement;
+  }
+  return [];
+}
+
+// Names from a table that also has a student number belong to the user, so
+// remember them until the web view closes and cover them on other pages.
+function ownWords(cells: Element[], values: string[]): string[] {
+  let own: string[] = [];
+  try {
+    own = JSON.parse(sessionStorage.getItem(OWN_KEY) || '[]');
+    const personal = cells.some(cell => {
+      const table = cell.closest('table');
+      return !!table && /(?:学籍|在籍|学生証?)番号/.test(table.textContent || '') && table.rows.length < 40;
+    });
+    if (personal) {
+      own = Array.from(new Set(own.concat(values))).slice(-20);
+      sessionStorage.setItem(OWN_KEY, JSON.stringify(own));
+    }
+  } catch (_) {}
+  return own;
 }
 
 function clearDocument(doc: Document) {
@@ -167,11 +201,10 @@ function install() {
       try {
         const cells = labelledCells(doc);
         // A name in a table also covers the same name in the page header.
-        cells.forEach(cell => {
-          const value = compact(cell.textContent || '');
-          if (value.length >= 3 && value.length <= 30 && !/^\d{1,4}$/.test(value)) words.push(value);
-        });
-        pages.push({ doc, cells });
+        const values = cells.map(cell => compact(cell.textContent || ''))
+          .filter(value => value.length >= 3 && value.length <= 30 && !/^\d{1,4}$/.test(value));
+        words.push(...values, ...ownWords(cells, values));
+        pages.push({ doc, cells: cells.concat(userArea(doc)) });
       } catch (_) {}
     });
     const pattern = wordPattern(Array.from(new Set(words)));

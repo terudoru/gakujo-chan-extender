@@ -154,6 +154,7 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
   var NAME = "mbg-privacy";
   var ATTRIBUTE = "data-mbg-privacy";
   var STYLE_ID = "mbg-privacy-style";
+  var OWN_KEY = "__mbgPrivacyOwn";
   var COVER = "#8a9099";
   var LABEL = "(?:(?:学生|本人|保護者|保証人|漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[（(]?(?:漢字|カナ|フリガナ|英字|ローマ字)[）)]?)?|フリガナ|ふりがな|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|(?:現|本人|帰省先|保護者)?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?)";
   var labelOnly = new RegExp("^" + LABEL + "[:：]?$", "i");
@@ -210,6 +211,35 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       });
     });
     return found;
+  }
+  function userArea(doc) {
+    const logout = doc.getElementById("logout");
+    let area = logout && logout.parentElement;
+    while (area && area !== doc.body) {
+      const rest = compact(area.textContent || "").replace(compact(logout.textContent || ""), "");
+      if (rest.length > 60) return [];
+      if (rest) {
+        return Array.from(area.children).filter((child) => !child.contains(logout) && !!(child.textContent || "").trim());
+      }
+      area = area.parentElement;
+    }
+    return [];
+  }
+  function ownWords(cells, values) {
+    let own = [];
+    try {
+      own = JSON.parse(sessionStorage.getItem(OWN_KEY) || "[]");
+      const personal = cells.some((cell) => {
+        const table = cell.closest("table");
+        return !!table && /(?:学籍|在籍|学生証?)番号/.test(table.textContent || "") && table.rows.length < 40;
+      });
+      if (personal) {
+        own = Array.from(new Set(own.concat(values))).slice(-20);
+        sessionStorage.setItem(OWN_KEY, JSON.stringify(own));
+      }
+    } catch (_) {
+    }
+    return own;
   }
   function clearDocument(doc) {
     var _a, _b, _c, _d;
@@ -293,11 +323,9 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       collectPageDocuments(window).forEach((doc) => {
         try {
           const cells = labelledCells(doc);
-          cells.forEach((cell) => {
-            const value = compact(cell.textContent || "");
-            if (value.length >= 3 && value.length <= 30 && !/^\d{1,4}$/.test(value)) words.push(value);
-          });
-          pages.push({ doc, cells });
+          const values = cells.map((cell) => compact(cell.textContent || "")).filter((value) => value.length >= 3 && value.length <= 30 && !/^\d{1,4}$/.test(value));
+          words.push(...values, ...ownWords(cells, values));
+          pages.push({ doc, cells: cells.concat(userArea(doc)) });
         } catch (_) {
         }
       });
