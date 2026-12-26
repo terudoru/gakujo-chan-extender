@@ -169,6 +169,7 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
   var publicField = new RegExp("^" + PUBLIC, "i");
   var studentId = "[A-Za-z]?\\d{2}[A-Za-z]\\d{3,4}[A-Za-z]";
   var leadingId = new RegExp("^(?:" + studentId + "|\\d{6,12})\\s+");
+  var PHOTO = 'img[src*="campussquare.do"],img[alt*="写真"],img[title*="写真"]';
   var FIELDS = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),select,textarea";
   var titles = /* @__PURE__ */ new WeakMap();
   var patterns = [
@@ -285,6 +286,12 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
         add(next, cell);
       }
     });
+    doc.querySelectorAll("th,td,dt,label").forEach((cell) => {
+      var _a;
+      if (/^(?:顔?写真|画像|プロフィール画像):?$/.test(compact(cell.textContent || ""))) {
+        (_a = cell.nextElementSibling) == null ? void 0 : _a.querySelectorAll("img").forEach((image) => found.add(image));
+      }
+    });
     doc.querySelectorAll("td.gakuseki").forEach((cell) => {
       var _a;
       if (!cell.querySelector(".gakuseki-head") && ((_a = cell.closest("table")) == null ? void 0 : _a.querySelector(".gakuseki-head"))) add(cell);
@@ -357,7 +364,7 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
     if (!doc.getElementById(STYLE_ID)) {
       const style = doc.createElement("style");
       style.id = STYLE_ID;
-      style.textContent = "[" + ATTRIBUTE + "],[" + ATTRIBUTE + "] *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:" + COVER + "!important;text-shadow:none!important}[" + ATTRIBUTE + "]::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}img[" + ATTRIBUTE + "]{filter:brightness(0) opacity(.5)!important}::highlight(" + NAME + "){color:transparent;-webkit-text-fill-color:transparent;background-color:" + COVER + ";text-shadow:none}";
+      style.textContent = "[" + ATTRIBUTE + "],[" + ATTRIBUTE + "] *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:" + COVER + "!important;text-shadow:none!important}[" + ATTRIBUTE + "]::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}img[" + ATTRIBUTE + "]," + PHOTO + "{filter:brightness(0) opacity(.5)!important}::highlight(" + NAME + "){color:transparent;-webkit-text-fill-color:transparent;background-color:" + COVER + ";text-shadow:none}";
       (doc.head || doc.documentElement).appendChild(style);
     }
     const covered = /* @__PURE__ */ new Set();
@@ -437,6 +444,7 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
     });
     cells.forEach((cell) => {
       if (!(registry && Highlight) && cell.localName === "a") covered.add(cell);
+      if (cell.localName === "img") covered.add(cell);
       cell.querySelectorAll("img").forEach((image) => covered.add(image));
     });
     doc.querySelectorAll("[" + ATTRIBUTE + "]").forEach((element) => {

@@ -40,6 +40,8 @@ const publicLabel = new RegExp('^' + PUBLIC + ':?$', 'i');
 const publicField = new RegExp('^' + PUBLIC, 'i');
 const studentId = '[A-Za-z]?\\d{2}[A-Za-z]\\d{3,4}[A-Za-z]';
 const leadingId = new RegExp('^(?:' + studentId + '|\\d{6,12})\\s+');
+// Gakujo serves the portrait through its servlet, unlike the theme's icons.
+const PHOTO = 'img[src*="campussquare.do"],img[alt*="写真"],img[title*="写真"]';
 const FIELDS = 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),select,textarea';
 const titles = new WeakMap<Element, string>();
 const patterns = [
@@ -177,6 +179,11 @@ function labelledCells(doc: Document, words: string[], own: string[]) {
       add(next, cell);
     }
   });
+  doc.querySelectorAll('th,td,dt,label').forEach(cell => {
+    if (/^(?:顔?写真|画像|プロフィール画像):?$/.test(compact(cell.textContent || ''))) {
+      cell.nextElementSibling?.querySelectorAll('img').forEach(image => found.add(image));
+    }
+  });
   // Every value in the student record is personal, whatever its label.
   doc.querySelectorAll('td.gakuseki').forEach(cell => {
     if (!cell.querySelector('.gakuseki-head') && cell.closest('table')?.querySelector('.gakuseki-head')) add(cell);
@@ -258,7 +265,7 @@ function maskDocument(doc: Document, words: RegExp | null, cells: Set<Element>) 
     style.textContent =
       '[' + ATTRIBUTE + '],[' + ATTRIBUTE + '] *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:' + COVER + '!important;text-shadow:none!important}' +
       '[' + ATTRIBUTE + ']::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}' +
-      'img[' + ATTRIBUTE + ']{filter:brightness(0) opacity(.5)!important}' +
+      'img[' + ATTRIBUTE + '],' + PHOTO + '{filter:brightness(0) opacity(.5)!important}' +
       '::highlight(' + NAME + '){color:transparent;-webkit-text-fill-color:transparent;background-color:' + COVER + ';text-shadow:none}';
     (doc.head || doc.documentElement).appendChild(style);
   }
@@ -343,6 +350,7 @@ function maskDocument(doc: Document, words: RegExp | null, cells: Set<Element>) 
   cells.forEach(cell => {
     // A link paints its underline across the spans inside it.
     if (!(registry && Highlight) && cell.localName === 'a') covered.add(cell);
+    if (cell.localName === 'img') covered.add(cell);
     cell.querySelectorAll('img').forEach(image => covered.add(image));
   });
 

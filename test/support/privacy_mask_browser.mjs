@@ -67,6 +67,9 @@ const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content=
     <td class=gakuseki-head>続柄</td><td class=gakuseki data-hide>父</td></tr>
   <tr><td class=gakuseki-head>学生身分</td><td class=gakuseki data-hide>架空生</td></tr></table>
 <p data-show>父の日</p>
+<img data-photo src="/campusweb/campussquare.do?_eventId=photo"><img data-photo alt="顔写真" src="/portrait">
+<table><tr><th>画像</th><td><img data-photo src="/profile-image"></td></tr></table>
+<img data-icon src="/theme/icon.png">
 <form>
   <table><tr><th><span>都道府県</span></th><td><select data-hide name=ken><option>架空県</option></select></td></tr>
     <tr><th>町名・番地など</th><td><input data-hide name=add2 value="例町1-2-3"></td></tr>
@@ -89,7 +92,9 @@ const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content=
 async function checkProfile(browser, highlights) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
   if (!highlights) await page.addInitScript(() => { delete window.Highlight; });
-  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: profile }));
+  const photo = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><path fill="red" d="M0 0h20v40H0z"/><path fill="lime" d="M20 0h20v40H20z"/></svg>';
+  await page.route('**/*', route => route.fulfill(route.request().resourceType() === 'image'
+    ? { contentType: 'image/svg+xml', body: photo } : { contentType: 'text/html', body: profile }));
   await page.goto('https://gakujo.example/profile');
   const snapshot = () => page.evaluate(() => [
     document.body.innerText, document.body.textContent, [...new FormData(document.forms[0])],
@@ -119,12 +124,19 @@ async function checkProfile(browser, highlights) {
   assert.deepEqual(await snapshot(), before);
   // Also check the painted pixels inside the link, since a registered range
   // alone does not guarantee that the browser actually suppressed the ink.
-  const { data, width, height } = PNG.sync.read(await page.locator('header span').first().screenshot());
-  const colors = new Set();
-  for (let y = 2; y < height - 2; y++) {
-    for (let x = 2; x < width - 2; x++) colors.add(data.readUInt32BE((y * width + x) * 4));
+  const colorCount = async locator => {
+    const { data, width, height } = PNG.sync.read(await locator.screenshot());
+    const colors = new Set();
+    for (let y = 2; y < height - 2; y++) {
+      for (let x = 2; x < width - 2; x++) colors.add(data.readUInt32BE((y * width + x) * 4));
+    }
+    return colors.size;
+  };
+  assert.equal(await colorCount(page.locator('header span').first()), 1, 'the name should be painted over with a solid color');
+  for (const image of await page.locator('[data-photo]').all()) {
+    assert.equal(await colorCount(image), 1, 'a photo should be painted over: ' + await image.getAttribute('src'));
   }
-  assert.equal(colors.size, 1, 'the name should be painted over with a solid color');
+  assert.ok(await colorCount(page.locator('[data-icon]')) > 1, 'an icon should stay visible');
   await page.evaluate(script({ enabled: false, words: [] }));
   assert.deepEqual(await snapshot(), before);
   assert.equal(await page.locator('form button').getAttribute('title'), 'ガクジョ レイ');
@@ -204,6 +216,7 @@ async function checkNavigation(browser, highlights) {
   assert.ok((await counts())[1] > 0, 'the mask should stay off');
   await page.close();
   server.close();
+  server.closeAllConnections();
 }
 
 const browser = await chromium.launch({ channel: process.env.MBG_BROWSER || 'msedge' });
@@ -255,6 +268,9 @@ try {
     await page.close();
   }
   console.log('privacy mask: ok');
-} finally {
-  await browser.close();
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 }
+// Edge can take 20 seconds to close politely; leaving kills it.
+process.exit();

@@ -11,6 +11,7 @@ void main() {
       ]);
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
     },
+    timeout: const Timeout(Duration(seconds: 90)),
     // Uses the Edge that comes with Windows.
     skip:
         !Platform.isWindows ||

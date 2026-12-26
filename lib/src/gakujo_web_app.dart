@@ -3407,7 +3407,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         await _controller.runJavaScript(_privacyMaskScript());
       }
       if (mounted && _hidesPersonalInfo) {
-        _showSnackBar('氏名・学籍番号・連絡先を隠しました（成績とPDFは対象外）。撮影前に確認してください');
+        _showSnackBar('氏名・学籍番号・連絡先・顔写真を隠しました（成績とPDFは対象外）。撮影前に確認してください');
       }
     } on Object catch (error) {
       developer.log(
