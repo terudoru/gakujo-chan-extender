@@ -19,6 +19,14 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
+// The public API has no user scripts, so use the bindings it is built on.
+// ignore: implementation_imports
+import 'package:webview_flutter_wkwebview/src/common/platform_webview.dart'
+    as wk_view;
+// ignore: implementation_imports
+import 'package:webview_flutter_wkwebview/src/common/web_kit.g.dart'
+    as wk_native;
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart' as wk;
 
 import 'generated/channel_bridge.g.dart';
 import 'generated/channel_guard.g.dart';
@@ -194,6 +202,9 @@ abstract class GakujoWebViewController {
     String name, {
     required FutureOr<void> Function(String message) onMessageReceived,
   });
+
+  /// Runs [script] in every frame of later pages, before the page itself.
+  Future<void> addDocumentStartScript(String script) async {}
 
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate);
 
@@ -1017,6 +1028,32 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   }
 
   @override
+  Future<void> addDocumentStartScript(String script) async {
+    final platform = _inner.platform;
+    if (platform is LinuxWebViewController) {
+      await platform.addUserScript('mbgDocumentStart', script);
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('net.yoshida.morebettergakujo/document_start')
+          .invokeMethod<void>('add', {
+        'webView': (platform as dynamic).webViewIdentifier,
+        'script': script,
+      });
+    } else if (platform is wk.WebKitWebViewController) {
+      final native = wk_native.PigeonInstanceManager.instance
+          .getInstanceWithWeakReference<wk_native.WKWebView>(
+              platform.webViewIdentifier)!;
+      final content = await wk_view.PlatformWebView.fromNativeWebView(native)
+          .configuration
+          .getUserContentController();
+      await content.addUserScript(wk_native.WKUserScript(
+        source: script,
+        injectionTime: wk_native.UserScriptInjectionTime.atDocumentStart,
+        isForMainFrameOnly: false,
+      ));
+    }
+  }
+
+  @override
   Future<void> setNavigationDelegate(GakujoNavigationDelegate delegate) async {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) {
@@ -1784,6 +1821,12 @@ class WindowsGakujoWebViewController implements GakujoWebViewController {
     final bridgeScript = _channelBridgeScript(name);
     await _inner.addScriptToExecuteOnDocumentCreated(bridgeScript);
     await _tryExecuteScript(bridgeScript);
+  }
+
+  @override
+  Future<void> addDocumentStartScript(String script) async {
+    await _ready;
+    await _inner.addScriptToExecuteOnDocumentCreated(script);
   }
 
   @override

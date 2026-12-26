@@ -581,6 +581,14 @@ class LinuxWebViewController extends PlatformWebViewController {
     });
   }
 
+  // More Better Gakujo patch: run a script in every frame at document start.
+  Future<void> addUserScript(String identifier, String source) =>
+      _invoke<void>('addUserScript', <String, Object?>{
+        'identifier': identifier,
+        'source': source,
+        'mainFrameOnly': false,
+      });
+
   @override
   Future<void> removeJavaScriptChannel(String javaScriptChannelName) async {
     _javaScriptChannels.remove(javaScriptChannelName);

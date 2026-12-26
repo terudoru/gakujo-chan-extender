@@ -43,6 +43,7 @@ class GakujoToolbarLayout {
     'addFavorite': 'お気に入りに追加',
     'copyUrl': 'URLをコピー',
     'openExternal': '外部ブラウザで開く',
+    'hidePersonalInfo': '個人情報を隠す',
     'discussions': 'Discussions',
   };
   String label(String id, {bool phone = false}) {
@@ -88,6 +89,7 @@ class GakujoToolbarLayout {
         'messageStars',
         'copyUrl',
         'openExternal',
+        'hidePersonalInfo',
         'divider',
         'reload',
         'discussions',
@@ -135,7 +137,11 @@ class GakujoToolbarLayout {
       final List ids when data['version'] == 2 =>
         ids.whereType<String>().toSet(),
       _ => {...labels.keys}
-        ..removeAll(const {'notificationHistory', 'discussions'}),
+        ..removeAll(const {
+          'notificationHistory',
+          'discussions',
+          'hidePersonalInfo',
+        }),
     };
     final placed = {...toolbar, ...menu};
     void insertNewDefaults(List<String> items, List<String> defaultItems) {

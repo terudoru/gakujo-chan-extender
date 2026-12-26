@@ -10,6 +10,7 @@ enum _ToolbarAction {
   notificationHistory,
   copyUrl,
   openExternal,
+  hidePersonalInfo,
   reload,
   discussions,
 }

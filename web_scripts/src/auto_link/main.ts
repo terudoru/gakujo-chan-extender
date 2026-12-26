@@ -7,9 +7,22 @@ import { imageQrLink, webUrl } from './qr.js';
 
 const installed = Symbol.for('mbg.auto-link');
 const ignored = 'a, script, style, input, textarea, select, button, [contenteditable]';
-const punctuation = /[、。，．！？；：）」』】〉》〕］｝）…]/;
+// Notices run straight on after an address, as in "(https://…/)は".
+const punctuation = /[、。，．！？；：（）「」『』【】〈〉《》〔〕［］｛｝…\u3000ぁ-ん]/;
 const scanned = new WeakMap<Text, string>();
 const generated = new WeakSet<Element>();
+
+// Brackets inside an address come in pairs, so a lone closing one ends it.
+function trimUrl(text: string) {
+  const value = text.split(punctuation, 1)[0];
+  const open: string[] = [];
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '(') open.push(')');
+    else if (value[i] === '[') open.push(']');
+    else if ((value[i] === ')' || value[i] === ']') && open.pop() !== value[i]) return value.slice(0, i);
+  }
+  return value;
+}
 
 export function linkifyDocument(doc: Document) {
   if (doc.designMode === 'on') return;
@@ -23,8 +36,13 @@ export function linkifyDocument(doc: Document) {
     scanned.set(node, node.data);
     const fragment = doc.createDocumentFragment();
     let offset = 0;
-    for (const match of find(node.data, 'url')) {
-      const value = match.value.split(punctuation, 1)[0];
+    // Search again after each address: one match can swallow the next.
+    for (let from = 0; ;) {
+      const match = find(node.data.slice(from), 'url')[0];
+      if (!match) break;
+      const value = trimUrl(match.value);
+      const start = from + match.start;
+      from = start + (value.length || match.value.length);
       const url = webUrl(value);
       if (!url) continue;
       const anchor = doc.createElement('a');
@@ -32,8 +50,8 @@ export function linkifyDocument(doc: Document) {
       anchor.title = url.href;
       anchor.textContent = value;
       generated.add(anchor);
-      fragment.append(node.data.slice(offset, match.start), anchor);
-      offset = match.start + value.length;
+      fragment.append(node.data.slice(offset, start), anchor);
+      offset = from;
     }
     if (offset) {
       fragment.append(node.data.slice(offset));

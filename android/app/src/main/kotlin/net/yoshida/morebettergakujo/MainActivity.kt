@@ -20,11 +20,14 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -673,6 +676,23 @@ class MainActivity : FlutterActivity() {
         driveFolderPicker.attach(flutterEngine.dartExecutor.binaryMessenger)
         incomingAttachments.register(this, flutterEngine.dartExecutor.binaryMessenger)
         AppInstaller(this).attach(flutterEngine.dartExecutor.binaryMessenger)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "net.yoshida.morebettergakujo/document_start"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "add") return@setMethodCallHandler result.notImplemented()
+            val id = call.argument<Number>("webView")?.toLong()
+            val script = call.argument<String>("script")
+            val webView = id?.let { WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, it) }
+            // Older WebViews mask once the page has finished loading instead.
+            if (webView != null && script != null &&
+                WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+            ) {
+                WebViewCompat.addDocumentStartJavaScript(webView, script, setOf("*"))
+            }
+            result.success(null)
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
