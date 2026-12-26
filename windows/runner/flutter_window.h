@@ -6,9 +6,11 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
+#include "app_update.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -35,6 +37,11 @@ class FlutterWindow : public Win32Window {
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       notification_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      app_update_channel_;
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+      app_update_reply_;
+  std::shared_ptr<std::atomic<AppUpdateResult>> app_update_result_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
   std::string pending_notification_url_;
