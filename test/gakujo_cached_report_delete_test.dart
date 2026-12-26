@@ -235,7 +235,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
-        await tap(find.text('保存データ'));
+        await tap(find.text('課題と連絡'));
         final settings = ModalRoute.of(tester.element(shortcut))!;
         Future<void> expectClearedInSettings() async {
           expect(settings.isCurrent, isTrue);

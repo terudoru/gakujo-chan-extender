@@ -577,11 +577,20 @@ void main() {
       expect(first.hitTestable(), findsOneWidget);
       expect(second.hitTestable(), findsOneWidget);
 
+      final settled = tester.getTopLeft(first);
       await tester.tap(find.byTooltip('通知を閉じる').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      // The closed notice fades while the one below moves into its place.
+      expect(second, findsOneWidget);
+      expect(tester.getTopLeft(first).dy, lessThan(settled.dy));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       expect(second, findsNothing);
       expect(first, findsOneWidget);
       await tester.pump(const Duration(seconds: 12));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(first, findsNothing);
     },
   );

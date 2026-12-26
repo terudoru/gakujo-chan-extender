@@ -331,7 +331,7 @@ void main() {
 
     await tester.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
     await tester.pumpAndSettle();
-    final settings = find.text('学務情報システムの画面');
+    final settings = find.text('ツールバーと画面');
     await tester.ensureVisible(settings);
     await tester.tap(settings);
     await tester.pumpAndSettle();
@@ -354,6 +354,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    if (find.byKey(SettingsWorkspace.searchKey).evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('閉じる'));
+      await tester.pumpAndSettle();
+    }
 
     await tester.tap(find.byTooltip('メニュー'));
     await tester.pumpAndSettle();

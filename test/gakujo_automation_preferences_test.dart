@@ -446,6 +446,7 @@ void main() {
     tester,
   ) async {
     var settings = const GakujoAutoBackupSettings();
+    var enabled = true;
     var sort = GakujoReportInitialSort.deadline;
     await tester.pumpWidget(
       MaterialApp(
@@ -456,6 +457,8 @@ void main() {
                 children: [
                   GakujoAutoBackupSection(
                     settings: settings,
+                    enabled: enabled,
+                    onEnabledChanged: (value) => setState(() => enabled = value),
                     onIntervalChanged: (value) => setState(
                       () => settings = settings.copyWith(intervalHours: value),
                     ),

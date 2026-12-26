@@ -67,7 +67,7 @@ class SettingsSearchColumn extends StatelessWidget {
   const SettingsSearchColumn.cards({super.key, required this.children})
     : heading = null,
       mainAxisSize = MainAxisSize.max,
-      spacing = 12,
+      spacing = 16,
       crossAxisAlignment = CrossAxisAlignment.stretch,
       _layout = _ColumnLayout.cards;
 
@@ -143,7 +143,7 @@ class SettingsSearchColumn extends StatelessWidget {
         children: [
           if (heading case final header?) ...[
             Align(alignment: AlignmentDirectional.centerStart, child: header),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
           ],
           ...settingsSearchRows(rows),
         ],

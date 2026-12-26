@@ -1025,161 +1025,164 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
 
               return GakujoAlertDialog(
                 title: const Text('Googleスケジュール連携'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GakujoDropdownButtonFormField<GakujoCalendarImportMethod>(
-                        isExpanded: true,
-                        initialValue: selectedSettings.method,
-                        decoration: const InputDecoration(
-                          labelText: '取り込み方法',
-                        ),
-                        items: [
-                          for (final method in _calendarImportMethodChoices())
-                            DropdownMenuItem(
-                              value: method,
-                              child: Text(
-                                method.label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (method) {
-                          if (method == null) {
-                            return;
-                          }
-                          selectedSettings = selectedSettings.copyWith(
-                            method: method,
-                          );
-                          setDialogState(() {});
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      GakujoDropdownButtonFormField<GakujoCalendarTermSource>(
-                        isExpanded: true,
-                        initialValue: selectedSettings.termSource,
-                        decoration: const InputDecoration(
-                          labelText: 'ターム期間の決め方',
-                        ),
-                        items: [
-                          for (final source in GakujoCalendarTermSource.values)
-                            DropdownMenuItem(
-                              value: source,
-                              child: Text(
-                                source.label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: usesOfficialGoogleAutomaticImport
-                            ? null
-                            : (source) {
-                                if (source == null) {
-                                  return;
-                                }
-                                selectedSettings = selectedSettings.copyWith(
-                                  termSource: source,
-                                );
-                                setDialogState(() {});
-                              },
-                      ),
-                      if (selectedSettings.termSource ==
-                          GakujoCalendarTermSource
-                              .officialAcademicCalendar) ...[
-                        const SizedBox(height: 12),
-                        GakujoDropdownButtonFormField<GakujoCalendarTermTarget>(
+                content: SizedBox(
+                  width: 400,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        GakujoDropdownButtonFormField<GakujoCalendarImportMethod>(
                           isExpanded: true,
-                          initialValue: selectedSettings.termTarget,
+                          initialValue: selectedSettings.method,
                           decoration: const InputDecoration(
-                            labelText: '追加するターム',
+                            labelText: '取り込み方法',
                           ),
                           items: [
-                            for (final target
-                                in GakujoCalendarTermTarget.values)
+                            for (final method in _calendarImportMethodChoices())
                               DropdownMenuItem(
-                                value: target,
+                                value: method,
                                 child: Text(
-                                  target.label,
+                                  method.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (method) {
+                            if (method == null) {
+                              return;
+                            }
+                            selectedSettings = selectedSettings.copyWith(
+                              method: method,
+                            );
+                            setDialogState(() {});
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        GakujoDropdownButtonFormField<GakujoCalendarTermSource>(
+                          isExpanded: true,
+                          initialValue: selectedSettings.termSource,
+                          decoration: const InputDecoration(
+                            labelText: 'ターム期間の決め方',
+                          ),
+                          items: [
+                            for (final source in GakujoCalendarTermSource.values)
+                              DropdownMenuItem(
+                                value: source,
+                                child: Text(
+                                  source.label,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                           ],
                           onChanged: usesOfficialGoogleAutomaticImport
                               ? null
-                              : (target) {
-                                  if (target == null) {
+                              : (source) {
+                                  if (source == null) {
                                     return;
                                   }
                                   selectedSettings = selectedSettings.copyWith(
-                                    termTarget: target,
+                                    termSource: source,
                                   );
                                   setDialogState(() {});
                                 },
                         ),
-                      ],
-                      const SizedBox(height: 8),
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('授業なしの日・授業振替日を反映する'),
-                        value: selectedSettings.includeNoClassDates,
-                        onChanged: usesOfficialGoogleAutomaticImport
-                            ? null
-                            : (value) {
-                                selectedSettings = selectedSettings.copyWith(
-                                  includeNoClassDates: value,
-                                );
-                                setDialogState(() {});
-                              },
-                      ),
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('休講・補講・教室変更を反映する'),
-                        value: selectedSettings.applyClassChanges,
-                        onChanged: usesOfficialGoogleAutomaticImport
-                            ? null
-                            : (value) {
-                                selectedSettings = selectedSettings.copyWith(
-                                  applyClassChanges: value,
-                                );
-                                setDialogState(() {});
-                              },
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: calendarTitleController,
-                        enabled: !usesOfficialGoogleAutomaticImport,
-                        decoration: const InputDecoration(
-                          labelText: '追加先カレンダー名',
-                        ),
-                        onChanged: (_) => setDialogState(() {}),
-                      ),
-                      // Rarely used; kept here so the buttons below stay on
-                      // one row instead of taking half the dialog.
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () =>
-                                popWith(_ScheduleIntegrationAction.validation),
-                            icon: const Icon(LucideIcons.flaskConical),
-                            label: const Text('検証'),
-                          ),
-                          if (_calendarService.supportsDirectSync)
-                            TextButton.icon(
-                              onPressed: () => popWith(
-                                _ScheduleIntegrationAction.deleteDeviceCalendar,
-                              ),
-                              icon: const Icon(LucideIcons.calendarX),
-                              label: const Text('追加済みを削除'),
+                        if (selectedSettings.termSource ==
+                            GakujoCalendarTermSource
+                                .officialAcademicCalendar) ...[
+                          const SizedBox(height: 16),
+                          GakujoDropdownButtonFormField<GakujoCalendarTermTarget>(
+                            isExpanded: true,
+                            initialValue: selectedSettings.termTarget,
+                            decoration: const InputDecoration(
+                              labelText: '追加するターム',
                             ),
+                            items: [
+                              for (final target
+                                  in GakujoCalendarTermTarget.values)
+                                DropdownMenuItem(
+                                  value: target,
+                                  child: Text(
+                                    target.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: usesOfficialGoogleAutomaticImport
+                                ? null
+                                : (target) {
+                                    if (target == null) {
+                                      return;
+                                    }
+                                    selectedSettings = selectedSettings.copyWith(
+                                      termTarget: target,
+                                    );
+                                    setDialogState(() {});
+                                  },
+                          ),
                         ],
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('授業なしの日・授業振替日を反映する'),
+                          value: selectedSettings.includeNoClassDates,
+                          onChanged: usesOfficialGoogleAutomaticImport
+                              ? null
+                              : (value) {
+                                  selectedSettings = selectedSettings.copyWith(
+                                    includeNoClassDates: value,
+                                  );
+                                  setDialogState(() {});
+                                },
+                        ),
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('休講・補講・教室変更を反映する'),
+                          value: selectedSettings.applyClassChanges,
+                          onChanged: usesOfficialGoogleAutomaticImport
+                              ? null
+                              : (value) {
+                                  selectedSettings = selectedSettings.copyWith(
+                                    applyClassChanges: value,
+                                  );
+                                  setDialogState(() {});
+                                },
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: calendarTitleController,
+                          enabled: !usesOfficialGoogleAutomaticImport,
+                          decoration: const InputDecoration(
+                            labelText: '追加先カレンダー名',
+                          ),
+                          onChanged: (_) => setDialogState(() {}),
+                        ),
+                        // Rarely used; kept here so the buttons below stay on
+                        // one row instead of taking half the dialog.
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () =>
+                                  popWith(_ScheduleIntegrationAction.validation),
+                              icon: const Icon(LucideIcons.flaskConical),
+                              label: const Text('検証'),
+                            ),
+                            if (_calendarService.supportsDirectSync)
+                              TextButton.icon(
+                                onPressed: () => popWith(
+                                  _ScheduleIntegrationAction.deleteDeviceCalendar,
+                                ),
+                                icon: const Icon(LucideIcons.calendarX),
+                                label: const Text('追加済みを削除'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 actions: [

@@ -317,9 +317,9 @@ class AppBackupSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SettingsSubheading('バックアップ', icon: LucideIcons.archive),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         const Text('ログイン情報・2FA秘密鍵は対象外'),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SettingsActionGroup(
           enabled: enabled,
           actions: [
@@ -329,6 +329,7 @@ class AppBackupSection extends StatelessWidget {
               _backupAction('バックアップから復元', LucideIcons.fileInput, restore),
           ],
         ),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -480,47 +481,6 @@ class DownloadRecordsRow extends StatelessWidget {
       );
       await choice?.run();
     },
-  );
-}
-
-class AppDataShortcutsSection extends StatelessWidget {
-  const AppDataShortcutsSection({
-    super.key,
-    required this.onShowCachedReports,
-    required this.onShowDrafts,
-    required this.onShowFavorites,
-    required this.onShowDataManagement,
-  });
-
-  final Future<void> Function() onShowCachedReports;
-  final Future<void> Function() onShowDrafts;
-  final Future<void> Function() onShowFavorites;
-  final Future<void> Function() onShowDataManagement;
-
-  @override
-  Widget build(BuildContext context) => SettingsSearchColumn.rows(
-    children: [
-      SettingsNavigationRow(
-        label: '保存済み課題一覧',
-        icon: LucideIcons.clipboardList,
-        onTap: () => unawaited(onShowCachedReports()),
-      ),
-      SettingsNavigationRow(
-        label: '下書き',
-        icon: LucideIcons.filePenLine,
-        onTap: () => unawaited(onShowDrafts()),
-      ),
-      SettingsNavigationRow(
-        label: 'お気に入り',
-        icon: LucideIcons.bookmark,
-        onTap: () => unawaited(onShowFavorites()),
-      ),
-      SettingsNavigationRow(
-        label: 'データ管理',
-        icon: LucideIcons.database,
-        onTap: () => unawaited(onShowDataManagement()),
-      ),
-    ],
   );
 }
 

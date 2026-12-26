@@ -327,6 +327,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
       transition: border-color .15s ease-out;
     }
     .mbg-preview-dialog::before { animation: mbg-design-fade .18s ease-out; }
+    .mbg-design-popup,
     .mbg-preview-dialog > .mbg-preview-bar { animation: mbg-design-enter .2s cubic-bezier(.2, 0, 0, 1); }
   }
   @keyframes mbg-design-fade { from { opacity: 0; } }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:webview_flutter_linux/webview_flutter_linux.dart';
 
 import 'linux_native_toolbar_tooltips.dart';
@@ -53,42 +54,44 @@ class _LinuxDownloadStripState extends State<LinuxDownloadStrip> {
     final amount = fraction == null
         ? _formatBytes(progress.bytesReceived)
         : '${(fraction * 100).floor()}%';
-    return Material(
-      color: colors.inverseSurface,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Tooltip(
-                    message: progress.fileName,
-                    excludeFromSemantics: true,
-                    child: Text(
-                      progress.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textStyle,
+    return GakujoFadeIn(
+      child: Material(
+        color: colors.inverseSurface,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Tooltip(
+                      message: progress.fileName,
+                      excludeFromSemantics: true,
+                      child: Text(
+                        progress.fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textStyle,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Text(amount, style: textStyle),
-              TextButton(
-                onPressed: _cancelling ? null : _cancel,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.inversePrimary,
+                Text(amount, style: textStyle),
+                TextButton(
+                  onPressed: _cancelling ? null : _cancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.inversePrimary,
+                  ),
+                  child: const Text('キャンセル'),
                 ),
-                child: const Text('キャンセル'),
-              ),
-            ],
-          ),
-          LinearProgressIndicator(value: fraction, minHeight: 2),
-        ],
+              ],
+            ),
+            LinearProgressIndicator(value: fraction, minHeight: 2),
+          ],
+        ),
       ),
     );
   }

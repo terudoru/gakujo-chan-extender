@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_search.dart';
@@ -10,12 +9,12 @@ import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 
 const _titles = [
   'アカウントと連携',
-  '学務情報システムの画面',
+  'ツールバーと画面',
+  '課題と連絡',
   'ダウンロード',
   '通知',
   'カレンダー',
-  '同期とバックアップ',
-  '保存データ',
+  '同期とデータ管理',
   'このアプリについて',
 ];
 
@@ -30,7 +29,9 @@ Future<void> _show(
   String loginLabel = 'ログイン自動入力',
   ValueNotifier<GakujoAppSettings>? preferences,
 }) async {
-  await tester.binding.setSurfaceSize(Size(width, 700));
+  await tester.binding.setSurfaceSize(
+    Size(width, width == 393 ? tester.view.physicalSize.height : 700),
+  );
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
@@ -38,74 +39,65 @@ Future<void> _show(
         data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
         child: child!,
       ),
-      home: Scaffold(
-        body: SettingsWorkspace(
-          key: workspace,
-          initialSection: initial,
-          onSelected: onSelected ?? (_) {},
-          sections: [
-            for (final id in SettingsSectionId.values)
-              SettingsPageSection(
-                id: id,
-                title: _titles[id.index],
-                subtitle: id == SettingsSectionId.notifications
-                    ? '締切のお知らせ'
-                    : 'セクションの説明',
-                icon: LucideIcons.settings,
-                child: switch (id) {
-                  SettingsSectionId.login => SettingsSubheading(loginLabel),
-                  SettingsSectionId.portal => GakujoPageModeSection(
-                    pageMode: GakujoPageMode.desktop,
-                    onChanged: (_) {},
-                  ),
-                  SettingsSectionId.downloads => SettingsSearchColumn(
-                    children: [
-                      const SizedBox(height: 1000),
-                      SwitchListTile(
-                        key: downloads,
-                        title: const SettingsSearchLabel('Google ドライブにも保存'),
-                        value: false,
-                        onChanged: (_) {},
-                      ),
-                    ],
-                  ),
-                  SettingsSectionId.notifications => SettingsSearchColumn(
-                    children: [
-                      if (preferences != null)
-                        ValueListenableBuilder(
-                          valueListenable: preferences,
-                          builder: (context, settings, _) =>
-                              FeatureFlagsSection(
-                                settings: settings,
-                                flags: settingsNotificationFeatureFlags,
-                                title: null,
-                                onChanged: (flag, enabled) =>
-                                    preferences.value = settings.copyWith(
-                                      disabledFeatureFlags: {
-                                        if (!enabled) flag,
-                                      },
-                                    ),
+      home: SettingsWorkspace(
+        key: workspace,
+        initialSection: initial,
+        onSelected: onSelected ?? (_) {},
+        sections: [
+          for (final id in SettingsSectionId.values)
+            SettingsPageSection(
+              id: id,
+              title: _titles[id.index],
+              subtitle: id == SettingsSectionId.notifications
+                  ? '締切のお知らせ'
+                  : 'セクションの説明',
+              icon: LucideIcons.settings,
+              child: switch (id) {
+                SettingsSectionId.login => SettingsSubheading(loginLabel),
+                SettingsSectionId.portal => GakujoPageModeSection(
+                  pageMode: GakujoPageMode.desktop,
+                  onChanged: (_) {},
+                ),
+                SettingsSectionId.downloads => SettingsSearchColumn(
+                  children: [
+                    const SizedBox(height: 1000),
+                    SwitchListTile(
+                      key: downloads,
+                      title: const SettingsSearchLabel('Google ドライブにも保存'),
+                      value: false,
+                      onChanged: (_) {},
+                    ),
+                  ],
+                ),
+                SettingsSectionId.notifications => SettingsSearchColumn(
+                  children: [
+                    if (preferences != null)
+                      ValueListenableBuilder(
+                        valueListenable: preferences,
+                        builder: (context, settings, _) => FeatureFlagsSection(
+                          settings: settings,
+                          flags: settingsNotificationFeatureFlags,
+                          title: null,
+                          onChanged: (flag, enabled) =>
+                              preferences.value = settings.copyWith(
+                                disabledFeatureFlags: {if (!enabled) flag},
                               ),
                         ),
-                      const SizedBox(height: 900),
-                      SettingsExpansionSection(
-                        title: '通知の詳細',
-                        icon: LucideIcons.bell,
-                        child: SwitchListTile(
-                          title: const SettingsSearchLabel('締切リマインド'),
-                          subtitle: const SettingsSearchLabel('提出期限の前に通知'),
-                          value: false,
-                          onChanged: (_) {},
-                        ),
                       ),
-                      FilterChip(label: const Text('3日前'), onSelected: (_) {}),
-                    ],
-                  ),
-                  _ => SettingsSubheading('${_titles[id.index]}の設定'),
-                },
-              ),
-          ],
-        ),
+                    const SizedBox(height: 900),
+                    SwitchListTile(
+                      title: const SettingsSearchLabel('締切リマインド'),
+                      subtitle: const SettingsSearchLabel('提出期限の前に通知'),
+                      value: false,
+                      onChanged: (_) {},
+                    ),
+                    FilterChip(label: const Text('3日前'), onSelected: (_) {}),
+                  ],
+                ),
+                _ => SettingsSubheading('${_titles[id.index]}の設定'),
+              },
+            ),
+        ],
       ),
     ),
   );
@@ -113,9 +105,7 @@ Future<void> _show(
 }
 
 void main() {
-  testWidgets('search drops a setting that closes while it is listed', (
-    tester,
-  ) async {
+  testWidgets('search retains a disabled setting', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final open = ValueNotifier(true);
@@ -141,12 +131,9 @@ void main() {
                         value: value,
                         onChanged: (next) => open.value = next,
                       ),
-                      GakujoReveal(
-                        child: value
-                            ? const ListTile(
-                                title: SettingsSearchLabel('固定の表示倍率'),
-                              )
-                            : null,
+                      ListTile(
+                        title: const SettingsSearchLabel('固定の表示倍率'),
+                        enabled: value,
                       ),
                     ],
                   ),
@@ -165,7 +152,14 @@ void main() {
     );
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(find.textContaining('› 固定の表示倍率', findRichText: true), findsNothing);
+    expect(
+      find.textContaining('› 固定の表示倍率', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '固定の表示倍率')).enabled,
+      isFalse,
+    );
     expect(
       find.textContaining('› 表示倍率を固定', findRichText: true),
       findsOneWidget,
@@ -210,7 +204,9 @@ void main() {
     },
   );
 
-  testWidgets('sidebar clears old selection and pointer focus paint', (tester) async {
+  testWidgets('sidebar clears old selection and pointer focus paint', (
+    tester,
+  ) async {
     final workspace = GlobalKey<SettingsWorkspaceState>();
     final downloads = GlobalKey();
     await _show(tester, 1280, workspace: workspace, downloads: downloads);
@@ -224,13 +220,20 @@ void main() {
         expect(tile.focusColor, Colors.transparent);
       }
     }
+
     Finder outlines() => find.descendant(
       of: sidebar,
-      matching: find.byWidgetPredicate((widget) => widget is DecoratedBox &&
-          widget.position == DecorationPosition.foreground &&
-          widget.decoration is BoxDecoration &&
-          (widget.decoration as BoxDecoration).border is Border &&
-          ((widget.decoration as BoxDecoration).border! as Border).top.width == 2),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).border is Border &&
+            ((widget.decoration as BoxDecoration).border! as Border)
+                    .top
+                    .width ==
+                2,
+      ),
     );
     await tester.tap(tiles.at(0));
     await tester.pumpAndSettle();
@@ -238,9 +241,9 @@ void main() {
     await tester.pumpAndSettle();
     expectSelection(3);
     expect(outlines(), findsNothing);
-    final oldInk = tester.widget<InkWell>(find.descendant(
-      of: tiles.at(0), matching: find.byType(InkWell),
-    ));
+    final oldInk = tester.widget<InkWell>(
+      find.descendant(of: tiles.at(0), matching: find.byType(InkWell)),
+    );
     expect(oldInk.focusColor, Colors.transparent);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -248,17 +251,23 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     // Pointer activation does not move focus on every desktop platform.
-    expect(tester.widgetList<ListTile>(tiles).where((tile) => tile.selected), hasLength(1));
+    expect(
+      tester.widgetList<ListTile>(tiles).where((tile) => tile.selected),
+      hasLength(1),
+    );
     expect(outlines(), findsOneWidget);
     await tester.tap(tiles.at(6));
     await tester.pumpAndSettle();
     expectSelection(6);
     expect(outlines(), findsNothing);
 
-    final reveal = workspace.currentState!.reveal(SettingsSectionId.downloads, downloads);
+    final reveal = workspace.currentState!.reveal(
+      SettingsSectionId.downloads,
+      downloads,
+    );
     await tester.pumpAndSettle();
     await reveal;
-    expectSelection(2);
+    expectSelection(SettingsSectionId.downloads.index);
     expect(outlines(), findsNothing);
   });
 
@@ -283,27 +292,29 @@ void main() {
     expect(find.text('セクションの説明'), findsNothing);
     expect(find.text('ログイン自動入力'), findsOneWidget);
 
-    await tester.tap(find.text('保存データ'));
+    await tester.tap(find.text('同期とデータ管理'));
     await tester.pumpAndSettle();
-    expect(find.text('保存データの設定'), findsOneWidget);
+    expect(find.text('同期とデータ管理の設定'), findsOneWidget);
     expect(find.text('ログイン自動入力'), findsNothing);
-    expect(selected, SettingsSectionId.savedData);
+    expect(selected, SettingsSectionId.sync);
 
     await tester.pumpWidget(const SizedBox());
     await _show(tester, 1280, initial: selected);
-    expect(find.text('保存データの設定'), findsOneWidget);
+    expect(find.text('同期とデータ管理の設定'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(900, 700));
     await tester.pumpAndSettle();
     expect(sidebar, findsNothing);
-    expect(find.text('保存データの設定'), findsOneWidget);
+    expect(find.text('同期とデータ管理の設定'), findsOneWidget);
     await tester.binding.setSurfaceSize(const Size(1280, 700));
     await tester.pumpAndSettle();
     expect(sidebar, findsOneWidget);
-    expect(find.text('保存データの設定'), findsOneWidget);
+    expect(find.text('同期とデータ管理の設定'), findsOneWidget);
   });
 
-  testWidgets('a search stays editable when the sidebar collapses', (tester) async {
+  testWidgets('a search stays editable when the sidebar collapses', (
+    tester,
+  ) async {
     await _show(tester, 1280);
     final input = find.byKey(SettingsWorkspace.searchKey);
     await tester.enterText(input, '保存');
@@ -313,8 +324,8 @@ void main() {
     expect(tester.widget<TextField>(input).controller!.text, '保存');
     await tester.tap(find.byTooltip('検索をクリア'));
     await tester.pumpAndSettle();
-    expect(input, findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(8));
+    expect(input.hitTestable(), findsOneWidget);
+    expect(find.byType(SettingsNavigationRow), findsNWidgets(8));
   });
 
   testWidgets('backspace after resizing keeps search ready for a new query', (
@@ -333,7 +344,7 @@ void main() {
     expect(find.text('通知 › 締切リマインド'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(input, findsNothing);
+    expect(input.hitTestable(), findsOneWidget);
   });
 
   testWidgets('compact mixed-width queries highlight the original setting', (
@@ -355,9 +366,11 @@ void main() {
     expect(find.text('該当なし'), findsWidgets);
   });
 
-  testWidgets('Ctrl+F reveals narrow desktop search until Escape', (tester) async {
+  testWidgets('Ctrl+F returns from a narrow section to search', (tester) async {
     final workspace = GlobalKey<SettingsWorkspaceState>();
     await _show(tester, 900, workspace: workspace);
+    await tester.tap(find.text('アカウントと連携'));
+    await tester.pumpAndSettle();
     final scope = FocusScope.of(workspace.currentContext!);
     scope.onKeyEvent = workspace.currentState!.handlePageKey;
     final input = find.byKey(SettingsWorkspace.searchKey);
@@ -372,7 +385,7 @@ void main() {
     expect(find.text('該当なし'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(input, findsNothing);
+    expect(input.hitTestable(), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -380,10 +393,12 @@ void main() {
     expect(input.hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(input, findsNothing);
+    expect(input.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('phone search follows changes to mounted settings', (tester) async {
+  testWidgets('phone search follows changes to mounted settings', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(393, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -400,19 +415,57 @@ void main() {
     expect(find.text('該当なし'), findsOneWidget);
   });
 
-  testWidgets('narrow settings keep expandable sections', (tester) async {
-    await _show(tester, 900);
-    expect(find.byKey(SettingsWorkspace.sidebarKey), findsNothing);
-    expect(find.byKey(SettingsWorkspace.searchKey), findsNothing);
-    expect(find.byType(ExpansionTile), findsNWidgets(8));
-    expect(find.text('ログイン自動入力'), findsNothing);
+  testWidgets('narrow section back restores the list offset', (tester) async {
+    tester.view.physicalSize = const Size(393, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final selected = <SettingsSectionId>[];
+    await _show(
+      tester,
+      393,
+      initial: SettingsSectionId.downloads,
+      onSelected: selected.add,
+    );
+    final list = find.byKey(SettingsWorkspace.listKey);
+    final about = find.text('このアプリについて');
+    expect(find.byKey(SettingsWorkspace.searchKey), findsOneWidget);
+    expect(find.byType(SettingsNavigationRow), findsNWidgets(8));
+    expect(selected, isEmpty);
+    await tester.drag(list, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    expect(about.hitTestable(), findsOneWidget);
+    final y = tester.getCenter(about).dy;
 
-    await tester.tap(find.text('アカウントと連携'));
+    for (final systemBack in [false, true]) {
+      await tester.tap(about);
+      await tester.pumpAndSettle();
+      expect(find.byKey(SettingsWorkspace.searchKey), findsNothing);
+      expect(find.text('このアプリについての設定'), findsOneWidget);
+      if (systemBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(find.byTooltip('戻る'));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(about).dy, y);
+      expect(find.text('このアプリについての設定'), findsNothing);
+    }
+    expect(selected, [SettingsSectionId.about, SettingsSectionId.about]);
+  });
+
+  testWidgets('system back clears narrow search and restores sections', (
+    tester,
+  ) async {
+    await _show(tester, 900);
+    final search = find.byKey(SettingsWorkspace.searchKey);
+    await tester.enterText(search, 'ログイン');
     await tester.pumpAndSettle();
-    expect(find.text('ログイン自動入力'), findsOneWidget);
-    await tester.tap(find.text('アカウントと連携'));
+    expect(find.text('アカウントと連携 › ログイン自動入力'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('ログイン自動入力'), findsNothing);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(find.byType(SettingsNavigationRow), findsNWidgets(8));
   });
 
   testWidgets(
@@ -451,14 +504,16 @@ void main() {
   testWidgets('search highlights text after combining kana and expanded case', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: SettingsSearchScope(
-        terms: ['保存'],
-        visible: {},
-        showAll: true,
-        child: SettingsSearchLabel('İ ﾄﾞ 保存'),
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SettingsSearchScope(
+          terms: ['保存'],
+          visible: {},
+          showAll: true,
+          child: SettingsSearchLabel('İ ﾄﾞ 保存'),
+        ),
       ),
-    ));
+    );
     final label = tester.widget<Text>(find.text('İ ﾄﾞ 保存'));
     final spans = (label.textSpan! as TextSpan).children!.cast<TextSpan>();
     expect(spans.last.style?.backgroundColor, isNotNull);
@@ -489,8 +544,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(inPane('ダウンロード'), findsOneWidget);
     expect(inPane('Google ドライブにも保存'), findsOneWidget);
-    expect(inPane('保存データ'), findsOneWidget);
-    expect(inPane('保存データの設定'), findsOneWidget);
+    expect(inPane('同期とデータ管理'), findsNothing);
+    expect(inPane('同期とデータ管理の設定'), findsNothing);
     expect(inPane('アカウントと連携'), findsNothing);
     expect(inPane('ログイン自動入力'), findsNothing);
     expect(

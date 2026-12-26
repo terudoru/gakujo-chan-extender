@@ -59,6 +59,7 @@ function timeoutPopup() {
       banner = document.createElement('div');
       banner.id = 'mbg-timeout-banner';
       banner.setAttribute('role', 'status');
+      banner.className = 'mbg-design-popup';
       styleInjected(banner, document, 'glass');
       banner.style.cssText = 'position:fixed;top:0;left:0;right:0;' +
         'z-index:2147483647;box-sizing:border-box;padding:12px 16px;' +

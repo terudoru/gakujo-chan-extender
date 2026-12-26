@@ -315,7 +315,7 @@ extension GakujoFeatureFlagLabels on GakujoFeatureFlag {
       GakujoFeatureFlag.loginAutofill => 'ログイン補助',
       GakujoFeatureFlag.twoFactorAutofill => '2FA自動入力',
       GakujoFeatureFlag.deadlineNotifications => '提出期限の通知',
-      GakujoFeatureFlag.autoBackup => '自動バックアップ（スター付き通知を除く）',
+      GakujoFeatureFlag.autoBackup => '自動バックアップ',
       GakujoFeatureFlag.uploadCompression => '5MB超の添付ファイルを自動圧縮',
       GakujoFeatureFlag.updateNotice => 'アップデートの通知',
     };
