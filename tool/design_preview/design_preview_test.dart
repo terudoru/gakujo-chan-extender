@@ -787,6 +787,11 @@ void main() {
     await closeRoute();
 
     await tap(menu);
+    await revealAndTap('個人情報を隠す');
+    await capture('53-hide-personal-info');
+    await closeRoute();
+
+    await tap(menu);
     await revealAndTap('履修手帖');
     expect(find.byType(HostedPlannerPage), findsOneWidget);
     expect(find.byType(Texture), findsOneWidget);

@@ -35,6 +35,8 @@ bool starSyncNeedsSignIn(Object error) => switch (error) {
 
 const _loginIdMissing = 'ログインIDが保存されていません';
 
+const hiddenPersonalInfo = '●●●●●';
+
 String starSyncErrorMessage(Object error) => _errorText(error);
 
 /// Why a manual sync that did not throw still could not fetch every star.
@@ -106,6 +108,7 @@ class StarSyncSection extends StatefulWidget
     this.signingInElsewhere = false,
     this.onBusyChanged,
     this.onOpenLoginSettings,
+    this.hideAccount = false,
     this.onCreateFileBackup,
     this.onImportBackupFile,
     this.onBackup,
@@ -142,6 +145,7 @@ class StarSyncSection extends StatefulWidget
   /// signs in or sets up, or turning it off could sign out mid-setup.
   final ValueChanged<bool>? onBusyChanged;
   final VoidCallback? onOpenLoginSettings;
+  final bool hideAccount;
   final Future<void> Function()? onCreateFileBackup;
   final Future<void> Function()? onImportBackupFile;
   final Future<void> Function()? onBackup;
@@ -316,6 +320,9 @@ class _StarSyncSectionState extends State<StarSyncSection> {
       ],
     );
   }
+
+  String _accountLabel() =>
+      widget.hideAccount ? hiddenPersonalInfo : widget.googleEmail()!;
 
   Widget _reSignInButton() => FilledButton(
     onPressed: _busy ? null : _reSignInGoogle,
@@ -791,7 +798,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           _errorLine('Google へのログインが切れました。'),
           if (_error != null && !_needsSignIn) _errorLine(_error!),
           if (widget.googleEmail() != null) ...[
-            Text('同期に使うアカウント: ${widget.googleEmail()!}'),
+            Text('同期に使うアカウント: ${_accountLabel()}'),
             _reSignInButton(),
           ],
           // Settings from before accounts were recorded can never match one.
@@ -840,7 +847,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(LucideIcons.circleUser, size: 18),
             minLeadingWidth: 18,
-            title: SettingsSearchLabel(widget.googleEmail()!),
+            title: SettingsSearchLabel(_accountLabel()),
             trailing: const GakujoTooltip(
               message: 'アカウント変更は同期を無効にして再設定',
               triggerMode: TooltipTriggerMode.tap,

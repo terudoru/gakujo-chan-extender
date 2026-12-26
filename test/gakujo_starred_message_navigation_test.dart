@@ -104,6 +104,7 @@ class _Journey {
   var webViewBacks = 0;
   var viewDisposed = false;
   var loginFormShown = false;
+  final maskScripts = <String>[];
 
   Future<void> mount({TargetPlatform? layout}) async {
     FlutterSecureStorage.setMockInitialValues(storage);
@@ -177,6 +178,7 @@ class _Journey {
         return null;
     }
     final script = call.arguments as String;
+    if (script.contains('mbg-privacy')) maskScripts.add(script);
     for (final id in _titles.keys) {
       if (script !=
           GakujoMessageStarScript.buildOpen(
@@ -478,6 +480,28 @@ void main() {
         expect(find.byType(LoginCredentialsSection), findsOneWidget);
         await app.tap(find.byTooltip('閉じる'));
       }, brokenLogin: true);
+
+      // Hiding personal details lasts across pages until it is turned off.
+      await withApp((app) async {
+        Future<void> choose(String label) async {
+          await app.tap(find.byTooltip('メニュー'));
+          await app.tap(find.text(label));
+        }
+
+        await app.finishPage(_favorite);
+        expect(app.maskScripts, isEmpty);
+        await choose('個人情報を隠す');
+        await tester.enterText(find.byType(TextField), '架空 花子');
+        await app.tap(find.widgetWithText(FilledButton, '隠す'));
+        expect(app.maskScripts.single, contains('"enabled":true'));
+        expect(app.maskScripts.single, contains('架空 花子'));
+        await app.finishPage(_home);
+        expect(app.maskScripts, hasLength(2));
+        await choose('個人情報を表示');
+        expect(app.maskScripts.last, contains('"enabled":false'));
+        await app.finishPage(_favorite);
+        expect(app.maskScripts, hasLength(3));
+      });
 
       // An empty list has nothing to search or sort.
       await withApp((app) async {

@@ -44,6 +44,8 @@ import 'drive_planner_handoff.dart';
 import 'course_planner_handoff.dart';
 import 'generated/registration_assist.g.dart';
 import 'registration_handoff.dart';
+import 'generated/privacy_mask.g.dart';
+import 'widgets/privacy_mask_dialog.dart';
 import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
 import 'gakujo_keyboard_shortcuts.dart';
@@ -3245,14 +3247,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             children: [
                               Icon(
                                 gakujoLayoutItemIcon(
-                                  entry,
+                                  _layoutItemIconId(entry),
                                   destination: layout.links[entry]?.destination,
                                 ),
                                 size: 18,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(layout.label(entry, phone: phone)),
+                                child: Text(
+                                  _layoutItemLabel(layout, entry, phone: phone),
+                                ),
                               ),
                               if ((GakujoKeyboardAction.supported
                                       ? GakujoKeyboardAction.forLayoutItem(
@@ -3273,7 +3277,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           tooltip:
               GakujoKeyboardAction.forLayoutItem(id)
                   ?.tooltip(layout.label(id)) ??
-              layout.label(id),
+              _layoutItemLabel(layout, id),
           iconSize: gakujoTouchToolbar(context) ? 22 : _toolbarIconSize,
           padding: EdgeInsets.zero,
           visualDensity: gakujoTouchToolbar(context) ? VisualDensity.standard : null,
@@ -3283,7 +3287,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               : null,
           icon: Icon(
             gakujoLayoutItemIcon(
-              id,
+              _layoutItemIconId(id),
               destination: layout.links[id]?.destination,
             ),
           ),
@@ -3371,13 +3375,65 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     };
   }
 
+  bool _hidesPersonalInfo = false;
+
+  /// Kept only until the app closes, so the name is never stored.
+  List<String> _privacyMaskWords = const [];
+
+  String _layoutItemLabel(
+    GakujoToolbarLayout layout,
+    String id, {
+    bool phone = false,
+  }) => id == 'hidePersonalInfo' && _hidesPersonalInfo
+      ? '個人情報を表示'
+      : layout.label(id, phone: phone);
+
+  String _layoutItemIconId(String id) =>
+      id == 'hidePersonalInfo' && _hidesPersonalInfo ? 'showPersonalInfo' : id;
+
+  String _privacyMaskScript() => gakujoPrivacyMaskJs({
+    'enabled': _hidesPersonalInfo,
+    'words': [
+      ..._privacyMaskWords,
+      ?_appSettings.savedLoginId,
+      ?_starSyncGoogleAuth.currentEmail,
+    ],
+  });
+
+  Future<void> _togglePersonalInfo() async {
+    if (!_hidesPersonalInfo) {
+      final words = await showPrivacyMaskDialog(
+        context,
+        words: _privacyMaskWords,
+      );
+      if (words == null || !mounted) return;
+      _privacyMaskWords = words;
+    }
+    setState(() => _hidesPersonalInfo = !_hidesPersonalInfo);
+    if (!_canRunPageScripts) return;
+    try {
+      await _controller.runJavaScript(_privacyMaskScript());
+    } on Object catch (error) {
+      developer.log(
+        'Failed to change the privacy mask: ${error.runtimeType}',
+        name: 'MoreBetterGakujo',
+      );
+      if (!mounted) return;
+      // Never look hidden while the page still shows everything.
+      setState(() => _hidesPersonalInfo = false);
+      _showSnackBar('個人情報の表示を切り替えられませんでした。ページを再読み込みしてください');
+    }
+  }
+
   bool _plannerItemVisible(String id) => _plannerShareEnabled ||
       !const {'hostedPlanner', 'coursePlanner', 'copyCoursePlanner', 'registrationAssist'}.contains(id);
 
   bool _layoutItemEnabled(String id) {
     if (!_plannerItemVisible(id)) return false;
     if (id == 'settings') return !_isSettingsDialogOpen;
-    if (id == 'akiko' || id == 'discussions') return true;
+    if (id == 'akiko' || id == 'discussions' || id == 'hidePersonalInfo') {
+      return true;
+    }
     if (_calendarOperationGate.isRunning) return false;
     if (id == 'registrationAssist') {
       return _registrationAvailable &&
@@ -4624,6 +4680,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         loginIdController: loginIdController,
                         passwordController: loginPasswordController,
                         isConfigured: _appSettings.hasLoginCredentials,
+                        hideLoginId: _hidesPersonalInfo,
                         canSave: canSaveLoginCredentials,
                         onLoginIdChanged: (value) {
                           loginIdInput = value;
@@ -4778,7 +4835,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   return Row(
                                     children: [
                                       Expanded(
-                                        child: Text(email ?? '未ログイン'),
+                                        child: Text(
+                                          email == null
+                                              ? '未ログイン'
+                                              : _hidesPersonalInfo
+                                              ? hiddenPersonalInfo
+                                              : email,
+                                        ),
                                       ),
                                       if (snapshot.connectionState ==
                                           ConnectionState.done)
@@ -5301,6 +5364,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         StarSyncSection(
                           status: _starSyncEngine.status,
                           signingInElsewhere: _googleLoginRunning.value,
+                          hideAccount: _hidesPersonalInfo,
                           onOpenLoginSettings: () => unawaited(
                             workspace.currentState?.reveal(
                               SettingsSectionId.login,
@@ -6946,6 +7010,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       case _ToolbarAction.reload:
         await _reloadPage();
         return;
+      case _ToolbarAction.hidePersonalInfo:
+        await _togglePersonalInfo();
+        return;
       case _ToolbarAction.discussions:
         await _launchExternalUrl(Uri.parse(AppSupportButton.discussionsUrl));
         return;
@@ -6997,6 +7064,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         await _launchExternalUrl(Uri.parse(url));
         return;
       case _ToolbarAction.reload:
+      case _ToolbarAction.hidePersonalInfo:
       case _ToolbarAction.discussions:
       case _ToolbarAction.hostedPlanner:
       case _ToolbarAction.coursePlanner:
@@ -10235,6 +10303,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _pageFinishedProcessing = (url: url, completer: processing);
           try {
             _notifyPageFinishedWaiters(url);
+            if (_hidesPersonalInfo && stillCurrent()) {
+              await _injectPageScriptIfAllowed(
+                _privacyMaskScript,
+                'Failed to hide personal information',
+              );
+            }
             if (stillCurrent() &&
                 _supportsDesktopZoom &&
                 widget.onNativePagePointerDown != null) {
