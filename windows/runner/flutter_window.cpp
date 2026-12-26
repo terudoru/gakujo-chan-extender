@@ -354,6 +354,26 @@ bool FlutterWindow::OnCreate() {
           app_update_result_->store(AppUpdateResult::failed);
         }
       });
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "net.yoshida.morebettergakujo/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [hwnd = GetHandle()](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
+        if (call.method_name() != "closeWindow") {
+          result->NotImplemented();
+          return;
+        }
+        if (!PostMessageW(hwnd, WM_CLOSE, 0, 0)) {
+          result->Error("window_close_failed");
+          return;
+        }
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -375,6 +395,7 @@ void FlutterWindow::OnDestroy() {
   app_update_result_.reset();
   app_update_channel_.reset();
   notification_channel_.reset();
+  window_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
