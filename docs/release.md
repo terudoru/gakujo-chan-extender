@@ -36,7 +36,7 @@ macOS の DMG は Developer ID で署名していません。利用者は初回�
 
 ### macOS のアプリ内更新
 
-Sparkle 2.10 以降の Swift パッケージは macOS 12 以降を必要とするため、macOS 10.15 と 11 にも対応する 2.9.6 を使用します。
+更新には Sparkle 2.9.6 を使用します。
 アプリの「更新」を押すと、Sparkle が GitHub Releases の最新正式版を確認します。
 
 DMG の署名に使う EdDSA 秘密鍵（32 バイトのシードを base64 でエンコードしたもの）は、GitHub Actions の Repository secret `SPARKLE_ED_PRIVATE_KEY` に登録し、バックアップは 1Password に保管します。リリースジョブは、ビルド済みアプリの `Info.plist` に埋め込まれた公開鍵で署名を検証し、DMG と `appcast.xml` を一緒に公開します。
