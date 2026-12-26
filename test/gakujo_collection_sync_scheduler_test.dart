@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
+import 'package:morebettergakujo_flutter/src/star_sync/star_sync_quota_meter.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 
 class _Timer implements Timer {
@@ -77,6 +78,25 @@ void main() {
     }
     expect(notes, 3);
     expect(calls, [(StarSyncTrigger.localChange, Duration.zero)]);
+    scheduler.dispose();
+  });
+
+  test('drafts wait longer once much of the Drive quota is used', () {
+    final waits = <Duration>[];
+    var used = starSyncGoogleBusyUsage - 1;
+    final scheduler = GakujoCollectionSyncScheduler(
+      canSync: () => true,
+      usage: () => used,
+      schedule: (_, _) {},
+      timerFactory: (duration, callback) {
+        waits.add(duration);
+        return _Timer(callback);
+      },
+    );
+    scheduler.draftChanged();
+    used++;
+    scheduler.draftChanged();
+    expect(waits, const [Duration(minutes: 1), Duration(minutes: 5)]);
     scheduler.dispose();
   });
 }

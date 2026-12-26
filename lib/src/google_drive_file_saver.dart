@@ -65,7 +65,7 @@ class GoogleDriveFileSaver {
 
   static bool isAutomaticFileTooLarge(int length) =>
       300 + 50 * ((length + _chunkSize - 1) ~/ _chunkSize) >
-      starSyncGoogleSoftLimit;
+      starSyncGoogleSaveLimit;
 
   /// Releases the HTTP client; the saver must not be used afterwards.
   void close() => _client.close(force: true);
@@ -627,7 +627,12 @@ class GoogleDriveFileSaver {
     if (automatic && isAutomaticFileTooLarge(length)) {
       throw const GoogleDriveSaveTooLarge();
     }
-    if (automatic && !await _quotaMeter.allowsAutomatic(estimate)) {
+    // Only the start is held back; a started upload may use the reserve.
+    if (automatic &&
+        !await _quotaMeter.allowsAutomatic(
+          estimate,
+          limit: starSyncGoogleSaveLimit,
+        )) {
       throw const GoogleDriveSaveSoftLimit();
     }
     final course = courseName

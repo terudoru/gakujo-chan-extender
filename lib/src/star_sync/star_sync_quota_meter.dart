@@ -9,6 +9,13 @@ import '../secure_storage_transaction.dart';
 const starSyncGoogleQuotaKey = 'more_better_gakujo_google_quota';
 const starSyncGoogleSoftLimit = 60000;
 const starSyncGoogleHardLimit = 80000;
+
+/// Automatic Drive saves stop here, which leaves the rest of the soft limit to
+/// syncing: a day of many downloads must not stop it.
+const starSyncGoogleSaveLimit = 45000;
+
+/// From here on, drafts wait longer before they are synced.
+const starSyncGoogleBusyUsage = 40000;
 const starSyncGoogleQuotaMessage =
     '直近24時間の Google ドライブの利用量が上限に達しました。時間をおくと再開します';
 
@@ -131,9 +138,12 @@ class StarSyncQuotaMeter {
     await _storage.delete(key: starSyncGoogleQuotaKey);
   });
 
-  Future<bool> allowsAutomatic(int estimate) => _queue.run(() async {
+  Future<bool> allowsAutomatic(
+    int estimate, {
+    int limit = starSyncGoogleSoftLimit,
+  }) => _queue.run(() async {
     await _load();
-    return _used + estimate <= starSyncGoogleSoftLimit;
+    return _used + estimate <= limit;
   });
 
   /// How long until automatic work of [estimate] units fits under the soft

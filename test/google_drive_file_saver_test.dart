@@ -1335,15 +1335,17 @@ void main() {
     expect(uploadParent, files.singleWhere((f) => f['name'] == 'Course')['id']);
   });
 
-  test('skips an upload before any requests at the soft limit', () async {
-    await meter.charge(starSyncGoogleSoftLimit - 300);
+  test('skips an upload before any requests at the save limit', () async {
+    await meter.charge(starSyncGoogleSaveLimit - 300);
     await expectLater(
       save('Course', 'file', 1),
       throwsA(isA<GoogleDriveSaveSoftLimit>()),
     );
     expect(queries, isEmpty);
     expect(uploads, 0);
-    expect(await meter.currentUsage(), starSyncGoogleSoftLimit - 300);
+    expect(await meter.currentUsage(), starSyncGoogleSaveLimit - 300);
+    // The rest of the soft limit stays available to syncing.
+    expect(await meter.allowsAutomatic(15000), isTrue);
   });
 
   test(
@@ -1355,7 +1357,7 @@ void main() {
           courseName: 'Course',
           fileName: 'large',
           length:
-              ((starSyncGoogleSoftLimit - 300) ~/ 50 + 1) * 8 * 1024 * 1024,
+              ((starSyncGoogleSaveLimit - 300) ~/ 50 + 1) * 8 * 1024 * 1024,
           automatic: true,
           open: () {
             opened = true;

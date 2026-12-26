@@ -183,6 +183,7 @@ class GakujoCollectionSyncScheduler {
     required this.canSync,
     required this.schedule,
     this.noteChange,
+    this.usage,
     Timer Function(Duration, void Function())? timerFactory,
   }) : _timerFactory = timerFactory ?? Timer.new;
 
@@ -192,6 +193,9 @@ class GakujoCollectionSyncScheduler {
   /// Runs when the edit is made, before the wait: a logout in between must not
   /// make it look like an edit by someone else.
   final void Function()? noteChange;
+
+  /// Drive API units used in the last 24 hours.
+  final int Function()? usage;
   final Timer Function(Duration, void Function()) _timerFactory;
   Timer? _draftTimer;
 
@@ -212,7 +216,8 @@ class GakujoCollectionSyncScheduler {
     if (!canSync()) return;
     noteChange?.call();
     _draftTimer?.cancel();
-    _draftTimer = _timerFactory(const Duration(seconds: 60), () {
+    final busy = (usage?.call() ?? 0) >= starSyncGoogleBusyUsage;
+    _draftTimer = _timerFactory(Duration(minutes: busy ? 5 : 1), () {
       if (canSync()) schedule(StarSyncTrigger.localChange, Duration.zero);
     });
   }
@@ -2343,6 +2348,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _collectionSyncScheduler = GakujoCollectionSyncScheduler(
       canSync: () => _canSyncStars,
       noteChange: () => _starSyncEngine.noteLocalChange(),
+      usage: () => StarSyncQuotaMeter.shared.usage.value,
       schedule: (trigger, delay) => _starSyncEngine.scheduleSync(
         trigger: trigger,
         delay: delay,
