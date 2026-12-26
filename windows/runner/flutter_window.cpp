@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 
@@ -25,6 +26,7 @@ namespace {
 
 constexpr UINT kFirstDeadlineNotificationId = 2;
 constexpr UINT kDeadlineNotificationCallbackMessage = WM_APP + 1;
+constexpr UINT_PTR kAppUpdateTimer = 1;
 UINT next_deadline_notification_id = kFirstDeadlineNotificationId;
 std::map<UINT, std::string> deadline_notification_urls;
 using NotificationResult = flutter::MethodResult<flutter::EncodableValue>;
@@ -313,6 +315,45 @@ bool FlutterWindow::OnCreate() {
         result->NotImplemented();
       });
   notification_channel_ = std::move(notifications_channel);
+  app_update_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "net.yoshida.morebettergakujo/windows_app_installer",
+          &flutter::StandardMethodCodec::GetInstance());
+  app_update_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<NotificationResult> reply) {
+        if (call.method_name() != "install") {
+          reply->NotImplemented();
+          return;
+        }
+        const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+        if (!args) {
+          reply->Error("invalid_file");
+          return;
+        }
+        if (app_update_reply_) {
+          reply->Error("update_in_progress");
+          return;
+        }
+        const auto path = Utf8ToWide(StringArg(*args, "path", ""));
+        const auto sha256 = StringArg(*args, "sha256", "");
+        const HWND hwnd = GetHandle();
+        if (!SetTimer(hwnd, kAppUpdateTimer, 100, nullptr)) {
+          reply->Error("launch_failed");
+          return;
+        }
+        app_update_reply_ = std::move(reply);
+        app_update_result_ = std::make_shared<std::atomic<AppUpdateResult>>(
+            AppUpdateResult::pending);
+        try {
+          std::thread([hwnd, path, sha256, status = app_update_result_] {
+            status->store(StartAppUpdate(hwnd, path, sha256));
+          }).detach();
+        } catch (const std::exception&) {
+          app_update_result_->store(AppUpdateResult::failed);
+        }
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -329,6 +370,10 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   DeleteAllDeadlineNotifications(GetHandle());
+  KillTimer(GetHandle(), kAppUpdateTimer);
+  app_update_reply_.reset();
+  app_update_result_.reset();
+  app_update_channel_.reset();
   notification_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -341,6 +386,23 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Send method replies on the Flutter platform thread.
+  if (message == WM_TIMER && wparam == kAppUpdateTimer && app_update_result_) {
+    const auto status = app_update_result_->load();
+    if (status != AppUpdateResult::pending) {
+      KillTimer(hwnd, kAppUpdateTimer);
+      auto reply = std::move(app_update_reply_);
+      app_update_result_.reset();
+      if (status == AppUpdateResult::started ||
+          status == AppUpdateResult::cancelled) {
+        reply->Success(flutter::EncodableValue(status == AppUpdateResult::started));
+      } else {
+        reply->Error(status == AppUpdateResult::invalid_file ? "invalid_file"
+                                                            : "launch_failed");
+      }
+    }
+    return 0;
+  }
   if (message == WM_COPYDATA) {
     const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
     if (!data || data->dwData != kDeadlineNotificationCopyDataId ||
