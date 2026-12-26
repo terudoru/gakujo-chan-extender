@@ -287,6 +287,12 @@ jobs:
           bash scripts/test_darwin_secure_storage.sh
           flutter test --no-pub
 
+      - name: Test macOS appcast signing
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sparkle-python"
+          "$RUNNER_TEMP/sparkle-python/bin/python" -m pip install cryptography==47.0.0
+          "$RUNNER_TEMP/sparkle-python/bin/python" -m unittest discover -s test -p macos_appcast_test.py -v
+
       - *checkout_oauth_helper
 
       - &prepare_desktop_oauth
@@ -322,11 +328,25 @@ jobs:
             -ov -format UDZO \
             "dist/${APP_NAME}-${RELEASE_TAG}.dmg"
 
+      - name: Sign macOS DMG and verify the appcast signature
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          app_path="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)"
+          "$RUNNER_TEMP/sparkle-python/bin/python" scripts/macos_appcast.py \
+            --dmg "dist/${APP_NAME}-${RELEASE_TAG}.dmg" \
+            --info-plist "$app_path/Contents/Info.plist" \
+            --output dist/appcast.xml \
+            --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG"
+
       - name: Upload macOS artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-dmg
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/appcast.xml
           if-no-files-found: error
 
   windows:
@@ -493,7 +513,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: python3 scripts/staged_release.py all dist
+        run: |
+          if [[ ! -s dist/appcast.xml ]]; then
+            echo '::error::Missing macOS appcast.xml.'
+            exit 1
+          fi
+          python3 scripts/staged_release.py all dist
 
   publish_ios:
     permissions:

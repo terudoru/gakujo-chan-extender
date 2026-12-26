@@ -24,13 +24,21 @@ GitHub Releases に配布ファイルを出すメンテナー向けの資料で�
 | ジョブ | 配布ファイル | ジョブの中で確かめること |
 |---|---|---|
 | `android` | `.apk` | `flutter analyze`、Windows と Android の境界のテスト、APK の署名と版の番号（versionCode は 71 より大きいこと） |
-| `macos` | `.dmg` | macOS のキーチェーンのテスト、`flutter test`、アプリの構成と起動 |
+| `macos` | `.dmg`、`appcast.xml` | macOS のキーチェーンのテスト、`flutter test`、アプリの構成と起動、DMG の更新署名 |
 | `windows` | `.exe`（インストーラー）、`.zip`（ポータブル版） | インストーラーで旧版から更新できること |
 | `linux` | `-linux-x64.tar.gz`、`-linux-amd64.deb`、`-linux-x86_64.AppImage` | パッケージの内容、deb のインストール、実行ファイルとライブラリの依存関係、AppImage の起動 |
 
 アプリの更新通知は、配布ファイルの拡張子で自分の OS 向けのファイルがあるかを判断するので、拡張子を変えるときは `AppUpdateInfo.hasInstallerFor` も直す。iOS 版は IPA を追加した時点で通知される。
 
 macOS の DMG は Developer ID で署名していません。利用者は初回に「プライバシーとセキュリティ」で「このまま開く」を選びます。
+
+### macOS のアプリ内更新
+
+Sparkle 2.11.1 の Swift パッケージは macOS 12 以降を必要とします。アプリの「更新」を押すと、Sparkle が GitHub Releases の最新正式版を確認します。
+
+DMG の署名に使う EdDSA 秘密鍵（32 バイトのシードを base64 でエンコードしたもの）は、GitHub Actions の Repository secret `SPARKLE_ED_PRIVATE_KEY` に登録し、バックアップは 1Password に保管します。リリースジョブは、ビルド済みアプリの `Info.plist` に埋め込まれた公開鍵で署名を検証し、DMG と `appcast.xml` を一緒に公開します。
+
+秘密鍵とバックアップを失った場合は、新しい公開鍵を組み込んだ DMG を配布し、macOS の利用者に一度手動で更新してもらう必要があります。
 
 ### iOS/iPadOS 版をあとから追加する
 

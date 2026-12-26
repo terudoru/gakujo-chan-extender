@@ -10,5 +10,8 @@ PRODUCT_NAME = More Better Gakujo
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = net.yoshida.morebettergakujoFlutter
 
+// Public EdDSA key used to verify Sparkle updates.
+SPARKLE_PUBLIC_ED_KEY = 980wsFu3L7G/Lz4wFwl5f+/UvpAjoZSZRCvxzjzk/u8=
+
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 net.yoshida. All rights reserved.
