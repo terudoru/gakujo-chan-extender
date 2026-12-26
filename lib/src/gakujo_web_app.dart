@@ -4697,7 +4697,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       if (!isGakujoPhone(context) ||
                           _appSettings.hasLoginCredentials ||
                           hasSavedTwoFactorSecret != false) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
                         SettingsActionGroup(
                           chooser: (
                             label: '保存済みの認証情報を削除',
@@ -4720,6 +4720,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
                       ],
                       if (googleAvailable) ...[
                         settingsCardBreak,
@@ -4727,7 +4728,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           'Google アカウント',
                           icon: LucideIcons.circleUser,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         FutureBuilder<void>(
                           future: _driveDownloadsLoad,
                           builder: (context, snapshot) =>
@@ -4755,7 +4756,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         '外部サービス',
                         icon: LucideIcons.externalLink,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       SettingsSwitchTile(
                         label: '外部サービスを開く前に確認',
                         subtitle: const SettingsSearchLabel(

@@ -38,14 +38,18 @@ class SettingsSegments<T> extends StatelessWidget {
       Theme.of(context).textTheme.bodyMedium
           ?.copyWith(fontWeight: FontWeight.w600);
 
-  double widthOf(BuildContext context) {
+  /// The width with room around each label, or null when even the
+  /// tightest fit is wider than [maxWidth].
+  double? widthWithin(BuildContext context, double maxWidth) {
     final style = _style(context);
     final widest = options.fold<double>(
       0,
       (width, option) =>
           math.max(width, settingsTextWidth(context, option.$2, style)),
     );
-    return math.max(widest + 24, 56) * options.length + 2 * _inset;
+    double width(double padding, double min) =>
+        math.max(widest + padding, min) * options.length + 2 * _inset;
+    return width(24, 56) > maxWidth ? null : math.min(width(32, 60), maxWidth);
   }
 
   @override

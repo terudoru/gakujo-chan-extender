@@ -660,8 +660,9 @@ class _StarSyncSectionState extends State<StarSyncSection> {
           return SettingsSearchColumn.cards(
             children: [
               const SettingsSubheading('端末間の同期', icon: LucideIcons.refreshCw),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               _buildSync(context, status),
+              const SizedBox(height: 8),
               if (widget.onCreateFileBackup != null || drive) ...[
                 settingsCardBreak,
                 AppBackupSection(
@@ -718,6 +719,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
               onPressed: _busy ? null : _startGoogle,
               child: const SettingsSearchLabel('Google ドライブで同期'),
             ),
+            const SizedBox(height: 4),
           ],
           // Local data is per device, not per Gakujo account.
           const Text('同期内容は他の利用者にも表示。共用端末では同期しない'),

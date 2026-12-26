@@ -123,12 +123,15 @@ class SettingsSubheading extends StatelessWidget {
       ],
     );
     if (icon == null) return heading;
-    return Row(
-      children: [
-        SettingsIconTile(icon!),
-        const SizedBox(width: 10),
-        Expanded(child: heading),
-      ],
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: phone ? 48 : 44),
+      child: Row(
+        children: [
+          SettingsIconTile(icon!),
+          SizedBox(width: phone ? 14 : 10),
+          Expanded(child: heading),
+        ],
+      ),
     );
   }
 }
@@ -270,7 +273,7 @@ class TwoFactorSecretSection extends StatelessWidget {
           icon: LucideIcons.shieldCheck,
           help: 'QRコード横のBase32を使用（6桁コード不可）',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text('共用端末には保存しない', style: _credentialHelpStyle(context)),
         const SizedBox(height: 12),
         _SecretTextField(
@@ -281,7 +284,7 @@ class TwoFactorSecretSection extends StatelessWidget {
           onChanged: onChanged,
         ),
         if (onSave != null || onClear != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -303,6 +306,7 @@ class TwoFactorSecretSection extends StatelessWidget {
                 ),
             ],
           ),
+          const SizedBox(height: 8),
         ],
       ],
     );
@@ -368,7 +372,7 @@ class LoginCredentialsSection extends StatelessWidget {
             status: status,
             positiveStatus: isConfigured,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text('端末内に保存', style: _credentialHelpStyle(context)),
           const SizedBox(height: 12),
           TextField(
@@ -383,7 +387,7 @@ class LoginCredentialsSection extends StatelessWidget {
             textInputAction: TextInputAction.next,
             onChanged: onLoginIdChanged,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _SecretTextField(
             controller: passwordController,
             label: 'パスワード',
@@ -391,7 +395,7 @@ class LoginCredentialsSection extends StatelessWidget {
             onChanged: onPasswordChanged,
           ),
           if (onSave != null || onClear != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -413,6 +417,7 @@ class LoginCredentialsSection extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
           ],
         ],
       ),
@@ -516,8 +521,8 @@ class SettingsRadioGroup<T> extends StatelessWidget {
             enabled: onChanged != null,
           );
           final dropdown = options.length > 4;
-          final width = segments.widthOf(context);
-          if (!dropdown && width > constraints.maxWidth) {
+          final width = segments.widthWithin(context, constraints.maxWidth);
+          if (!dropdown && width == null) {
             return _list(context, options);
           }
           final label = SettingsSubheading.row(
@@ -541,9 +546,9 @@ class SettingsRadioGroup<T> extends StatelessWidget {
               options,
             );
           }
-          final inline = labelWidth + 24 + width <= constraints.maxWidth;
+          final inline = labelWidth + 24 + width! <= constraints.maxWidth;
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(vertical: inline ? 8 : 14),
             child: Flex(
               direction: inline ? Axis.horizontal : Axis.vertical,
               mainAxisSize: inline ? MainAxisSize.max : MainAxisSize.min,
@@ -551,7 +556,7 @@ class SettingsRadioGroup<T> extends StatelessWidget {
               crossAxisAlignment: inline
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.start,
-              spacing: 8,
+              spacing: 10,
               children: [
                 label,
                 SizedBox(width: width, child: segments),
@@ -570,7 +575,7 @@ class SettingsRadioGroup<T> extends StatelessWidget {
     double maxWidth,
     List<(T, String)> options,
   ) {
-    final style = Theme.of(context).textTheme.titleMedium;
+    final style = Theme.of(context).textTheme.bodyMedium;
     final widest = options
         .map((option) => settingsTextWidth(context, option.$2, style))
         .reduce(math.max);
@@ -581,12 +586,17 @@ class SettingsRadioGroup<T> extends StatelessWidget {
       isExpanded: !inline,
       items: [
         for (final (value, label) in options)
-          DropdownMenuItem(value: value, child: Text(label)),
+          DropdownMenuItem(
+            value: value,
+            child: Text(label, style: style),
+          ),
       ],
       onChanged: onChanged,
     );
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: inline ? 4 : 8),
+      padding: inline
+          ? const EdgeInsets.symmetric(vertical: 4)
+          : const EdgeInsets.only(top: 14, bottom: 4),
       child: inline
           ? Row(
               children: [
@@ -605,27 +615,64 @@ class SettingsRadioGroup<T> extends StatelessWidget {
   Widget _list(BuildContext context, List<(T, String)> options) =>
       SettingsSearchColumn(
         mainAxisSize: MainAxisSize.min,
-        heading: SettingsSubheading(
-          heading,
-          icon: icon,
-          searchAlias: searchAlias,
-        ),
+        heading: icon == null
+            ? Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: SettingsSubheading.row(
+                  heading,
+                  searchAlias: searchAlias,
+                ),
+              )
+            : SettingsSubheading(heading, icon: icon, searchAlias: searchAlias),
         children: [
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final (value, label) in options)
-                SettingsBleed(
-                  child: RadioListTile<T>(
-                    value: value,
-                    enabled: onChanged != null,
-                    title: SettingsSearchLabel(label),
-                  ),
+                SettingsRadioTile<T>(
+                  value: value,
+                  enabled: onChanged != null,
+                  label: label,
                 ),
             ],
           ),
         ],
       );
+}
+
+// Phone chips carry this gap as part of their target until the text outgrows it.
+double _chipGap(BuildContext context) =>
+    isGakujoPhone(context) && MediaQuery.textScalerOf(context).scale(14) < 17
+    ? 0
+    : 8;
+
+/// A radio button centred under the icon tile of its heading.
+class SettingsRadioTile<T> extends StatelessWidget {
+  const SettingsRadioTile({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.enabled,
+  });
+
+  final T value;
+  final String label;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = isGakujoPhone(context);
+    return SettingsBleed(
+      start: phone ? 2 : 6,
+      child: RadioListTile<T>(
+        value: value,
+        enabled: enabled,
+        minTileHeight: phone ? 48 : 40,
+        horizontalTitleGap: phone ? 8 : 12,
+        title: SettingsSearchLabel(label),
+      ),
+    );
+  }
 }
 
 class SettingsNavigationRow extends StatelessWidget {
@@ -646,15 +693,25 @@ class SettingsNavigationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SettingsBleed(
+      end: 4,
       child: ListTile(
-        minTileHeight: isGakujoPhone(context) ? 48 : 44,
+        minTileHeight: subtitle == null
+            ? settingsRowHeight(context)
+            : settingsTwoLineRowHeight(context),
         horizontalTitleGap: 14,
         minLeadingWidth: 28,
         leading: SettingsIconTile(icon),
         title: SettingsSearchLabel(label),
         subtitle: subtitle == null
             ? null
-            : Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
+            : Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
         trailing: Icon(
           LucideIcons.chevronRight,
           size: 18,
@@ -830,6 +887,7 @@ class GakujoAutoBackupSection extends StatelessWidget {
     children: [
       SettingsSwitchTile(
         label: GakujoFeatureFlag.autoBackup.label,
+        subtitle: const SettingsSearchLabel('スター付き通知を除く'),
         value: enabled,
         onChanged: onEnabledChanged,
       ),
@@ -888,10 +946,15 @@ class SettingsSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = isGakujoPhone(context);
     return SettingsBleed(
+      end: 4,
       child: SwitchListTile(
         title: SettingsSearchLabel(label),
-        subtitle: subtitle,
-        minTileHeight: phone ? 48 : 44,
+        subtitle: subtitle == null
+            ? null
+            : Padding(padding: const EdgeInsets.only(top: 2), child: subtitle),
+        minTileHeight: subtitle == null
+            ? settingsRowHeight(context)
+            : settingsTwoLineRowHeight(context),
         visualDensity: phone ? VisualDensity.standard : null,
         value: value,
         onChanged: onChanged,
@@ -1001,7 +1064,9 @@ class NotificationTopicsSection extends StatelessWidget
                 ),
                 for (final topic in GakujoNotificationTopic.values)
                   SettingsBleed(
+                    end: 0,
                     child: CheckboxListTile(
+                      minTileHeight: settingsRowHeight(context),
                       title: SettingsSearchLabel(topic.label),
                       value: topics.contains(topic),
                       onChanged: notificationsEnabled
@@ -1026,16 +1091,20 @@ class NotificationTopicsSection extends StatelessWidget
               ValueListenableBuilder<bool?>(
                 valueListenable: notificationPermission!,
                 builder: (context, granted, _) => granted == false
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('端末の設定で通知が許可されていません'),
-                          if (onOpenNotificationSettings != null)
-                            TextButton(
-                              onPressed: onOpenNotificationSettings,
-                              child: const Text('端末の通知設定'),
-                            ),
-                        ],
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [
+                            const Text('端末の設定で通知が許可されていません'),
+                            if (onOpenNotificationSettings != null)
+                              OutlinedButton(
+                                onPressed: onOpenNotificationSettings,
+                                child: const Text('端末の通知設定'),
+                              ),
+                          ],
+                        ),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -1052,10 +1121,11 @@ class NotificationTopicsSection extends StatelessWidget
           children: [
             if (remindersOnlyWhileOpen) ...[
               Text('起動中のみ通知', style: _credentialHelpStyle(context)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
             ],
             Wrap(
               spacing: 8,
+              runSpacing: _chipGap(context),
               children: settingsSearchRows([
                 for (final offset in GakujoReminderOffset.values)
                   GakujoFocusOutline(
@@ -1079,6 +1149,7 @@ class NotificationTopicsSection extends StatelessWidget
                   ),
               ]),
             ),
+            SizedBox(height: _chipGap(context)),
           ],
         ),
         settingsCardBreak,
@@ -1104,12 +1175,10 @@ class NotificationTopicsSection extends StatelessWidget
               child: Column(
                 children: [
                   for (final mode in GakujoMessageNotificationMode.values)
-                    SettingsBleed(
-                      child: RadioListTile<GakujoMessageNotificationMode>(
-                        title: SettingsSearchLabel(mode.label),
-                        value: mode,
-                        enabled: notificationsEnabled,
-                      ),
+                    SettingsRadioTile<GakujoMessageNotificationMode>(
+                      label: mode.label,
+                      value: mode,
+                      enabled: notificationsEnabled,
                     ),
                 ],
               ),
@@ -1169,7 +1238,10 @@ class DriveDownloadSwitch extends StatelessWidget {
           ],
         )
       else if (subtitle != null)
-        Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+        ),
     ],
   );
 }

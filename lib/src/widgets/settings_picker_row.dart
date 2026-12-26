@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'phone_dialog.dart';
+import 'settings_card.dart';
 import 'settings_search.dart';
 
 class SettingsPickerRow extends StatelessWidget {
@@ -29,11 +31,15 @@ class SettingsPickerRow extends StatelessWidget {
       canRequestFocus: false,
       borderRadius: BorderRadius.circular(10),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
+        constraints: BoxConstraints(minHeight: settingsRowHeight(context)),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: colors.onSurfaceVariant),
-            const SizedBox(width: 12),
+            // Lines the label up with the rows that have an icon tile.
+            SizedBox(
+              width: 28,
+              child: Icon(icon, size: 18, color: colors.onSurfaceVariant),
+            ),
+            SizedBox(width: isGakujoPhone(context) ? 14 : 10),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -51,20 +57,24 @@ class SettingsPickerRow extends StatelessWidget {
                           textColor: colors.onSurfaceVariant,
                           label: const Text('未設定'),
                         );
-                  if (stacked) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (current == null) {
+                    return Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [title, display],
                     );
                   }
-                  if (current == null) {
-                    return Row(
-                      children: [
-                        Expanded(child: title),
-                        const SizedBox(width: 8),
-                        display,
-                      ],
+                  if (stacked) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [title, display],
+                      ),
                     );
                   }
                   return Row(

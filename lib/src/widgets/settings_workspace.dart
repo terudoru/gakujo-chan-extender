@@ -525,7 +525,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
+            spacing: 16,
             children: [
               _searchField(),
               if (_searching)

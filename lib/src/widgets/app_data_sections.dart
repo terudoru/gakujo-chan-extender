@@ -317,9 +317,9 @@ class AppBackupSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SettingsSubheading('バックアップ', icon: LucideIcons.archive),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         const Text('ログイン情報・2FA秘密鍵は対象外'),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SettingsActionGroup(
           enabled: enabled,
           actions: [
@@ -329,6 +329,7 @@ class AppBackupSection extends StatelessWidget {
               _backupAction('バックアップから復元', LucideIcons.fileInput, restore),
           ],
         ),
+        const SizedBox(height: 8),
       ],
     );
   }

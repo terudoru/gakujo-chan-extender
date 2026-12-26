@@ -162,7 +162,7 @@ ThemeData _gakujoTheme({
     extensions: [...theme.extensions.values, surfaces],
     disabledColor: disabled,
     badgeTheme: theme.badgeTheme.copyWith(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     ),
     textButtonTheme: TextButtonThemeData(
       style: outlinedFocus(theme.textButtonTheme.style),
