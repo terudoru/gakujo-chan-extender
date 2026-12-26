@@ -6,6 +6,8 @@ internal object DeadlineReminderDelivery {
     // 500-alarm limit for other work, including alarms from older versions.
     const val MAX_BOOKED_REMINDERS = 150
     private const val LEGACY_WINDOW_MILLIS = 2 * 60 * 60 * 1000L
+    private const val MINUTE_MILLIS = 60_000L
+    private val remainingSuffix = Regex("（あと[^）]+）$")
 
     fun key(id: Int, atMillis: Long): String = key(id.toString(), atMillis)
 
@@ -51,6 +53,33 @@ internal object DeadlineReminderDelivery {
         .sortedBy(atMillis)
         .distinctBy(id)
         .take(MAX_BOOKED_REMINDERS)
+
+    fun <T> missed(
+        reminders: List<T>,
+        now: Long,
+        delivered: Set<String>,
+        id: (T) -> Int,
+        atMillis: (T) -> Long,
+        dueAtMillis: (T) -> Long?,
+        stableKey: (T) -> String = { id(it).toString() },
+        legacyIds: (T) -> List<Int> = { emptyList() }
+    ): List<T> = reminders
+        .filter { atMillis(it) <= now && (dueAtMillis(it) ?: now) > now }
+        .sortedByDescending(atMillis)
+        // A delivered latest offset also supersedes every older one.
+        .distinctBy(stableKey)
+        .filterNot { wasDelivered(id(it), atMillis(it), now, delivered, stableKey(it), legacyIds(it)) }
+
+    fun lateReminderTitle(title: String, atMillis: Long, dueAtMillis: Long?, now: Long): String {
+        if (dueAtMillis == null || now - atMillis < 5 * MINUTE_MILLIS) return title
+        val minutes = (dueAtMillis - now) / MINUTE_MILLIS
+        val remaining = when {
+            minutes >= 24 * 60 -> "${minutes / (24 * 60)}日"
+            minutes >= 60 -> "${minutes / 60}時間"
+            else -> "${maxOf(1L, minutes)}分"
+        }
+        return title.replace(remainingSuffix, "（あと$remaining）")
+    }
 
     fun attempt(onError: (Exception) -> Unit, operation: () -> Unit) {
         try {

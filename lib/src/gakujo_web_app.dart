@@ -5183,7 +5183,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onOpenNotificationSettings:
                             Platform.isAndroid ||
                                 Platform.isIOS ||
-                                Platform.isMacOS
+                                Platform.isMacOS ||
+                                Platform.isWindows
                             ? () => unawaited(
                                 _notificationService.openNotificationSettings(),
                               )
@@ -8187,8 +8188,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               ...allEntries.take(60).where((entry) => !matches.contains(entry)),
             ].take(60).toList()
           : allEntries,
-      // Only a complete keyword scan can use absence as evidence of a read.
-      unreadMessageUrls: keywordMode && !complete
+      // Only a scan of the whole list can use absence as evidence of a read.
+      unreadMessageUrls: !complete
           ? null
           : [
               for (final item in items)

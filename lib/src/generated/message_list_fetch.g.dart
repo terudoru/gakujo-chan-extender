@@ -111,7 +111,7 @@ const String gakujoMessageListFetchJs = r'''
     var expanded = typeof __mbgExpandMessageList !== "undefined" && __mbgExpandMessageList;
     var complete = false;
     function result(status, items2) {
-      return JSON.stringify(expanded ? { status, items: items2, complete } : { status, items: items2 });
+      return JSON.stringify({ status, items: items2, complete });
     }
     function text(node) {
       return String(node && (node.innerText || node.textContent) || "").replace(/\s+/g, " ").trim();
@@ -166,7 +166,11 @@ const String gakujoMessageListFetchJs = r'''
             });
           }
         }
-        if (!expanded || items.length >= limit || index === 3 || location.origin !== "https://gakujo.iess.niigata-u.ac.jp") break;
+        if (!expanded) {
+          complete = items.length < limit && nextMessageListPage(page.doc, base) === "";
+          break;
+        }
+        if (items.length >= limit || index === 3 || location.origin !== "https://gakujo.iess.niigata-u.ac.jp") break;
         if (items.length === previousCount && index > 0) break;
         try {
           var larger = index === 0 ? largerMessageListPage(page.doc, base) : null;

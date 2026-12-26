@@ -56,6 +56,20 @@ void main() {
         'desktop key');
   });
 
+  for (final (scenario, complete) in [
+    ('onePage', true),
+    ('partialPage', false),
+    ('itemCap', false),
+  ]) {
+    test('first-page fetch reports whether $scenario is the whole list',
+        () async {
+      final fetched =
+          await _evaluate('fetch', scenario, [gakujoMessageListFetchScript]);
+      expect(fetched['requests'], hasLength(1));
+      expect(fetched['result']['complete'], complete);
+    });
+  }
+
   for (final (scenario, requests, status) in [
     ('requestCap', 4, 'ok'),
     ('itemCap', 1, 'ok'),
@@ -133,7 +147,8 @@ void main() {
           await _evaluate('fetch', scenario, [gakujoMessageListFetchScript]);
       expect(result['result'], {
         'status': scenario.endsWith('Error') ? 'error' : 'missing',
-        'items': []
+        'items': [],
+        'complete': false,
       });
     });
   }

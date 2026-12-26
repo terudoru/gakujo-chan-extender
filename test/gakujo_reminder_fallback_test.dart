@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_backup_import.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_backup_restore.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_notification_service.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_notification_text.dart';
 
 const _channel = MethodChannel('net.yoshida.morebettergakujo/notifications');
 
@@ -194,6 +196,8 @@ void main() {
       ((calls.single.arguments as Map)['reminders'] as List).single,
       containsPair('title', '【あと1時間】レポート 1'),
     );
+    expect(((calls.single.arguments as Map)['reminders'] as List).single,
+        isNot(contains('dueAtMillis')));
   });
 
   testWidgets('a refused permission is not asked again in the session',
@@ -275,6 +279,8 @@ void main() {
         expect(reminders, hasLength(1));
         expect(reminders.single['atMillis'],
             now.add(const Duration(hours: 2)).millisecondsSinceEpoch);
+        expect(reminders.single['dueAtMillis'],
+            now.add(const Duration(hours: 3)).millisecondsSinceEpoch);
         expect(
             calls.where((call) => call.method == 'requestPermission'), isEmpty);
 
@@ -329,7 +335,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_channel, (call) async {
         calls.add(call);
-        // Windows and older Apple runners do not implement checkPermission.
+        // Older runners do not implement checkPermission.
         if (call.method == 'checkPermission') throw MissingPluginException();
         return true;
       });
@@ -390,6 +396,7 @@ void main() {
       String title = '課題',
       String kind = 'レポート',
       String status = '未提出',
+      String? notificationAccount,
       Duration dueIn = const Duration(minutes: 30),
     }) =>
         GakujoAssignment(
@@ -399,6 +406,7 @@ void main() {
           course: '科目',
           dueAt: now.add(dueIn),
           capturedAt: now,
+          notificationAccount: notificationAccount,
           url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/report',
         );
 
@@ -449,6 +457,79 @@ void main() {
           ),
           now: assignment.dueAt.subtract(const Duration(hours: 2)),
         ).single;
+
+    group('desktop reminder accounts', () {
+      // Real timers: the history queue is static, so it cannot be awaited
+      // across the fake clocks of several testWidgets.
+      setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      const preferences = GakujoNotificationPreferences(
+        reminderOffsets: {GakujoReminderOffset.oneHour},
+      );
+      String? account;
+      late GakujoNotificationService service;
+      late GakujoDeadlineNotificationCoordinator notifications;
+
+      Future<void> book() async {
+        account = 'a';
+        service = GakujoNotificationService(
+          now: () => now,
+          activeAccount: () => account,
+        );
+        final store = GakujoActivityStore();
+        await store.mergeAssignments([
+          assignment(
+            notificationAccount: 'a',
+            dueIn: const Duration(hours: 1, milliseconds: 50),
+          ),
+        ]);
+        notifications = GakujoDeadlineNotificationCoordinator(
+          activityStore: store,
+          notificationService: service,
+          now: () => now,
+        );
+        await sync(notifications, preferences: preferences);
+        expect(shown(), isEmpty);
+      }
+
+      Future<void> fire() async {
+        now = now.add(const Duration(seconds: 2));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+
+      for (final resync in [false, true]) {
+        test('session expiry preserves the booking (resync: $resync)',
+            () async {
+          await book();
+          account = null;
+          if (resync) await sync(notifications, preferences: preferences);
+          await fire();
+          expect(shown(), hasLength(1));
+          expect(await service.loadHistory('a'), isEmpty);
+          account = 'a';
+          expect((await service.loadHistory('a')).single.title, 'レポート（あと1時間）');
+        });
+      }
+
+      test('a different active account blocks the timer', () async {
+        await book();
+        account = 'b';
+        await fire();
+        expect(shown(), isEmpty);
+      });
+
+      test('clearing history forgets the owner and cancels the timer',
+          () async {
+        await book();
+        account = null;
+        await service.clearHistory();
+        expect(service.isForReminderAccount('a'), isFalse);
+        account = 'a';
+        await fire();
+        expect(shown(), isEmpty);
+      });
+    });
 
     for (final booksAhead in [true, false]) {
       testWidgets('unreadable assignments preserve bookings (OS: $booksAhead)',
@@ -506,6 +587,28 @@ void main() {
       });
     }
 
+    test('late titles floor the remaining time and only replace a suffix', () {
+      const title = '課題（あと3日）';
+      expect(lateReminderTitle(title, const Duration(hours: 47)), '課題（あと1日）');
+      expect(lateReminderTitle(title, const Duration(minutes: 179)), '課題（あと2時間）');
+      expect(lateReminderTitle(title, const Duration(seconds: 179)), '課題（あと2分）');
+      expect(lateReminderTitle(title, const Duration(seconds: 1)), '課題（あと1分）');
+      expect(lateReminderTitle('$title A', const Duration(hours: 2)), '$title A');
+    });
+
+    test('the title changes starting five minutes after the trigger', () async {
+      final store = GakujoActivityStore();
+      await store.mergeAssignments([
+        assignment(title: 'before', dueIn: const Duration(minutes: 55, seconds: 1)),
+        assignment(title: 'at', dueIn: const Duration(minutes: 55)),
+      ]);
+      await sync(coordinator(store));
+      expect(shown().map(shownTitleAndAssignment), unorderedEquals([
+        ('レポート（あと1時間）', 'before'),
+        ('レポート（あと55分）', 'at'),
+      ]));
+    });
+
     test('a late reminder is shown once across syncs and a restart', () async {
       final store = GakujoActivityStore();
       final open = assignment();
@@ -516,11 +619,12 @@ void main() {
       await Future.wait([sync(first), sync(first)]);
 
       expect(shown().single.arguments, {
-        'title': 'レポート（あと1時間）',
+        'title': 'レポート（あと30分）',
         'body': '課題\n科目\n10/29 00:00まで',
         'url': open.url,
       });
-      expect((shown().single.arguments as Map)['title'], expected.title);
+      expect((shown().single.arguments as Map)['title'],
+          lateReminderTitle(expected.title, open.dueAt.difference(now)));
       expect((shown().single.arguments as Map)['body'], expected.body);
       expect(await store.loadNotifiedDeadlineKeys(), {
         'reminder|${expected.assignmentId}|${expected.at.millisecondsSinceEpoch}',
@@ -752,13 +856,17 @@ void main() {
       expect(await store.loadNotifiedDeadlineKeys(), isEmpty);
     });
 
+    String triggerKey(GakujoAssignment assignment, GakujoReminderOffset offset) {
+      final at = assignment.dueAt.subtract(offset.before);
+      return 'reminder|${assignment.id}|${at.millisecondsSinceEpoch}';
+    }
+
     test('only the latest elapsed chosen offset per assignment is shown',
         () async {
       final store = GakujoActivityStore();
-      await store.mergeAssignments([
-        assignment(title: 'まもなく'),
-        assignment(title: '2時間後', dueIn: const Duration(hours: 2)),
-      ]);
+      final soon = assignment(title: 'まもなく');
+      final later = assignment(title: '2時間後', dueIn: const Duration(hours: 2));
+      await store.mergeAssignments([soon, later]);
       final first = coordinator(store);
       const preferences = GakujoNotificationPreferences(
         reminderOffsets: {...GakujoReminderOffset.values},
@@ -770,11 +878,14 @@ void main() {
       expect(
         shown().map(shownTitleAndAssignment),
         unorderedEquals([
-          ('レポート（あと1時間）', 'まもなく'),
-          ('レポート（あと3時間）', '2時間後'),
+          ('レポート（あと30分）', 'まもなく'),
+          ('レポート（あと2時間）', '2時間後'),
         ]),
       );
-      expect(await store.loadNotifiedDeadlineKeys(), hasLength(2));
+      expect(await store.loadNotifiedDeadlineKeys(), {
+        triggerKey(soon, GakujoReminderOffset.oneHour),
+        triggerKey(later, GakujoReminderOffset.threeHours),
+      });
     });
 
     test('an elapsed offset exactly at now is eligible', () async {
@@ -793,7 +904,8 @@ void main() {
 
     test('unchosen offsets are excluded from catch-up reminders', () async {
       final store = GakujoActivityStore();
-      await store.mergeAssignments([assignment()]);
+      final open = assignment();
+      await store.mergeAssignments([open]);
 
       await sync(
         coordinator(store),
@@ -804,8 +916,11 @@ void main() {
 
       expect(
         shownTitleAndAssignment(shown().single),
-        ('レポート（あと1日）', '課題'),
+        ('レポート（あと30分）', '課題'),
       );
+      expect(await store.loadNotifiedDeadlineKeys(), {
+        triggerKey(open, GakujoReminderOffset.oneDay),
+      });
     });
 
     for (final dueIn in [
@@ -844,13 +959,13 @@ void main() {
       await sync(first, topics: {GakujoNotificationTopic.survey});
       expect(
         shown().map(shownTitleAndAssignment),
-        [('アンケート（あと1時間）', '授業評価')],
+        [('アンケート（あと30分）', '授業評価')],
       );
       await sync(first, topics: {GakujoNotificationTopic.coursework});
       expect(shown(), hasLength(2));
       expect(
         shownTitleAndAssignment(shown().last),
-        ('レポート（あと1時間）', '未提出'),
+        ('レポート（あと30分）', '未提出'),
       );
       await sync(
         first,
@@ -859,7 +974,7 @@ void main() {
       expect(shown(), hasLength(3));
       expect(
         shownTitleAndAssignment(shown().last),
-        ('レポート（あと1時間）', '提出済み'),
+        ('レポート（あと30分）', '提出済み'),
       );
     });
 

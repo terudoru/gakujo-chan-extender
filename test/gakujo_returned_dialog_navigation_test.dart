@@ -249,7 +249,8 @@ class _Page {
           return jsonEncode(jsonEncode({'status': 'missing'}));
         }
         if (messageItems != null &&
-            script == gakujoKeywordMessageListFetchScript) {
+            (script == gakujoKeywordMessageListFetchScript ||
+                script == gakujoMessageListFetchScript)) {
           messageFetches++;
           return jsonEncode(
             jsonEncode(
@@ -498,6 +499,7 @@ Future<void> _verifyBackgroundMessageScan(WidgetTester tester) async {
 Future<void> _verifyKeywordReadReconciliation(
   WidgetTester tester, {
   required bool complete,
+  bool deadlines = false,
 }) async {
   const historyKey = 'more_better_gakujo_notified_deadline_keys';
   final now = DateTime.now();
@@ -512,9 +514,12 @@ Future<void> _verifyKeywordReadReconciliation(
   final cached = GakujoDeadlineEntry(
     title: '教材の公開',
     url: _detail.replaceFirst('seqNo=2', 'seqNo=3'),
-    dueText: '$posted 教材の公開',
+    dueText: deadlines
+        ? '提出期限 ${now.add(const Duration(days: 3)).toIso8601String().substring(0, 10)}'
+        : '$posted 教材の公開',
+    messageText: deadlines ? '$posted 教材の公開' : '',
     detectedAt: now,
-    kind: 'notice',
+    kind: deadlines ? 'deadline' : 'notice',
     source: '連絡通知',
   );
   final app = _Page(tester)
@@ -531,7 +536,9 @@ Future<void> _verifyKeywordReadReconciliation(
   ]);
   app.storage.data['more_better_gakujo_message_notification'] = jsonEncode(
     GakujoMessageNotificationSettings(
-      mode: GakujoMessageNotificationMode.keywords,
+      mode: deadlines
+          ? GakujoMessageNotificationMode.deadlines
+          : GakujoMessageNotificationMode.keywords,
       keywords: const ['教材'],
       since: now.subtract(const Duration(minutes: 2)),
     ).toJson(),
@@ -552,7 +559,10 @@ Future<void> _verifyKeywordReadReconciliation(
     } else {
       final notification = app.deliveredNotifications.single.arguments as Map;
       expect(notification['title'], '連絡通知');
-      expect(notification['body'], '${cached.title}\n$posted');
+      expect(
+        notification['body'],
+        '${cached.title}\n${deadlines ? cached.dueText : posted}',
+      );
     }
   } finally {
     await tester.pumpWidget(const SizedBox());
@@ -735,6 +745,13 @@ void main() {
       await _verifyBackgroundMessageScan(tester);
       await _verifyKeywordReadReconciliation(tester, complete: true);
       await _verifyKeywordReadReconciliation(tester, complete: false);
+      for (final complete in [true, false]) {
+        await _verifyKeywordReadReconciliation(
+          tester,
+          complete: complete,
+          deadlines: true,
+        );
+      }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
     skip: !Platform.isWindows,
