@@ -129,7 +129,10 @@ const _restartScript = r'''
   exec 3<"/proc/$1"
   while [ -e /proc/self/fd/3/stat ]; do sleep 0.1; done
 ) 2>/dev/null
+started=$(date +%s)
 if "$2"; then exit 0; fi
+# A later crash is not a failed restart.
+if [ $(($(date +%s) - started)) -ge 10 ]; then exit 0; fi
 title='アップデート完了'
 message='再起動できませんでした。アプリを開き直してください。'
 notify-send "$title" "$message" ||
