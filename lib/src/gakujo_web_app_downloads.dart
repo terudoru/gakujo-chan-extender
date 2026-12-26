@@ -1258,17 +1258,25 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         if (allowed() && mounted) _showSnackBar('Google ドライブに保存しました');
       } on GoogleDriveSaveFolderMissing {
         if (allowed() && mounted) {
-          _showSnackBar('Google ドライブの保存先が見つかりません。設定で選び直してください');
+          _showSettingsSnackBar(
+            'Google ドライブの保存先が見つかりません',
+            SettingsSectionId.downloads,
+          );
         }
       } on GoogleDriveSaveFolderShared catch (error) {
-        if (allowed() && mounted) _showSnackBar(error.toString());
+        if (allowed() && mounted) {
+          _showSettingsSnackBar(
+            error.toString(),
+            SettingsSectionId.downloads,
+          );
+        }
       } on GoogleDriveSaveTooLarge {
         if (allowed() && mounted) _showSnackBar('ファイルが大きすぎて Google ドライブに自動保存できません');
       } on GoogleDriveSaveSoftLimit {
         if (!allowed()) return;
         try {
           if (await StarSyncQuotaMeter.shared.claimSaveNotice() && mounted) {
-            _showSnackBar('Google ドライブの本日の保存上限に達しました');
+            _showSnackBar('Google ドライブへの自動保存を休止中です（24時間の上限）');
           }
         } on Object catch (error, stackTrace) {
           developer.log(
@@ -1282,7 +1290,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         if (!allowed()) return;
         try {
           if (await StarSyncQuotaMeter.shared.claimSaveNotice() && mounted) {
-            _showSnackBar('Google ドライブの本日の保存上限に達しました');
+            _showSnackBar('Google ドライブへの自動保存を休止中です（24時間の上限）');
           }
         } on Object catch (error, stackTrace) {
           developer.log(
@@ -1308,7 +1316,12 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             _showDriveLoginNeeded();
           }
         } else if (error.kind == StarSyncGoogleAuthErrorKind.permissionDenied) {
-          if (allowed() && mounted) _showSnackBar('Google ドライブの保存権限がありません。設定で再度オンにしてください');
+          if (allowed() && mounted) {
+            _showSettingsSnackBar(
+              'Google ドライブの保存権限がありません。オンにし直してください',
+              SettingsSectionId.downloads,
+            );
+          }
         } else {
           if (!allowed()) return;
           developer.log('Failed to save download to Google Drive: ${error.runtimeType}',

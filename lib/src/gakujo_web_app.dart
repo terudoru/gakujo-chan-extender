@@ -4235,13 +4235,30 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
     _openingCalendarSettings = true;
     try {
-      await _showSettingsDialog(openCalendar: true);
+      await _showSettingsDialog(
+        openSection: SettingsSectionId.calendar,
+      );
     } finally {
       _openingCalendarSettings = false;
     }
   }
 
-  Future<void> _showSettingsDialog({bool openCalendar = false}) async {
+  /// Shows an error with a button to the settings that can fix it.
+  void _showSettingsSnackBar(String message, SettingsSectionId section) =>
+      _showSnackBar(
+        message,
+        action: _isSettingsDialogOpen
+            ? null
+            : SnackBarAction(
+                label: '設定',
+                onPressed: () {
+                  if (!mounted || _isSettingsDialogOpen) return;
+                  unawaited(_showSettingsDialog(openSection: section));
+                },
+              ),
+      );
+
+  Future<void> _showSettingsDialog({SettingsSectionId? openSection}) async {
     unawaited(_notificationService.checkPermission());
     final mobileSettings = gakujoTouchToolbar(context);
     bool? hasSavedTwoFactorSecret;
@@ -4321,14 +4338,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             KeyEventResult.ignored,
         builder: (dialogContext) {
           final settingsRoute = ModalRoute.of<void>(dialogContext)!;
-          if (openCalendar && dialogRoute == null) {
+          if (openSection != null && dialogRoute == null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               final state = workspace.currentState;
               if (state == null) return;
               unawaited(
                 state.reveal(
-                  SettingsSectionId.calendar,
-                  calendarSettingsKey,
+                  openSection,
+                  openSection == SettingsSectionId.calendar
+                      ? calendarSettingsKey
+                      : GlobalKey(),
                 ),
               );
             });
@@ -5282,6 +5301,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         StarSyncSection(
                           status: _starSyncEngine.status,
                           signingInElsewhere: _googleLoginRunning.value,
+                          onOpenLoginSettings: () => unawaited(
+                            workspace.currentState?.reveal(
+                              SettingsSectionId.login,
+                              GlobalKey(),
+                            ),
+                          ),
                           onBusyChanged: (busy) {
                             starSyncBusy = busy;
                             if (dialogContext.mounted) setDialogState(() {});
@@ -5527,9 +5552,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 child: SettingsWorkspace(
                   key: workspace,
                   sections: sections,
-                  initialSection: openCalendar
-                      ? SettingsSectionId.calendar
-                      : _lastSettingsSection,
+                  initialSection: openSection ?? _lastSettingsSection,
                   onSelected: (section) => _lastSettingsSection = section,
                   actions: [AppSupportButton(onOpenUrl: _launchExternalUrl)],
                 ),
@@ -9621,7 +9644,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (_protectedSecretPromptGate.reportReadError()) {
       developer.log('Failed to read protected secrets', name: 'MoreBetterGakujo',
           error: error.runtimeType, stackTrace: stackTrace);
-      if (mounted) _showSnackBar('ログイン情報を読み込めません。設定の「ログイン」で再保存してください');
+      if (mounted) {
+        _showSettingsSnackBar(
+          'ログイン情報を読み込めません。保存し直してください',
+          SettingsSectionId.login,
+        );
+      }
     }
   }
 

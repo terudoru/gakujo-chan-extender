@@ -17,6 +17,14 @@ typedef StarSyncCommitApply = Future<bool> Function(
   required StarSyncLocalCommit commit,
 });
 
+/// Names shown to the user, by [StarSyncCollection.name].
+const starSyncCollectionLabels = {
+  'favorites': 'お気に入り',
+  'settings': '設定',
+  'report-drafts': 'レポート下書き',
+  'notified-deadlines': '通知済みの締切',
+};
+
 abstract class StarSyncCollection {
   bool get preferRemoteOnFirstSync => false;
   String get name;
