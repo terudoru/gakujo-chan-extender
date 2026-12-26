@@ -492,13 +492,15 @@ void main() {
         expect(app.maskScripts, isEmpty);
         await choose('個人情報を隠す');
         expect(app.maskScripts.single, contains('"enabled":true'));
-        expect(find.textContaining('氏名・学籍番号・連絡先を隠しました'), findsOneWidget);
+        expect(find.textContaining('氏名・学籍番号・連絡先・顔写真を隠しました'), findsOneWidget);
         await app.finishPage(_home);
         expect(app.maskScripts, hasLength(2));
         await choose('個人情報を表示');
         expect(app.maskScripts.last, contains('"enabled":false'));
         await app.finishPage(_favorite);
-        expect(app.maskScripts, hasLength(3));
+        // Another site may still remember the mask, so later pages are told.
+        expect(app.maskScripts, hasLength(4));
+        expect(app.maskScripts.last, contains('"enabled":false'));
       });
 
       // An empty list has nothing to search or sort.
