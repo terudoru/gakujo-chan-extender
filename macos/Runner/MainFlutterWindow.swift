@@ -15,7 +15,8 @@ class MainFlutterWindow: NSWindow {
     nativeBridges.register(controller: flutterViewController, mainWindow: self)
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
-    self.minSize = NSSize(width: 960, height: 600)
+    // Small enough to tile beside other windows on a MacBook display.
+    self.minSize = NSSize(width: 480, height: 360)
     self.setFrame(windowFrame, display: true)
     self.setFrameAutosaveName("MainWindow")
 
