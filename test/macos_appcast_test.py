@@ -34,7 +34,7 @@ class MacosAppcastTest(unittest.TestCase):
             'SUPublicEDKey': base64.b64encode(self.public_key.public_bytes_raw()).decode('ascii'),
             'CFBundleVersion': '95',
             'CFBundleShortVersionString': '0.80.0',
-            'LSMinimumSystemVersion': '12.0',
+            'LSMinimumSystemVersion': '10.15',
         }
 
     def write_appcast(self, seed):
@@ -48,7 +48,7 @@ class MacosAppcastTest(unittest.TestCase):
         item = items[0]
         self.assertEqual(item.findtext(appcast.sparkle('version')), '95')
         self.assertEqual(item.findtext(appcast.sparkle('shortVersionString')), '0.80.0')
-        self.assertEqual(item.findtext(appcast.sparkle('minimumSystemVersion')), '12.0')
+        self.assertEqual(item.findtext(appcast.sparkle('minimumSystemVersion')), '10.15')
         enclosure = item.find('enclosure')
         self.assertEqual(enclosure.get('url'),
                          f'https://github.com/{self.repo}/releases/download/{self.tag}/{self.dmg.name}')

@@ -52,9 +52,14 @@ void main() {
     expect(project, contains('https://github.com/sparkle-project/Sparkle'));
     expect(
       project,
-      matches(RegExp(r'kind = exactVersion;\s*version = 2\.11\.1;')),
+      matches(RegExp(r'kind = exactVersion;\s*version = 2\.9\.6;')),
     );
-    expect(project, contains('MACOSX_DEPLOYMENT_TARGET = 12.0;'));
+    expect(
+      RegExp(r'MACOSX_DEPLOYMENT_TARGET = (\S+);')
+          .allMatches(project)
+          .map((match) => match.group(1)),
+      ['10.15', '10.15', '10.15'],
+    );
     expect(project, contains('Sparkle in Frameworks'));
     expect(project, contains('Sparkle in Bundle Framework'));
     expect(project, contains('CodeSignOnCopy'));
