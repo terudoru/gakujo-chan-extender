@@ -23,6 +23,7 @@ dependencies:
     path: packages/gakujo_theme
   lucide_icons_flutter: ^4.0.5
   webview_flutter: ^4.10.0
+  webview_flutter_wkwebview: ^3.27.2
   file_selector: ^1.1.0
   path: ^1.9.1
   path_provider: ^2.1.5

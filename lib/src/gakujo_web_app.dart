@@ -3376,6 +3376,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   bool _hidesPersonalInfo = false;
 
+  // Each site remembers the mask for its session, so a page of another site
+  // still has to be told once it is off again.
+  bool _usedPrivacyMask = false;
+
   String _layoutItemLabel(
     GakujoToolbarLayout layout,
     String id, {
@@ -3397,6 +3401,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _togglePersonalInfo() async {
     setState(() => _hidesPersonalInfo = !_hidesPersonalInfo);
+    _usedPrivacyMask = true;
     try {
       if (_canRunPageScripts) {
         await _controller.runJavaScript(_privacyMaskScript());
@@ -10089,6 +10094,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _configureWebViewController() async {
     await _controller.setJavaScriptModeUnrestricted();
+    try {
+      await _controller.addDocumentStartScript(
+        gakujoPrivacyMaskJs({'enabled': true, 'words': [], 'early': true}),
+      );
+    } on Object catch (error) {
+      developer.log(
+        'Failed to prepare the privacy mask: ${error.runtimeType}',
+        name: 'MoreBetterGakujo',
+      );
+    }
     if (_supportsDesktopZoom && widget.onNativePagePointerDown != null) {
       await _addGakujoJavaScriptChannel(
         webViewPopupChannel,
@@ -10294,7 +10309,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           _pageFinishedProcessing = (url: url, completer: processing);
           try {
             _notifyPageFinishedWaiters(url);
-            if (_hidesPersonalInfo && stillCurrent()) {
+            if (_usedPrivacyMask && stillCurrent()) {
               await _injectPageScriptIfAllowed(
                 _privacyMaskScript,
                 'Failed to hide personal information',

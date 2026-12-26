@@ -155,19 +155,27 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
   var ATTRIBUTE = "data-mbg-privacy";
   var STYLE_ID = "mbg-privacy-style";
   var OWN_KEY = "__mbgPrivacyOwn";
+  var ON_KEY = "__mbgPrivacyOn";
   var COVER = "#8a9099";
-  var LABEL = "(?:(?:学生|本人|保護者|保証人|漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[(]?(?:漢字|カナ|かな|フリガナ|英字|英語|ローマ字)[)]?)?|フリガナ|ふりがな|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|(?:現|本人|帰省先|保護者)?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?)";
-  var labelOnly = new RegExp("^" + LABEL + ":?$", "i");
-  var PUBLIC = "(?:科目名?|授業科目名?|開講番号|所属|学年|成績|評価|評点|単位数?|年度|学期|提出期限|日付|GPA)";
+  var WHO = "(?:学生|本人|保護者|保証人|緊急連絡先|帰省先|父|母)?";
+  var NAMES = "(?:" + WHO + "(?:漢字|カナ|英字|ローマ字)?(?:氏名|姓名|名前)(?:[(]?(?:漢字|カナ|かな|フリガナ|英字|英語|ローマ字)[)]?)?|フリガナ|ふりがな)";
+  var LABEL = "(?:" + NAMES + "|(?:学籍|在籍|学生証?)番号|ログインID|ユーザー?ID|生年月日|" + WHO + "(?:現?住所|郵便番号|(?:携帯|自宅)?電話(?:番号)?|携帯番号|(?:E-?mail|メール)(?:アドレス)?))";
+  var DETAIL = "(?:性別|続柄|国籍|都道府県|市区町村|町名(?:・?番地)?(?:など|等)?|番地|(?:アパート|建物|マンション)名?(?:など|等)?|住居区分)";
+  var nameLabel = new RegExp("^" + NAMES + ":?$", "i");
+  var learnable = new RegExp("^" + LABEL + ":?$", "i");
+  var labelOnly = new RegExp("^(?:" + LABEL + "|" + DETAIL + "):?$", "i");
+  var PUBLIC = "(?:科目名?|授業科目名?|開講番号|(?:学生)?所属|学年|成績|評価|評点|単位数?|年度|学期|提出期限|日付|GPA)";
   var publicLabel = new RegExp("^" + PUBLIC + ":?$", "i");
   var publicField = new RegExp("^" + PUBLIC, "i");
   var studentId = "[A-Za-z]?\\d{2}[A-Za-z]\\d{3,4}[A-Za-z]";
   var leadingId = new RegExp("^(?:" + studentId + "|\\d{6,12})\\s+");
+  var FIELDS = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),select,textarea";
   var titles = /* @__PURE__ */ new WeakMap();
   var patterns = [
     // Keep the next field visible even when several fields share a line.
     new RegExp(LABEL + "(?:\\s*:\\s*|\\s+)([^\\s、,。|:]+(?:[ \\t]+(?!" + LABEL + "|" + PUBLIC + "|\\d{4}[年/-])[^\\s、,。|:]+){0,5})", "gi"),
-    /(?:^|[\s、,。!]|ようこそ)(?!皆|みな|学生の|保護者|各位)([一-龠々ぁ-んァ-ヶーA-Za-z・]{2,16}?(?:\s+[一-龠々ぁ-んァ-ヶーA-Za-z・]{1,16}?)?)(?=\s*(?:さん|様))/g,
+    // A bare 様 also ends 仕様, 同様 or 学生様, so only take what looks like a name.
+    /(?:^|[\s、,。!:]|ようこそ)((?![一-龠々\s]*(?:[仕同模多一異有各]様|(?:[皆客者員方社]|学生|入生|生徒)\s*(?:さん|様)))(?:[一-龠々]{1,6}(?:\s+[一-龠々ぁ-んァ-ヶー]{1,8})?|[ァ-ヶー・]{2,16}(?:\s+[ァ-ヶー・]{1,16})?|[A-Za-z]{2,16}(?:\s+[A-Za-z]{1,16})?))(?=\s*(?:さん|様))/g,
     /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
     new RegExp("\\b" + studentId + "\\b", "g"),
     /\b0(?:\d{1,4}[-(]\d{1,4}[-)]\d{3,4}|\d{9,10})\b/g
@@ -176,7 +184,8 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
     return text.normalize("NFKC").replace(/\s+/g, "");
   }
   function wordPattern(words) {
-    const parts = words.map(compact).filter((word) => word.length >= 2).sort((a, b) => b.length - a.length).map((word) => Array.from(word).map((ch) => ch.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")).join("[\\s\\u3000]*"));
+    const parts = words.map(compact).filter((word) => word.length >= 2).sort((a, b) => b.length - a.length).map((word) => Array.from(word).map((ch) => ch.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")).join("[\\s\\u3000]*") + // A two-character name is easily the start of an ordinary word.
+    (/^[一-龠々]{2}$/.test(word) ? "(?![一-龠々])" : ""));
     return parts.length ? new RegExp(parts.join("|"), "gi") : null;
   }
   function matches(raw, matchers, visit) {
@@ -208,8 +217,9 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
   function columnValues(heading, add) {
     const table = heading.closest("table");
     if (!table) return;
+    if (nameLabel.test(compact(heading.textContent || "")) && !Array.from(table.querySelectorAll("th,td")).some((cell) => cell !== heading && cell.closest("table") === table && labelOnly.test(compact(cell.textContent || "")))) return;
     const occupied = [];
-    let start = -1;
+    let start2 = -1;
     Array.from(table.rows).forEach((row, index) => {
       var _a;
       if (!row.sectionRowIndex) occupied.length = 0;
@@ -217,8 +227,8 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       for (const cell of Array.from(row.cells)) {
         while (occupied[column] > index) column++;
         const end = column + cell.colSpan;
-        if (cell === heading) start = column;
-        else if (start >= 0 && column >= start && end <= start + heading.colSpan && cell.localName === "td" && ((_a = row.parentElement) == null ? void 0 : _a.localName) === "tbody") add(cell);
+        if (cell === heading) start2 = column;
+        else if (start2 >= 0 && column >= start2 && end <= start2 + heading.colSpan && cell.localName === "td" && ((_a = row.parentElement) == null ? void 0 : _a.localName) === "tbody") add(cell);
         if (cell.rowSpan !== 1) {
           for (let i = column; i < end; i++) occupied[i] = cell.rowSpan ? index + cell.rowSpan : Infinity;
         }
@@ -232,8 +242,14 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       if (!cell || cell.querySelector("table")) return;
       const value = compact(cell.textContent || "");
       if (labelOnly.test(value) || publicLabel.test(value)) return;
+      const fields = cell.querySelectorAll(FIELDS);
+      if (fields.length) {
+        fields.forEach((field) => found.add(field));
+        return;
+      }
       found.add(cell);
-      if (!label || compact(label.textContent || "").startsWith("生年月日") || cell.matches("input,select,textarea") || cell.querySelector("input,select,textarea") || value.length < 2 || value.length > 30 || /^\d{1,4}$/.test(value)) return;
+      const name = compact((label == null ? void 0 : label.textContent) || "");
+      if (!label || !learnable.test(name) || name.startsWith("生年月日") || cell.matches("input,select,textarea") || value.length < 2 || value.length > 30 || /^\d{1,4}$/.test(value)) return;
       words.push(value);
       const table = label.closest("table");
       if (table && table.rows.length < 40 && /(?:学籍|在籍|学生証?)番号/.test(compact(table.textContent || ""))) own.push(value);
@@ -241,12 +257,13 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
     doc.querySelectorAll("th,td,dt,label,div,span").forEach((cell) => {
       var _a;
       let text = cell.textContent || "";
+      if (text.length > 2e3) return;
       const control = cell.localName === "label" ? cell.control : null;
       if (control && cell.contains(control)) text = text.replace(control.textContent || "", "");
-      if (text.length > 60 || !labelOnly.test(compact(text))) return;
+      if (!labelOnly.test(compact(text))) return;
       const next = cell.nextElementSibling;
       if (cell.localName === "label") return add(control || next, cell);
-      const field = cell.querySelector("input:not([type=hidden]),select,textarea");
+      const field = cell.querySelector(FIELDS);
       if (field) return add(field);
       if (cell.querySelector("table")) return;
       if (!cell.matches("th,td")) {
@@ -268,9 +285,19 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
         add(next, cell);
       }
     });
+    doc.querySelectorAll("td.gakuseki").forEach((cell) => {
+      var _a;
+      if (!cell.querySelector(".gakuseki-head") && ((_a = cell.closest("table")) == null ? void 0 : _a.querySelector(".gakuseki-head"))) add(cell);
+    });
     return found;
   }
-  function userArea(doc, cells, words) {
+  function userArea(doc, cells, words, own) {
+    var _a;
+    const portal = compact(((_a = doc.querySelector("#portaluser span")) == null ? void 0 : _a.textContent) || "").replace(/(?:さん|様)$/, "");
+    if (portal.length >= 2 && portal.length <= 30 && !/\d/.test(portal)) {
+      words.push(portal);
+      own.push(portal);
+    }
     const nameText = (el) => (el.textContent || "").trim().normalize("NFKC").replace(leadingId, "");
     const addName = (el) => {
       const value = compact(nameText(el)).replace(/(?:さん|様)$/, "");
@@ -342,10 +369,10 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       for (let el = element; el; el = el.parentElement) if (cells.has(el)) return true;
       return false;
     };
-    const cover = (node2, start, end) => {
+    const cover = (node2, start2, end) => {
       if (registry && Highlight) {
         const range = doc.createRange();
-        range.setStart(node2, start);
+        range.setStart(node2, start2);
         range.setEnd(node2, end);
         ranges.push(range);
       } else if (node2.parentElement) {
@@ -357,7 +384,7 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
       if (!line.length) return;
       const raw = line.map((node2) => node2.data).join("");
       const hidden = new Uint8Array(raw.length);
-      matches(raw, matchers, (start, end) => hidden.fill(1, start, end));
+      matches(raw, matchers, (start2, end) => hidden.fill(1, start2, end));
       let offset = 0;
       for (const node2 of line) {
         for (let i = 0; i < node2.length; ) {
@@ -365,9 +392,9 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
             i++;
             continue;
           }
-          const start = i++;
+          const start2 = i++;
           while (i < node2.length && hidden[offset + i]) i++;
-          if (node2.data.slice(start, i).trim()) cover(node2, start, i);
+          if (node2.data.slice(start2, i).trim()) cover(node2, start2, i);
         }
         offset += node2.length;
       }
@@ -427,15 +454,31 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
   function install() {
     if (window.__MBG_PRIVACY_MASK_DISPOSE) window.__MBG_PRIVACY_MASK_DISPOSE();
     delete window.__MBG_PRIVACY_MASK_DISPOSE;
+    delete window.__MBG_PRIVACY_MASK_RUN;
     if (!__mbgConfig.enabled) return;
+    const followed = /* @__PURE__ */ new Map();
+    const follow = (doc) => {
+      if (followed.has(doc) || typeof MutationObserver !== "function") return;
+      const observer = new MutationObserver(run);
+      observer.observe(doc, { childList: true, characterData: true, subtree: true });
+      followed.set(doc, observer);
+    };
     const run = () => {
       const pages = [];
       const words = __mbgConfig.words.slice();
       const own = [];
-      collectPageDocuments(window).forEach((doc) => {
+      const docs = collectPageDocuments(window);
+      followed.forEach((observer, doc) => {
+        if (docs.indexOf(doc) >= 0) return;
+        observer.disconnect();
+        followed.delete(doc);
+      });
+      docs.forEach((doc) => {
         try {
-          const cells = labelledCells(doc, words, own);
-          userArea(doc, cells, words);
+          follow(doc);
+          const learned = doc.readyState === "loading" ? [] : own;
+          const cells = labelledCells(doc, words, learned);
+          userArea(doc, cells, words, learned);
           pages.push({ doc, cells });
         } catch (_) {
         }
@@ -447,15 +490,37 @@ const String _gakujoPrivacyMaskJsPrefix = r'''(function(__mbgConfig) {
         } catch (_) {
         }
       });
+      followed.forEach((observer) => observer.takeRecords());
     };
+    window.__MBG_PRIVACY_MASK_RUN = run;
     run();
     const stop = watchPage(window, run, { fallbackMs: 2e3, legacyIntervalMs: 1e3 });
     window.__MBG_PRIVACY_MASK_DISPOSE = () => {
       stop();
+      followed.forEach((observer) => observer.disconnect());
+      followed.clear();
       collectPageDocuments(window).forEach(clearDocument);
     };
   }
-  install();
+  function start() {
+    var _a, _b;
+    if (!__mbgConfig.early) {
+      try {
+        if (__mbgConfig.enabled) sessionStorage.setItem(ON_KEY, "1");
+        else sessionStorage.removeItem(ON_KEY);
+      } catch (_) {
+      }
+      install();
+      return;
+    }
+    try {
+      if (sessionStorage.getItem(ON_KEY) !== "1") return;
+      if (window === window.top) install();
+      else (_b = (_a = window.top).__MBG_PRIVACY_MASK_RUN) == null ? void 0 : _b.call(_a);
+    } catch (_) {
+    }
+  }
+  start();
 })();
 })(''';
 const String _gakujoPrivacyMaskJsSuffix = r''');

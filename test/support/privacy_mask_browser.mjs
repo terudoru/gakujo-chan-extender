@@ -1,6 +1,7 @@
 // Runs the generated privacy mask in a real browser on invented pages.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -13,12 +14,14 @@ const part = name => dart.match(new RegExp(`_gakujoPrivacyMaskJs${name} =\\s*r''
 const script = config => part('Prefix') + JSON.stringify(config) + part('Suffix');
 
 const frame = `<body>
-<table><tr><th>氏名</th><td id=name>架空 花子</td><th>学年</th><td id=grade>3</td></tr>
+<p id=heading>仮野 空 のスケジュール</p>
+<table><tr><th>氏名${' '.repeat(80)}</th><td id=name>架空 花子</td><th>学年</th><td id=grade>3</td></tr>
 <tr><th>学籍番号</th><td id=number>S99Z001X</td><th>所属</th><td id=dept>理学部</td></tr></table>
 <table><tr><th>氏名</th><th>科目</th></tr><tr><td id=column>見本 太郎</td><td id=course>情報科学入門</td></tr></table>
 <p id=mail>連絡先は sample@example.com です</p><p id=open>開講番号 253G1234 提出期限 2026/12/21</p>
 <label for=tel>電話番号</label><input id=tel value="0250000000"><input id=plain value="ふつうの入力"></body>`;
-const page1 = `<!doctype html><meta charset=utf-8><body><div id=header><span id=user>架空　花子</span><span id=hello>見本 次郎さん</span><span id=all>学生の皆様</span></div>
+const page1 = `<!doctype html><meta charset=utf-8><body><ul id=portaluser><li><span id=portal>仮野　空
+      さん</span></li><li>前回：<span id=last>2026年12月21日 10時00分</span></li></ul><div id=header><span id=user>架空　花子</span><span id=hello>見本 次郎さん</span><span id=all>学生の皆様</span></div>
 <div><div><p id=who>理学部 仮名 三郎</p></div><ul id=logout><li>ログアウト</li></ul></div>
 <iframe id=main-frame-if width=900 height=420 srcdoc='${frame.replace(/'/g, '&#39;')}'></iframe></body>`;
 
@@ -28,7 +31,7 @@ const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content=
   <a data-show href="#">科目名</a><button data-show>ログアウト</button></header>
 <p>ようこそ、<a data-hide href="#">例野 風子</a>さん。<span data-show>学生の皆様</span></p>
 <div><span data-hide>見本</span> <span data-hide>空也</span><span>様</span></div>
-<p data-show>仕様</p><p data-show>皆さん</p>
+<p data-hide="架空 太一">架空 太一 さん</p><p data-show>通知の仕様</p><p data-show>要求 仕様</p><p data-show>サークルの 学生様</p><p data-show>フォーラムの 模様</p><p data-show>皆さん</p>
 <dl><dt>氏名（カナ）</dt><dd data-hide>ｶﾞｸｼﾞｮ ﾚｲ</dd>
   <dt>氏名（ローマ字）</dt><dd data-hide>GAKUJO Rei</dd>
   <dt>住所</dt><dd data-hide>架空県 見本市 例町一丁目</dd>
@@ -57,7 +60,17 @@ const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content=
 <p data-show>開講番号 ２５３Ｇ１２３４ 提出期限 2026/12/21</p>
 <div><span data-show>所属</span><span data-show>学年</span><span data-show>成績 優</span>
   <span data-show>2026/12/21</span><span data-show>253G1234</span><ul id=logout><li>ログアウト</li></ul></div>
+<table><tr><th>掲載日時</th><th>表題</th><th>所属</th><th>氏名</th></tr>
+  <tr><td data-show>2026/12/21</td><td data-show>お知らせ</td><td data-show>架空部</td><td data-show>架空支援課</td></tr></table>
+<table><tr class=gakuseki><td>学籍</td></tr>
+  <tr><td class=gakuseki-head>保証人住所</td><td class=gakuseki data-hide>架空県空町１－２</td>
+    <td class=gakuseki-head>続柄</td><td class=gakuseki data-hide>父</td></tr>
+  <tr><td class=gakuseki-head>学生身分</td><td class=gakuseki data-hide>架空生</td></tr></table>
+<p data-show>父の日</p>
 <form>
+  <table><tr><th><span>都道府県</span></th><td><select data-hide name=ken><option>架空県</option></select></td></tr>
+    <tr><th>町名・番地など</th><td><input data-hide name=add2 value="例町1-2-3"></td></tr>
+    <tr><th>携帯電話番号</th><td><input data-hide name=keitai value="000-1111-2222"><small data-show>（半角）</small></td></tr></table>
   <label for=notes>住所</label><textarea id=notes data-hide name=address>架空県 空町 2-3-4</textarea>
   <label>現住所<textarea data-hide name=home>架空町 空通り</textarea></label>
   <textarea data-hide name=memo>連絡先は test@example.com です</textarea>
@@ -118,10 +131,86 @@ async function checkProfile(browser, highlights) {
   await page.close();
 }
 
+// Pages arrive in pieces here, and every painted frame is checked for a name
+// that is still readable.
+async function checkNavigation(browser, highlights) {
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const server = createServer(async (request, response) => {
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    const send = async text => { response.write(text); await wait(120); };
+    if (request.url.startsWith('/frame')) {
+      await send('<!doctype html><body><table><tr><th>氏名</th>');
+      await send('<td>架空　花子</td><th>在籍番号</th><td>S99Z001X</td></tr></table>');
+      await send('<div id=tab></div><p>架空　花子 のスケジュール</p>');
+    } else {
+      await send('<!doctype html><body><ul id=portaluser><li><span>');
+      await send('架空　花子 さん</span></li></ul>');
+      await send('<iframe id=main-frame-if src="/frame?1"></iframe><p>氏名：架空　花子</p>');
+    }
+    response.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const page = await browser.newPage();
+  if (!highlights) await page.addInitScript(() => { delete window.Highlight; });
+  await page.addInitScript({ content: script({ enabled: true, words: [], early: true }) });
+  await page.addInitScript(() => {
+    const check = () => {
+      const ranges = [...(CSS.highlights.get('mbg-privacy') || [])];
+      const walker = document.createTreeWalker(document, 4);
+      for (let node; (node = walker.nextNode());) {
+        const at = node.data.indexOf('架空');
+        if (at < 0) continue;
+        sessionStorage.seen = Number(sessionStorage.seen || 0) + 1;
+        if (!node.parentElement.closest('[data-mbg-privacy]') &&
+          !ranges.some(r => r.startContainer === node && r.startOffset <= at && r.endOffset >= at + 5)) {
+          sessionStorage.leaks = Number(sessionStorage.leaks || 0) + 1;
+        }
+      }
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
+  const counts = () => page.evaluate(() => {
+    const result = [Number(sessionStorage.seen || 0), Number(sessionStorage.leaks || 0)];
+    delete sessionStorage.seen;
+    delete sessionStorage.leaks;
+    return result;
+  });
+  // Off by default.
+  await page.goto(origin + '/');
+  assert.ok((await counts())[1] > 0, 'the mask should start off');
+  await page.evaluate(script({ enabled: true, words: [] }));
+  await counts();
+  for (const step of [
+    () => page.goto(origin + '/?next'),
+    async () => {
+      await page.evaluate(() => { document.getElementById('main-frame-if').src = '/frame?2'; });
+      await page.waitForTimeout(700);
+    },
+    async () => {
+      await page.frames()[1].evaluate(() => { document.getElementById('tab').innerHTML = '<p>架空　花子</p>'; });
+      await page.waitForTimeout(100);
+    },
+  ]) {
+    await step();
+    const [seen, leaks] = await counts();
+    assert.ok(seen > 0);
+    assert.equal(leaks, 0, 'a name was painted while loading: ' + step);
+  }
+  await page.evaluate(script({ enabled: false, words: [] }));
+  await counts();
+  await page.goto(origin + '/?off');
+  assert.ok((await counts())[1] > 0, 'the mask should stay off');
+  await page.close();
+  server.close();
+}
+
 const browser = await chromium.launch({ channel: process.env.MBG_BROWSER || 'msedge' });
 try {
   for (const highlights of [true, false]) {
     await checkProfile(browser, highlights);
+    await checkNavigation(browser, highlights);
     const page = await browser.newPage();
     // Without the Highlight API the script covers whole elements instead.
     if (!highlights) await page.addInitScript(() => { delete window.Highlight; });
@@ -142,7 +231,7 @@ try {
       return [...new Set(ids)].sort();
     });
     await page.evaluate(script({ enabled: true, words: [] }));
-    assert.deepEqual(await masked(), ['column', 'hello', 'mail', 'name', 'number', 'tel', 'user', 'who']);
+    assert.deepEqual(await masked(), ['heading', 'hello', 'mail', 'name', 'number', 'portal', 'tel', 'user', 'who']);
     assert.deepEqual(await text(), before, 'the page text must not change');
     if (process.env.MBG_SHOT) await page.screenshot({ path: process.env.MBG_SHOT + (highlights ? '-highlight' : '-fallback') + '.png' });
 
