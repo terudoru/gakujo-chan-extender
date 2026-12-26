@@ -192,6 +192,7 @@ class GakujoReminder {
       'body': body,
       'url': url,
       'atMillis': at.millisecondsSinceEpoch,
+      'dueAtMillis': ?dueAt?.millisecondsSinceEpoch,
     };
   }
 }
@@ -468,6 +469,12 @@ class GakujoNotificationService {
       account == null || account == activeAccount?.call();
 
   String? _nativeReminderAccount;
+  String? _inAppReminderAccount;
+
+  bool isForReminderAccount(String? account) =>
+      account == null ||
+      account ==
+          (activeAccount?.call() ?? (_nativeHistory ? null : _inAppReminderAccount));
 
   bool get waitingForNativeReminderAccount =>
       _nativeHistory && activeAccount != null && activeAccount!() == null;
@@ -589,7 +596,8 @@ class GakujoNotificationService {
     }
   }
 
-  Future<bool> notifyDeadline(GakujoDeadlineEntry entry) {
+  Future<bool> notifyDeadline(GakujoDeadlineEntry entry) async {
+    if (!isForActiveAccount(entry.notificationAccount)) return false;
     final text = deadlineNotificationText(
       title: entry.title,
       source: entry.source,
@@ -606,9 +614,10 @@ class GakujoNotificationService {
     );
   }
 
-  Future<bool> notifyReminder(GakujoReminder reminder) {
+  Future<bool> notifyReminder(GakujoReminder reminder, {String? title}) async {
+    if (!isForReminderAccount(reminder.notificationAccount)) return false;
     return _show(
-      title: reminder.title,
+      title: title ?? reminder.title,
       body: reminder.body,
       url: reminder.url,
       account: reminder.notificationAccount,
@@ -621,7 +630,6 @@ class GakujoNotificationService {
     required String url,
     required String? account,
   }) async {
-    if (!isForActiveAccount(account)) return false;
     final historyUrl = targetUrl(url, debugAllowed: kDebugMode);
     final nativeHistory = _nativeHistory;
     final historyGeneration = _historyStore.generation;
@@ -680,6 +688,8 @@ class GakujoNotificationService {
         // No local history on older bridges.
       }
     } else {
+      _inAppReminderAccount = null;
+      _cancelInAppReminders();
       await _historyStore.clear();
     }
   }
@@ -702,6 +712,16 @@ class GakujoNotificationService {
   Timer? _inAppReminderCheck;
   Future<void> Function(GakujoReminder)? _onInAppReminder;
 
+  void _cancelInAppReminders() {
+    for (final booked in _inAppReminders.values) {
+      booked.timer.cancel();
+    }
+    _inAppReminders.clear();
+    _inAppReminderCheck?.cancel();
+    _inAppReminderCheck = null;
+    _onInAppReminder = null;
+  }
+
   /// Books [reminders] with the OS, replacing earlier ones. Where the OS
   /// cannot book ahead (Windows and Linux), they fire from the app while open.
   /// Returns whether the OS booked them. [onInAppReminder] handles delivery
@@ -711,14 +731,12 @@ class GakujoNotificationService {
     Future<void> Function(GakujoReminder)? onInAppReminder,
   }) async {
     final account = activeAccount?.call();
-    final eligible = reminders.where((reminder) =>
-        isForActiveAccount(reminder.notificationAccount)).toList();
-    for (final booked in _inAppReminders.values) {
-      booked.timer.cancel();
+    if (!_nativeHistory && account != null) {
+      _inAppReminderAccount = account;
     }
-    _inAppReminders.clear();
-    _inAppReminderCheck?.cancel();
-    _inAppReminderCheck = null;
+    final eligible = reminders.where((reminder) =>
+        isForReminderAccount(reminder.notificationAccount)).toList();
+    _cancelInAppReminders();
     _onInAppReminder = onInAppReminder;
     try {
       final booked = await _channel.invokeMethod<bool>(
@@ -1077,7 +1095,7 @@ class GakujoDeadlineNotificationCoordinator {
           return _reminderNotificationsEnabled
               ? planReminders(
                   assignments: availableAssignments.where((assignment) =>
-                      _notificationService.isForActiveAccount(assignment.notificationAccount)),
+                      _notificationService.isForReminderAccount(assignment.notificationAccount)),
                   topics: _reminderTopics,
                   preferences: _reminderPreferences,
                   now: _now(),
@@ -1217,8 +1235,13 @@ class GakujoDeadlineNotificationCoordinator {
         return;
       }
     }
-    if ((dueAt != null && !dueAt.isAfter(_now())) ||
-        await _notificationService.notifyReminder(reminder)) {
+    final now = _now();
+    final title = dueAt != null &&
+            now.difference(reminder.at) >= const Duration(minutes: 5)
+        ? lateReminderTitle(reminder.title, dueAt.difference(now))
+        : reminder.title;
+    if ((dueAt != null && !dueAt.isAfter(now)) ||
+        await _notificationService.notifyReminder(reminder, title: title)) {
       await _activityStore.addNotifiedDeadlineKeys([key]);
     }
   }

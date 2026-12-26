@@ -66,6 +66,45 @@ class DeadlineReminderDeliveryTest {
     }
 
     @Test
+    fun missedUsesOnlyTheLatestElapsedOffsetOfEachOpenAssignment() {
+        data class Booking(val id: Int, val key: String, val at: Long, val due: Long?)
+        val reminders = listOf(
+            Booking(1, "report", 50L, 200L),
+            Booking(2, "report", 100L, 200L),
+            Booking(3, "report", 101L, 200L),
+            Booking(4, "quiz", 90L, 101L),
+            Booking(5, "closed", 80L, 100L),
+            Booking(6, "legacy", 80L, null)
+        )
+        fun missed(delivered: Set<String>) = DeadlineReminderDelivery.missed(
+            reminders, 100L, delivered, { it.id }, { it.at }, { it.due }, { it.key }, { listOf(it.id + 10) }
+        ).map { it.id }.toSet()
+
+        assertEquals(setOf(2, 4), missed(emptySet()))
+        assertEquals(setOf(2, 4), missed(setOf("report|50")))
+        // The older report offset must not take the place of a delivered one.
+        assertEquals(setOf(4), missed(setOf("report|100")))
+        assertEquals(setOf(4), missed(setOf("12|100")))
+    }
+
+    @Test
+    fun lateTitleCorrectsOnlyTheTrailingRemainingTimeAfterFiveMinutes() {
+        val title = "課題（あと3日）"
+        val minute = 60_000L
+        val now = 5 * minute
+        fun corrected(remaining: Long) =
+            DeadlineReminderDelivery.lateReminderTitle(title, 0L, now + remaining, now)
+
+        assertEquals(title, DeadlineReminderDelivery.lateReminderTitle(title, 0L, null, now))
+        assertEquals(title, DeadlineReminderDelivery.lateReminderTitle(title, 0L, now + minute, now - 1))
+        assertEquals("課題（あと1日）", corrected(47 * 60 * minute))
+        assertEquals("課題（あと2時間）", corrected(179 * minute))
+        assertEquals("課題（あと2分）", corrected(3 * minute - 1))
+        assertEquals("課題（あと1分）", corrected(1L))
+        assertEquals("$title A", DeadlineReminderDelivery.lateReminderTitle("$title A", 0L, now + minute, now))
+    }
+
+    @Test
     fun alarmFailuresAreReportedAndDoNotStopLaterOperations() {
         for (failure in listOf(SecurityException("revoked"), IllegalStateException("alarm limit"))) {
             val errors = mutableListOf<Exception>()

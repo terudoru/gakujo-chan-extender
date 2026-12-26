@@ -15,6 +15,16 @@
   );
 }
 
+String lateReminderTitle(String title, Duration remaining) {
+  final label = switch (remaining.inMinutes) {
+    >= Duration.minutesPerDay => '${remaining.inDays}日',
+    >= Duration.minutesPerHour => '${remaining.inHours}時間',
+    < 1 => '1分',
+    _ => '${remaining.inMinutes}分',
+  };
+  return title.replaceFirst(RegExp(r'（あと[^）]+）$'), '（あと$label）');
+}
+
 ({String title, String body}) deadlineNotificationText({
   required String title,
   required String source,

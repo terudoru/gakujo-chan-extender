@@ -95,6 +95,27 @@ std::string StringArg(
   return fallback;
 }
 
+using winrt::Windows::UI::Notifications::NotificationSetting;
+
+bool NotificationsAllowed(NotificationSetting setting) {
+  // An unpackaged launch can lack a toast registration and still use balloons.
+  return setting == NotificationSetting::Enabled ||
+         setting == NotificationSetting::DisabledByManifest;
+}
+
+bool NotificationsAllowed() {
+  try {
+    using winrt::Windows::UI::Notifications::ToastNotificationManager;
+    const auto notifier =
+        ToastNotificationManager::CreateToastNotifier(kAppUserModelId);
+    return NotificationsAllowed(notifier.Setting());
+  } catch (const winrt::hresult_error&) {
+    return true;
+  } catch (const std::exception&) {
+    return true;
+  }
+}
+
 void CopyWideString(wchar_t* destination,
                     size_t destination_count,
                     const std::wstring& value) {
@@ -133,12 +154,9 @@ bool ShowDeadlineToast(const std::wstring& title,
 
     const auto notifier =
         ToastNotificationManager::CreateToastNotifier(kAppUserModelId);
-    using winrt::Windows::UI::Notifications::NotificationSetting;
     const auto setting = notifier.Setting();
     if (setting != NotificationSetting::Enabled) {
-      // An unpackaged launch can lack a toast registration. User and system
-      // blocks must still apply to the taskbar fallback.
-      blocked = setting != NotificationSetting::DisabledByManifest;
+      blocked = !NotificationsAllowed(setting);
       return false;
     }
     ToastNotification toast(document);
@@ -248,8 +266,17 @@ bool FlutterWindow::OnCreate() {
           const flutter::MethodCall<flutter::EncodableValue>& call,
           std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
               result) {
-        if (call.method_name() == "requestPermission") {
-          result->Success(flutter::EncodableValue(true));
+        if (call.method_name() == "requestPermission" ||
+            call.method_name() == "checkPermission") {
+          result->Success(flutter::EncodableValue(NotificationsAllowed()));
+          return;
+        }
+        if (call.method_name() == "openNotificationSettings") {
+          const auto opened = ShellExecuteW(
+              hwnd, L"open", L"ms-settings:notifications", nullptr, nullptr,
+              SW_SHOWNORMAL);
+          result->Success(flutter::EncodableValue(
+              reinterpret_cast<INT_PTR>(opened) > 32));
           return;
         }
         if (call.method_name() == "notifyDeadline") {

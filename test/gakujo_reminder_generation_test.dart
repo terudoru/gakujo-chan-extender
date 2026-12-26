@@ -834,7 +834,7 @@ class _ReminderNotificationService extends GakujoNotificationService {
   }
 
   @override
-  Future<bool> notifyReminder(GakujoReminder reminder) async {
+  Future<bool> notifyReminder(GakujoReminder reminder, {String? title}) async {
     notifiedReminders.add(reminder);
     return true;
   }

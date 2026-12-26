@@ -100,7 +100,7 @@ function doc() {
     : root.querySelectorAll('style').find((node: any) => node.id === id) || null;
   return root;
 }
-const pagedDesktopScenarios = ['pagedDesktop', 'requestCap', 'itemCap', 'repeatPage', 'partialPage', 'unsafeNext'];
+const pagedDesktopScenarios = ['onePage', 'pagedDesktop', 'requestCap', 'itemCap', 'repeatPage', 'partialPage', 'unsafeNext'];
 function list(page = 0) {
   const root: any = doc();
   if (scenario === 'desktop' || pagedDesktopScenarios.includes(scenario)) {

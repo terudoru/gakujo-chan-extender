@@ -39,6 +39,7 @@ object DeadlineReminders {
     private const val EXTRA_STABLE_KEY = "reminder_stable_key"
     private const val EXTRA_LEGACY_IDS = "reminder_legacy_ids"
     private const val EXTRA_AT_MILLIS = "reminder_at_millis"
+    private const val EXTRA_DUE_AT_MILLIS = "reminder_due_at_millis"
     private const val EXTRA_TITLE = "reminder_title"
     private const val EXTRA_BODY = "reminder_body"
     private const val EXTRA_URL = "reminder_url"
@@ -81,7 +82,8 @@ object DeadlineReminders {
         val stableKey: String = id.toString(),
         val legacyIds: List<Int> = emptyList(),
         val historyAccount: String? = null,
-        val historyUrl: String? = null
+        val historyUrl: String? = null,
+        val dueAtMillis: Long? = null
     )
 
     /** Replaces every booked reminder with [reminders]. */
@@ -102,9 +104,18 @@ object DeadlineReminders {
         for (reminder in removed) cancel(context, reminder)
     }
 
-    /** Books the saved reminders again, as after a reboot. */
+    /** Rebooks future alarms and catches up on reminders missed during a reboot. */
     fun restore(context: Context) {
-        replace(context, load(context))
+        val reminders = load(context)
+        replace(context, reminders)
+        var delivered = loadDelivered(context)
+        val missed = DeadlineReminderDelivery.missed(
+            reminders, System.currentTimeMillis(), delivered.toSet(),
+            { it.id }, { it.atMillis }, { it.dueAtMillis }, { it.stableKey }, { it.legacyIds }
+        )
+        for (reminder in missed) {
+            delivered = postReminder(context, reminder, delivered)
+        }
     }
 
     fun parse(raw: List<*>?): List<Reminder> {
@@ -118,6 +129,7 @@ object DeadlineReminders {
                 body = map["body"] as? String ?: "",
                 url = map["url"] as? String ?: "",
                 atMillis = at,
+                dueAtMillis = (map["dueAtMillis"] as? Number)?.toLong(),
                 stableKey = (map["stableKey"] as? String)?.takeIf { it.isNotBlank() } ?: id.toString(),
                 legacyIds = (map["legacyIds"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty(),
                 historyAccount = map["historyAccount"] as? String,
@@ -133,6 +145,9 @@ object DeadlineReminders {
             body = intent.getStringExtra(EXTRA_BODY).orEmpty(),
             url = intent.getStringExtra(EXTRA_URL).orEmpty(),
             atMillis = intent.getLongExtra(EXTRA_AT_MILLIS, 0L),
+            dueAtMillis = if (intent.hasExtra(EXTRA_DUE_AT_MILLIS)) {
+                intent.getLongExtra(EXTRA_DUE_AT_MILLIS, 0L)
+            } else null,
             stableKey = intent.getStringExtra(EXTRA_STABLE_KEY)
                 ?: intent.getIntExtra(EXTRA_ID, 0).toString(),
             legacyIds = intent.getIntArrayExtra(EXTRA_LEGACY_IDS)?.toList().orEmpty(),
@@ -154,20 +169,39 @@ object DeadlineReminders {
         if (!DeadlineReminderDelivery.wasDelivered(
                 reminder.id, reminder.atMillis, System.currentTimeMillis(), delivered.toSet(),
                 reminder.stableKey, reminder.legacyIds
-            ) &&
-            post(context, reminder.id, reminder.title.ifBlank { "課題の締切" },
-                reminder.body, reminder.url, reminder.historyAccount, reminder.historyUrl)
-        ) {
-            val history = DeadlineReminderDelivery.record(
-                delivered, reminder.id, reminder.atMillis, stableKey = reminder.stableKey
             )
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_DELIVERED, JSONArray(history).toString())
-                .apply()
+        ) {
+            postReminder(context, reminder, delivered)
         }
         // Advance the booking window even while the app is closed.
         book(context, current)
+    }
+
+    private fun postReminder(context: Context, reminder: Reminder, delivered: List<String>): List<String> {
+        val now = System.currentTimeMillis()
+        if (reminder.dueAtMillis != null && now >= reminder.dueAtMillis) return delivered
+        val title = DeadlineReminderDelivery.lateReminderTitle(
+            reminder.title, reminder.atMillis, reminder.dueAtMillis, now
+        )
+        if (!post(context, reminder.id, title.ifBlank { "課題の締切" },
+                reminder.body, reminder.url, reminder.historyAccount, reminder.historyUrl)
+        ) return delivered
+        val history = DeadlineReminderDelivery.record(
+            delivered, reminder.id, reminder.atMillis, stableKey = reminder.stableKey
+        )
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DELIVERED, JSONArray(history).toString())
+            .apply()
+        return history
+    }
+
+    fun notificationsAllowed(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return manager.areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE)
     }
 
     /**
@@ -187,12 +221,7 @@ object DeadlineReminders {
                 context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
             ) return false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
-                !manager.areNotificationsEnabled()
-            ) return false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
-            ) return false
+            if (!notificationsAllowed(context)) return false
             manager.notify(id, builder(context, id, title, body, url).build())
         } catch (error: RuntimeException) {
             Log.e(TAG, "Failed to post notification", error)
@@ -360,6 +389,7 @@ object DeadlineReminders {
             putExtra(EXTRA_STABLE_KEY, reminder.stableKey)
             putExtra(EXTRA_LEGACY_IDS, reminder.legacyIds.toIntArray())
             putExtra(EXTRA_AT_MILLIS, reminder.atMillis)
+            reminder.dueAtMillis?.let { putExtra(EXTRA_DUE_AT_MILLIS, it) }
             putExtra(EXTRA_TITLE, reminder.title)
             putExtra(EXTRA_BODY, reminder.body)
             putExtra(EXTRA_URL, reminder.url)
@@ -389,6 +419,7 @@ object DeadlineReminders {
                     .put("body", reminder.body)
                     .put("url", reminder.url)
                     .put("atMillis", reminder.atMillis)
+                    .put("dueAtMillis", reminder.dueAtMillis)
                     .put("historyAccount", reminder.historyAccount)
                     .put("historyUrl", reminder.historyUrl)
             )
@@ -412,6 +443,7 @@ object DeadlineReminders {
                     body = item.optString("body"),
                     url = item.optString("url"),
                     atMillis = item.getLong("atMillis"),
+                    dueAtMillis = (item.opt("dueAtMillis") as? Number)?.toLong(),
                     stableKey = item.optString("stableKey").ifBlank { item.getInt("id").toString() },
                     legacyIds = item.optJSONArray("legacyIds")?.let { ids ->
                         (0 until ids.length()).map { ids.getInt(it) }

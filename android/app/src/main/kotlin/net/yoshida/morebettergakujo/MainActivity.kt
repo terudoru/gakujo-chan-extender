@@ -1,7 +1,6 @@
 package net.yoshida.morebettergakujo
 
 import android.app.Activity
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ContentProviderOperation
 import android.content.ContentUris
@@ -741,7 +740,7 @@ class MainActivity : FlutterActivity() {
             "requestPermission" -> requestNotificationPermission(result)
             "checkPermission" -> result.success(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+                    DeadlineReminders.notificationsAllowed(this)
                 } else {
                     null
                 }
@@ -797,7 +796,8 @@ class MainActivity : FlutterActivity() {
         }
         val result = pendingNotificationPermissionResult ?: return
         pendingNotificationPermissionResult = null
-        result.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        result.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+            DeadlineReminders.notificationsAllowed(this))
     }
 
     @Deprecated("Used for ACTION_OPEN_DOCUMENT_TREE result handling.")
@@ -1730,15 +1730,12 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             // No runtime prompt exists here, but the student can still turn
             // the app's notifications off; report that instead of "granted".
-            result.success(
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.N ||
-                    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
-            )
+            result.success(DeadlineReminders.notificationsAllowed(this))
             return
         }
         val permission = android.Manifest.permission.POST_NOTIFICATIONS
         if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-            result.success(true)
+            result.success(DeadlineReminders.notificationsAllowed(this))
             return
         }
         if (pendingNotificationPermissionResult != null) {

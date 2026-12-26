@@ -7,7 +7,7 @@ function messageListFetch() {
   var expanded = typeof __mbgExpandMessageList !== 'undefined' && __mbgExpandMessageList;
   var complete = false;
   function result(status: string, items: {title: string; url: string; text: string}[]) {
-    return JSON.stringify(expanded ? {status, items, complete} : {status, items});
+    return JSON.stringify({status, items, complete});
   }
 
   function text(node: Element | null) {
@@ -74,7 +74,12 @@ function messageListFetch() {
         }
       }
 
-      if (!expanded || items.length >= limit || index === 3 ||
+      if (!expanded) {
+        // Rows on later pages are unread too, only not listed here.
+        complete = items.length < limit && nextMessageListPage(page.doc, base) === '';
+        break;
+      }
+      if (items.length >= limit || index === 3 ||
           location.origin !== 'https://gakujo.iess.niigata-u.ac.jp') break;
       if (items.length === previousCount && index > 0) break;
       try {

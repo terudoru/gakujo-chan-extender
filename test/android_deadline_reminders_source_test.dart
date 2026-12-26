@@ -39,7 +39,7 @@ void main() {
       () {
     final replace = source.substring(
       source.indexOf('fun replace('),
-      source.indexOf('fun parse('),
+      source.indexOf('fun restore('),
     );
     final cancel = replace.indexOf('cancel(context, old)');
     final save = replace.indexOf('save(context, reminders)');
@@ -47,7 +47,15 @@ void main() {
     expect(cancel, greaterThanOrEqualTo(0));
     expect(save, greaterThan(cancel));
     expect(book, greaterThan(save));
-    expect(replace, contains('replace(context, load(context))'));
+    expect(replace, isNot(contains('DeadlineReminderDelivery.missed(')));
+    final restore = source.substring(
+      source.indexOf('fun restore('),
+      source.indexOf('fun parse('),
+    );
+    expect(restore, contains('val reminders = load(context)'));
+    expect(restore, contains('replace(context, reminders)'));
+    expect(restore, contains('DeadlineReminderDelivery.missed('));
+    expect(restore, contains('delivered = postReminder(context, reminder, delivered)'));
   });
 
   test('delivery records stable keys and trigger times before refilling', () {
@@ -57,6 +65,10 @@ void main() {
     );
     expect(show, contains('intent.getLongExtra(EXTRA_AT_MILLIS, 0L)'));
     expect(source, contains('putExtra(EXTRA_AT_MILLIS, reminder.atMillis)'));
+    expect(show, contains('intent.hasExtra(EXTRA_DUE_AT_MILLIS)'));
+    expect(source, contains('reminder.dueAtMillis?.let { putExtra(EXTRA_DUE_AT_MILLIS, it) }'));
+    expect(source, contains('.put("dueAtMillis", reminder.dueAtMillis)'));
+    expect(source, contains('item.opt("dueAtMillis")'));
     expect(show, contains('intent.getStringExtra(EXTRA_STABLE_KEY)'));
     expect(source, contains('putExtra(EXTRA_STABLE_KEY, reminder.stableKey)'));
     expect(
@@ -68,14 +80,17 @@ void main() {
     expect(show, contains('DeadlineReminderDelivery.wasDelivered('));
     expect(show, contains('reminder.stableKey, reminder.legacyIds'));
     expect(show, contains('stableKey = reminder.stableKey'));
-    final record = show.indexOf('DeadlineReminderDelivery.record(');
-    final persist = show.indexOf('.putString(KEY_DELIVERED,');
+    final deliver = show.indexOf('postReminder(context, reminder, delivered)');
     final refill = show.lastIndexOf('book(context, current)');
-    expect(record, greaterThan(0));
-    expect(persist, greaterThan(record));
-    expect(refill, greaterThan(persist));
+    expect(deliver, greaterThan(show.indexOf('DeadlineReminderDelivery.wasDelivered(')));
+    expect(refill, greaterThan(deliver));
     expect(show.indexOf('reminder !in current'), lessThan(show.indexOf('cancel(context, reminder)')));
-    expect(show.indexOf('post(context, reminder.id'), lessThan(record));
+    final helper = show.substring(show.indexOf('private fun postReminder('));
+    final post = helper.indexOf('post(context, reminder.id');
+    final record = helper.indexOf('DeadlineReminderDelivery.record(');
+    expect(post, greaterThan(0));
+    expect(record, greaterThan(post));
+    expect(helper.indexOf('.putString(KEY_DELIVERED,'), greaterThan(record));
   });
 
   test('delivered history loads legacy numeric ids through the bounded parser',
