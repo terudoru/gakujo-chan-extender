@@ -35,6 +35,9 @@ class _CollectionTooLarge implements Exception {}
 class _CollectionCommitUncertain implements Exception {}
 class _AutomaticBackupCancelled implements Exception {}
 
+String _collectionLabels(Iterable<String> names) =>
+    names.map((name) => starSyncCollectionLabels[name] ?? name).join('・');
+
 /// [opened] is the student opening the starred list: it runs at once like
 /// [manual], but keeps to the cooldown and the automatic quota.
 enum StarSyncTrigger { localChange, startup, resume, opened, manual }
@@ -1865,9 +1868,9 @@ class StarSyncEngine {
         await transport.put(ownPath, encrypted);
         state.lastUploadedHash = hash;
       }
-      var collectionFailures = 0;
+      final failedCollections = <String>[];
       var collectionsChanged = false;
-      var collectionTooLarge = false;
+      final oversizedCollections = <String>[];
       Object? collectionTransportFailure;
       for (final collection in _collections) {
         if (state.disabledCollections.contains(collection.name)) continue;
@@ -1882,13 +1885,13 @@ class StarSyncEngine {
         } on StarSyncQuotaExceeded {
           rethrow;
         } on _CollectionCommitUncertain {
-          collectionFailures++;
+          failedCollections.add(collection.name);
         } on _CollectionTooLarge {
-          collectionTooLarge = true;
-          collectionFailures++;
+          oversizedCollections.add(collection.name);
+          failedCollections.add(collection.name);
         } on StarSyncGoogleAuthException catch (error) {
           collectionTransportFailure ??= error;
-          collectionFailures++;
+          failedCollections.add(collection.name);
         } on StarSyncTransportException catch (error) {
           if (error.kind == StarSyncTransportErrorKind.auth ||
               error.kind == StarSyncTransportErrorKind.server ||
@@ -1896,9 +1899,9 @@ class StarSyncEngine {
               error.kind == StarSyncTransportErrorKind.driveDisabled) {
             collectionTransportFailure ??= error;
           }
-          collectionFailures++;
+          failedCollections.add(collection.name);
         } on Object {
-          collectionFailures++;
+          failedCollections.add(collection.name);
         }
       }
       if (!await _accountMatches(state)) return const StarSyncResult();
@@ -1909,25 +1912,28 @@ class StarSyncEngine {
             entry.value is Map &&
             (entry.value as Map)['pendingApplyRetry'] == true,
       );
-      final retryWarning = pendingRetries.any(
-        (entry) => ((entry.value as Map)['applyRefusals'] as int? ?? 0) >= 5,
-      );
+      final refusedCollections = [
+        for (final entry in pendingRetries)
+          if (((entry.value as Map)['applyRefusals'] as int? ?? 0) >= 5)
+            entry.key,
+      ];
+      final unsynced = {...failedCollections, ...refusedCollections};
       state.status = StarSyncStatus.ok;
       final uncertainCommit = state.collectionStates.values.any(
         (value) => value is Map && value['pendingLocalCommit'] == true,
       );
       state.lastError = uncertainCommit
           ? '保存の復元を確認できない項目の同期を停止しました。同期を再設定してください'
-          : collectionTooLarge
-          ? '同期データが大きすぎるため、一部の項目を同期できませんでした'
-          : collectionFailures > 0 || retryWarning
-          ? 'Some collections could not be synced (${collectionFailures + (retryWarning ? 1 : 0)})'
+          : oversizedCollections.isNotEmpty
+          ? '${_collectionLabels(oversizedCollections)}のデータが大きすぎて同期できませんでした'
+          : unsynced.isNotEmpty
+          ? '${_collectionLabels(unsynced)}を同期できませんでした'
           : skipped == 0
           ? null
           : '一部の端末のデータを読めませんでした（$skipped台）';
       state.lastSyncAt = _now().toUtc();
       state.pendingLocalChange =
-          collectionFailures > 0 || pendingRetries.isNotEmpty;
+          failedCollections.isNotEmpty || pendingRetries.isNotEmpty;
       state.serverFailures = 0;
       state.cooldownUntil = null;
       await _saveState();

@@ -21,6 +21,7 @@ void main() {
     bool googleAvailable = false,
     bool google = false,
     ValueChanged<bool>? onBusyChanged,
+    VoidCallback? onOpenLoginSettings,
     Future<void> Function()? onBackup,
     Future<List<StarSyncBackupInfo>> Function()? onListBackups,
     Future<void> Function(String)? onRestoreBackup,
@@ -56,6 +57,7 @@ void main() {
         child: StarSyncSection(
           status: status,
           onBusyChanged: onBusyChanged,
+          onOpenLoginSettings: onOpenLoginSettings,
           onCreateFileBackup: onCreateFileBackup,
           onImportBackupFile: onImportBackupFile,
           onBackup: onBackup,
@@ -576,6 +578,7 @@ void main() {
   });
 
   testWidgets('Google setup shows the account requirement', (tester) async {
+    var opened = 0;
     final status = ValueNotifier(const StarSyncStatusSnapshot());
     addTearDown(status.dispose);
     await tester.pumpWidget(
@@ -588,6 +591,7 @@ void main() {
           required expectedGeneration,
           required onSignedIn,
         }) async => throw const StarSyncAccountRequiredException(),
+        onOpenLoginSettings: () => opened++,
       ),
     );
     await tester.tap(find.text('Google ドライブで同期'));
@@ -595,7 +599,9 @@ void main() {
     // The local data choice is always asked now (settings always exist).
     await tester.tap(find.text('含めて同期する'));
     await tester.pumpAndSettle();
-    expect(find.text('設定の「ログイン」でIDを保存'), findsOneWidget);
+    expect(find.text('ログインIDが保存されていません'), findsOneWidget);
+    await tester.tap(find.text('ログインIDを保存'));
+    expect(opened, 1);
   });
 
   testWidgets('enabled state shows last sync time', (tester) async {

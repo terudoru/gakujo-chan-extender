@@ -21,6 +21,7 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:morebettergakujo_flutter/main.dart';
 import 'package:morebettergakujo_flutter/src/app_licenses.dart';
 import 'package:morebettergakujo_flutter/src/app_update_service.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_activity_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_request.dart';
@@ -1327,6 +1328,28 @@ Map<int, MockStreamHandlerEventSink> _mockPlatform(
 ) {
   FlutterSecureStorage.setMockInitialValues({
     'more_better_gakujo_setup_completed': 'true',
+    'more_better_gakujo_starred_messages': jsonEncode([
+      GakujoStarredMessage(
+        keijitype: '1',
+        genrecd: '1',
+        seqNo: '1',
+        title: '期末レポートの提出について',
+        genre: '授業',
+        sender: '情報科学入門',
+        postedAt: '2026/12/21',
+        starredAt: DateTime(2026, 12, 22),
+      ).toJson(),
+      GakujoStarredMessage(
+        keijitype: '1',
+        genrecd: '1',
+        seqNo: '2',
+        title: '冬季休業中の窓口時間',
+        genre: 'お知らせ',
+        sender: '教務課',
+        postedAt: '2026/12/18',
+        starredAt: DateTime(2026, 12, 19),
+      ).toJson(),
+    ]),
     'more_better_gakujo_download_history': jsonEncode([
       GakujoDownloadHistoryEntry(
         fileName: '講義資料.pdf',

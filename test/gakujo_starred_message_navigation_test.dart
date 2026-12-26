@@ -12,6 +12,8 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
+import 'package:morebettergakujo_flutter/src/protected_secret_page_probe.dart';
+import 'package:morebettergakujo_flutter/src/protected_secrets_vault.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
@@ -101,6 +103,7 @@ class _Journey {
   var historyReads = 0;
   var webViewBacks = 0;
   var viewDisposed = false;
+  var loginFormShown = false;
 
   Future<void> mount({TargetPlatform? layout}) async {
     FlutterSecureStorage.setMockInitialValues(storage);
@@ -141,6 +144,12 @@ class _Journey {
         theme: layout == null ? null : ThemeData(platform: layout),
         home: GakujoWebApp(
           localPrefsStore: _Prefs(),
+          // Protected logins exist only on phones.
+          appSettingsStore: loginFormShown
+              ? GakujoAppSettingsStore(
+                  protectionState: SecretProtectionState(supported: true),
+                )
+              : null,
           googleAuth: google,
           gakujoReachable: () async => false,
         ),
@@ -201,6 +210,9 @@ class _Journey {
           'activeToken': null,
         }),
       );
+    }
+    if (script == ProtectedSecretPageProbe.login()) {
+      return jsonEncode(loginFormShown);
     }
     if (script == gakujoPortalAuthStateProbeScript) {
       return jsonEncode({'hasAuthenticatedMarker': true});
@@ -324,8 +336,16 @@ void main() {
         TargetPlatform? layout,
         bool syncEnabled = false,
         bool sessionKnown = false,
+        bool brokenLogin = false,
       }) async {
         final app = _Journey(tester, nextTextureId++);
+        if (brokenLogin) {
+          app.loginFormShown = true;
+          app.storage[secretProtectionStateKey] = jsonEncode(
+            {'version': 1, 'enabled': true, 'hasTwoFactorSecret': false},
+          );
+          app.storage[protectedSecretsKey] = 'broken';
+        }
         if (sessionKnown) {
           // Stars missing from the sync record would ask for a review first.
           app.titles = {};
@@ -446,6 +466,29 @@ void main() {
         expect(error, findsNothing);
         expect(button, findsNothing);
       }, syncEnabled: true, sessionKnown: true);
+
+      // An unreadable saved login leads to the section that stores it again.
+      await withApp((app) async {
+        await app.waitFor(
+          'login error',
+          () => find.textContaining('ログイン情報を読み込めません').evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+        await app.tap(find.widgetWithText(SnackBarAction, '設定'));
+        expect(find.byType(LoginCredentialsSection), findsOneWidget);
+        await app.tap(find.byTooltip('閉じる'));
+      }, brokenLogin: true);
+
+      // An empty list has nothing to search or sort.
+      await withApp((app) async {
+        app.titles = {};
+        await GakujoActivityStore().replaceStarredMessages([]);
+        await app.tap(find.byTooltip('スター付き連絡通知'));
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text('0 / 0 件'), findsNothing);
+        expect(find.text('スターを付けた順'), findsNothing);
+        await app.tap(find.text('閉じる'));
+      });
 
       // Filtering a scrolled list should show the first matching notification.
       await withApp((app) async {
