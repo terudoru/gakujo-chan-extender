@@ -2028,6 +2028,8 @@ class _PageRestoreReservation {
   }
 }
 
+const _macosMenuChannel = MethodChannel('net.yoshida.morebettergakujo/menu');
+
 class _GakujoWebAppState extends State<GakujoWebApp>
     with WidgetsBindingObserver {
   late final GakujoWebViewController _controller;
@@ -2365,6 +2367,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _macosInputFocusService = const MacosInputFocusService();
     _debugAllowed = widget._debugAllowed ?? kDebugMode;
 
+    if (Platform.isMacOS) {
+      _macosMenuChannel.setMethodCallHandler((call) async {
+        if (call.method == 'openSettings') {
+          await _handleDesktopShortcutMessage(
+            GakujoKeyboardAction.settings.name,
+          );
+        }
+      });
+    }
+
     _controller = _webViewService.createController();
     final controller = _controller;
     Future<void> onMouseHistoryNavigation(
@@ -2499,6 +2511,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   @override
   void dispose() {
+    if (Platform.isMacOS) _macosMenuChannel.setMethodCallHandler(null);
     _desktopZoomSaveTimer?.cancel();
     _downloadNoticeTimer?.cancel();
     _notificationConsumer.dispose();
@@ -6243,7 +6256,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       final packageInfo = await PackageInfo.fromPlatform();
       if (!mounted) return;
       final info = await _updateService.checkLatestRelease(
-        currentVersion: packageInfo.version,
+        currentVersion: installedAppVersion(packageInfo.version),
       );
       if (!mounted ||
           !_appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice)) {
@@ -6372,7 +6385,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final info = await _updateService.checkLatestRelease(
-        currentVersion: packageInfo.version,
+        currentVersion: installedAppVersion(packageInfo.version),
       );
       if (!mounted) {
         return;

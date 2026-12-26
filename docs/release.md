@@ -17,6 +17,8 @@ GitHub Releases に配布ファイルを出すメンテナー向けの資料で�
 2. `android`、`macos`、`windows`、`linux` の4つのジョブが、それぞれビルドと検証をする
 3. `publish_all` が、`scripts/staged_release.py all dist` で4つのプラットフォームの配布ファイルを1つのリリースに公開する。リリースノートでは、iOS/iPadOS は「デバッグ完了後に追加予定」と表示される
 
+ベータ版の `pubspec.yaml` の版は正式版と同じなので、workflow がタグを `RELEASE_TAG` としてアプリに組み込みます。アプリはこれでベータ版だと判断し、正式版が出たら更新を知らせます。
+
 配布ファイルの名前は `MoreBetterGakujo-vX.Y.Z` にそろえます。
 
 | ジョブ | 配布ファイル | ジョブの中で確かめること |

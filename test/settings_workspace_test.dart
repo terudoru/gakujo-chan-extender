@@ -396,6 +396,22 @@ void main() {
     expect(input.hitTestable(), findsOneWidget);
   });
 
+  testWidgets('macOS focuses the search with Cmd+F', (tester) async {
+    final workspace = GlobalKey<SettingsWorkspaceState>();
+    await _show(tester, 1280, workspace: workspace);
+    final scope = FocusScope.of(workspace.currentContext!);
+    scope.onKeyEvent = workspace.currentState!.handlePageKey;
+    final focus = tester
+        .widget<TextField>(find.byKey(SettingsWorkspace.searchKey))
+        .focusNode!;
+    expect(focus.hasFocus, isFalse);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('phone search follows changes to mounted settings', (
     tester,
   ) async {

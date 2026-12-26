@@ -86,6 +86,16 @@ class AppUpdateInfo {
   }
 }
 
+/// The installed version, including the beta suffix that the platform version
+/// cannot carry. Release builds receive their tag from the release workflow.
+String installedAppVersion(
+  String packageVersion, {
+  String releaseTag = const String.fromEnvironment('RELEASE_TAG'),
+}) {
+  final tag = releaseTag.replaceFirst(RegExp(r'^v'), '');
+  return tag.startsWith('$packageVersion-') ? tag : packageVersion;
+}
+
 const appUpdateCheckInterval = Duration(hours: 24);
 
 bool isUpdateCheckDue(DateTime? lastCheckedAt, DateTime now) {
@@ -214,6 +224,18 @@ class AppUpdateService {
       _comparableVersion(left).compareTo(_comparableVersion(right));
 
   Version _comparableVersion(String value) {
+    // A beta sorts below its final release, so beta users hear about it.
+    final prerelease = RegExp(
+      r'^(\d+)\.(\d+)\.(\d+)-([A-Za-z][0-9A-Za-z.-]*)$',
+    ).firstMatch(_normalizeVersion(value));
+    if (prerelease != null) {
+      return Version(
+        int.parse(prerelease[1]!),
+        int.parse(prerelease[2]!),
+        int.parse(prerelease[3]!),
+        pre: prerelease[4],
+      );
+    }
     final parts = <int>[];
     final segments = _normalizeVersion(value).split(RegExp(r'[.-]'));
     for (final segment in segments) {

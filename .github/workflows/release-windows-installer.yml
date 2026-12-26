@@ -95,6 +95,7 @@ jobs:
         env:
           GOOGLE_OAUTH_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_DESKTOP_CLIENT_ID }}
           GOOGLE_OAUTH_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_DESKTOP_CLIENT_SECRET }}
+          RELEASE_TAG: ${{ inputs.tag_name }}
         run: python .release-tools/scripts/write_google_oauth_defines.py --platform desktop --out build/google_oauth_defines.json
 
       - name: Build Windows app

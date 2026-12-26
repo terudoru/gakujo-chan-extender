@@ -33,7 +33,11 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
-                            <menuItem title="設定…" keyEquivalent="," id="BOF-NM-1cW"/>
+                            <menuItem title="設定…" keyEquivalent="," id="BOF-NM-1cW">
+                                <connections>
+                                    <action selector="openAppSettings:" target="Voe-Tx-rLC" id="mBg-St-aCt"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="wFC-TO-SCJ"/>
                             <menuItem title="サービス" id="NMo-om-nkz">
                                 <modifierMask key="keyEquivalentModifierMask"/>

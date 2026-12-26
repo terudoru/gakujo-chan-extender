@@ -59,6 +59,12 @@ class WriteGoogleOAuthDefinesTest(unittest.TestCase):
                 output = json.loads((self.root / "nested" / "defines.json").read_text(encoding="utf-8"))
                 self.assertEqual(output, {key: VALUES[key] for key in keys})
 
+    def test_release_tag_is_passed_to_the_app(self):
+        self.env["RELEASE_TAG"] = "v1.2.3-beta.1"
+        self.assertEqual(self.run_script("desktop").returncode, 0)
+        output = json.loads((self.root / "nested" / "defines.json").read_text(encoding="utf-8"))
+        self.assertEqual(output["RELEASE_TAG"], "v1.2.3-beta.1")
+
     def test_ios_xcconfig(self):
         path = self.root / "ios" / "GoogleOAuth.xcconfig"
         self.assertEqual(self.run_script("ios", "--ios-xcconfig", str(path)).returncode, 0)

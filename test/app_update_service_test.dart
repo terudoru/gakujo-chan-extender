@@ -15,8 +15,21 @@ void main() {
 
     test('keeps pre-release suffixes from erasing patch versions', () {
       expect(compare('v1.2.3-beta.1', '1.2.2'), 1);
-      expect(compare('1.2.3-beta.1', '1.2.3'), 0);
       expect(compare('1.2.10-rc1', '1.2.9'), 1);
+    });
+
+    test('orders betas below their final release', () {
+      expect(compare('v1.2.3', '1.2.3-beta.1'), 1);
+      expect(compare('1.2.3-beta.10', '1.2.3-beta.2'), 1);
+    });
+
+    test('takes the beta suffix from a matching release tag only', () {
+      String installed(String tag) =>
+          installedAppVersion('1.2.3', releaseTag: tag);
+      expect(installed('v1.2.3-beta.1'), '1.2.3-beta.1');
+      expect(installed('v1.2.3'), '1.2.3');
+      expect(installed('v1.2.4-beta.1'), '1.2.3');
+      expect(installed(''), '1.2.3');
     });
 
     test('can recover versions from prefixed tag names', () {
