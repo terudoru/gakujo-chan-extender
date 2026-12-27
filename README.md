@@ -8,7 +8,7 @@
 |---|---|---|---|
 | <img src="docs/images/login.png" width="200" alt="ログインIDとパスワード、2段階認証の秘密鍵を保存する設定画面"> | <img src="docs/images/downloads.png" width="200" alt="資料を授業ごとのフォルダに仕分けて保存する設定画面"> | <img src="docs/images/menu.png" width="200" alt="成績、レポート、連絡通知などが並ぶメニュー"> | <img src="docs/images/starred.png" width="200" alt="スターを付けた連絡通知の一覧"> |
 
-画面は v0.80.0 ベータ版、内容は架空の例です。
+画面の内容は架空の例です。
 
 ## 使い方
 
