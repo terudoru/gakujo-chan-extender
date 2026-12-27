@@ -8602,6 +8602,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (AllowedWebOrigins.isLogoutPage(url)) {
       _sessionMayHaveExpired = false;
       _discardHistoryNavigation();
+      _notificationService.suspendInAppRemindersOnLogout();
     } else if (AllowedWebOrigins.isTimeoutPage(url)) {
       _sessionMayHaveExpired = true;
     }

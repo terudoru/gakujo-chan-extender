@@ -470,11 +470,27 @@ class GakujoNotificationService {
 
   String? _nativeReminderAccount;
   String? _inAppReminderAccount;
+  bool _inAppRemindersSuspended = false;
+  int _inAppReminderReset = 0;
 
-  bool isForReminderAccount(String? account) =>
-      account == null ||
-      account ==
-          (activeAccount?.call() ?? (_nativeHistory ? null : _inAppReminderAccount));
+  bool isForReminderAccount(String? account) {
+    final active = activeAccount?.call();
+    if (active == null && _inAppRemindersSuspended) return false;
+    return account == null ||
+        account == (active ?? (_nativeHistory ? null : _inAppReminderAccount));
+  }
+
+  void suspendInAppRemindersOnLogout() {
+    if (_nativeHistory) return;
+    _inAppRemindersSuspended = true;
+    _forgetInAppReminders();
+  }
+
+  void _forgetInAppReminders() {
+    _inAppReminderAccount = null;
+    _inAppReminderReset++;
+    _cancelInAppReminders();
+  }
 
   bool get waitingForNativeReminderAccount =>
       _nativeHistory && activeAccount != null && activeAccount!() == null;
@@ -688,8 +704,7 @@ class GakujoNotificationService {
         // No local history on older bridges.
       }
     } else {
-      _inAppReminderAccount = null;
-      _cancelInAppReminders();
+      _forgetInAppReminders();
       await _historyStore.clear();
     }
   }
@@ -732,8 +747,10 @@ class GakujoNotificationService {
   }) async {
     final account = activeAccount?.call();
     if (!_nativeHistory && account != null) {
+      _inAppRemindersSuspended = false;
       _inAppReminderAccount = account;
     }
+    final reset = _inAppReminderReset;
     final eligible = reminders.where((reminder) =>
         isForReminderAccount(reminder.notificationAccount)).toList();
     _cancelInAppReminders();
@@ -763,6 +780,8 @@ class GakujoNotificationService {
     } on MissingPluginException {
       // Same.
     }
+    // Logout or history clearing can cancel timers while the bridge is busy.
+    if (reset != _inAppReminderReset) return false;
     final now = _now();
     for (final reminder in eligible) {
       _inAppReminders[reminder.id] = (

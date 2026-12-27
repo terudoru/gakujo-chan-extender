@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -528,6 +529,49 @@ void main() {
         account = 'a';
         await fire();
         expect(shown(), isEmpty);
+      });
+
+      test('a pending sync cannot restore cleared desktop bookings', () async {
+        await book();
+        final bookingStarted = Completer<void>();
+        final finishBooking = Completer<void>();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(_channel, (call) async {
+          calls.add(call);
+          if (call.method == 'scheduleReminders') {
+            if ((call.arguments as Map)['reminders'].isNotEmpty) {
+              bookingStarted.complete();
+              await finishBooking.future;
+            }
+            throw MissingPluginException();
+          }
+          return true;
+        });
+        final pendingSync = sync(notifications, preferences: preferences);
+        await bookingStarted.future;
+        account = null;
+        await service.clearHistory();
+        finishBooking.complete();
+        await pendingSync;
+        account = 'a';
+        await fire();
+        expect(shown(), isEmpty);
+      });
+
+      test('logout cancels bookings until the next login sync', () async {
+        await book();
+        account = null;
+        service.suspendInAppRemindersOnLogout();
+        expect(service.isForReminderAccount('a'), isFalse);
+        expect(service.isForReminderAccount(null), isFalse);
+        await sync(notifications, preferences: preferences);
+        expect((calls.last.arguments as Map)['reminders'], isEmpty);
+
+        account = 'a';
+        await fire();
+        expect(shown(), isEmpty);
+        await sync(notifications, preferences: preferences);
+        expect(shown(), hasLength(1));
       });
     });
 
