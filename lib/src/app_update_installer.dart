@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app_update_method.dart';
 import 'app_update_service.dart';
 
 class AppUpdateDownloadException implements Exception {
@@ -15,10 +15,6 @@ class AppUpdateDownloadException implements Exception {
 
   @override
   String toString() => message;
-}
-
-class AppUpdateCancelled implements Exception {
-  const AppUpdateCancelled();
 }
 
 /// Stops a running download, including one still waiting for the server.
@@ -52,13 +48,16 @@ class AppUpdateDownloader {
   AppUpdateDownloader({
     this.httpClientFactory,
     Future<Directory> Function()? cacheDirectory,
-  }) : _cacheDirectory = cacheDirectory ?? getTemporaryDirectory;
+  }) : _cacheDirectory =
+           cacheDirectory ??
+           (Platform.isLinux
+               ? getApplicationCacheDirectory
+               : getTemporaryDirectory);
 
   final HttpClient Function()? httpClientFactory;
   final Future<Directory> Function() _cacheDirectory;
 
   static const directoryName = 'app_update';
-  static const apkFileName = 'update.apk';
 
   Future<Directory> _updateDirectory() async {
     final base = await _cacheDirectory();
@@ -75,14 +74,21 @@ class AppUpdateDownloader {
 
   Future<File> download(
     AppUpdateAsset asset, {
+    required String localFileName,
     required void Function(int received, int total) onProgress,
     AppUpdateCancelToken? cancelToken,
   }) async {
+    if (localFileName.isEmpty ||
+        localFileName == '.' ||
+        localFileName == '..' ||
+        localFileName.contains(RegExp(r'[/\\:]'))) {
+      throw ArgumentError.value(localFileName, 'localFileName');
+    }
     await clean();
     final directory = await _updateDirectory();
     await directory.create(recursive: true);
-    final partial = File(p.join(directory.path, '$apkFileName.part'));
-    final target = File(p.join(directory.path, apkFileName));
+    final partial = File(p.join(directory.path, '$localFileName.part'));
+    final target = File(p.join(directory.path, localFileName));
     final client = httpClientFactory?.call() ?? HttpClient();
     client.connectionTimeout = const Duration(seconds: 15);
     IOSink? sink;
@@ -154,27 +160,4 @@ class AppUpdateDownloader {
       client.close(force: true);
     }
   }
-}
-
-/// Hands a downloaded APK to Android's package installer.
-class AndroidAppInstaller {
-  const AndroidAppInstaller({
-    this.channel = const MethodChannel(
-      'net.yoshida.morebettergakujo/app_installer',
-    ),
-  });
-
-  final MethodChannel channel;
-
-  /// Whether the user has allowed this app to install packages.
-  Future<bool> canInstall() async =>
-      await channel.invokeMethod<bool>('canInstall') ?? false;
-
-  /// Opens the system page where that permission is granted.
-  Future<bool> openInstallSettings() async =>
-      await channel.invokeMethod<bool>('openInstallSettings') ?? false;
-
-  /// Opens the system installer for [apk]. The user still confirms there.
-  Future<void> install(File apk) =>
-      channel.invokeMethod<void>('install', {'path': apk.path});
 }

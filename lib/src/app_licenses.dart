@@ -23,6 +23,7 @@ const _bundledLicenses = <(String, String)>[
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-turbo'),
   ('Noto Sans CJK', 'assets/licenses/NotoSansCJK.txt'),
   ('GNU Unifont', 'assets/licenses/Unifont-OFL.txt'),
+  ('Sparkle', 'assets/licenses/Sparkle.txt'),
 ];
 
 const _pdfiumLicenses = <(String, String)>[

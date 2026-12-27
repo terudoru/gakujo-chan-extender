@@ -34,6 +34,7 @@ final class MacosNativeBridges {
   private let notificationsBridge = AppleNotificationsBridge()
   private let calendarBridge = AppleCalendarBridge()
   private let inputFocusBridge = MacosInputFocusBridge()
+  private let updateBridge = MacosUpdateBridge()
   private var menuChannel: FlutterMethodChannel?
 
   func openSettings() {
@@ -52,6 +53,7 @@ final class MacosNativeBridges {
     downloadsBridge.register(messenger: controller.engine.binaryMessenger)
     notificationsBridge.register(messenger: controller.engine.binaryMessenger)
     calendarBridge.register(messenger: controller.engine.binaryMessenger)
+    updateBridge.register(messenger: controller.engine.binaryMessenger)
     inputFocusBridge.register(
       controller: controller,
       messenger: controller.engine.binaryMessenger

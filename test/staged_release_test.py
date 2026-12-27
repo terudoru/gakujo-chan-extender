@@ -74,6 +74,26 @@ class StagedReleaseTest(unittest.TestCase):
                          [files[0], files[-1]])
         self.assertIn('--clobber', calls[1])
 
+    def test_all_uploads_and_verifies_appcast_when_present(self):
+        appcast = self.directory / 'appcast.xml'
+        appcast.write_text('<rss/>', encoding='utf-8')
+        assets = [{'name': file.name, 'digest': 'sha256:' + hashlib.sha256(
+            file.read_bytes()).hexdigest()} for file in self.directory.iterdir()
+            if file.suffix != '.ipa']
+        draft = {'returncode': 0, 'stdout': json.dumps({'isDraft': True, 'assets': assets})}
+        with patch.object(staged.subprocess, 'run') as run:
+            run.side_effect = [type('Response', (), {'returncode': 1, 'stderr': 'release not found'})(),
+                               None, type('Response', (), draft)(), None]
+            staged.release('all', self.directory, self.tag, self.repo)
+            self.assertIn(str(appcast), run.call_args_list[1].args[0])
+        with patch.object(staged.subprocess, 'run') as run, patch.object(staged.time, 'sleep'):
+            assets = [asset for asset in assets if asset['name'] != appcast.name]
+            run.return_value = type('Response', (), {
+                'returncode': 0, 'stdout': json.dumps({'isDraft': True, 'assets': assets})})()
+            with self.assertRaisesRegex(ValueError, 'do not match'):
+                staged.release('all', self.directory, self.tag, self.repo)
+            self.assertTrue(all(call.args[0][2] != 'edit' for call in run.call_args_list))
+
     def test_published_or_unreadable_release_is_left_alone(self):
         for response, message in (
             ({'returncode': 0, 'stdout': json.dumps({'isDraft': False, 'assets': []})}, 'already published'),
@@ -114,7 +134,8 @@ class StagedReleaseTest(unittest.TestCase):
     def test_ios_addition_preserves_other_notes_and_skips_identical_file(self):
         ipa = self.directory / f'MoreBetterGakujo-{self.tag}.ipa'
         existing = {'body': staged.initial_notes(self.tag) + '\nOther notes\n', 'assets': [
-            {'name': ipa.name, 'digest': 'sha256:' + hashlib.sha256(ipa.read_bytes()).hexdigest()}]}
+            {'name': ipa.name, 'digest': 'sha256:' + hashlib.sha256(ipa.read_bytes()).hexdigest()},
+            {'name': 'appcast.xml', 'digest': 'sha256:appcast-digest'}]}
         calls = []
         def run(args, **kwargs):
             calls.append(args)

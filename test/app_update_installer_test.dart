@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:morebettergakujo_flutter/src/app_update_installer.dart';
+import 'package:morebettergakujo_flutter/src/app_update_method.dart';
 import 'package:morebettergakujo_flutter/src/app_update_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -64,7 +65,7 @@ void main() {
     });
   });
 
-  group('checkLatestRelease androidApk', () {
+  group('checkLatestRelease verifiable assets', () {
     Future<AppUpdateInfo> check(List<Object?> assets) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
@@ -83,18 +84,30 @@ void main() {
       }
     }
 
-    test('picks the apk and ignores other files', () async {
-      final info = await check([
-        _asset(name: 'MoreBetterGakujo-v2.0.0.dmg'),
-        _asset(name: 'MoreBetterGakujo-v2.0.0.apk'),
-      ]);
-      expect(info.androidApk?.name, 'MoreBetterGakujo-v2.0.0.apk');
-    });
+    test(
+      'keeps each verifiable asset and matches suffixes case-insensitively',
+      () async {
+        final info = await check([
+          _asset(name: 'MoreBetterGakujo-v2.0.0.dmg'),
+          _asset(name: 'MoreBetterGakujo-v2.0.0.apk'),
+        ]);
+        expect(
+          info.assetForSuffix('.APK')?.name,
+          'MoreBetterGakujo-v2.0.0.apk',
+        );
+        expect(
+          info.assetForSuffix('.dmg')?.name,
+          'MoreBetterGakujo-v2.0.0.dmg',
+        );
+        expect(info.assets, hasLength(2));
+        expect(info.assetForSuffix('.ipa'), isNull);
+      },
+    );
 
     test('has no in-app update when the apk lacks a digest', () async {
       final asset = _asset()..['digest'] = null;
       final info = await check([asset]);
-      expect(info.androidApk, isNull);
+      expect(info.assetForSuffix('.apk'), isNull);
       expect(info.assetNames, ['MoreBetterGakujo-v1.0.0.apk']);
     });
   });
@@ -140,6 +153,7 @@ void main() {
         final seen = <int>[];
         final file = await downloader().download(
           assetFor(body),
+          localFileName: 'update.apk',
           onProgress: (received, total) => seen.add(received),
         );
         expect(file.path, apkFile().path);
@@ -151,10 +165,23 @@ void main() {
       },
     );
 
+    test('uses the installer-provided file name', () async {
+      final file = await downloader().download(
+        assetFor(body),
+        localFileName: 'MoreBetterGakujo.AppImage',
+        onProgress: (_, _) {},
+      );
+      expect(
+        file.path,
+        p.join(cache.path, 'app_update', 'MoreBetterGakujo.AppImage'),
+      );
+    });
+
     test('discards a download whose sha256 differs', () async {
       await expectLater(
         downloader().download(
           assetFor(body, hash: 'b' * 64),
+          localFileName: 'update.apk',
           onProgress: (_, _) {},
         ),
         throwsA(isA<AppUpdateDownloadException>()),
@@ -164,7 +191,11 @@ void main() {
 
     test('stops when the body is larger than announced', () async {
       await expectLater(
-        downloader().download(assetFor(body, size: 100), onProgress: (_, _) {}),
+        downloader().download(
+          assetFor(body, size: 100),
+          localFileName: 'update.apk',
+          onProgress: (_, _) {},
+        ),
         throwsA(isA<AppUpdateDownloadException>()),
       );
       expect(Directory('${cache.path}/app_update').existsSync(), isFalse);
@@ -174,6 +205,7 @@ void main() {
       await expectLater(
         downloader().download(
           assetFor(body, size: body.length + 1),
+          localFileName: 'update.apk',
           onProgress: (_, _) {},
         ),
         throwsA(isA<AppUpdateDownloadException>()),
@@ -187,7 +219,11 @@ void main() {
         await request.response.close();
       };
       await expectLater(
-        downloader().download(assetFor(body), onProgress: (_, _) {}),
+        downloader().download(
+          assetFor(body),
+          localFileName: 'update.apk',
+          onProgress: (_, _) {},
+        ),
         throwsA(isA<AppUpdateDownloadException>()),
       );
     });
@@ -197,6 +233,7 @@ void main() {
       await expectLater(
         downloader().download(
           assetFor(body),
+          localFileName: 'update.apk',
           cancelToken: token,
           onProgress: (_, _) => token.cancel(),
         ),
@@ -222,6 +259,7 @@ void main() {
           final result = expectLater(
             downloader().download(
               assetFor(body),
+              localFileName: 'update.apk',
               cancelToken: token,
               onProgress: (_, _) {},
             ),
@@ -238,7 +276,11 @@ void main() {
     test('removes an older download before starting', () async {
       Directory('${cache.path}/app_update').createSync(recursive: true);
       File('${cache.path}/app_update/old.apk').writeAsStringSync('old');
-      await downloader().download(assetFor(body), onProgress: (_, _) {});
+      await downloader().download(
+        assetFor(body),
+        localFileName: 'update.apk',
+        onProgress: (_, _) {},
+      );
       expect(File('${cache.path}/app_update/old.apk').existsSync(), isFalse);
     });
   });

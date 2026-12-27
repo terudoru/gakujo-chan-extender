@@ -6,7 +6,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, AppExitType;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -38,6 +38,8 @@ import 'generated/authenticated_session_reset.g.dart';
 import 'allowed_web_origins.dart';
 import 'app_update_flow.dart';
 import 'app_update_installer.dart';
+import 'app_update_method.dart';
+import 'app_update_resolver.dart';
 import 'app_update_service.dart';
 import 'base32.dart';
 import 'drive_planner_handoff.dart';
@@ -2120,8 +2122,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _deadlineNotificationCoordinator;
   late final AppUpdateService _updateService;
   final AppUpdateDownloader _updateDownloader = AppUpdateDownloader();
-  final AndroidAppInstaller _androidInstaller = const AndroidAppInstaller();
-  AppUpdateInfo? _availableUpdate;
+  ({AppUpdateInfo info, AppUpdateMethod? method})? _availableUpdate;
+  bool _isRunningUpdate = false;
   DateTime? _lastDailyUpdateCheckAt;
   DateTime? _updateRetryNotBefore;
   bool _isCheckingUpdateInBackground = false;
@@ -6351,18 +6353,27 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           !_appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice)) {
         return;
       }
+      final platform = defaultTargetPlatform;
+      final shouldNotify = shouldNotifyAboutUpdate(
+        info,
+        platform: platform,
+        dismissedVersion: prefs?.dismissedUpdateVersion,
+      );
+      final method = shouldNotify
+          ? await resolveAppUpdateMethod(info, platform)
+          : null;
+      if (!mounted ||
+          !_appSettings.isFeatureEnabled(GakujoFeatureFlag.updateNotice)) {
+        return;
+      }
       final current = _availableUpdate;
-      if (current != null && !identical(current, previouslyAvailable)) return;
+      if (current != null && current != previouslyAvailable) return;
       // Only dismissal can clear the banner while this single check is running.
       // Its queued save owns the dismissal timestamp.
       final dismissedDuringCheck = current == null ? previouslyAvailable : null;
-      if (info.latestVersion != dismissedDuringCheck?.latestVersion &&
-          shouldNotifyAboutUpdate(
-            info,
-            platform: defaultTargetPlatform,
-            dismissedVersion: prefs?.dismissedUpdateVersion,
-          )) {
-        setState(() => _availableUpdate = info);
+      if (info.latestVersion != dismissedDuringCheck?.info.latestVersion &&
+          shouldNotify) {
+        setState(() => _availableUpdate = (info: info, method: method));
       } else if (dismissedDuringCheck == null) {
         if (current != null) {
           setState(() => _availableUpdate = null);
@@ -6386,25 +6397,28 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  AppUpdateBanner _buildUpdateBanner(AppUpdateInfo displayed) {
+  AppUpdateBanner _buildUpdateBanner(
+    ({AppUpdateInfo info, AppUpdateMethod? method}) displayed,
+  ) {
+    final (:info, :method) = displayed;
     var dismissed = false;
     return AppUpdateBanner(
-      latestVersion: displayed.latestVersion,
-      currentVersion: displayed.currentVersion,
-      updateInApp: canUpdateInApp(displayed, defaultTargetPlatform),
-      onOpen: () => unawaited(_startUpdate(displayed)),
+      latestVersion: info.latestVersion,
+      currentVersion: info.currentVersion,
+      updateInApp: method != null,
+      onOpen: () => unawaited(_startUpdate(info, method)),
       onDismiss: () {
         // The same button can still receive taps before the next frame.
         if (dismissed) return;
         dismissed = true;
-        unawaited(_dismissUpdateNotice(displayed.latestVersion));
+        unawaited(_dismissUpdateNotice(info.latestVersion));
       },
     );
   }
 
   Future<void> _dismissUpdateNotice(String displayedVersion) async {
     if (!mounted) return;
-    if (_availableUpdate?.latestVersion == displayedVersion) {
+    if (_availableUpdate?.info.latestVersion == displayedVersion) {
       setState(() => _availableUpdate = null);
     }
     try {
@@ -6439,18 +6453,33 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return launched;
   }
 
-  /// Updates inside the app where Android allows it, else opens the release.
-  Future<void> _startUpdate(AppUpdateInfo info) {
-    if (!canUpdateInApp(info, defaultTargetPlatform)) {
-      return _openUpdateReleasePage(info);
+  Future<void> _startUpdate(AppUpdateInfo info, AppUpdateMethod? method) async {
+    if (_isRunningUpdate) return;
+    _isRunningUpdate = true;
+    try {
+      await runAppUpdate(
+        context: context,
+        info: info,
+        method: method,
+        downloader: _updateDownloader,
+        openReleasePage: () => _openUpdateReleasePage(info),
+        protectPreviewEdit: _protectPreviewEdit,
+        exitApp: _exitForUpdate,
+      );
+    } finally {
+      _isRunningUpdate = false;
     }
-    return runAndroidUpdate(
-      context: context,
-      info: info,
-      downloader: _updateDownloader,
-      installer: _androidInstaller,
-      openReleasePage: () => _openUpdateReleasePage(info),
-    );
+  }
+
+  Future<void> _exitForUpdate() async {
+    if (Platform.isWindows || Platform.isLinux) {
+      // The native close event runs the window's usual save and teardown hooks.
+      await const MethodChannel(
+        'net.yoshida.morebettergakujo/window',
+      ).invokeMethod<void>('closeWindow');
+      return;
+    }
+    await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
   }
 
   Future<void> _openUpdateReleasePage(AppUpdateInfo info) async {
@@ -6495,7 +6524,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<void> _showUpdateCheckResult(AppUpdateInfo info) {
+  Future<void> _showUpdateCheckResult(AppUpdateInfo info) async {
+    final method = info.hasUpdate
+        ? await resolveAppUpdateMethod(info, defaultTargetPlatform)
+        : null;
+    if (!mounted) return;
     return showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -6506,11 +6539,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             '最新のバージョン: ${info.latestVersion}',
           ),
           actions: [
-            if (info.hasUpdate && canUpdateInApp(info, defaultTargetPlatform))
+            if (method != null)
               TextButton(
                 onPressed: () {
                   Navigator.of(dialogContext).pop();
-                  unawaited(_startUpdate(info));
+                  unawaited(_startUpdate(info, method));
                 },
                 child: const Text('更新'),
               ),

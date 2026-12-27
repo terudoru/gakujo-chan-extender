@@ -23,6 +23,16 @@ fi
 
 codesign --verify --deep --strict --verbose=2 "$app_path"
 
+sparkle="$app_path/Contents/Frameworks/Sparkle.framework"
+for component in "$sparkle" "$sparkle/Versions/B/XPCServices/Installer.xpc" \
+  "$sparkle/Versions/B/Autoupdate"; do
+  if [[ ! -e "$component" ]]; then
+    echo "Missing Sparkle component: $component" >&2
+    exit 1
+  fi
+  codesign --verify --strict --verbose=2 "$component"
+done
+
 entitlements_path="$(mktemp -t more-better-gakujo-entitlements)"
 launch_log="$(mktemp -t more-better-gakujo-launch)"
 app_pid=""
@@ -36,6 +46,17 @@ cleanup() {
 trap cleanup EXIT
 
 codesign -d --entitlements :- "$app_path" >"$entitlements_path"
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info_plist")"
+mach_lookup="$(/usr/libexec/PlistBuddy \
+  -c 'Print :com.apple.security.temporary-exception.mach-lookup.global-name' \
+  "$entitlements_path")"
+for suffix in spks spki; do
+  if ! printf '%s\n' "$mach_lookup" | sed 's/^[[:space:]]*//' | grep -Fx "$bundle_id-$suffix" >/dev/null; then
+    echo "Missing Sparkle mach-lookup entitlement: $bundle_id-$suffix" >&2
+    exit 1
+  fi
+done
+
 if /usr/libexec/PlistBuddy \
   -c 'Print :keychain-access-groups' \
   "$entitlements_path" >/dev/null 2>&1; then

@@ -59,6 +59,9 @@ def release(mode: str, directory: Path, tag: str, repo: str, platform_commit: st
         files += [directory / f'MoreBetterGakujo-{tag}-linux-x64.tar.gz',
                   directory / f'MoreBetterGakujo-{tag}-linux-amd64.deb',
                   directory / f'MoreBetterGakujo-{tag}-linux-x86_64.AppImage']
+        appcast = directory / 'appcast.xml'
+        if appcast.exists():
+            files.append(appcast)
     for file in files:
         if not file.is_file() or file.stat().st_size == 0:
             raise ValueError(f'Missing release artifact: {file}')
