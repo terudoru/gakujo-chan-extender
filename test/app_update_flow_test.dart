@@ -74,11 +74,11 @@ Future<BuildContext> _mount(WidgetTester tester) async {
 }
 
 void main() {
-  for (final action in ['SideStore', 'リリースページ', 'キャンセル', 'Feather']) {
+  for (final action in ['SideStore', 'リリースページ', 'キャンセル', 'AltStore']) {
     testWidgets('store choice: $action', (tester) async {
       final context = await _mount(tester);
       final sideStore = 'sidestore://install';
-      final feather = 'feather://install';
+      final altStore = 'altstore://install';
       String? opened;
       var releasePages = 0;
       final result = runAppUpdate(
@@ -86,7 +86,7 @@ void main() {
         info: _info,
         method: AppUpdateStore([
           AppUpdateStoreLink('SideStore', sideStore),
-          AppUpdateStoreLink('Feather', feather),
+          AppUpdateStoreLink('AltStore', altStore),
         ]),
         downloader: _Downloader(),
         openReleasePage: () async {
@@ -96,16 +96,16 @@ void main() {
         exitApp: () async => fail('Exited for an iOS handoff'),
         openStoreLink: (link) async {
           opened = link;
-          return link != feather;
+          return link != altStore;
         },
       );
       await tester.pumpAndSettle();
       expect(find.text('SideStore'), findsOneWidget);
-      expect(find.text('Feather'), findsOneWidget);
+      expect(find.text('AltStore'), findsOneWidget);
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
-      if (action == 'Feather') {
-        expect(opened, feather);
+      if (action == 'AltStore') {
+        expect(opened, altStore);
         expect(find.text('アップデートできませんでした'), findsOneWidget);
         await tester.tap(find.text('リリースページ'));
         await tester.pumpAndSettle();
@@ -113,7 +113,7 @@ void main() {
         expect(opened, action == 'SideStore' ? sideStore : isNull);
       }
       await result;
-      expect(releasePages, ['リリースページ', 'Feather'].contains(action) ? 1 : 0);
+      expect(releasePages, ['リリースページ', 'AltStore'].contains(action) ? 1 : 0);
     });
   }
 

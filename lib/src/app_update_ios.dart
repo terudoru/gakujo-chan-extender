@@ -40,8 +40,6 @@ Future<AppUpdateMethod?> resolveIosUpdate(
         'ashell',
         'ashell://baristore%20open%20ipa%20$encoded',
       ),
-    ('Feather', 'feather', 'feather://install/$ipa'),
-    ('Ksign', 'ksign', 'ksign://install/$ipa'),
   ];
   final links = await Future.wait(
     stores.map((store) async {
