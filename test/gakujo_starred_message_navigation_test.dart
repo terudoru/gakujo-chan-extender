@@ -232,7 +232,11 @@ class _Journey {
     if (!done) fail('Timed out waiting for $description');
   }
 
-  Future<void> finishPage(String url, {bool canGoBack = true}) async {
+  Future<void> finishPage(
+    String url, {
+    bool canGoBack = true,
+    bool readsHistory = true,
+  }) async {
     Future<void> emit(String type, Object value) async {
       events.success({'type': type, 'value': value});
       await tester.idle();
@@ -251,10 +255,12 @@ class _Journey {
       'loadingStateChanged',
       windows.LoadingState.navigationCompleted.index,
     );
-    await waitFor(
-      'page-finished history read',
-      () => historyReads > previousReads,
-    );
+    if (readsHistory) {
+      await waitFor(
+        'page-finished history read',
+        () => historyReads > previousReads,
+      );
+    }
     await tester.pumpAndSettle();
   }
 
@@ -501,6 +507,19 @@ void main() {
         // Another site may still remember the mask, so later pages are told.
         expect(app.maskScripts, hasLength(4));
         expect(app.maskScripts.last, contains('"enabled":false'));
+      });
+
+      await withApp((app) async {
+        await app.finishPage('https://www.niigata-u.ac.jp/', readsHistory: false);
+        await app.tap(find.byTooltip('メニュー'));
+        await app.tap(find.text('個人情報を隠す'));
+        expect(app.maskScripts, isEmpty);
+        expect(
+          find.text('このページは対象外です。学情のページでは個人情報を隠します'),
+          findsOneWidget,
+        );
+        await app.finishPage(_home);
+        expect(app.maskScripts.single, contains('"enabled":true'));
       });
 
       // An empty list has nothing to search or sort.

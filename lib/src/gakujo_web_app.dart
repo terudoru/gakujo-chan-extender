@@ -3404,12 +3404,17 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   Future<void> _togglePersonalInfo() async {
     setState(() => _hidesPersonalInfo = !_hidesPersonalInfo);
     _usedPrivacyMask = true;
+    final canRunPageScripts = _canRunPageScripts;
     try {
-      if (_canRunPageScripts) {
+      if (canRunPageScripts) {
         await _controller.runJavaScript(_privacyMaskScript());
       }
       if (mounted && _hidesPersonalInfo) {
-        _showSnackBar('氏名・学籍番号・連絡先・顔写真を隠しました（成績とPDFは対象外）。撮影前に確認してください');
+        _showSnackBar(
+          canRunPageScripts
+              ? '氏名・学籍番号・連絡先・顔写真を隠しました（成績とPDFは対象外）。撮影前に確認してください'
+              : 'このページは対象外です。学情のページでは個人情報を隠します',
+        );
       }
     } on Object catch (error) {
       developer.log(
