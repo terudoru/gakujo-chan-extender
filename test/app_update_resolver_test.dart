@@ -87,15 +87,11 @@ void main() {
       'sidestore://',
       'altstore://',
       'ashell://',
-      'feather://',
-      'ksign://',
     ]);
     const expected = {
       'SideStore': 'sidestore://install?url=$encoded',
       'AltStore': 'altstore://install?url=$encoded',
       'BariStore（a-Shell）': 'ashell://baristore%20open%20ipa%20$encoded',
-      'Feather': 'feather://install/$url',
-      'Ksign': 'ksign://install/$url',
     };
     expect(method.links.map((link) => link.name), orderedEquals(expected.keys));
     for (final link in method.links) {
@@ -118,13 +114,13 @@ void main() {
         environment: {},
         canLaunch: (uri) async {
           probes.add(uri.scheme);
-          return uri.scheme == 'feather' || uri.scheme == 'sidestore';
+          return uri.scheme == 'altstore' || uri.scheme == 'sidestore';
         },
       ) as AppUpdateStore;
       expect(probes, isNot(contains('ashell')));
       expect(method.links.map((link) => link.url), [
         'sidestore://install?url=https%3A%2F%2Fgithub.com%2Fexample%2FGakujo%2520App.ipa%3Fbuild%3D1%26arch%3Darm64',
-        'feather://install/$url',
+        'altstore://install?url=https%3A%2F%2Fgithub.com%2Fexample%2FGakujo%2520App.ipa%3Fbuild%3D1%26arch%3Darm64',
       ]);
     },
   );
