@@ -163,6 +163,14 @@ mkdir -p "$appdir/usr/share/glib-2.0/schemas"
 cp -a /usr/share/glib-2.0/schemas/. "$appdir/usr/share/glib-2.0/schemas/"
 glib-compile-schemas "$appdir/usr/share/glib-2.0/schemas"
 
+# linuxdeploy also copied the app into usr/bin and its own libraries into
+# usr/lib. Only the bundle is used, so drop the copies once no further run can
+# restore them.
+rm -f -- "$appdir/usr/bin/morebettergakujo_flutter"
+for library in "$app_lib"/lib/*.so; do
+  rm -f -- "$appdir/usr/lib/${library##*/}"
+done
+
 python3 scripts/appimage_notices.py "$appdir" "$bundle"
 
 # Bundled libraries are found through RPATH instead of LD_LIBRARY_PATH, which
