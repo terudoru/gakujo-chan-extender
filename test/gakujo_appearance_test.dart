@@ -110,7 +110,7 @@ void main() {
       final initial = defaultAppearance.withColor(0x184080);
       final fixture = DesktopSettingsFixture(
         tester,
-        initialLocalPrefs: GakujoLocalPrefs(appearance: initial),
+        initialLocalPrefs: GakujoLocalPrefs(appearanceValues: initial.toJson()),
       );
       var saved = initial;
       var fail = false;

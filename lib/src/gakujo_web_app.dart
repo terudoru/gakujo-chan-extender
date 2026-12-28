@@ -4446,7 +4446,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 await _trySaveSettings(() => _settingsOperations.runExclusive(() async {
                   final next = update(_appearance);
                   if (next == _appearance) return;
-                  if (await _localPrefsStore.saveAppearance(next) && mounted) {
+                  if (await _localPrefsStore.saveAppearance(
+                    next,
+                    previous: _appearance,
+                  ) && mounted) {
                     _applyAppearance(next);
                     _scheduleStarSync();
                   }

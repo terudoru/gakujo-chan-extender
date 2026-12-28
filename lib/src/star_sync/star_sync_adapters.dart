@@ -294,7 +294,7 @@ class StarSyncAppearanceCollection extends StarSyncCollection {
 
   @override
   Future<Map<String, Object?>> readLocal() async =>
-      (await store.load())?.storedAppearance?.toJson() ?? {};
+      (await store.load())?.appearanceValues ?? {};
 
   @override
   Future<bool> applyLocal(
@@ -302,19 +302,23 @@ class StarSyncAppearanceCollection extends StarSyncCollection {
     required Map<String, Object?> basedOn,
     bool Function()? stillCurrent,
   }) => operations.runExclusive(() async {
-    // Clearing a snapshot can leave only the keys edited since the snapshot.
-    final next = entries.isEmpty
-        ? null
-        : decodeAppearance({...defaultAppearance.toJson(), ...entries});
-    if (next == null && entries.isNotEmpty) throw const StarSyncFormatException();
-    final previous = decodeAppearance(basedOn);
-    final applied = await store.saveAppearance(
-      next,
-      canWrite: (local) => local == previous && (stillCurrent?.call() ?? true),
-    );
+    final values = appearanceFields(entries);
+    final next = decodeAppearance(values);
+    if (next == null) throw const StarSyncFormatException();
+    final baseline = starSyncCanonicalJson(basedOn);
+    final changed = starSyncCanonicalJson(values) != baseline;
+    final applied = await store.updateAppearance((local) {
+      if (stillCurrent?.call() == false ||
+          starSyncCanonicalJson(local) != baseline) {
+        return null;
+      }
+      return changed ? values : local;
+    });
     if (!applied) return false;
+    // The atomic write succeeded. Keep the UI consistent even if the
+    // session expired during that write, then stop the sync.
+    if (changed) publish(next);
     _checkAccount(stillCurrent);
-    if (previous != next) publish(next ?? defaultAppearance);
     return true;
   });
 }

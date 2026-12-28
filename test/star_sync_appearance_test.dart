@@ -75,6 +75,101 @@ void main() {
 
   final pink = defaultAppearance.select(kawaii: true).withColor(0x84cafe);
   const config = StarSyncConfig();
+  const pinkFields = {'kawaii': true, 'kawaiiColor': 0x84cafe};
+
+  for (final siteOnly in [true, false]) {
+    test(
+      'merges independent first edits after an empty sync, siteOnly=$siteOnly',
+      () async {
+        final a = await device();
+        final b = await device();
+        await a.engine.setUpWithDrive(config);
+        await b.engine.setUpWithDrive(config);
+        await b.collection.store.saveAppearance(pink);
+        await b.engine.syncNow();
+        await a.collection.store.saveAppearance(
+          siteOnly
+              ? defaultAppearance.select(matchSite: false)
+              : defaultAppearance.withColor(0x254588),
+        );
+        final fields = siteOnly
+            ? {'matchSite': false}
+            : {'standardColor': 0x254588};
+        expect(await a.collection.readLocal(), fields);
+        await a.engine.syncNow();
+        await b.engine.syncNow();
+        final expected = siteOnly
+            ? pink.select(matchSite: false)
+            : pink.withColor(0x254588, forKawaii: false);
+        for (final d in [a, b]) {
+          expect((await d.collection.store.load())!.appearance, expected);
+          expect(await d.collection.readLocal(), {...pinkFields, ...fields});
+          expect(d.published.last, expected);
+        }
+      },
+    );
+  }
+
+  test(
+    'an edit after losing prefs preserves unrelated keys from the last sync',
+    () async {
+      final a = await device();
+      await a.collection.store.saveAppearance(pink);
+      await a.engine.setUpWithDrive(config);
+      await a.collection.store.clear();
+      await a.collection.store.saveAppearance(
+        defaultAppearance.select(matchSite: false),
+      );
+      await a.engine.syncNow();
+      expect(await a.collection.readLocal(), {
+        ...pinkFields,
+        'matchSite': false,
+      });
+      expect(a.published.single, pink.select(matchSite: false));
+    },
+  );
+
+  test(
+    'a color reset only claims that color, even if the file disappeared',
+    () async {
+      final a = await device();
+      await a.collection.store.saveAppearance(pink);
+      await a.engine.setUpWithDrive(config);
+      await a.collection.store.clear();
+      await a.collection.store.saveAppearance(
+        pink.withColor(null),
+        previous: pink,
+      );
+      expect(await a.collection.readLocal(), {'kawaiiColor': null});
+      await a.engine.syncNow();
+      expect(await a.collection.readLocal(), {
+        'kawaii': true,
+        'kawaiiColor': null,
+      });
+      expect(a.published.single, pink.withColor(null));
+    },
+  );
+
+  test(
+    'a committed theme reaches the UI before reporting a lost account',
+    () async {
+      final a = await device();
+      var checks = 0;
+      await expectLater(
+        a.collection.applyLocal(
+          pinkFields,
+          basedOn: {},
+          stillCurrent: () => checks++ == 0,
+        ),
+        throwsA(isA<StarSyncAccountMismatchException>()),
+      );
+      expect(a.published, [pink]);
+      final saved = await a.collection.readLocal();
+      expect(saved, pinkFields);
+      expect(await a.collection.applyLocal(saved, basedOn: saved), isTrue);
+      expect(a.published, [pink]);
+    },
+  );
 
   test(
     'an untouched first device does not override a first local choice',
@@ -85,7 +180,7 @@ void main() {
       await a.engine.setUpWithDrive(config);
       await b.collection.store.saveAppearance(pink);
       await b.engine.setUpWithDrive(config);
-      expect(await b.collection.readLocal(), pink.toJson());
+      expect(await b.collection.readLocal(), pinkFields);
       await a.engine.syncNow();
       expect(a.published.single, pink);
       expect((await a.collection.store.load())!.lastGpa, 3.5);
@@ -118,8 +213,8 @@ void main() {
         await restarted.engine.load();
         await restarted.engine.syncNow();
         await a.engine.syncNow();
-        expect(await a.collection.readLocal(), pink.toJson());
-        expect(await restarted.collection.readLocal(), pink.toJson());
+        expect(await a.collection.readLocal(), pinkFields);
+        expect(await restarted.collection.readLocal(), pinkFields);
         expect(restarted.published.single, pink);
       },
     );
@@ -132,7 +227,7 @@ void main() {
     await a.collection.store.clear();
     await a.collection.store.saveLastGpa(3.1);
     await a.engine.syncNow();
-    expect(await a.collection.readLocal(), pink.toJson());
+    expect(await a.collection.readLocal(), pinkFields);
     expect((await a.collection.store.load())!.lastGpa, 3.1);
   });
 
@@ -148,7 +243,11 @@ void main() {
       final b = await device();
       await b.collection.store.saveAppearance(pink);
       await b.engine.setUpWithDrive(config);
-      expect(await b.collection.readLocal(), defaultAppearance.toJson());
+      expect(await b.collection.readLocal(), {
+        'kawaii': false,
+        'kawaiiColor': null,
+      });
+      expect((await b.collection.store.load())!.appearance, defaultAppearance);
       expect(b.published.single, defaultAppearance);
     },
   );
@@ -172,7 +271,7 @@ void main() {
       await restarted.engine.load();
       await restarted.engine.syncNow();
       expect(restarted.engine.collectionEnabled('appearance'), isTrue);
-      expect(await restarted.collection.readLocal(), pink.toJson());
+      expect(await restarted.collection.readLocal(), pinkFields);
     }
   });
 
@@ -193,7 +292,7 @@ void main() {
     login = 'student';
     await a.engine.syncNow();
     expect(a.engine.collectionEnabled('appearance'), isTrue);
-    expect(await a.collection.readLocal(), pink.toJson());
+    expect(await a.collection.readLocal(), pinkFields);
   });
 
   test(
@@ -270,12 +369,16 @@ void main() {
       );
       await c.store.saveAppearance(next);
       expect(await c.applyLocal(old, basedOn: old), isFalse);
-      expect(await c.readLocal(), next.toJson());
+      expect(await c.readLocal(), {'kawaii': true});
+      expect((await c.store.load())!.appearance, next);
       expect(d.published, isEmpty);
       final edited = next.withColor(0x456789);
       await c.store.saveAppearance(edited);
-      final cleared = c.clearSnapshot(edited.toJson(), next.toJson());
-      expect(await c.applyLocal(cleared, basedOn: edited.toJson()), isTrue);
+      final beforeClear = await c.readLocal();
+      expect(beforeClear, {'kawaii': true, 'kawaiiColor': 0x456789});
+      final cleared = c.clearSnapshot(beforeClear, {'kawaii': true});
+      expect(await c.applyLocal(cleared, basedOn: beforeClear), isTrue);
+      expect(await c.readLocal(), {'kawaiiColor': 0x456789});
       expect(
         d.published.single,
         defaultAppearance.withColor(0x456789, forKawaii: true),
