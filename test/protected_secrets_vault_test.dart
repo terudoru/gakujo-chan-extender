@@ -48,13 +48,58 @@ void main() {
       expect(normal.values.containsKey(twoFactorSecretKey), isFalse);
       expect((await vault.read())?.loginCredentials, record);
       expect((await vault.read())?.twoFactorSecret, secret);
+      expect(protected.reads, 1);
       await controller.disable();
+      expect(protected.reads, 2);
       expect(normal.values[loginRecordKey], record);
       expect(normal.values[twoFactorSecretKey], secret);
       expect((await state.read()).enabled, isFalse);
       expect(protected.values.containsKey(protectedSecretsKey), isFalse);
     },
   );
+
+  test('Android protected storage requires biometrics per operation', () {
+    expect(
+      createProtectedSecretStorage().aOptions.toMap(),
+      containsPair('requireBiometricsPerOperation', 'true'),
+    );
+  });
+
+  test('Android turns protection on through the same entry', () {
+    final main = createProtectedSecretStorage().aOptions.toMap();
+    final setup = createAndroidProtectedSecretSetup();
+    final options = setup.storage.aOptions.toMap();
+    expect(
+      '${options.remove('preferencesKeyPrefix')}_${setup.key}',
+      // The default prefix in flutter_secure_storage's Android code.
+      'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg_'
+      '$protectedSecretsKey',
+    );
+    expect(main.remove('preferencesKeyPrefix'), isEmpty);
+    expect(options.remove('requireBiometricsPerOperation'), 'false');
+    expect(main.remove('requireBiometricsPerOperation'), 'true');
+    expect(options, main);
+  });
+
+  test('enable fails when the setup store wrote another entry', () async {
+    final before = Map<String, String>.of(normal.values);
+    final setup = MemoryStorage();
+    final separate = SecretProtectionState(
+      storage: normal,
+      vault: ProtectedSecretsVault(
+        storage: protected,
+        setup: (storage: setup, key: 'entry'),
+      ),
+      supported: true,
+    );
+    await expectLater(
+      SecretProtectionController(separate).enable(),
+      throwsStateError,
+    );
+    expect(setup.values, contains('entry'));
+    expect(normal.values, before);
+    expect((await separate.read()).enabled, isFalse);
+  });
 
   test(
     'failed write and failed verification preserve normal storage',
@@ -249,7 +294,6 @@ void main() {
   ]) {
     test('disable preserves the vault on cancellation: $message', () async {
       await controller.enable();
-      vault.clearCache();
       final before = Map<String, String>.of(protected.values);
       final error = PlatformException(code: 'auth', message: message);
       protected.readError = error;
@@ -330,6 +374,17 @@ class MemoryStorage extends FlutterSecureStorage {
       values[key] = value;
     }
   }
+
+  @override
+  Future<bool> containsKey({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => values.containsKey(key);
 
   @override
   Future<void> delete({
