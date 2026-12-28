@@ -97,19 +97,26 @@ bool TakeOverOrFindWindow(HANDLE mutex, HWND* window) {
   // it. Windows can hold a crashed process for over a minute.
   constexpr ULONGLONG kTimeoutMs = 90000;
   const ULONGLONG start = GetTickCount64();
+  DWORD wait_ms = 0;
   do {
-    const DWORD result = WaitForSingleObject(mutex, 50);
+    const HWND previous = *window;
+    const DWORD result = WaitForSingleObject(mutex, wait_ms);
     if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
       return true;
     }
-    // A hidden window is not ready yet or is being destroyed.
+    // A hidden window is not ready yet or is being destroyed. A visible one may
+    // have just been told to close, so check that it stays.
     *window =
         FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"More Better Gakujo");
-    if (*window && IsWindowVisible(*window)) {
+    if (*window && !IsWindowVisible(*window)) {
+      *window = nullptr;
+    }
+    if (*window && *window == previous) {
       return false;
     }
-    *window = nullptr;
+    wait_ms = *window ? 300 : 50;
   } while (GetTickCount64() - start < kTimeoutMs);
+  *window = nullptr;
   return false;
 }
 
