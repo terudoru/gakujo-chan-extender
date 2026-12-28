@@ -100,8 +100,8 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   }
   function sheet(c) {
     const visible = ":not(:where(#portal-setting-area, #portal-setting-area *, .portal-setting-area, .portal-setting-area *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)";
-    const navigation = ":is(#tabmenu-area, .tabmenu-area, .tabcell-sel)";
-    const surfaces = ":is(#header-span, #logo-span, #tab-span, #body-span, #footer-span, .header-span, .logo-span, .tab-span, .body-span, .footer-span)";
+    const menu = ":is(#tabmenu-area, .tabmenu-area)";
+    const surfaces = `:is(#header-span, #logo-span, #tab-span, #body-span, #footer-span, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
     const ordinary = ':not(a[onclick*="CallDetail("])';
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
     const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
@@ -130,13 +130,13 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     :is(a:link, a:visited, a[onclick], h1, h2, h3, .h3, #portaluser)${visible}${ordinary} {
       color: ${c.accent} !important;
     }
-    ${navigation}${visible}, .login-top-box${visible} {
+    .tabcell-sel${visible}, .login-top-box${visible} {
       background-color: ${c.accent} !important;
       color: ${c.onAccent} !important;
     }
     /* The portal sets some backgrounds inline with !important. Paint inside
        the box, below its content, without rewriting the user's saved palette. */
-    ${navigation}${visible} {
+    .tabcell-sel${visible} {
       box-shadow: inset 0 0 0 100vmax ${c.accent} !important;
       border-color: ${c.accent} !important;
     }
@@ -158,11 +158,13 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
       background-color: ${c.tint} !important;
       color: ${c.onTint} !important;
     }
-    :is(#tabmenu-area, .tabmenu-area) .mbg-design-button.mbg-design-primary {
-      --mbg-preview-primary: ${c.onAccent} !important;
-      --mbg-preview-on-primary: ${c.accent} !important;
+    ${menu} :is(span, small, #portaluser)${visible} {
+      color: ${c.text} !important;
     }
-    ${navigation} :is(a, span, #portaluser)${visible}${ordinary} {
+    ${menu} a${visible}${ordinary} {
+      color: ${c.accent} !important;
+    }
+    .tabcell-sel :is(a, span, #portaluser)${visible}${ordinary} {
       color: ${c.onAccent} !important;
     }
     :is(input, button).ui-button${visible}:not(:disabled) { background-image: none !important; }

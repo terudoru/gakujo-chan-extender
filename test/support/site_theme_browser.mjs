@@ -10,10 +10,12 @@ const browser = await chromium.launch({ channel: process.env.MBG_BROWSER || 'mse
 const origin = 'https://gakujo.iess.niigata-u.ac.jp';
 const pageHtml = `<!doctype html><meta charset=utf-8>
   <style>
-    body { font-family: serif; color: #252525; background-color: white; }
+    /* Leave room for the fixed timeout banner above the sampled pixels. */
+    body { padding-top: 96px; font-family: serif; color: #252525; background-color: white; }
     table { border-collapse: collapse; } th, td { padding: 10px; border: 1px solid gray; }
     [data-mbg-privacy] { color: transparent !important; background-color: #8a9099 !important; }
     .tabcell-sel, div.tabmenu-span > div.tabmenu-area { color: white; background: #006642 !important; }
+    #tabmenutable :is(small, span, a) { color: white !important; }
     .portlet-title { background: #ddd; }
     div.header-area > div.tab-span, body.portal-body > div.body-span { background: white !important; }
   </style>
@@ -26,7 +28,10 @@ const pageHtml = `<!doctype html><meta charset=utf-8>
   <div class="header-area">
     <div class="logo-span" style="background:#fff !important">大学</div>
     <div id="tabmenu-area" style="background:#006642 !important">
-      <div id="tabmenutable"><small style="font-family:serif">連絡通知</small></div>
+      <div id="tabmenutable"><small style="font-family:serif">連絡通知</small>
+        <span>メニュー</span><a href="#help">ヘルプ</a>
+        <button class="mbg-design mbg-design-button mbg-design-primary">既読にする</button>
+      </div>
     </div>
     <div id="tab-span"><div class="tabcell" style="border:1px solid white">HOME</div></div>
   </div>
@@ -63,6 +68,16 @@ try {
     const offset = 4 * (Math.floor(height / 2) * width + width - 8);
     return 'rgb(' + [...data.subarray(offset, offset + 3)].join(', ') + ')';
   };
+  const verifyMenu = async () => {
+    const background = await style('body', 'backgroundColor');
+    assert.equal(await painted('#tabmenu-area'), background);
+    assert.equal(await painted('.tabmenu-span .tabmenu-area'), background);
+    for (const selector of ['.tabmenu-area', '#tabmenutable small', '#tabmenutable span']) {
+      assert.equal(await style(selector, 'color'), await style('body', 'color'));
+    }
+    assert.equal(await style('#tabmenutable a', 'color'), await style('a[href="#course"]', 'color'));
+    assert.equal(await style('.tabcell-sel', 'backgroundColor'), await style('td button', 'backgroundColor'));
+  };
   const original = await style('a[href="#course"]', 'color');
   await page.fill('input[name=draft]', 'まだ入力中');
   const apply = async name => {
@@ -83,13 +98,12 @@ try {
   await verifyFace(page, 'Mochiy Pop One');
   await verifyFace(page.frames().find(f => f.url() === 'about:srcdoc'), 'Mochiy Pop One');
   assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(164, 59, 102)');
-  assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(164, 59, 102)');
+  await verifyMenu();
   assert.equal(await style('.tabcell-sel a', 'color'), await style('td button', 'color'));
   assert.equal(await style('.portlet-title', 'backgroundColor'), await style('th:first-child', 'backgroundColor'));
   assert.match(await style('.tabmenu-span .tabmenu-area', 'fontFamily'), /MBG Mochiy Pop One/);
   assert.equal(await style('.body-span', 'backgroundColor'), await style('body', 'backgroundColor'));
   assert.equal(await style('input.ui-button', 'backgroundColor'), await style('td button', 'backgroundColor'));
-  assert.equal(await painted('#tabmenu-area'), 'rgb(164, 59, 102)');
   assert.match(await style('#tabmenutable small', 'fontFamily'), /MBG Mochiy Pop One/);
   assert.equal(await style('#tab-span .tabcell', 'borderColor'), 'rgba(0, 0, 0, 0)');
   assert.equal(await painted('.logo-span'), await style('body', 'backgroundColor'));
@@ -100,7 +114,7 @@ try {
   await apply('custom');
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(24, 64, 128)');
   assert.equal(await style('td button', 'backgroundColor'), 'rgb(24, 64, 128)');
-  assert.equal(await painted('#tabmenu-area'), 'rgb(24, 64, 128)');
+  await verifyMenu();
   const toggleEditor = open => page.locator('#portal-setting-area').evaluate((el, open) => {
     el.style.display = open ? 'block' : 'none';
   }, open);
@@ -112,14 +126,14 @@ try {
   assert.equal(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily.includes('MBG')), false);
   await toggleEditor(false);
   await page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('MBG'));
-  assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(24, 64, 128)');
+  await verifyMenu();
   assert.match(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily), /MBG Mochiy Pop One/);
   assert.equal(await style('#status', 'color'), 'rgb(0, 0, 255)');
   assert.equal(await style('#status >> ..', 'backgroundColor'), 'rgb(255, 255, 0)');
   await page.evaluate(scripts.timeout);
   await page.evaluate(() => { window.open('/theme/default/TimeoutAlert.html'); });
   const timeoutButton = '#mbg-timeout-banner .mbg-design-primary';
-  for (const selector of [timeoutButton, '.mbg-preview-button']) {
+  for (const selector of [timeoutButton, '.mbg-preview-button', '#tabmenutable button']) {
     assert.match(await style(selector, 'fontFamily'), /MBG Mochiy Pop One/);
     assert.equal(await style(selector, 'backgroundColor'), 'rgb(24, 64, 128)');
   }
@@ -134,6 +148,7 @@ try {
   const frameColor = () => page.frameLocator('#later').locator('a').evaluate(el => getComputedStyle(el).color);
   assert.equal(await frameColor(), 'rgb(24, 64, 128)');
   await apply('dark');
+  await verifyMenu();
   assert.equal(await style('body', 'backgroundColor'), 'rgb(33, 25, 31)');
   assert.equal(await style('dialog', 'backgroundColor'), 'rgb(51, 38, 47)');
   assert.match(await style('dialog', 'fontFamily'), /MBG Mochiy Pop One/);
@@ -141,6 +156,7 @@ try {
   await apply('reset');
   assert.equal(await frameColor(), 'rgb(164, 59, 102)');
   await apply('standard');
+  await verifyMenu();
   await verifyFace(page, 'LINE Seed JP');
   assert.match(await style('td:first-of-type >> nth=0', 'fontFamily'), /MBG LINE Seed JP/);
   await apply('off');
