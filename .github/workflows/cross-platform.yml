@@ -46,8 +46,9 @@ jobs:
       - run: flutter build apk --debug
 
   changes:
-    # Apple builds are the slowest, so pull requests that cannot affect them
-    # skip them. Pushes to main and manual runs always build everything.
+    # Apple builds are the slowest, so pull requests run them only when Apple
+    # code, dependencies or this workflow change. Linux runs the same Dart
+    # tests. Pushes to main and manual runs always build everything.
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -64,7 +65,8 @@ jobs:
           if [ -n "$PR" ]; then
             files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
               --jq '.[] | .filename, (.previous_filename // empty)')"
-            if [ -n "$files" ] && ! grep -qvE '^(windows|linux|android|docs)/|\.md$' <<< "$files"; then
+            apple='(^|/)(ios|macos)/|darwin|\.swift$|^pubspec\.lock$|^\.github/workflows/cross-platform\.yml$'
+            if [ -n "$files" ] && ! grep -qE "$apple" <<< "$files"; then
               needed=false
             fi
           fi

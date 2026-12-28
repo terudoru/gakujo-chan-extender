@@ -64,7 +64,7 @@ DMG の署名に使う EdDSA 秘密鍵（32 バイトのシードを base64 で�
 
 `Cross-platform Flutter` と `Windows x64 Release Artifact` は、GitHub Release を公開しません。
 
-`Cross-platform Flutter` の Apple ジョブは、テスト、macOS、iOS に分かれて同時に動きます。`windows/`、`linux/`、`android/`、`docs/` と Markdown だけを変えた PR では動きません。PR と main への push では Intel Mac、手動実行では Apple Silicon で動きます。Apple Silicon 向けの macOS デバッグ版が必要なときは、手動で実行してください。
+`Cross-platform Flutter` の Apple ジョブは、テスト、macOS、iOS に分かれて同時に動きます。PR で動くのは、`ios/`、`macos/`、Darwin 向けや Swift のコード、`pubspec.lock`、`cross-platform.yml` のどれかを変えたときだけです。`main` への push と手動実行では必ず動くので、リリース前に `main` の結果を確認してください。PR と main への push では Intel Mac、手動実行では Apple Silicon で動きます。Apple Silicon 向けの macOS デバッグ版が必要なときは、手動で実行してください。
 
 ## Android の署名
 
