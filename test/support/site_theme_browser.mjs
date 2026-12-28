@@ -70,13 +70,22 @@ try {
   };
   const verifyMenu = async () => {
     const background = await style('body', 'backgroundColor');
-    assert.equal(await painted('#tabmenu-area'), background);
-    assert.equal(await painted('.tabmenu-span .tabmenu-area'), background);
+    const accent = await style('.tabcell-sel', 'backgroundColor');
+    const channels = color => color.match(/\d+/g).map(Number);
+    const base = channels(background);
+    const ink = channels(accent);
+    const strip = await painted('#tabmenu-area');
+    assert.notEqual(strip, background);
+    assert.notEqual(strip, accent);
+    channels(strip).forEach((value, i) => {
+      assert.ok(Math.abs(value - (base[i] * .92 + ink[i] * .08)) <= 1, strip);
+    });
+    assert.equal(await painted('.tabmenu-span .tabmenu-area'), strip);
     for (const selector of ['.tabmenu-area', '#tabmenutable small', '#tabmenutable span']) {
       assert.equal(await style(selector, 'color'), await style('body', 'color'));
     }
     assert.equal(await style('#tabmenutable a', 'color'), await style('a[href="#course"]', 'color'));
-    assert.equal(await style('.tabcell-sel', 'backgroundColor'), await style('td button', 'backgroundColor'));
+    assert.equal(accent, await style('td button', 'backgroundColor'));
   };
   const original = await style('a[href="#course"]', 'color');
   await page.fill('input[name=draft]', 'まだ入力中');

@@ -66,7 +66,11 @@ function sheet(c: Palette) {
   // The planner reads the university's blue course numbers as permission
   // to register. Leave those links and timetable cell colors intact.
   const ordinary = ':not(a[onclick*="CallDetail("])';
-  const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',');
+  const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const rgb = (hex: string) => channels(hex).join(',');
+  // Keep the menu distinct from the page without competing with the active tab.
+  const accent = channels(c.accent);
+  const menuTint = channels(c.background).map((v, i) => Math.round(v * .92 + accent[i] * .08)).join(',');
   const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
   // Layered !important rules take priority over the portal's own unlayered
   // !important palette, including the navigation strip and header panels.
@@ -108,6 +112,10 @@ function sheet(c: Palette) {
     ${surfaces}${visible} {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
       border-color: transparent !important;
+    }
+    ${menu}${visible} {
+      background-color: rgb(${menuTint}) !important;
+      box-shadow: inset 0 0 0 100vmax rgb(${menuTint}) !important;
     }
     :is(#header-area, .header-area, #tab-span, .tab-span) :is(div, a, img)${visible},
     .tabcell:not(.tabcell-sel)${visible} {
