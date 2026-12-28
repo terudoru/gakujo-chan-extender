@@ -196,8 +196,21 @@ Future<void> openGakujoSavedDownload(
 
   var opened = false;
   try {
-    final uri = savedDownloadLocationUri(location);
-    if (uri.scheme == 'file' && uri.host.isNotEmpty &&
+    final windows = platform == TargetPlatform.windows;
+    final path = savedDownloadLocation(location) ?? '';
+    var uri = windows && RegExp(r'^[\\/]{2}').hasMatch(path)
+        ? Uri.file(path, windows: true)
+        : savedDownloadLocationUri(location);
+    if (windows && uri.scheme == 'file') {
+      final filePath = uri.toFilePath(windows: true);
+      if (!RegExp(r'^[a-zA-Z]:\\').hasMatch(filePath)) {
+        reportFailure(filePath.startsWith(r'\\')
+            ? 'ネットワーク上の保存先は開けません'
+            : 'ファイルを開けませんでした');
+        return;
+      }
+      uri = Uri.file(filePath, windows: true);
+    } else if (uri.scheme == 'file' && uri.host.isNotEmpty &&
         uri.host.toLowerCase() != 'localhost') {
       reportFailure('ネットワーク上の保存先は開けません');
       return;

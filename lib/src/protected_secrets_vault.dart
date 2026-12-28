@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -35,18 +36,40 @@ FlutterSecureStorage createProtectedSecretStorage() {
       ),
     );
   }
-  return const FlutterSecureStorage(
-    aOptions: AndroidOptions.biometric(
-      enforceBiometrics: true,
-      resetOnError: false,
-      migrateWithBackup: true,
-      storageNamespace: 'more_better_gakujo_protected',
-      biometricPromptTitle: '本人確認',
-      biometricPromptSubtitle: '保存した学情のログイン情報を使います',
-      biometricPromptNegativeButton: 'キャンセル',
-    ),
-  );
+  return const FlutterSecureStorage(aOptions: _androidOptions);
 }
+
+/// The store and key used to turn protection on.
+typedef ProtectedSecretSetup = ({FlutterSecureStorage storage, String key});
+
+/// On Android the store that creates its key stays unlocked until the app is
+/// closed, even with requireBiometricsPerOperation. Turning protection on goes
+/// through a second instance, so that [createProtectedSecretStorage] starts
+/// locked. The plugin tells instances apart by prefix and names an entry
+/// prefix_key, so moving one word into its default prefix keeps the entry.
+@visibleForTesting
+ProtectedSecretSetup createAndroidProtectedSecretSetup() => (
+  storage: FlutterSecureStorage(
+    aOptions: _androidOptions.copyWith(
+      requireBiometricsPerOperation: false,
+      preferencesKeyPrefix:
+          'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg_more',
+    ),
+  ),
+  key: 'better_gakujo_protected_secrets_v1',
+);
+
+const _androidOptions = AndroidOptions.biometric(
+  enforceBiometrics: true,
+  // Otherwise one unlock lasts until the app is closed.
+  requireBiometricsPerOperation: true,
+  resetOnError: false,
+  migrateWithBackup: true,
+  storageNamespace: 'more_better_gakujo_protected',
+  biometricPromptTitle: '本人確認',
+  biometricPromptSubtitle: '保存した学情のログイン情報を使います',
+  biometricPromptNegativeButton: 'キャンセル',
+);
 
 class ProtectedSecrets {
   const ProtectedSecrets({this.loginCredentials, this.twoFactorSecret});
@@ -77,10 +100,17 @@ class ProtectedSecrets {
 class ProtectedSecretsVault {
   ProtectedSecretsVault({
     FlutterSecureStorage? storage,
+    ProtectedSecretSetup? setup,
     DateTime Function()? clock,
   }) : _storage = storage ?? createProtectedSecretStorage(),
+       _setup =
+           setup ??
+           (storage == null && Platform.isAndroid
+               ? createAndroidProtectedSecretSetup()
+               : null),
        _clock = clock ?? DateTime.now;
   final FlutterSecureStorage _storage;
+  final ProtectedSecretSetup? _setup;
   final DateTime Function() _clock;
   ProtectedSecrets? _cache;
   DateTime? _expires;
@@ -103,6 +133,12 @@ class ProtectedSecretsVault {
 
   Future<ProtectedSecrets?> read() => _operations.run(_read);
 
+  /// Reads the store even right after an unlock, so the system asks again.
+  Future<ProtectedSecrets?> readUncached() => _operations.run(() {
+    clearCache();
+    return _read();
+  });
+
   Future<ProtectedSecrets?> _read() async {
     if (_cache != null && _clock().isBefore(_expires!)) return _cache;
     clearCache();
@@ -118,8 +154,18 @@ class ProtectedSecretsVault {
     return value;
   }
 
-  Future<void> write(ProtectedSecrets value) =>
-      _operations.run(() => _write(value));
+  /// Saves the first value and checks that it can be read back.
+  Future<void> create(ProtectedSecrets value) => _operations.run(() async {
+    final raw = jsonEncode(value.toJson());
+    final setup = _setup ?? (storage: _storage, key: protectedSecretsKey);
+    await setup.storage.write(key: setup.key, value: raw);
+    if (await setup.storage.read(key: setup.key) != raw ||
+        (_setup != null &&
+            !await _storage.containsKey(key: protectedSecretsKey))) {
+      throw StateError('Vault verification failed');
+    }
+    _remember(value);
+  });
 
   Future<void> _write(ProtectedSecrets value) async {
     await _storage.write(
@@ -296,13 +342,7 @@ class SecretProtectionController {
       loginCredentials: record,
       twoFactorSecret: secret,
     );
-    await state.vault.write(value);
-    state.vault.clearCache();
-    final verified = await state.vault.read();
-    if (verified == null ||
-        jsonEncode(verified.toJson()) != jsonEncode(value.toJson())) {
-      throw StateError('Vault verification failed');
-    }
+    await state.vault.create(value);
     await state.write(
       SecretProtectionInfo(
         enabled: true,
@@ -316,7 +356,7 @@ class SecretProtectionController {
   Future<void> disable() async {
     ProtectedSecrets value;
     try {
-      value = await state.vault.read() ?? const ProtectedSecrets();
+      value = await state.vault.readUncached() ?? const ProtectedSecrets();
     } on Object catch (error) {
       if (isAuthenticationCancellation(error)) rethrow;
       throw const ProtectedSecretsUnreadable();

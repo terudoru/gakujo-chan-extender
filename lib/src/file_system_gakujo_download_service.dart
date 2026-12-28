@@ -105,6 +105,18 @@ Future<void> writeDownloadFileAtomically(
     } finally {
       await output.close();
     }
+    if (Platform.isWindows) {
+      try {
+        await File('${temporary.path}:Zone.Identifier')
+            .writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
+      } on FileSystemException catch (error) {
+        developer.log(
+          'Could not mark download as originating from the internet',
+          name: 'MoreBetterGakujo',
+          error: error.runtimeType,
+        );
+      }
+    }
     // Dart uses a replacing rename on Windows as well as Unix.
     await temporary.rename(path);
   } finally {

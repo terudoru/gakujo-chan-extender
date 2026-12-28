@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 Future<void> writeAtomicJsonFile(
@@ -15,7 +16,19 @@ Future<void> writeAtomicJsonText(
   String text, {
   Future<void> Function(File temporary, File target)? atomicReplace,
 }) async {
-  await file.parent.create(recursive: true);
+  final directory = await file.parent.create(recursive: true);
+  if (Platform.isLinux) {
+    try {
+      if (((await directory.stat()).mode & 0x3f) != 0) {
+        final result = await Process.run('chmod', ['--', '700', directory.path]);
+        if (result.exitCode != 0) {
+          throw ProcessException('chmod', const [], '', result.exitCode);
+        }
+      }
+    } on IOException {
+      developer.log('Could not restrict atomic JSON directory permissions');
+    }
+  }
   final temporaryFile = File(
     '${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
   );

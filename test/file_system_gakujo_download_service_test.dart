@@ -68,6 +68,26 @@ void main() {
     expect(await directory.list().length, 2);
   });
 
+  test('Windows download keeps its bytes and internet zone after rename',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('mbg-zone-');
+    addTearDown(() => directory.delete(recursive: true));
+    final target = File.fromUri(directory.uri.resolve('notes.pdf'));
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final download = AuthenticatedDownloadedFile(
+      bytes: bytes,
+      finalUrl: 'https://example.com/notes.pdf?session=example',
+    );
+
+    await download.saveTo(target.path);
+
+    expect(await target.readAsBytes(), bytes);
+    expect(await File('${target.path}:Zone.Identifier').readAsString(),
+        '[ZoneTransfer]\r\nZoneId=3\r\n');
+    expect(await directory.list().map((entry) => entry.path).toList(),
+        [target.path]);
+  }, skip: !Platform.isWindows);
+
   test('upload snapshot retains the response after the saved file is overwritten',
       () async {
     final directory = await Directory.systemTemp.createTemp('mbg-snapshot-');

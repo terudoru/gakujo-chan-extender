@@ -122,6 +122,31 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1250, 1450));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       var viewId = 80;
+      final external = _Toolbar(tester, ++viewId);
+      try {
+        await external.mount();
+        final launches = <MethodCall>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          _Toolbar._launcher,
+          (call) async {
+            launches.add(call);
+            return true;
+          },
+        );
+        final open = find.text('外部ブラウザで開く');
+        await external.tap(find.byTooltip('メニュー'));
+        await external.tap(open);
+        expect(launches.single.arguments, containsPair('url', _cleanA));
+
+        launches.clear();
+        await external.visit('$_portal/campusweb/campussquare.do?token=%FF');
+        await external.tap(find.byTooltip('メニュー'));
+        await external.tap(open);
+        expect(launches, isEmpty);
+        expect(external.notices, ['このページは外部ブラウザで開けません']);
+      } finally {
+        await external.close();
+      }
       for (final result in ['success', 'false', 'throw']) {
         final page = _Toolbar(tester, ++viewId);
         try {

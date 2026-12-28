@@ -42,6 +42,11 @@ const profile = `<!doctype html><meta charset=utf-8><meta name=viewport content=
 <p data-hide>Ｇａｋｕｊｏ　Ｒｅｉ</p><p data-hide>98765432</p>
 <p><span data-hide>ｶﾞｸｼﾞｮ ﾚｲ</span> <b data-show>評価 優</b></p>
 <p data-hide>Ｓ９９Ｚ００１Ｘ</p><p data-hide>０９０１２３４５６７８</p>
+<p data-hide="S99Z001X" data-partial>S99Z001X_report.pdf</p>
+<p data-hide="S99Z001X" data-partial>第1回_S99Z001X.pdf</p>
+<p data-hide="S99Z001XS99Z002X" data-partial>S99Z001X S99Z002X</p>
+<p data-hide="S99Z001XS99Z002X" data-partial>S99Z001X_S99Z002X</p>
+<p data-show>abcS99Z001X123</p>
 <p data-hide>ｔｅｓｔ＠ｅｘａｍｐｌｅ．ｃｏｍ</p>
 <table><tr><td data-hide="見本 美月">氏名：見本 美月</td><td data-show>学年 3</td></tr>
   <tr><td data-hide="架空県 空町 2-3-4">現住所：架空県 空町 2-3-4</td></tr>
@@ -102,7 +107,7 @@ async function checkProfile(browser, highlights) {
   ]);
   const before = await snapshot();
   await page.evaluate(script({ enabled: true, words: [] }));
-  const failures = await page.evaluate(() => {
+  const failures = await page.evaluate(highlights => {
     const ranges = [...(CSS.highlights.get('mbg-privacy') || [])];
     const failures = [];
     for (const el of document.querySelectorAll('[data-hide],[data-show]')) {
@@ -113,13 +118,14 @@ async function checkProfile(browser, highlights) {
       } else if (el.matches('input,textarea,select')) {
         const style = getComputedStyle(el, el.placeholder ? '::placeholder' : null);
         if (!masked || style.webkitTextFillColor !== 'rgba(0, 0, 0, 0)') failures.push('control ' + el.outerHTML);
-      } else if (!masked && hidden !== (el.dataset.hide || el.textContent)) {
+      } else if ((!masked || (highlights && el.hasAttribute('data-partial'))) &&
+          hidden !== (el.dataset.hide || el.textContent)) {
         failures.push(el.textContent + ' covered [' + hidden + ']');
       }
     }
     if (document.querySelector('form button').title) failures.push('tooltip');
     return failures;
-  });
+  }, highlights);
   assert.deepEqual(failures, []);
   assert.deepEqual(await snapshot(), before);
   // Also check the painted pixels inside the link, since a registered range

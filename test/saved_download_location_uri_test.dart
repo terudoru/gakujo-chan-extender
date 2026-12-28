@@ -54,20 +54,65 @@ void main() {
   });
 
   test('does not contact remote UNC locations or file URI hosts', () async {
-    final messages = <String>[];
-    var calls = 0;
-    for (final location in [r'\\untrusted.example\share\file.pdf', 'file://untrusted.example/share/file.pdf']) {
+    const network = 'ネットワーク上の保存先は開けません';
+    for (final (location, message) in [
+      (r'\\untrusted.example\share\file.pdf', network),
+      ('file://untrusted.example/share/file.pdf', network),
+      ('file:////untrusted.example/share/file.pdf', network),
+      ('file://localhost//untrusted.example/share/file.pdf', network),
+      (r'\\?\UNC\untrusted.example\share\file.pdf', network),
+      ('//untrusted.example/share/file.pdf', network),
+      // Without a drive the target is unclear, but it is not on the network.
+      ('file:///Example%20Folder/file.pdf', 'ファイルを開けませんでした'),
+    ]) {
+      final messages = <String>[];
+      var fileChecks = 0;
+      var openCalls = 0;
+      Future<bool> open(Uri _) async {
+        openCalls++;
+        return true;
+      }
+
+      await IOOverrides.runZoned(
+        () => openGakujoSavedDownload(
+          location,
+          platform: TargetPlatform.windows,
+          openNative: open,
+          openExternal: open,
+          showSnackBar: messages.add,
+        ),
+        createFile: (_) {
+          fileChecks++;
+          throw StateError('Unexpected file access');
+        },
+      );
+      expect(fileChecks, 0, reason: location);
+      expect(openCalls, 0, reason: location);
+      expect(messages, [message], reason: location);
+    }
+  });
+
+  test('opens Windows drive paths and file URIs with the same local URI',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('saved_download_');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File.fromUri(directory.uri.resolve('report.pdf'));
+    await file.writeAsString('pdf');
+    final opened = <Uri>[];
+    for (final location in [file.path, file.uri.toString()]) {
       await openGakujoSavedDownload(
         location,
         platform: TargetPlatform.windows,
-        openNative: (_) async { calls++; return true; },
-        openExternal: (_) async { calls++; return true; },
-        showSnackBar: messages.add,
+        openNative: (_) async => fail('unexpected native open'),
+        openExternal: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        showSnackBar: fail,
       );
     }
-    expect(calls, 0);
-    expect(messages, List.filled(2, 'ネットワーク上の保存先は開けません'));
-  });
+    expect(opened, [file.uri, file.uri]);
+  }, skip: !Platform.isWindows);
 
   test('missing files and launcher errors show the open-failure message',
       () async {
@@ -79,7 +124,8 @@ void main() {
     Future<void> open(String location, Future<bool> Function(Uri) launch) =>
         openGakujoSavedDownload(
           location,
-          platform: TargetPlatform.windows,
+          platform:
+              Platform.isWindows ? TargetPlatform.windows : TargetPlatform.linux,
           openNative: (_) async => throw StateError('unexpected native open'),
           openExternal: (uri) {
             launchCalls += 1;

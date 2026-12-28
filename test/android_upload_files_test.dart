@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 
 void main() {
+  const uuid = '19fa6372-36ef-4a98-9c1a-2aac83292c98';
   late Directory temporary;
 
   setUp(() async {
@@ -20,6 +21,48 @@ void main() {
     return File('${temporary.path}${Platform.pathSeparator}$name')
         .writeAsBytes([80, 75, 3, 4, 42]);
   }
+
+  test('prunes only expired Android upload copies and keeps recovery', () async {
+    final upload = await temporary.createTemp('mbg-upload-');
+    final picker = await Directory('${temporary.path}/$uuid').create();
+    await File('${picker.path}/attachment.pdf').writeAsString('fixture');
+    final camera = await cachedFile('${uuid}123.jpg');
+    final recovered = await cachedFile('${uuid}456.jpg');
+    final otherDirectory = await Directory(
+      '${temporary.path}/$uuid-extra',
+    ).create();
+    final otherFile = await cachedFile('${uuid}123.jpeg');
+    final wrongType = await cachedFile('mbg-upload-report');
+    final link = await Link('${temporary.path}/mbg-upload-link').create(
+      otherDirectory.absolute.path,
+    );
+
+    // Advance the clock so directory timestamps need no platform-specific edits.
+    await pruneExpiredAndroidUploads(
+      recoveredPhotoPath: recovered.path,
+      temporaryDirectory: () async => temporary,
+      now: DateTime.now().add(const Duration(days: 2)),
+    );
+
+    for (final removed in [upload, picker, camera]) {
+      expect(await removed.exists(), isFalse, reason: removed.path);
+    }
+    for (final kept in [recovered, otherDirectory, otherFile, wrongType, link]) {
+      expect(await kept.exists(), isTrue, reason: kept.path);
+    }
+  });
+
+  test('keeps fresh copies from every Android upload source', () async {
+    final upload = await temporary.createTemp('mbg-upload-');
+    final picker = await Directory('${temporary.path}/$uuid').create();
+    final camera = await cachedFile('${uuid}123.jpg');
+
+    await pruneExpiredAndroidUploads(temporaryDirectory: () async => temporary);
+
+    for (final kept in [upload, picker, camera]) {
+      expect(await kept.exists(), isTrue, reason: kept.path);
+    }
+  });
 
   test('copies a MIME-renamed cache file under the original display name',
       () async {
