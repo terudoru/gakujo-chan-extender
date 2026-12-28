@@ -94,8 +94,8 @@ void RegisterUrlProtocol(const std::wstring& exe_path) {
 // running instance's window, or null if none appeared in time.
 bool TakeOverOrFindWindow(HANDLE mutex, HWND* window) {
   // The owner may still be creating its window, or still exiting after closing
-  // it. Windows can hold a crashed process for over half a minute.
-  constexpr ULONGLONG kTimeoutMs = 60000;
+  // it. Windows can hold a crashed process for over a minute.
+  constexpr ULONGLONG kTimeoutMs = 90000;
   const ULONGLONG start = GetTickCount64();
   do {
     const DWORD result = WaitForSingleObject(mutex, 50);
