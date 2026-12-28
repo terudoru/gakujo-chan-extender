@@ -64,9 +64,116 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     doc.head.appendChild(style);
   }
 
+  // web_scripts/src/site_theme/portal_colors.ts
+  var portal = window;
+  var marker = "data-mbg-portal-bg";
+  var fallback = ":where(:not([" + marker + "]))";
+  function isCustomizing() {
+    var _a;
+    const mode = (_a = portal.portalConf) == null ? void 0 : _a.runMode;
+    return mode === "design" || mode === "preview";
+  }
+  function background(style) {
+    const props = /* @__PURE__ */ new Map();
+    for (const key of Array.from(style)) {
+      if (key === "background" || key.startsWith("background-")) {
+        props.set(key, [style.getPropertyValue(key), style.getPropertyPriority(key)]);
+      }
+    }
+    return props;
+  }
+  function unchanged(el, key, [value, priority]) {
+    return el.style.getPropertyValue(key) === value && el.style.getPropertyPriority(key) === priority;
+  }
+  function restore(el, before, written) {
+    for (const [key, value] of written != null ? written : background(el.style)) {
+      if (written && !unchanged(el, key, value)) continue;
+      const original = before.get(key);
+      if (original) el.style.setProperty(key, ...original);
+      else el.style.removeProperty(key);
+    }
+    el.removeAttribute(marker);
+  }
+  function portalColors(sync) {
+    const painted = /* @__PURE__ */ new Map();
+    let incompatible = false;
+    const dynamic = ".tabcell-sel, .portlet, .portlet-title, .portalarea, .tabmenu-sub-ul, #tabmenu-area";
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => {
+        if (record.type === "attributes") {
+          const node = record.target;
+          return node.matches(dynamic) || painted.has(node);
+        }
+        return [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some((node) => node instanceof Element && (node.matches(dynamic) || node.querySelector(dynamic)));
+      })) sync();
+    });
+    function release(el) {
+      const entry = painted.get(el);
+      restore(el, entry.before, entry.written);
+      painted.delete(el);
+    }
+    function clear() {
+      observer.disconnect();
+      for (const el of painted.keys()) release(el);
+    }
+    function apply2(groups) {
+      const paint = portal.changeBackColorStyle;
+      const jquery = portal.jQuery;
+      if (incompatible || typeof paint !== "function" || paint.length !== 8 || typeof jquery !== "function" || !document.getElementById("tabtable")) {
+        clear();
+        return;
+      }
+      if (document.body) observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ["class"]
+      });
+      const wanted = /* @__PURE__ */ new Map();
+      for (const [selector, color] of groups) {
+        document.querySelectorAll(selector).forEach((el) => {
+          if (el.matches(".portlet") && el.querySelector('a[onclick*="CallDetail("]')) return;
+          wanted.set(el, color);
+        });
+      }
+      for (const [el, entry] of painted) {
+        if (wanted.get(el) !== entry.color || !Array.from(entry.written).every(([k, v]) => unchanged(el, k, v))) release(el);
+        else wanted.delete(el);
+      }
+      const batches = /* @__PURE__ */ new Map();
+      for (const [el, color] of wanted) {
+        if (!batches.has(color)) batches.set(color, []);
+        batches.get(color).push(el);
+      }
+      if (!batches.size) return;
+      const probe = document.createElement("div").style;
+      for (const [color, nodes] of batches) {
+        const originals = nodes.map((el) => background(el.style));
+        try {
+          paint(jquery(nodes), null, "", true, false, color, color, color);
+          probe.backgroundColor = color;
+          if (nodes.some((el) => el.style.backgroundColor !== probe.backgroundColor)) {
+            throw new Error("Unsupported portal color renderer");
+          }
+        } catch (e) {
+          nodes.forEach((el, i) => restore(el, originals[i]));
+          clear();
+          incompatible = true;
+          return;
+        }
+        nodes.forEach((el, i) => {
+          el.style.setProperty("background-color", el.style.backgroundColor, "important");
+          el.style.setProperty("background-image", "none", "important");
+          el.setAttribute(marker, "");
+          painted.set(el, { color, before: originals[i], written: background(el.style) });
+        });
+      }
+    }
+    return { apply: apply2, clear };
+  }
+
   // web_scripts/src/site_theme/main.ts
   var editorSelector = "#portal-setting-area, .portal-setting-area";
-  var portal = "https://gakujo.iess.niigata-u.ac.jp";
+  var portal2 = "https://gakujo.iess.niigata-u.ac.jp";
   var themeKey = "mbg-site-theme";
   function paletteFor(config) {
     try {
@@ -87,7 +194,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   async function cachedFont(font, write) {
     var _a;
     const cache = await caches.open("mbg-site-font-v1");
-    const key = portal + "/.mbg-font/" + encodeURIComponent(font);
+    const key = portal2 + "/.mbg-font/" + encodeURIComponent(font);
     if (write) {
       await cache.put(key, new Response(write));
       return;
@@ -101,20 +208,30 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   function sheet(c) {
     const visible = ":not(:where(#portal-setting-area, #portal-setting-area *, .portal-setting-area, .portal-setting-area *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)";
     const menu = ":is(#tabmenu-area, .tabmenu-area)";
-    const surfaces = `:is(#header-span, #logo-span, #tab-span, #body-span, #footer-span, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
+    const shell = ":is(#header-span, #logo-span, #tab-span, #tabtable, #body-span, #body-area, #portaltable .portalarea, #footer-span)";
+    const surfaces = `:is(${shell}, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
     const ordinary = ':not(a[onclick*="CallDetail("])';
     const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const rgb = (hex) => channels(hex).join(",");
     const accent = channels(c.accent);
-    const background = channels(c.background);
-    const tint = (amount) => "rgb(" + background.map((v, i) => Math.round(v + (accent[i] - v) * amount)).join(",") + ")";
+    const background2 = channels(c.background);
+    const tint = (amount) => "rgb(" + background2.map((v, i) => Math.round(v + (accent[i] - v) * amount)).join(",") + ")";
     const menuTint = tint(0.08);
+    const groups = [
+      [shell + visible, c.background],
+      ["#tabtable .tabcell-sel" + visible, c.accent],
+      ["#tabmenu-area" + visible, menuTint],
+      [":is(.portlet, .tabmenu-sub-ul)" + visible, c.card],
+      [".portlet-title" + visible, c.tint]
+    ];
     const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
-    return `@layer mbg-portal {
+    const css = `@layer mbg-portal {
     :root${visible} { color-scheme: ${c.dark ? "dark" : "light"}; accent-color: ${c.accent}; }
     :is(html, body, .login-top-title)${visible}, ${surfaces}${visible} {
-      background-color: ${c.background} !important;
       color: ${c.text} !important;
+    }
+    :is(html, body, .login-top-title)${visible}, ${surfaces}${visible}${fallback} {
+      background-color: ${c.background} !important;
     }
     :is(body, body *)${visible}:not([class*="icon"], [class*="fa-"], .fa, [type=password],
         pre, pre *, code, code *, kbd, samp, svg, svg *, math, math *) {
@@ -123,36 +240,40 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     :is(table, th, td, fieldset, .campussmart-list, .campussmart-list li, input, textarea, select)${visible} {
       border-color: ${c.line} !important;
     }
-    :is(table, td, .portlet, .campussmart-list, .campussmart-list li, :where(#main-portlet-body), input, textarea, select, option)${visible}:not(:where(:has(a[onclick*="CallDetail("]))) {
+    :is(table, td, .portlet, .tabmenu-sub-ul, .campussmart-list, .campussmart-list li, :where(#main-portlet-body), input, textarea, select, option)${visible}${fallback}:not(:where(:has(a[onclick*="CallDetail("]))) {
       background-color: ${c.card} !important;
       color: ${c.text} !important;
     }
     :is(th, .campussmart-list li.header, #header, #portal-header, #portal-footer, header, nav,
-        .portlet-header, .portlet-title, table.keiji-block, td.today)${visible} {
+        .portlet-header, .portlet-title, table.keiji-block, td.today)${visible}${fallback} {
       background: ${c.tint} !important;
       color: ${c.onTint} !important;
     }
     :is(a:link, a:visited, a[onclick], h1, h2, h3, .h3, #portaluser)${visible}${ordinary} {
       color: ${c.accent} !important;
     }
-    .tabcell-sel${visible}, .login-top-box${visible} {
+    :is(.portlet, .tabmenu-sub-ul)${visible} { color: ${c.text} !important; }
+    .portlet-title${visible} { color: ${c.onTint} !important; }
+    .tabcell-sel${visible}${fallback}, .login-top-box${visible} {
       background-color: ${c.accent} !important;
+    }
+    .tabcell-sel${visible}, .login-top-box${visible} {
       color: ${c.onAccent} !important;
     }
     /* The portal sets some backgrounds inline with !important. Paint inside
        the box, below its content, without rewriting the user's saved palette. */
-    .tabcell-sel${visible} {
+    .tabcell-sel${visible}${fallback} {
       box-shadow: inset 0 0 0 100vmax ${c.accent} !important;
-      border-color: ${c.accent} !important;
     }
-    ${surfaces}${visible} {
+    .tabcell-sel${visible} { border-color: ${c.accent} !important; }
+    ${surfaces}${visible}${fallback} {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
-      border-color: transparent !important;
     }
+    ${surfaces}${visible} { border-color: transparent !important; }
     /* A filled border image paints over the portal's inline background but
        below the controls. Fade only the color, even on single-line menus. */
+    ${menu}${visible}${fallback} { background-color: ${menuTint} !important; }
     ${menu}${visible} {
-      background-color: ${menuTint} !important;
       box-shadow: none !important;
       border-image: linear-gradient(to bottom,
         ${c.background}, ${tint(0.01)} 8%, ${tint(0.07)} 24%,
@@ -225,6 +346,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
       border-color: ${c.line} !important;
     }
   }`;
+    return { css, groups };
   }
   function standaloneEditor(doc) {
     const field = doc.getElementById("portal-header-bgcolor");
@@ -233,11 +355,12 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   function install(font, early) {
     const docs = new Set(early ? [document] : collectPageDocuments(window));
     const styles = /* @__PURE__ */ new WeakMap();
+    const colors = portalColors(sync);
     let panel;
     let observer;
     let disposed = false;
     let revision;
-    let css;
+    let theme;
     let face;
     let bytes;
     if (early) {
@@ -259,7 +382,10 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
         panel = editor;
         if (panel) (observer != null ? observer : observer = new ResizeObserver(() => sync())).observe(panel);
       }
-      const media = (panel == null ? void 0 : panel.getClientRects().length) ? "not all" : "screen";
+      const paused = isCustomizing() || !!(panel == null ? void 0 : panel.getClientRects().length) || standaloneEditor(document);
+      if (paused) colors.clear();
+      else colors.apply(theme.groups);
+      const media = paused ? "not all" : "screen";
       for (const doc of docs) {
         if (!doc.defaultView) {
           docs.delete(doc);
@@ -277,7 +403,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
           doc.addEventListener("load", onLoad, true);
         }
         if (style.media !== media) style.media = media;
-        if (style.textContent !== css) style.textContent = css;
+        if (style.textContent !== theme.css) style.textContent = theme.css;
         if (!style.isConnected) doc.head.appendChild(style);
         if (face) doc.fonts.add(face);
       }
@@ -292,7 +418,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
       update(next, palette) {
         revision = next;
         bytes = void 0;
-        css = sheet(palette);
+        theme = sheet(palette);
         sync();
         return !face;
       },
@@ -315,6 +441,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
         var _a;
         disposed = true;
         observer == null ? void 0 : observer.disconnect();
+        colors.clear();
         for (const doc of docs) {
           doc.removeEventListener("load", onLoad, true);
           (_a = styles.get(doc)) == null ? void 0 : _a.remove();
@@ -348,7 +475,7 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     const root = window.top;
     if (!root || document.contentType !== "text/html") return false;
     try {
-      if (root.location.origin !== portal || window.origin !== portal) return false;
+      if (root.location.origin !== portal2 || window.origin !== portal2) return false;
     } catch (e) {
       return false;
     }

@@ -193,6 +193,91 @@ try {
   assert.equal(await style('.mbg-preview-button', 'backgroundColor'), 'rgb(0, 128, 0)');
   assert.equal(await page.evaluate(() => document.fonts.size), 0);
   assert.equal(await page.inputValue('input[name=draft]'), 'まだ入力中');
+  // The official color renderer is supplied by CampusSquare on the desktop
+  // portal. Exercise its contract locally without an account or network access.
+  await page.evaluate(() => {
+    document.querySelector('.tab-span').id = 'tabtable';
+    document.querySelector('.logo-span').id = 'logo-span';
+    document.querySelector('.body-span').id = 'body-span';
+    window.portalConf = { runMode: '' };
+    window.tabSetting = Object.freeze({ tabBgColor: '#006642' });
+    window.calls = [];
+    window.jQuery = elements => ({ elements: Array.from(elements) });
+    window.changeBackColorStyle = function (target, second, grad, down, reverse, color, end, end2) {
+      for (const el of target.elements) {
+        window.calls.push(el.id || el.className);
+        el.style.background = color;
+      }
+    };
+    window.portalSave = window.portalDesign = window.changeStyleSetting = () => window.calls.push('unsafe');
+  });
+  const inline = selector => page.locator(selector).evaluate(el => el.style.backgroundColor);
+  const nativeState = () => page.evaluate(() => [
+    document.querySelector('#portal-header-bgcolor').value, window.tabSetting.tabBgColor,
+    window.calls.includes('unsafe'), document.querySelector('input[name=draft]').value,
+  ]);
+  const saved = await nativeState();
+  await apply('kawaii');
+  const calls = await page.evaluate(() => window.calls);
+  for (const name of ['logo-span', 'body-span', 'tabtable', 'tabcell tabcell-sel',
+    'tabmenu-area', 'portlet', 'portlet-title']) assert.ok(calls.includes(name), name);
+  assert.equal(await inline('#logo-span'), await style('body', 'backgroundColor'));
+  assert.equal(await inline('.tabcell-sel'), 'rgb(164, 59, 102)');
+  assert.equal(await style('.tabcell-sel', 'boxShadow'), 'none');
+  await verifyMenu();
+  await apply('custom');
+  assert.equal(await inline('.tabcell-sel'), 'rgb(24, 64, 128)');
+  await page.evaluate(() => {
+    const title = document.createElement('div');
+    title.className = 'portlet-title';
+    document.querySelector('.portlet-title').replaceWith(title);
+    const oldTab = document.querySelector('.tabcell-sel');
+    oldTab.classList.remove('tabcell-sel');
+    const newTab = document.createElement('div');
+    newTab.className = 'tabcell tabcell-sel';
+    oldTab.after(newTab);
+  });
+  await page.waitForFunction(() => document.querySelector('.portlet-title').style.backgroundColor &&
+    document.querySelector('.tabcell-sel').style.backgroundColor === 'rgb(24, 64, 128)', null, { timeout: 3000 });
+  assert.equal(await inline('#tabtable .tabcell:first-child'), '');
+  await page.locator('#body-span').evaluate(el => { el.style.backgroundSize = 'contain'; });
+  await page.locator('#logo-span').evaluate(el => { el.style.width = '120px'; });
+  await toggleEditor(true);
+  await page.waitForFunction(() => getComputedStyle(document.body).fontFamily === 'serif');
+  assert.equal(await inline('.tabcell-sel'), '');
+  assert.equal(await inline('#body-span'), '');
+  assert.equal(await page.locator('#body-span').evaluate(el => el.style.backgroundSize), 'contain');
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
+  assert.equal(await page.locator('#logo-span').evaluate(el => el.style.getPropertyPriority('background-color')), 'important');
+  assert.equal(await style('#logo-span', 'width'), '120px');
+  // Preview hides the panel without leaving the portal's preview mode.
+  await page.evaluate(() => { window.portalConf.runMode = 'preview'; });
+  await toggleEditor(false);
+  await apply('dark');
+  assert.equal(await style('body', 'fontFamily'), 'serif');
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
+  await page.evaluate(() => { window.portalConf.runMode = ''; });
+  await apply('dark');
+  await verifyMenu();
+  assert.equal(await inline('#body-span'), 'rgb(33, 25, 31)');
+  await apply('off');
+  assert.deepEqual(await nativeState(), saved);
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
+  assert.equal(await inline('.portlet-title'), '');
+  assert.equal(await page.locator('#logo-span').evaluate(el => el.style.width), '120px');
+  // Partial failures must be reversible, with the CSS fallback still active.
+  await page.evaluate(() => {
+    window.changeBackColorStyle = function (target, second, grad, down, reverse, color, end, end2) {
+      target.elements[0].style.background = 'red';
+      throw new Error('incompatible version');
+    };
+  });
+  await apply('kawaii');
+  await verifyMenu();
+  assert.equal(await inline('#logo-span'), 'rgb(255, 255, 255)');
+  await apply('off');
+  assert.deepEqual(await nativeState(), saved);
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
   await page.evaluate(() => {
     document.querySelector('#portal-setting-area').remove();
     document.querySelector('input[name=draft]').id = 'portal-header-bgcolor';

@@ -1,5 +1,6 @@
 import { collectPageDocuments } from '../shared/page_watch.js';
 import { installReportLayout } from '../shared/report_layout.js';
+import { fallback, isCustomizing, portalColors } from './portal_colors.js';
 
 declare const __mbgFontHashes: { 'Mochiy Pop One': string; 'LINE Seed JP': string };
 type Family = keyof typeof __mbgFontHashes;
@@ -62,7 +63,8 @@ function sheet(c: Palette) {
   // Keep the portal's own Customize color chips and live preview authentic.
   const visible = ':not(:where(#portal-setting-area, #portal-setting-area *, .portal-setting-area, .portal-setting-area *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)';
   const menu = ':is(#tabmenu-area, .tabmenu-area)';
-  const surfaces = `:is(#header-span, #logo-span, #tab-span, #body-span, #footer-span, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
+  const shell = ':is(#header-span, #logo-span, #tab-span, #tabtable, #body-span, #body-area, #portaltable .portalarea, #footer-span)';
+  const surfaces = `:is(${shell}, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
   // The planner reads the university's blue course numbers as permission
   // to register. Leave those links and timetable cell colors intact.
   const ordinary = ':not(a[onclick*="CallDetail("])';
@@ -74,14 +76,23 @@ function sheet(c: Palette) {
   const tint = (amount: number) => 'rgb(' + background.map((v, i) =>
     Math.round(v + (accent[i] - v) * amount)).join(',') + ')';
   const menuTint = tint(.08);
+  const groups: [string, string][] = [
+    [shell + visible, c.background],
+    ['#tabtable .tabcell-sel' + visible, c.accent],
+    ['#tabmenu-area' + visible, menuTint],
+    [':is(.portlet, .tabmenu-sub-ul)' + visible, c.card],
+    ['.portlet-title' + visible, c.tint],
+  ];
   const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
   // Layered !important rules take priority over the portal's own unlayered
   // !important palette, including the navigation strip and header panels.
-  return `@layer mbg-portal {
+  const css = `@layer mbg-portal {
     :root${visible} { color-scheme: ${c.dark ? 'dark' : 'light'}; accent-color: ${c.accent}; }
     :is(html, body, .login-top-title)${visible}, ${surfaces}${visible} {
-      background-color: ${c.background} !important;
       color: ${c.text} !important;
+    }
+    :is(html, body, .login-top-title)${visible}, ${surfaces}${visible}${fallback} {
+      background-color: ${c.background} !important;
     }
     :is(body, body *)${visible}:not([class*="icon"], [class*="fa-"], .fa, [type=password],
         pre, pre *, code, code *, kbd, samp, svg, svg *, math, math *) {
@@ -90,36 +101,40 @@ function sheet(c: Palette) {
     :is(table, th, td, fieldset, .campussmart-list, .campussmart-list li, input, textarea, select)${visible} {
       border-color: ${c.line} !important;
     }
-    :is(table, td, .portlet, .campussmart-list, .campussmart-list li, :where(#main-portlet-body), input, textarea, select, option)${visible}:not(:where(:has(a[onclick*="CallDetail("]))) {
+    :is(table, td, .portlet, .tabmenu-sub-ul, .campussmart-list, .campussmart-list li, :where(#main-portlet-body), input, textarea, select, option)${visible}${fallback}:not(:where(:has(a[onclick*="CallDetail("]))) {
       background-color: ${c.card} !important;
       color: ${c.text} !important;
     }
     :is(th, .campussmart-list li.header, #header, #portal-header, #portal-footer, header, nav,
-        .portlet-header, .portlet-title, table.keiji-block, td.today)${visible} {
+        .portlet-header, .portlet-title, table.keiji-block, td.today)${visible}${fallback} {
       background: ${c.tint} !important;
       color: ${c.onTint} !important;
     }
     :is(a:link, a:visited, a[onclick], h1, h2, h3, .h3, #portaluser)${visible}${ordinary} {
       color: ${c.accent} !important;
     }
-    .tabcell-sel${visible}, .login-top-box${visible} {
+    :is(.portlet, .tabmenu-sub-ul)${visible} { color: ${c.text} !important; }
+    .portlet-title${visible} { color: ${c.onTint} !important; }
+    .tabcell-sel${visible}${fallback}, .login-top-box${visible} {
       background-color: ${c.accent} !important;
+    }
+    .tabcell-sel${visible}, .login-top-box${visible} {
       color: ${c.onAccent} !important;
     }
     /* The portal sets some backgrounds inline with !important. Paint inside
        the box, below its content, without rewriting the user's saved palette. */
-    .tabcell-sel${visible} {
+    .tabcell-sel${visible}${fallback} {
       box-shadow: inset 0 0 0 100vmax ${c.accent} !important;
-      border-color: ${c.accent} !important;
     }
-    ${surfaces}${visible} {
+    .tabcell-sel${visible} { border-color: ${c.accent} !important; }
+    ${surfaces}${visible}${fallback} {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
-      border-color: transparent !important;
     }
+    ${surfaces}${visible} { border-color: transparent !important; }
     /* A filled border image paints over the portal's inline background but
        below the controls. Fade only the color, even on single-line menus. */
+    ${menu}${visible}${fallback} { background-color: ${menuTint} !important; }
     ${menu}${visible} {
-      background-color: ${menuTint} !important;
       box-shadow: none !important;
       border-image: linear-gradient(to bottom,
         ${c.background}, ${tint(.01)} 8%, ${tint(.07)} 24%,
@@ -192,6 +207,7 @@ function sheet(c: Palette) {
       border-color: ${c.line} !important;
     }
   }`;
+  return { css, groups };
 }
 
 // The portal keeps Customize in the DOM even while closed. A standalone
@@ -207,11 +223,12 @@ function install(font: Family, early: boolean) {
   // each child register its own head, with load as a fallback for older views.
   const docs = new Set(early ? [document] : collectPageDocuments(window));
   const styles = new WeakMap<Document, HTMLStyleElement>();
+  const colors = portalColors(sync);
   let panel: Element | null | undefined;
   let observer: ResizeObserver | undefined;
   let disposed = false;
   let revision: number;
-  let css: string;
+  let theme: ReturnType<typeof sheet>;
   let face: FontFace | undefined;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
 
@@ -234,7 +251,10 @@ function install(font: Family, early: boolean) {
       panel = editor;
       if (panel) (observer ??= new ResizeObserver(() => sync())).observe(panel);
     }
-    const media = panel?.getClientRects().length ? 'not all' : 'screen';
+    const paused = isCustomizing() || !!panel?.getClientRects().length || standaloneEditor(document);
+    if (paused) colors.clear();
+    else colors.apply(theme.groups);
+    const media = paused ? 'not all' : 'screen';
     for (const doc of docs) {
       if (!doc.defaultView) {
         docs.delete(doc);
@@ -252,7 +272,7 @@ function install(font: Family, early: boolean) {
         doc.addEventListener('load', onLoad, true);
       }
       if (style.media !== media) style.media = media;
-      if (style.textContent !== css) style.textContent = css;
+      if (style.textContent !== theme.css) style.textContent = theme.css;
       if (!style.isConnected) doc.head.appendChild(style);
       if (face) doc.fonts.add(face);
     }
@@ -269,7 +289,7 @@ function install(font: Family, early: boolean) {
     update(next: number, palette: Palette) {
       revision = next;
       bytes = undefined;
-      css = sheet(palette);
+      theme = sheet(palette);
       sync();
       return !face;
     },
@@ -290,6 +310,7 @@ function install(font: Family, early: boolean) {
     remove() {
       disposed = true;
       observer?.disconnect();
+      colors.clear();
       for (const doc of docs) {
         doc.removeEventListener('load', onLoad, true);
         styles.get(doc)?.remove();
