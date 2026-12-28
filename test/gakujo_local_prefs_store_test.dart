@@ -20,6 +20,45 @@ void main() {
     }
   });
 
+  test('each theme keeps its color through updates and individual reset', () async {
+    final standard = defaultAppearance.withColor(0x000000);
+    final pink = standard.select(kawaii: true).withColor(0xABCDEF);
+    await store.saveLastGpa(3.5);
+    await store.saveAppearance(pink);
+    await store.saveAppSettings(const GakujoAppSettings());
+    await store.saveUpdateCheck(dismissedVersion: 'v2');
+    await store.saveExternalServiceNoticeDismissed(true);
+    await store.saveLastGpa(3.6);
+    final reopened = GakujoLocalPrefsStore(directory: directory);
+    final restored = (await reopened.load())!.appearance;
+    expect(restored, pink);
+    expect(restored.matchSite, isTrue);
+    final reset = restored.withColor(null);
+    expect(reset.accent, isNull);
+    expect(reset.kawaii, isTrue);
+    expect(reset.select(kawaii: false), standard);
+    await reopened.saveAppearance(reset.select(matchSite: false));
+    final prefs = (await store.load())!;
+    expect(prefs.appearance.matchSite, isFalse);
+    expect(prefs.lastGpa, 3.6);
+    expect(prefs.dismissedUpdateVersion, 'v2');
+    expect(prefs.externalServiceNoticeDismissed, isTrue);
+    expect(prefs.appSettings, isNotNull);
+    await store.saveAppearance(defaultAppearance);
+    expect((await store.load())!.appearance, defaultAppearance);
+  });
+
+  test('legacy or invalid appearance data leaves site styling off', () async {
+    final file = File('${directory.path}/${GakujoLocalPrefsStore.fileName}');
+    for (final raw in [null, 'bad', {'kawaii': 1, 'matchSite': 'yes',
+      'standardColor': -1, 'kawaiiColor': 0x1000000}]) {
+      await file.writeAsString(jsonEncode({'version': 1, 'appearance': raw}));
+      final appearance = (await store.load())!.appearance;
+      expect(appearance, defaultAppearance);
+      expect(appearance.matchSite, isFalse);
+    }
+  });
+
   test('queued settings operations continue in order after a failed write', () async {
     var replacements = 0;
     store = GakujoLocalPrefsStore(

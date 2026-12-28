@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'src/app_licenses.dart';
 import 'src/debug_launch_config.dart';
 import 'src/desktop_window_material.dart';
+import 'src/gakujo_local_prefs_store.dart';
 import 'src/gakujo_web_app.dart';
 import 'src/linux_overlay_guard.dart';
 import 'src/web_view_popup_dismissal.dart';
@@ -39,22 +40,31 @@ ThemeData buildGakujoTheme(
   TargetPlatform platform, {
   bool hasWindowMaterial = false,
   bool dark = false,
+  bool kawaii = false,
+  Color? accent,
 }) => (dark ? gakujoDarkTheme : gakujoTheme)(
   platform: platform,
   windowBackdrop: hasWindowMaterial,
-  fontFamily: platform == TargetPlatform.linux ? 'Noto Sans CJK JP' : null,
-  fontFamilyFallback: switch (platform) {
-    TargetPlatform.linux => const [
-      'Noto Sans JP',
-      'Source Han Sans JP',
-      'IPAexGothic',
-      'IPAGothic',
-      'VL Gothic',
-    ],
-    TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
-    _ => null,
-  },
+  kawaii: kawaii,
+  accent: accent,
+  fontFamily: kawaii ? 'Mochiy Pop One' : 'LINE Seed JP',
+  fontFamilyFallback: kawaii
+      ? ['LINE Seed JP', ...?_systemFallbacks(platform)]
+      : _systemFallbacks(platform),
 );
+
+List<String>? _systemFallbacks(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.linux => const [
+    'Noto Sans CJK JP',
+    'Noto Sans JP',
+    'Source Han Sans JP',
+    'IPAexGothic',
+    'IPAGothic',
+    'VL Gothic',
+  ],
+  TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
+  _ => null,
+};
 
 class MoreBetterGakujoApp extends StatefulWidget {
   const MoreBetterGakujoApp({
@@ -72,6 +82,10 @@ class MoreBetterGakujoApp extends StatefulWidget {
 
 class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
     with WidgetsBindingObserver {
+  GakujoAppearance _appearance = defaultAppearance;
+  Color? get _accent => _appearance.accent == null
+      ? null
+      : Color(0xff000000 | _appearance.accent!);
   final _linuxOverlayObserver = LinuxOverlayObserver();
   final _webViewPopupObserver = WebViewPopupObserver();
 
@@ -83,7 +97,9 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
 
   @override
   void didChangePlatformBrightness() {
-    unawaited(updateDesktopWindowMaterial());
+    unawaited(
+      updateDesktopWindowMaterial(kawaii: _appearance.kawaii, accent: _accent),
+    );
   }
 
   @override
@@ -106,10 +122,14 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
       theme: buildGakujoTheme(
         defaultTargetPlatform,
         hasWindowMaterial: widget.hasWindowMaterial,
+        kawaii: _appearance.kawaii,
+        accent: _accent,
       ),
       darkTheme: buildGakujoTheme(
         defaultTargetPlatform,
         hasWindowMaterial: widget.hasWindowMaterial,
+        kawaii: _appearance.kawaii,
+        accent: _accent,
         dark: true,
       ),
       themeMode: ThemeMode.system,
@@ -118,6 +138,21 @@ class _MoreBetterGakujoAppState extends State<MoreBetterGakujoApp>
         initialTwoFactorSecret: widget.debugLaunchConfig.twoFactorSecret,
         linuxOverlayObscured: _linuxOverlayObserver.obscured,
         onNativePagePointerDown: _webViewPopupObserver.onPagePointerDown,
+        onAppearanceChanged: (value) {
+          if (_appearance.kawaii == value.kawaii &&
+              _appearance.accent == value.accent) {
+            return;
+          }
+          setState(() => _appearance = value);
+          if (widget.hasWindowMaterial) {
+            unawaited(
+              updateDesktopWindowMaterial(
+                kawaii: value.kawaii,
+                accent: _accent,
+              ),
+            );
+          }
+        },
       ),
     );
   }

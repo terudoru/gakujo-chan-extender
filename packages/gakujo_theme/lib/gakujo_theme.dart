@@ -14,6 +14,8 @@ ThemeData gakujoTheme({
   List<String>? fontFamilyFallback,
   bool windowBackdrop = false,
   bool previewChrome = false,
+  bool kawaii = false,
+  Color? accent,
 }) {
   return _gakujoTheme(
     platform: platform,
@@ -21,6 +23,8 @@ ThemeData gakujoTheme({
     fontFamilyFallback: fontFamilyFallback,
     windowBackdrop: windowBackdrop,
     previewChrome: previewChrome,
+    kawaii: kawaii,
+    accent: accent,
     dark: false,
   );
 }
@@ -31,6 +35,8 @@ ThemeData gakujoDarkTheme({
   List<String>? fontFamilyFallback,
   bool windowBackdrop = false,
   bool previewChrome = false,
+  bool kawaii = false,
+  Color? accent,
 }) {
   return _gakujoTheme(
     platform: platform,
@@ -38,7 +44,55 @@ ThemeData gakujoDarkTheme({
     fontFamilyFallback: fontFamilyFallback,
     windowBackdrop: windowBackdrop,
     previewChrome: previewChrome,
+    kawaii: kawaii,
+    accent: accent,
     dark: true,
+  );
+}
+
+ColorScheme _kawaiiColors(bool dark) => ColorScheme.fromSeed(
+  seedColor: const Color(0xffa43b66),
+  brightness: dark ? Brightness.dark : Brightness.light,
+  primary: Color(dark ? 0xffffadc9 : 0xffa43b66),
+  onPrimary: Color(dark ? 0xff52172d : 0xffffffff),
+  secondary: Color(dark ? 0xffcdb6ff : 0xff7352a3),
+  onSecondary: Color(dark ? 0xff34175e : 0xffffffff),
+  tertiary: Color(dark ? 0xffffc97b : 0xffa4670b),
+  onTertiary: Color(dark ? 0xff432800 : 0xffffffff),
+  onSurface: Color(dark ? 0xfff8e8f0 : 0xff392335),
+  onSurfaceVariant: Color(dark ? 0xffd6bfce : 0xff694e60),
+  surface: Color(dark ? 0xff21191f : 0xfffff0f4),
+  surfaceContainerLowest: Color(dark ? 0xff191217 : 0xfffffcfd),
+  surfaceContainerLow: Color(dark ? 0xff291e26 : 0xfffff0f4),
+  surfaceContainer: Color(dark ? 0xff33262f : 0xfff7e5ed),
+  surfaceContainerHigh: Color(dark ? 0xff40313b : 0xfff1dce5),
+  surfaceContainerHighest: Color(dark ? 0xff4b3945 : 0xffebd4de),
+);
+
+// Keep the chosen hue, using a readable tone for text on either surface.
+ColorScheme gakujoAccentColors(Color accent, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final gray = HSVColor.fromColor(accent).saturation == 0;
+  final palette = ColorScheme.fromSeed(
+    seedColor: accent,
+    brightness: brightness,
+    // Fidelity can put the unmodified seed behind selection labels, even
+    // when the seed is almost white in dark mode.
+    dynamicSchemeVariant: gray
+        ? DynamicSchemeVariant.monochrome
+        : DynamicSchemeVariant.tonalSpot,
+    primaryContainer: gray ? Color(dark ? 0xff414141 : 0xffdedede) : null,
+    onPrimaryContainer: gray ? (dark ? Colors.white : Colors.black) : null,
+  );
+  final background = dark
+      ? palette.surfaceContainer
+      : palette.surfaceContainerLow;
+  final a = accent.computeLuminance() + .05;
+  final b = background.computeLuminance() + .05;
+  if ((dark ? a / b : b / a) < 4.5) return palette;
+  return palette.copyWith(
+    primary: accent,
+    onPrimary: dark ? Colors.black : Colors.white,
   );
 }
 
@@ -48,6 +102,8 @@ ThemeData _gakujoTheme({
   required List<String>? fontFamilyFallback,
   required bool windowBackdrop,
   required bool previewChrome,
+  required bool kawaii,
+  required Color? accent,
   required bool dark,
 }) {
   final isDesktop = switch (platform) {
@@ -57,8 +113,16 @@ ThemeData _gakujoTheme({
     _ => false,
   };
   final buildTheme = dark ? FlexThemeData.dark : FlexThemeData.light;
+  final custom = accent != null
+      ? gakujoAccentColors(accent, dark ? Brightness.dark : Brightness.light)
+      : kawaii
+      ? _kawaiiColors(dark)
+      : null;
   final theme = buildTheme(
-    colors: dark
+    colorScheme: custom,
+    colors: custom != null
+        ? null
+        : dark
         ? const FlexSchemeColor(
             primary: Color(0xff7faf97),
             primaryContainer: Color(0xff385044),
@@ -67,6 +131,7 @@ ThemeData _gakujoTheme({
           )
         : FlexSchemeColor.from(primary: const Color(0xff276749)),
     keyColors: FlexKeyColors(
+      useKeyColors: custom == null,
       keepPrimary: true,
       keepSecondary: dark,
       keepTertiary: dark,
@@ -96,9 +161,13 @@ ThemeData _gakujoTheme({
     visualDensity: isDesktop ? VisualDensity.compact : null,
     appBarElevation: 0,
     subThemesData: FlexSubThemesData(
-      filledButtonSchemeColor: dark ? SchemeColor.secondary : null,
-      switchSchemeColor: dark ? SchemeColor.tertiary : null,
-      switchThumbSchemeColor: dark ? SchemeColor.onTertiary : null,
+      filledButtonSchemeColor: dark && custom == null
+          ? SchemeColor.secondary
+          : null,
+      switchSchemeColor: dark && custom == null ? SchemeColor.tertiary : null,
+      switchThumbSchemeColor: dark && custom == null
+          ? SchemeColor.onTertiary
+          : null,
       defaultRadius: gakujoControlRadius,
       filledButtonRadius: gakujoControlRadius,
       outlinedButtonRadius: gakujoControlRadius,
@@ -127,6 +196,7 @@ ThemeData _gakujoTheme({
   final desktopMaterial =
       platform == TargetPlatform.windows || platform == TargetPlatform.macOS;
   final surfaces = GakujoSurfaceTheme(
+    kawaii: kawaii,
     windowBackdrop: desktopMaterial && windowBackdrop,
     frostedChrome:
         !dark && ((desktopMaterial && windowBackdrop) || previewChrome),
@@ -157,7 +227,11 @@ ThemeData _gakujoTheme({
         borderRadius: BorderRadius.circular(radius),
         side: side ?? outline,
       );
-  final overlayColor = colors.surfaceContainerLow.withValues(alpha: .88);
+  final themed = custom != null;
+  final panel = dark ? colors.surfaceContainer : colors.surfaceContainerLowest;
+  final overlayColor = themed
+      ? panel
+      : colors.surfaceContainerLow.withValues(alpha: .88);
   return theme.copyWith(
     extensions: [...theme.extensions.values, surfaces],
     disabledColor: disabled,
@@ -210,14 +284,34 @@ ThemeData _gakujoTheme({
                   : theme.chipTheme.color?.resolve(states),
             ),
           ),
-    popupMenuTheme: surfaces.frostedOverlays
-        ? theme.popupMenuTheme.copyWith(
-            color: overlayColor,
-            shape: surfaceShape(10),
+    bottomSheetTheme: themed
+        ? theme.bottomSheetTheme.copyWith(
+            backgroundColor: panel,
+            modalBackgroundColor: panel,
             surfaceTintColor: Colors.transparent,
           )
         : null,
-    tooltipTheme: surfaces.frostedOverlays
+    popupMenuTheme: themed || surfaces.frostedOverlays
+        ? theme.popupMenuTheme.copyWith(
+            color: overlayColor,
+            shape: kawaii
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  )
+                : surfaceShape(10),
+            surfaceTintColor: Colors.transparent,
+            labelTextStyle: themed
+                ? WidgetStateProperty.resolveWith(
+                    (states) => theme.textTheme.labelLarge?.copyWith(
+                      color: states.contains(WidgetState.disabled)
+                          ? disabled
+                          : colors.onSurface,
+                    ),
+                  )
+                : null,
+          )
+        : null,
+    tooltipTheme: themed || surfaces.frostedOverlays
         ? theme.tooltipTheme.copyWith(
             decoration: BoxDecoration(
               color: overlayColor,
@@ -232,7 +326,9 @@ ThemeData _gakujoTheme({
     snackBarTheme: theme.snackBarTheme.copyWith(
       behavior: SnackBarBehavior.floating,
       insetPadding: const EdgeInsets.all(gakujoSnackBarMargin),
-      backgroundColor: dark
+      backgroundColor: themed
+          ? panel
+          : dark
           ? colors.surfaceContainerHigh
           : surfaces.frostedOverlays
           ? overlayColor
@@ -249,7 +345,9 @@ ThemeData _gakujoTheme({
     ),
     dialogTheme: theme.dialogTheme.copyWith(
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-      backgroundColor: dark
+      backgroundColor: themed
+          ? panel
+          : dark
           ? colors.surfaceContainerHigh.withValues(
               alpha: surfaces.frostedOverlays ? .96 : 1,
             )

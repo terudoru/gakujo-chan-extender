@@ -20,7 +20,18 @@ const desktopSetupCompletedKey = 'more_better_gakujo_setup_completed';
 const desktopPlannerSharingKey = 'planner_drive_sharing_enabled';
 
 class _Prefs extends Fake implements GakujoLocalPrefsStore {
-  _Prefs(this.initial);
+  _Prefs(this.initial, this.onSave);
+
+  final Future<void> Function(GakujoAppearance)? onSave;
+
+  @override
+  Future<bool> saveAppearance(
+    GakujoAppearance value, {
+    GakujoAppearance? previous,
+  }) async {
+    await onSave?.call(value);
+    return true;
+  }
 
   final GakujoLocalPrefs? initial;
 
@@ -64,7 +75,11 @@ class DesktopSettingsFixture {
   Future<void> Function(String)? beforeWrite;
   late MockStreamHandlerEventSink _sink;
 
-  Future<void> start() async {
+  Future<void> start({
+    Future<void> Function(GakujoAppearance)? saveAppearance,
+    ValueChanged<GakujoAppearance>? onAppearanceChanged,
+    Widget Function(Widget)? wrapApp,
+  }) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     const storage = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
@@ -158,16 +173,14 @@ class DesktopSettingsFixture {
     );
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1400, 1000);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: GakujoWebApp(
-          webViewService: const WindowsGakujoWebViewService(),
-          localPrefsStore: _Prefs(initialLocalPrefs),
-          googleAuth: _GoogleAuth(),
-          gakujoReachable: () async => false,
-        ),
-      ),
+    final home = GakujoWebApp(
+      webViewService: const WindowsGakujoWebViewService(),
+      localPrefsStore: _Prefs(initialLocalPrefs, saveAppearance),
+      onAppearanceChanged: onAppearanceChanged,
+      googleAuth: _GoogleAuth(),
+      gakujoReachable: () async => false,
     );
+    await tester.pumpWidget(wrapApp?.call(home) ?? MaterialApp(home: home));
     await tester.pumpAndSettle();
     final portal = GakujoPageMode.desktop.startUrl;
     _sink.success({'type': 'navigationStarting', 'value': portal});

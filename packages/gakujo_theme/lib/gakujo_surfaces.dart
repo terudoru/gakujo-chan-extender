@@ -9,6 +9,7 @@ import 'gakujo_motion.dart';
 
 class GakujoSurfaceTheme extends ThemeExtension<GakujoSurfaceTheme> {
   const GakujoSurfaceTheme({
+    this.kawaii = false,
     this.windowBackdrop = false,
     this.frostedChrome = false,
     this.frostedOverlays = false,
@@ -18,16 +19,19 @@ class GakujoSurfaceTheme extends ThemeExtension<GakujoSurfaceTheme> {
       Theme.of(context).extension<GakujoSurfaceTheme>() ??
       const GakujoSurfaceTheme();
 
+  final bool kawaii;
   final bool windowBackdrop;
   final bool frostedChrome;
   final bool frostedOverlays;
 
   @override
   GakujoSurfaceTheme copyWith({
+    bool? kawaii,
     bool? windowBackdrop,
     bool? frostedChrome,
     bool? frostedOverlays,
   }) => GakujoSurfaceTheme(
+    kawaii: kawaii ?? this.kawaii,
     windowBackdrop: windowBackdrop ?? this.windowBackdrop,
     frostedChrome: frostedChrome ?? this.frostedChrome,
     frostedOverlays: frostedOverlays ?? this.frostedOverlays,

@@ -21,6 +21,8 @@ const _bundledLicenses = <(String, String)>[
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-9f'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-ijg'),
   ('libjpeg', 'assets/js/upload_compression/LICENSE.libjpeg-turbo'),
+  ('LINE Seed JP', 'assets/licenses/LINESeedJP-OFL.txt'),
+  ('Mochiy Pop One', 'assets/licenses/MochiyPopOne-OFL.txt'),
   ('Noto Sans CJK', 'assets/licenses/NotoSansCJK.txt'),
   ('GNU Unifont', 'assets/licenses/Unifont-OFL.txt'),
   ('Sparkle', 'assets/licenses/Sparkle.txt'),

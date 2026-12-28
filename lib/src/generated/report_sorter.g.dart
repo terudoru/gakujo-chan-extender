@@ -177,6 +177,36 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
     }
   }
 
+  // web_scripts/src/shared/report_layout.ts
+  function installReportLayout(doc) {
+    if (!doc.head || doc.getElementById("mbg-report-layout")) return;
+    const style = doc.createElement("style");
+    style.id = "mbg-report-layout";
+    style.media = "screen";
+    const row = "#enqListForm table:nth-of-type(2) > tbody > tr:is(thead ~ tbody > tr, :not(:first-child)):has(> td:nth-child(8))";
+    const list = "#enqListForm ul.campussmart-list li:not(.header)";
+    style.textContent = `
+    ${row} { height: 52px !important; }
+    ${row} > td {
+      padding-block: 6px !important;
+      line-height: 1.4 !important;
+      vertical-align: middle !important;
+    }
+    ${list}:has(span.h3):not(:has(tr)),
+    ${list} tr:has(span.h3) > td {
+      box-sizing: border-box;
+      min-height: 52px;
+      padding-block: 10px !important;
+    }
+    ${list} tr:has(span.h3) { height: 52px !important; }
+    ${row} :is(button, input[type=button], input[type=submit]),
+    ${list}:has(span.h3) :is(button, input[type=button], input[type=submit]) {
+      min-height: 30px !important;
+    }
+  `;
+    doc.head.appendChild(style);
+  }
+
   // web_scripts/node_modules/lucide/dist/esm/defaultAttributes.mjs
   var defaultAttributes = {
     xmlns: "http://www.w3.org/2000/svg",
@@ -458,7 +488,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
 
   // web_scripts/src/report_sorter/main.ts
   function reportSorter() {
-    var version = 9;
+    var version = 10;
     var pendingButtonId = "mbg-report-pending-button";
     var mobileButtonId = "mbg-report-mobile-pending-button";
     function normalizeInitialSort(value) {
@@ -589,6 +619,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         button == null ? void 0 : button.remove();
         return false;
       }
+      installReportLayout(doc);
       if (!button) {
         button = injectedButton(doc, "未提出優先");
         button.id = mobileButtonId;
@@ -679,6 +710,7 @@ const String _gakujoReportSorterJsPrefix = r'''(function(__mbgConfig) {
         });
         return updateMobile();
       }
+      installReportLayout(table.ownerDocument || document);
       addButton("mbg-report-title-button", "タイトル順", sortByTitle);
       addButton("mbg-report-number-button", "開講番号順", sortByNumber);
       addButton("mbg-report-date-button", "提出期間順", sortByDate);

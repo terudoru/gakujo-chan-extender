@@ -1,11 +1,13 @@
 /// <reference types="node" />
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const entries: ({ source: string; output: string; name: string; kind?: 'statement' | 'expression'; config?: true; asset?: false; minify?: true } | { source: string; output: string; asset: true; name?: never; kind?: never; config?: never; minify?: never })[] = [
+  { source: 'web_scripts/src/site_theme/main.ts', output: 'lib/src/generated/site_theme.g.dart', name: 'gakujoSiteThemeJs', kind: 'expression', config: true },
   { source: 'web_scripts/src/auto_link/main.ts', output: 'lib/src/generated/auto_link.g.dart', name: 'gakujoAutoLinkJs', minify: true },
   { source: 'web_scripts/src/course_planner/capture.ts', output: 'lib/src/generated/course_planner_capture.g.dart', name: 'coursePlannerCaptureJs', kind: 'expression', config: true },
   { source: 'web_scripts/src/course_planner/fetch.ts', output: 'lib/src/generated/course_planner_fetch.g.dart', name: 'coursePlannerFetchJs', kind: 'expression', config: true },
@@ -80,8 +82,19 @@ const entries: ({ source: string; output: string; name: string; kind?: 'statemen
 const check = process.argv.includes('--check');
 const stale: string[] = [];
 
+async function fontHash(file: string) {
+  const font = await readFile(resolve(root, 'assets/fonts', file));
+  return createHash('sha256').update(font).digest('hex');
+}
+
 for (const entry of entries) {
   const result = await build({
+    define: entry.name === 'gakujoSiteThemeJs' ? {
+      __mbgFontHashes: JSON.stringify({
+        'Mochiy Pop One': await fontHash('MochiyPopOne-Regular.ttf'),
+        'LINE Seed JP': await fontHash('LINESeedJP-Regular.ttf'),
+      }),
+    } : undefined,
     entryPoints: [resolve(root, entry.source)],
     bundle: true,
     format: entry.asset ? 'esm' : 'iife',

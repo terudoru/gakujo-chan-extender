@@ -41,11 +41,14 @@ Future<bool> initializeDesktopWindowMaterial() async {
   return false;
 }
 
-Future<void> updateDesktopWindowMaterial() async {
+Future<void> updateDesktopWindowMaterial({
+  bool kawaii = false,
+  Color? accent,
+}) async {
   // AppKit vibrancy inherits the window's system appearance automatically.
   if (kIsWeb || !Platform.isWindows) return;
   try {
-    await _setEffect(WindowEffect.mica);
+    await _setEffect(WindowEffect.mica, kawaii: kawaii, accent: accent);
   } on PlatformException catch (error) {
     developer.log('Window material unavailable: ${error.code}');
   } on MissingPluginException {
@@ -53,16 +56,22 @@ Future<void> updateDesktopWindowMaterial() async {
   }
 }
 
-Future<void> _setEffect(WindowEffect effect) {
+Future<void> _setEffect(
+  WindowEffect effect, {
+  bool kawaii = false,
+  Color? accent,
+}) {
   final dark =
       WidgetsBinding.instance.platformDispatcher.platformBrightness ==
       Brightness.dark;
   return Window.setEffect(
     effect: Platform.isWindows && dark ? WindowEffect.solid : effect,
     color: Platform.isWindows && dark
-        ? gakujoDarkTheme(platform: TargetPlatform.windows)
-              .colorScheme
-              .surfaceContainerLow
+        ? gakujoDarkTheme(
+            platform: TargetPlatform.windows,
+            kawaii: kawaii,
+            accent: accent,
+          ).colorScheme.surfaceContainerLow
         : const Color(0x00000000),
     dark: dark,
   );
