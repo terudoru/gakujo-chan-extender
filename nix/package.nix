@@ -89,7 +89,7 @@ flutter347.buildFlutterApplication {
 
   meta = {
     description = "Unofficial desktop app for Niigata University's Gakujo student information system";
-    homepage = "https://github.com/sonidori98/gakujo-chan-extender";
+    homepage = "https://github.com/terudoru/gakujo-chan-extender";
     license = lib.licenses.mit;
     mainProgram = "morebettergakujo";
     platforms = [ "x86_64-linux" "aarch64-linux" ];

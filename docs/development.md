@@ -43,7 +43,7 @@ NixOS や Home Manager の flake からは、入力に追加して `packages.<sy
 
 ```nix
 inputs.gakujo = {
-  url = "github:sonidori98/gakujo-chan-extender";
+  url = "github:terudoru/gakujo-chan-extender";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 ```
