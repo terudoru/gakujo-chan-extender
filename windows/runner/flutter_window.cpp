@@ -4,6 +4,7 @@
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 #include <windows.h>
+#include <commctrl.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.UI.Notifications.h>
 
@@ -233,6 +234,20 @@ void DeleteAllDeadlineNotifications(HWND hwnd) {
   }
 }
 
+// Flutter crashes when UI Automation asks a view that is being destroyed for
+// its accessibility root, so the question must not reach it.
+LRESULT CALLBACK IgnoreAccessibilityRequests(HWND hwnd, UINT message,
+                                             WPARAM wparam, LPARAM lparam,
+                                             UINT_PTR id, DWORD_PTR) {
+  if (message == WM_GETOBJECT) {
+    return 0;
+  }
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(hwnd, IgnoreAccessibilityRequests, id);
+  }
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
@@ -397,6 +412,10 @@ void FlutterWindow::OnDestroy() {
   notification_channel_.reset();
   window_channel_.reset();
   if (flutter_controller_) {
+    if (flutter_controller_->view()) {
+      SetWindowSubclass(flutter_controller_->view()->GetNativeWindow(),
+                        IgnoreAccessibilityRequests, 1, 0);
+    }
     flutter_controller_ = nullptr;
   }
 

@@ -90,20 +90,43 @@ void RegisterUrlProtocol(const std::wstring& exe_path) {
   RegCloseKey(key);
 }
 
-bool ActivateExistingInstance(const std::string& url) {
-  HWND window = nullptr;
-  // The owning process may still be creating its window.
-  for (int attempt = 0; attempt < 100; ++attempt) {
-    window = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"More Better Gakujo");
-    if (window) {
-      break;
-    }
-    Sleep(50);
-  }
-  if (!window) {
-    return false;
-  }
+bool IsResponding(HWND window) {
+  DWORD_PTR result = 0;
+  return SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000,
+                             &result) != 0;
+}
 
+// Returns true once this process owns |mutex|. Otherwise |window| is the
+// running instance's window, or null if none appeared in time.
+bool TakeOverOrFindWindow(HANDLE mutex, HWND* window) {
+  // The owner may still be creating its window, or still exiting after closing
+  // it. Windows can hold a crashed process for over a minute.
+  constexpr ULONGLONG kTimeoutMs = 90000;
+  const ULONGLONG start = GetTickCount64();
+  DWORD wait_ms = 0;
+  do {
+    const HWND previous = *window;
+    const DWORD result = WaitForSingleObject(mutex, wait_ms);
+    if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
+      return true;
+    }
+    // A hidden window is not ready yet or is being destroyed. A visible one may
+    // have just been told to close, so check that it stays. A crashed process
+    // leaves a visible window that no longer responds.
+    *window =
+        FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"More Better Gakujo");
+    if (*window && !IsWindowVisible(*window)) {
+      *window = nullptr;
+    }
+    if (*window && *window == previous && IsResponding(*window)) {
+      return false;
+    }
+    wait_ms = *window ? 300 : 50;
+  } while (GetTickCount64() - start < kTimeoutMs);
+  return false;
+}
+
+bool ActivateExistingInstance(HWND window, const std::string& url) {
   DWORD process_id = 0;
   GetWindowThreadProcessId(window, &process_id);
   AllowSetForegroundWindow(process_id);
@@ -193,10 +216,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   if (mutex_error == ERROR_ALREADY_EXISTS) {
-    const DWORD wait_result = WaitForSingleObject(instance_mutex.get(), 0);
-    if (wait_result != WAIT_OBJECT_0 && wait_result != WAIT_ABANDONED) {
-      return ActivateExistingInstance(pending_notification_url) ? EXIT_SUCCESS
-                                                              : EXIT_FAILURE;
+    HWND window = nullptr;
+    if (!TakeOverOrFindWindow(instance_mutex.get(), &window)) {
+      return window &&
+                     ActivateExistingInstance(window, pending_notification_url)
+                 ? EXIT_SUCCESS
+                 : EXIT_FAILURE;
     }
   }
 
