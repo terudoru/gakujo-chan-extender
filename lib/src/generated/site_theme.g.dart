@@ -32,18 +32,22 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   }
 
   // web_scripts/src/site_theme/main.ts
+  var editorSelector = "#portal-setting-area, .portal-setting-area";
   function sheet(c) {
-    const visible = ":not(.portal-setting-area, .portal-setting-area *, [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)";
+    const visible = ":not(:where(#portal-setting-area, #portal-setting-area *, .portal-setting-area, .portal-setting-area *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)";
+    const navigation = ":is(#tabmenu-area, .tabmenu-area, .tabcell-sel)";
+    const surfaces = ":is(#header-span, #logo-span, #tab-span, #body-span, #footer-span, .header-span, .logo-span, .tab-span, .body-span, .footer-span)";
     const ordinary = ':not(a[onclick*="CallDetail("])';
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
     const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
     return `@layer mbg-portal {
     :root${visible} { color-scheme: ${c.dark ? "dark" : "light"}; accent-color: ${c.accent}; }
-    :is(html, body, .body-span, .header-span, .footer-span, .logo-span, .tab-span, .login-top-title)${visible} {
+    :is(html, body, .login-top-title)${visible}, ${surfaces}${visible} {
       background-color: ${c.background} !important;
       color: ${c.text} !important;
     }
-    :is(body, div, p, span, label, li, a, h1, h2, h3, h4, h5, h6, th, td, button, input, select, textarea, font)${visible}:not([class*="icon"], [class*="fa-"], [type=password], pre *, code *) {
+    :is(body, body *)${visible}:not([class*="icon"], [class*="fa-"], .fa, [type=password],
+        pre, pre *, code, code *, kbd, samp, svg, svg *, math, math *) {
       font-family: ${family} !important;
     }
     :is(table, th, td, fieldset, .campussmart-list, .campussmart-list li, input, textarea, select)${visible} {
@@ -61,33 +65,39 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     :is(a:link, a:visited, a[onclick], h1, h2, h3, .h3, #portaluser)${visible}${ordinary} {
       color: ${c.accent} !important;
     }
-    :is(.tabcell-sel, .tabmenu-area, .login-top-box)${visible} {
+    ${navigation}${visible}, .login-top-box${visible} {
       background-color: ${c.accent} !important;
       color: ${c.onAccent} !important;
     }
     /* The portal sets some backgrounds inline with !important. Paint inside
        the box, below its content, without rewriting the user's saved palette. */
-    :is(.tabmenu-area, .tabcell-sel)${visible} {
+    ${navigation}${visible} {
       box-shadow: inset 0 0 0 100vmax ${c.accent} !important;
       border-color: ${c.accent} !important;
     }
-    :is(.header-span, .logo-span, .tab-span, .body-span, .footer-span)${visible} {
+    ${surfaces}${visible} {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
-      border-color: ${c.line} !important;
+      border-color: transparent !important;
+    }
+    :is(#header-area, .header-area, #tab-span, .tab-span) :is(div, a, img)${visible},
+    .tabcell:not(.tabcell-sel)${visible} {
+      border-color: transparent !important;
     }
     :is(.portlet, .portlet-title, .tabcell:not(.tabcell-sel))${visible} {
-      border-color: ${c.line} !important;
       box-shadow: none !important;
+    }
+    :is(.portlet, .portlet-title)${visible} {
+      border-color: ${c.line} !important;
     }
     .tabcell:not(.tabcell-sel):hover${visible} {
       background-color: ${c.tint} !important;
       color: ${c.onTint} !important;
     }
-    .tabmenu-area .mbg-design-button.mbg-design-primary {
+    :is(#tabmenu-area, .tabmenu-area) .mbg-design-button.mbg-design-primary {
       --mbg-preview-primary: ${c.onAccent} !important;
       --mbg-preview-on-primary: ${c.accent} !important;
     }
-    :is(.tabcell-sel, .tabmenu-area) :is(a, span, #portaluser)${visible}${ordinary} {
+    ${navigation} :is(a, span, #portaluser)${visible}${ordinary} {
       color: ${c.onAccent} !important;
     }
     :is(input, button).ui-button${visible}:not(:disabled) { background-image: none !important; }
@@ -135,12 +145,12 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
   }
   function standaloneEditor(doc) {
     const field = doc.getElementById("portal-header-bgcolor");
-    return !!field && !field.closest(".portal-setting-area") && field.getClientRects().length > 0;
+    return !!field && !field.closest(editorSelector) && field.getClientRects().length > 0;
   }
   function install(font) {
     var _a;
     const styles = /* @__PURE__ */ new WeakMap();
-    const panel = (_a = document.getElementById("portal-header-bgcolor")) == null ? void 0 : _a.closest(".portal-setting-area");
+    const panel = (_a = document.getElementById("portal-header-bgcolor")) == null ? void 0 : _a.closest(editorSelector);
     const observer = panel ? new ResizeObserver(sync) : null;
     if (panel) observer == null ? void 0 : observer.observe(panel);
     let revision;

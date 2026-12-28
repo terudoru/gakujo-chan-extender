@@ -18,14 +18,17 @@ const pageHtml = `<!doctype html><meta charset=utf-8>
     div.header-area > div.tab-span, body.portal-body > div.body-span { background: white !important; }
   </style>
   <body class="portal-body">
-  <div class="portal-setting-area" style="display:none">
+  <div id="portal-setting-area" style="display:none">
     <form class="portal-setting-form"><input id="portal-header-bgcolor" value="#006642"></form>
   </div>
   <div class="tab-span"><div class="tabcell tabcell-sel"><a href="#">連絡通知</a></div></div>
   <div class="tabmenu-span"><div class="tabmenu-area">連絡通知</div></div>
   <div class="header-area">
     <div class="logo-span" style="background:#fff !important">大学</div>
-    <div class="tabmenu-area" id="portal-strip" style="background:#006642 !important">連絡通知</div>
+    <div id="tabmenu-area" style="background:#006642 !important">
+      <div id="tabmenutable"><small style="font-family:serif">連絡通知</small></div>
+    </div>
+    <div id="tab-span"><div class="tabcell" style="border:1px solid white">HOME</div></div>
   </div>
   <div class="portlet" style="box-shadow:3px 3px 3px black">お知らせ</div>
   <input type="button" class="ui-button" value="更新">
@@ -86,7 +89,9 @@ try {
   assert.match(await style('.tabmenu-span .tabmenu-area', 'fontFamily'), /MBG Mochiy Pop One/);
   assert.equal(await style('.body-span', 'backgroundColor'), await style('body', 'backgroundColor'));
   assert.equal(await style('input.ui-button', 'backgroundColor'), await style('td button', 'backgroundColor'));
-  assert.equal(await painted('#portal-strip'), 'rgb(164, 59, 102)');
+  assert.equal(await painted('#tabmenu-area'), 'rgb(164, 59, 102)');
+  assert.match(await style('#tabmenutable small', 'fontFamily'), /MBG Mochiy Pop One/);
+  assert.equal(await style('#tab-span .tabcell', 'borderColor'), 'rgba(0, 0, 0, 0)');
   assert.equal(await painted('.logo-span'), await style('body', 'backgroundColor'));
   assert.doesNotMatch(await style('.portlet', 'boxShadow'), /rgb\(0, 0, 0\)/);
   const external = page.frames().find(f => f.url().startsWith('https://example.org'));
@@ -95,14 +100,14 @@ try {
   await apply('custom');
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(24, 64, 128)');
   assert.equal(await style('td button', 'backgroundColor'), 'rgb(24, 64, 128)');
-  assert.equal(await painted('#portal-strip'), 'rgb(24, 64, 128)');
-  const toggleEditor = open => page.locator('.portal-setting-area').evaluate((el, open) => {
+  assert.equal(await painted('#tabmenu-area'), 'rgb(24, 64, 128)');
+  const toggleEditor = open => page.locator('#portal-setting-area').evaluate((el, open) => {
     el.style.display = open ? 'block' : 'none';
   }, open);
   await toggleEditor(true);
   await page.waitForFunction(() => getComputedStyle(document.body).fontFamily === 'serif');
   assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(0, 102, 66)');
-  assert.equal(await painted('#portal-strip'), 'rgb(0, 102, 66)');
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
   assert.equal(await page.inputValue('#portal-header-bgcolor'), '#006642');
   assert.equal(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily.includes('MBG')), false);
   await toggleEditor(false);
@@ -143,13 +148,13 @@ try {
   assert.equal(await frameColor(), original);
   assert.equal(await style('body', 'fontFamily'), 'serif');
   assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(0, 102, 66)');
-  assert.equal(await painted('#portal-strip'), 'rgb(0, 102, 66)');
+  assert.equal(await painted('#tabmenu-area'), 'rgb(0, 102, 66)');
   assert.doesNotMatch(await style(timeoutButton, 'fontFamily'), /MBG/);
   assert.equal(await style('.mbg-preview-button', 'backgroundColor'), 'rgb(0, 128, 0)');
   assert.equal(await page.evaluate(() => document.fonts.size), 0);
   assert.equal(await page.inputValue('input[name=draft]'), 'まだ入力中');
   await page.evaluate(() => {
-    document.querySelector('.portal-setting-area').remove();
+    document.querySelector('#portal-setting-area').remove();
     document.querySelector('input[name=draft]').id = 'portal-header-bgcolor';
   });
   assert.equal(await page.evaluate(scripts.kawaii[0]), false);
