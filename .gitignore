@@ -64,3 +64,7 @@ proxmox-jobs.sqlite3
 
 # The Pages workflow builds the course planner from course_planner/.
 /site/planner/
+
+# Nix build outputs
+/result
+/result-*

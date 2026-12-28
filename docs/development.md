@@ -30,6 +30,29 @@ npm --prefix web_scripts ci
 
 `flutter test` の一部は `node` を起動して TypeScript のテストを動かすので、Node.js にパスを通しておいてください。
 
+## Nix flake（NixOS）
+
+`flake.nix` で Linux 版をビルドできます。パッケージの定義は `nix/package.nix` です。
+
+```sh
+nix build   # ./result/bin/morebettergakujo
+nix run
+```
+
+NixOS や Home Manager の flake からは、入力に追加して `packages.<system>.default` を入れます。
+
+```nix
+inputs.gakujo = {
+  url = "github:sonidori98/gakujo-chan-extender";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+- nixpkgs の Flutter に合わせて 3.47.4 でビルドします。ビルド内だけで `pubspec.yaml` の下限を下げています。下限を上げるときは `nix/package.nix` の `postPatch` も直してください
+- Google OAuth のクライアント ID は渡していないので、Google ドライブ保存などの Google 連携は使えません
+- アプリ内からの更新はできません。`nix flake update` で更新します
+- 秘密の保存には Secret Service（gnome-keyring など）が必要です
+
 ## ビルドとテスト
 
 ```sh
