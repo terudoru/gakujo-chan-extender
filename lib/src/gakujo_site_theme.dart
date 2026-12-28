@@ -10,6 +10,7 @@ import 'gakujo_local_prefs_store.dart';
 import 'generated/site_theme.g.dart';
 
 class GakujoSiteTheme {
+  final _session = DateTime.now().microsecondsSinceEpoch.toString();
   int _revision = 0;
   bool _wasEnabled = false;
   // A page restored by Back may still have an earlier theme.
@@ -53,6 +54,28 @@ class GakujoSiteTheme {
     };
   }
 
+  // Document-start scripts are registered once per WebView. Later palette
+  // changes are remembered by this tab until a new controller takes over.
+  Map<String, Object?> _settings(
+    GakujoAppearance appearance,
+    Brightness brightness,
+  ) {
+    _wasEnabled |= appearance.matchSite;
+    return {
+      'session': _session,
+      'palette': appearance.matchSite ? _colors(appearance, brightness) : null,
+    };
+  }
+
+  String documentStart({
+    required GakujoAppearance appearance,
+    required Brightness brightness,
+  }) => gakujoSiteThemeJs({
+    'early': true,
+    'revision': 0,
+    ..._settings(appearance, brightness),
+  });
+
   Future<void> apply({
     required GakujoAppearance appearance,
     required Brightness brightness,
@@ -62,7 +85,6 @@ class GakujoSiteTheme {
     final revision = ++_revision;
     bool current() => revision == _revision && isCurrent();
     if (!current() || (!appearance.matchSite && !_wasEnabled)) return;
-    _wasEnabled |= appearance.matchSite;
     Future<bool> send(Map<String, Object?> config) async {
       final result = await evaluate(
         gakujoSiteThemeJs({'revision': revision, ...config}),
@@ -71,11 +93,7 @@ class GakujoSiteTheme {
     }
 
     try {
-      final needsFont = await send({
-        'palette': appearance.matchSite
-            ? _colors(appearance, brightness)
-            : null,
-      });
+      final needsFont = await send(_settings(appearance, brightness));
       if (!current() || !needsFont || !appearance.matchSite) return;
       // Reuse the app asset. Keep each platform channel message small and
       // stop immediately if the page or user preference changes mid-transfer.

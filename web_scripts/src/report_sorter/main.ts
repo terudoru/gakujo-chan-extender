@@ -1,9 +1,10 @@
 import { watchPage } from '../shared/page_watch.js';
 import { mainFrameDocument } from '../shared/main_frame_document.js';
+import { installReportLayout } from '../shared/report_layout.js';
 import { injectedButton } from '../shared/design.js';
 declare const __mbgConfig: { initialSort?: string };
 function reportSorter() {
-  var version = 9;
+  var version = 10;
   var pendingButtonId = 'mbg-report-pending-button';
   var mobileButtonId = 'mbg-report-mobile-pending-button';
   function normalizeInitialSort(value: unknown) {
@@ -155,6 +156,7 @@ function reportSorter() {
       button?.remove();
       return false;
     }
+    installReportLayout(doc);
     if (!button) {
       button = injectedButton(doc, '未提出優先');
       button.id = mobileButtonId;
@@ -257,6 +259,7 @@ function reportSorter() {
         });
       return updateMobile();
     }
+    installReportLayout(table.ownerDocument || document);
     addButton('mbg-report-title-button', 'タイトル順', sortByTitle);
     addButton('mbg-report-number-button', '開講番号順', sortByNumber);
     addButton('mbg-report-date-button', '提出期間順', sortByDate);

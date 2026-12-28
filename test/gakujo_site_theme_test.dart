@@ -60,6 +60,10 @@ void main() {
         final file = File('${dir.path}/scripts.json');
         await file.writeAsString(
           jsonEncode({
+            'early': theme.documentStart(
+              appearance: kawaii,
+              brightness: Brightness.light,
+            ),
             'kawaii': await scripts(kawaii, font: true),
             'custom': await scripts(kawaii.withColor(0x184080)),
             'dark': await scripts(kawaii, dark: true),

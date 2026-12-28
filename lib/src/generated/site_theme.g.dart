@@ -10,6 +10,9 @@ String gakujoSiteThemeJs(Map<String, Object?> config) =>
 const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
 "use strict";
 (() => {
+  // <define:__mbgFontHashes>
+  var define_mbgFontHashes_default = { "Mochiy Pop One": "9e009430e1316c271a5f34759c6b65fc343c4e806f193042528887e7235a92c6", "LINE Seed JP": "5bd423688e032442b377e14687a629e7b2429998c10b9b06936537e7263493a5" };
+
   // web_scripts/src/shared/page_watch.ts
   function collectPageDocuments(win) {
     var docs = [];
@@ -31,8 +34,70 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     return docs;
   }
 
+  // web_scripts/src/shared/report_layout.ts
+  function installReportLayout(doc) {
+    if (!doc.head || doc.getElementById("mbg-report-layout")) return;
+    const style = doc.createElement("style");
+    style.id = "mbg-report-layout";
+    style.media = "screen";
+    const row = "#enqListForm table:nth-of-type(2) > tbody > tr:is(thead ~ tbody > tr, :not(:first-child)):has(> td:nth-child(8))";
+    const list = "#enqListForm ul.campussmart-list li:not(.header)";
+    style.textContent = `
+    ${row} { height: 52px !important; }
+    ${row} > td {
+      padding-block: 6px !important;
+      line-height: 1.4 !important;
+      vertical-align: middle !important;
+    }
+    ${list}:has(span.h3):not(:has(tr)),
+    ${list} tr:has(span.h3) > td {
+      box-sizing: border-box;
+      min-height: 52px;
+      padding-block: 10px !important;
+    }
+    ${list} tr:has(span.h3) { height: 52px !important; }
+    ${row} :is(button, input[type=button], input[type=submit]),
+    ${list}:has(span.h3) :is(button, input[type=button], input[type=submit]) {
+      min-height: 30px !important;
+    }
+  `;
+    doc.head.appendChild(style);
+  }
+
   // web_scripts/src/site_theme/main.ts
   var editorSelector = "#portal-setting-area, .portal-setting-area";
+  var portal = "https://gakujo.iess.niigata-u.ac.jp";
+  var themeKey = "mbg-site-theme";
+  function paletteFor(config) {
+    try {
+      if (!config.early) {
+        sessionStorage.setItem(themeKey, JSON.stringify(config));
+      } else {
+        const saved = JSON.parse(sessionStorage.getItem(themeKey) || "null");
+        if ((saved == null ? void 0 : saved.session) === config.session) {
+          const p = saved.palette;
+          if (p === null) return null;
+          if (typeof (p == null ? void 0 : p.dark) === "boolean" && (p.font === "Mochiy Pop One" || p.font === "LINE Seed JP") && [p.background, p.card, p.text, p.tint, p.onTint, p.accent, p.onAccent, p.line, p.error].every((color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))) return p;
+        }
+      }
+    } catch (e) {
+    }
+    return config.palette;
+  }
+  async function cachedFont(font, write) {
+    var _a;
+    const cache = await caches.open("mbg-site-font-v1");
+    const key = portal + "/.mbg-font/" + encodeURIComponent(font);
+    if (write) {
+      await cache.put(key, new Response(write));
+      return;
+    }
+    const data = await ((_a = await cache.match(key)) == null ? void 0 : _a.arrayBuffer());
+    if (!data) return;
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (hash === define_mbgFontHashes_default[font]) return data;
+  }
   function sheet(c) {
     const visible = ":not(:where(#portal-setting-area, #portal-setting-area *, .portal-setting-area, .portal-setting-area *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)";
     const navigation = ":is(#tabmenu-area, .tabmenu-area, .tabcell-sel)";
@@ -147,21 +212,47 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     const field = doc.getElementById("portal-header-bgcolor");
     return !!field && !field.closest(editorSelector) && field.getClientRects().length > 0;
   }
-  function install(font) {
-    var _a;
+  function install(font, early) {
+    const docs = new Set(early ? [document] : collectPageDocuments(window));
     const styles = /* @__PURE__ */ new WeakMap();
-    const panel = (_a = document.getElementById("portal-header-bgcolor")) == null ? void 0 : _a.closest(editorSelector);
-    const observer = panel ? new ResizeObserver(sync) : null;
-    if (panel) observer == null ? void 0 : observer.observe(panel);
+    let panel;
+    let observer;
+    let disposed = false;
     let revision;
     let css;
     let face;
     let bytes;
-    function sync() {
+    if (early) {
+      void cachedFont(font).then((data) => {
+        if (!data || disposed || face) return;
+        face = new FontFace("MBG " + font, data);
+        bytes = void 0;
+        sync();
+      }).catch(() => {
+      });
+    }
+    function sync(child) {
+      var _a;
+      if (child) docs.add(child);
+      if (disposed) return;
+      const editor = (_a = document.getElementById("portal-header-bgcolor")) == null ? void 0 : _a.closest(editorSelector);
+      if (panel !== editor) {
+        observer == null ? void 0 : observer.disconnect();
+        panel = editor;
+        if (panel) (observer != null ? observer : observer = new ResizeObserver(() => sync())).observe(panel);
+      }
       const media = (panel == null ? void 0 : panel.getClientRects().length) ? "not all" : "screen";
-      for (const doc of collectPageDocuments(window)) {
-        if (doc.contentType !== "text/html" || !doc.head || standaloneEditor(doc)) continue;
+      for (const doc of docs) {
+        if (!doc.defaultView) {
+          docs.delete(doc);
+          continue;
+        }
+        if (doc.contentType !== "text/html" || !doc.head) continue;
         let style = styles.get(doc);
+        if (standaloneEditor(doc)) {
+          style == null ? void 0 : style.remove();
+          continue;
+        }
         if (!style) {
           style = doc.createElement("style");
           styles.set(doc, style);
@@ -174,11 +265,12 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
       }
     }
     function onLoad(event) {
-      var _a2;
-      if (/^(IFRAME|FRAME)$/.test((_a2 = event.target) == null ? void 0 : _a2.tagName)) sync();
+      const frame = event.target;
+      if (/^(IFRAME|FRAME)$/.test(frame == null ? void 0 : frame.tagName)) sync(frame.contentDocument);
     }
     return {
       font,
+      sync,
       update(next, palette) {
         revision = next;
         bytes = void 0;
@@ -194,35 +286,67 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
         for (let i = 0; i < decoded.length; i++) bytes[chunk.offset + i] = decoded.charCodeAt(i);
         if (chunk.offset + decoded.length === bytes.length) {
           face = new FontFace("MBG " + font, bytes);
+          void cachedFont(font, bytes).catch(() => {
+          });
           bytes = void 0;
           sync();
         }
         return true;
       },
       remove() {
-        var _a2;
+        var _a;
+        disposed = true;
         observer == null ? void 0 : observer.disconnect();
-        for (const doc of collectPageDocuments(window)) {
+        for (const doc of docs) {
           doc.removeEventListener("load", onLoad, true);
-          (_a2 = styles.get(doc)) == null ? void 0 : _a2.remove();
+          (_a = styles.get(doc)) == null ? void 0 : _a.remove();
           if (face) doc.fonts.delete(face);
         }
       }
     };
   }
+  function prepareDocument(root) {
+    const ready = () => {
+      var _a;
+      installReportLayout(document);
+      (_a = root.__MBG_SITE_THEME) == null ? void 0 : _a.sync(document);
+    };
+    if (document.head) ready();
+    else {
+      const observer = new MutationObserver(() => {
+        if (!document.head) return;
+        observer.disconnect();
+        ready();
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+      var _a;
+      return (_a = root.__MBG_SITE_THEME) == null ? void 0 : _a.sync(document);
+    }, { once: true });
+  }
   function apply(config) {
-    var _a, _b, _c;
-    if (window !== window.top || location.origin !== "https://gakujo.iess.niigata-u.ac.jp" || document.contentType !== "text/html") return false;
+    var _a, _b;
+    const root = window.top;
+    if (!root || document.contentType !== "text/html") return false;
+    try {
+      if (root.location.origin !== portal || window.origin !== portal) return false;
+    } catch (e) {
+      return false;
+    }
+    if ("early" in config && config.early) prepareDocument(root);
+    if (window !== root) return false;
     const current = window.__MBG_SITE_THEME;
     if ("data" in config) return (_a = current == null ? void 0 : current.append(config)) != null ? _a : false;
+    const palette = paletteFor(config);
     const editing = standaloneEditor(document);
-    if (current && (editing || current.font !== ((_b = config.palette) == null ? void 0 : _b.font))) {
+    if (current && (editing || current.font !== (palette == null ? void 0 : palette.font))) {
       current.remove();
       delete window.__MBG_SITE_THEME;
     }
-    if (!config.palette || editing) return false;
-    const active = (_c = window.__MBG_SITE_THEME) != null ? _c : window.__MBG_SITE_THEME = install(config.palette.font);
-    return active.update(config.revision, config.palette);
+    if (!palette || editing) return false;
+    const active = (_b = window.__MBG_SITE_THEME) != null ? _b : window.__MBG_SITE_THEME = install(palette.font, !!config.early);
+    return active.update(config.revision, palette);
   }
   __mbgEntryResult = apply(__mbgConfig);
 })();

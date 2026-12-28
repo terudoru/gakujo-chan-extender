@@ -160,6 +160,93 @@ try {
   assert.equal(await page.evaluate(scripts.kawaii[0]), false);
   assert.equal(await style('body', 'fontFamily'), 'serif');
   assert.equal(await page.inputValue('#portal-header-bgcolor'), 'まだ入力中');
+  // Hold the iframe load open. The report must already use the app font
+  // and spacing before the late page-finished callbacks get a chance to run.
+  await apply('off');
+  await page.addInitScript({ content: scripts.early });
+  let finishImage;
+  let held = new Promise(resolve => { finishImage = resolve; });
+  await page.route(origin + '/hold', async route => {
+    await held;
+    await route.fulfill({ status: 204 });
+  });
+  await page.route(origin + '/list', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><meta charset=utf-8>
+      <style>tr { height: 34px } button { height: 20px } body { font: 12px serif }</style>
+      <form id="enqListForm">
+        <table><tr id="filter"><td>検索</td></tr></table>
+        <table><tr id="header"><th colspan=8>タイトル</th></tr>
+          <tr id="report"><td>レポート</td><td>第1回</td><td>未提出</td>
+            <td>番号</td><td>科目</td><td>学期</td><td>曜日</td><td><button>提出</button></td></tr>
+        </table>
+        <ul class="campussmart-list"><li class="header">見出し</li>
+          <li id="mobile"><span class="h3">小テスト</span></li></ul>
+      </form>
+      <table><tr id="other"><td>お知らせ</td></tr></table>
+      <img src="/hold">`,
+  }));
+  await page.route(origin + '/portal', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><meta charset=utf-8><body><a href="#">学情</a><iframe id="main-frame-if" src="/list"></iframe>',
+  }));
+  await page.goto(origin + '/portal', { waitUntil: 'domcontentloaded' });
+  const list = page.frameLocator('#main-frame-if');
+  const height = selector => list.locator(selector).evaluate(el => el.getBoundingClientRect().height);
+  const checkSpacing = async () => {
+    assert.ok(await height('#report') >= 52, 'roomier report row');
+    assert.ok(await height('#report button') >= 30, 'larger submit control');
+    for (const id of ['filter', 'header', 'other']) assert.equal(await height('#' + id), 34);
+    assert.ok(await height('#mobile') >= 52);
+    assert.ok(await height('li.header') < 30);
+  };
+  await checkSpacing();
+  assert.doesNotMatch(await style('body', 'fontFamily'), /MBG/);
+  finishImage();
+  await page.waitForLoadState();
+  await apply('kawaii');
+  await apply('custom');
+  await page.waitForFunction(async () => (await (await caches.open('mbg-site-font-v1')).keys()).length === 2);
+  held = new Promise(resolve => { finishImage = resolve; });
+  await page.goto(origin + '/portal', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => [...document.fonts].some(f => f.status === 'loaded'), null, { timeout: 3000 });
+  assert.equal(await style('a', 'color'), 'rgb(24, 64, 128)');
+  await verifyFace(page, 'Mochiy Pop One');
+  await list.locator('#report').waitFor();
+  assert.equal(await page.evaluate(() => document.readyState), 'interactive');
+  await verifyFace(page.frames().find(f => f.url() === origin + '/list'), 'Mochiy Pop One');
+  finishImage();
+  await page.waitForLoadState();
+  assert.equal(await page.evaluate(scripts.custom[0]), false, 'no second font transfer');
+  await checkSpacing();
+
+  // Switching just the report tab must reuse the current face even while
+  // the iframe is waiting on an image and its load event has not fired.
+  held = new Promise(resolve => { finishImage = resolve; });
+  const nav = page.waitForEvent('framenavigated', f => f.url() === origin + '/list');
+  await page.locator('iframe').evaluate(frame => frame.contentWindow.location.reload());
+  const next = await nav;
+  await next.waitForLoadState('domcontentloaded');
+  await verifyFace(next, 'Mochiy Pop One');
+  await checkSpacing();
+  finishImage();
+  await next.waitForLoadState();
+  await apply('off');
+  await page.reload();
+  assert.doesNotMatch(await style('body', 'fontFamily'), /MBG/);
+  assert.equal(await page.evaluate(() => document.fonts.size), 0);
+  await checkSpacing();
+  // A new WebView uses its own initial settings. Corrupted cached font data
+  // must request a fresh asset, not get registered as the chosen typeface.
+  await page.evaluate(async () => {
+    sessionStorage.clear();
+    const cache = await caches.open('mbg-site-font-v1');
+    for (const key of await cache.keys()) await cache.put(key, new Response('invalid'));
+  });
+  await page.reload();
+  assert.match(await style('body', 'fontFamily'), /MBG Mochiy Pop One/);
+  await apply('kawaii');
+  await verifyFace(page, 'Mochiy Pop One');
   await page.goto('https://example.org/');
   assert.equal(await page.evaluate(scripts.kawaii[0]), false);
   assert.doesNotMatch(await style('body', 'fontFamily'), /MBG/);

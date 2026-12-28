@@ -1,10 +1,13 @@
 import { collectPageDocuments } from '../shared/page_watch.js';
+import { installReportLayout } from '../shared/report_layout.js';
 
+declare const __mbgFontHashes: { 'Mochiy Pop One': string; 'LINE Seed JP': string };
+type Family = keyof typeof __mbgFontHashes;
 type Palette = {
-  dark: boolean; font: string; background: string; card: string; text: string;
+  dark: boolean; font: Family; background: string; card: string; text: string;
   tint: string; onTint: string; accent: string; onAccent: string; line: string; error: string;
 };
-type Update = { revision: number; palette: Palette | null };
+type Update = { revision: number; session: string; palette: Palette | null; early?: boolean };
 type Chunk = { revision: number; data: string; offset: number; size: number };
 declare const __mbgConfig: Update | Chunk;
 
@@ -15,6 +18,44 @@ declare global {
 }
 
 const editorSelector = '#portal-setting-area, .portal-setting-area';
+const portal = 'https://gakujo.iess.niigata-u.ac.jp';
+const themeKey = 'mbg-site-theme';
+
+// The tab may have changed appearance since the document-start script was
+// registered. Treat the portal's storage as untrusted before constructing CSS.
+function paletteFor(config: Update): Palette | null {
+  try {
+    if (!config.early) {
+      sessionStorage.setItem(themeKey, JSON.stringify(config));
+    } else {
+      const saved = JSON.parse(sessionStorage.getItem(themeKey) || 'null');
+      if (saved?.session === config.session) {
+        const p = saved.palette;
+        if (p === null) return null;
+        if (typeof p?.dark === 'boolean' && (p.font === 'Mochiy Pop One' || p.font === 'LINE Seed JP') &&
+            [p.background, p.card, p.text, p.tint, p.onTint, p.accent, p.onAccent, p.line, p.error]
+              .every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))) return p;
+      }
+    }
+  } catch { /* The current app settings still work without web storage. */ }
+  return config.palette;
+}
+
+// Cache just the bundled font, never a page or a request to the university.
+// The build supplies asset hashes so upgrades and damaged entries are misses.
+async function cachedFont(font: Family, write?: Uint8Array<ArrayBuffer>) {
+  const cache = await caches.open('mbg-site-font-v1');
+  const key = portal + '/.mbg-font/' + encodeURIComponent(font);
+  if (write) {
+    await cache.put(key, new Response(write));
+    return;
+  }
+  const data = await (await cache.match(key))?.arrayBuffer();
+  if (!data) return;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+  if (hash === __mbgFontHashes[font]) return data;
+}
 
 function sheet(c: Palette) {
   // Privacy covers and embedded viewers own their own text and backgrounds.
@@ -140,24 +181,51 @@ function standaloneEditor(doc: Document) {
   return !!field && !field.closest(editorSelector) && field.getClientRects().length > 0;
 }
 
-function install(font: string) {
+function install(font: Family, early: boolean) {
+  // Reading window.frames while an iframe is still about:blank can cause
+  // Chromium to run its start script on the temporary document only. Let
+  // each child register its own head, with load as a fallback for older views.
+  const docs = new Set(early ? [document] : collectPageDocuments(window));
   const styles = new WeakMap<Document, HTMLStyleElement>();
-  const panel = document.getElementById('portal-header-bgcolor')?.closest(editorSelector);
-  // Watch only the editor. Its CSS display changes without a page navigation.
-  // Suspend the same sheet in the portal and its frames during live preview.
-  const observer = panel ? new ResizeObserver(sync) : null;
-  if (panel) observer?.observe(panel);
+  let panel: Element | null | undefined;
+  let observer: ResizeObserver | undefined;
+  let disposed = false;
   let revision: number;
   let css: string;
   let face: FontFace | undefined;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
 
-  function sync() {
+  if (early) {
+    void cachedFont(font).then(data => {
+      if (!data || disposed || face) return;
+      face = new FontFace('MBG ' + font, data);
+      bytes = undefined;
+      sync();
+    }).catch(() => { /* Flutter supplies the asset on a cache miss. */ });
+  }
+
+  function sync(child?: Document | null) {
+    if (child) docs.add(child);
+    if (disposed) return;
+    // During early injection the Customize panel hasn't been parsed yet.
+    const editor = document.getElementById('portal-header-bgcolor')?.closest(editorSelector);
+    if (panel !== editor) {
+      observer?.disconnect();
+      panel = editor;
+      if (panel) (observer ??= new ResizeObserver(() => sync())).observe(panel);
+    }
     const media = panel?.getClientRects().length ? 'not all' : 'screen';
-    // collectPageDocuments skips frames the portal cannot access.
-    for (const doc of collectPageDocuments(window)) {
-      if (doc.contentType !== 'text/html' || !doc.head || standaloneEditor(doc)) continue;
+    for (const doc of docs) {
+      if (!doc.defaultView) {
+        docs.delete(doc);
+        continue;
+      }
+      if (doc.contentType !== 'text/html' || !doc.head) continue;
       let style = styles.get(doc);
+      if (standaloneEditor(doc)) {
+        style?.remove();
+        continue;
+      }
       if (!style) {
         style = doc.createElement('style');
         styles.set(doc, style);
@@ -171,11 +239,13 @@ function install(font: string) {
   }
 
   function onLoad(event: Event) {
-    if (/^(IFRAME|FRAME)$/.test((event.target as Element)?.tagName)) sync();
+    const frame = event.target as HTMLIFrameElement;
+    if (/^(IFRAME|FRAME)$/.test(frame?.tagName)) sync(frame.contentDocument);
   }
 
   return {
     font,
+    sync,
     update(next: number, palette: Palette) {
       revision = next;
       bytes = undefined;
@@ -191,14 +261,16 @@ function install(font: string) {
       for (let i = 0; i < decoded.length; i++) bytes[chunk.offset + i] = decoded.charCodeAt(i);
       if (chunk.offset + decoded.length === bytes.length) {
         face = new FontFace('MBG ' + font, bytes);
+        void cachedFont(font, bytes).catch(() => { /* Storage is optional. */ });
         bytes = undefined;
         sync();
       }
       return true;
     },
     remove() {
+      disposed = true;
       observer?.disconnect();
-      for (const doc of collectPageDocuments(window)) {
+      for (const doc of docs) {
         doc.removeEventListener('load', onLoad, true);
         styles.get(doc)?.remove();
         if (face) doc.fonts.delete(face);
@@ -207,19 +279,42 @@ function install(font: string) {
   };
 }
 
+function prepareDocument(root: Window) {
+  const ready = () => {
+    installReportLayout(document);
+    root.__MBG_SITE_THEME?.sync(document);
+  };
+  if (document.head) ready();
+  else {
+    const observer = new MutationObserver(() => {
+      if (!document.head) return;
+      observer.disconnect();
+      ready();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  }
+  document.addEventListener('DOMContentLoaded', () => root.__MBG_SITE_THEME?.sync(document), { once: true });
+}
+
 function apply(config: Update | Chunk) {
-  if (window !== window.top || location.origin !== 'https://gakujo.iess.niigata-u.ac.jp' ||
-      document.contentType !== 'text/html') return false;
+  const root = window.top;
+  if (!root || document.contentType !== 'text/html') return false;
+  try {
+    if (root.location.origin !== portal || window.origin !== portal) return false;
+  } catch { return false; }
+  if ('early' in config && config.early) prepareDocument(root);
+  if (window !== root) return false;
   const current = window.__MBG_SITE_THEME;
   if ('data' in config) return current?.append(config) ?? false;
+  const palette = paletteFor(config);
   const editing = standaloneEditor(document);
-  if (current && (editing || current.font !== config.palette?.font)) {
+  if (current && (editing || current.font !== palette?.font)) {
     current.remove();
     delete window.__MBG_SITE_THEME;
   }
-  if (!config.palette || editing) return false;
-  const active = window.__MBG_SITE_THEME ??= install(config.palette.font);
-  return active.update(config.revision, config.palette);
+  if (!palette || editing) return false;
+  const active = window.__MBG_SITE_THEME ??= install(palette.font, !!config.early);
+  return active.update(config.revision, palette);
 }
 
 __mbgEntryResult = apply(__mbgConfig);

@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,8 +82,19 @@ const entries: ({ source: string; output: string; name: string; kind?: 'statemen
 const check = process.argv.includes('--check');
 const stale: string[] = [];
 
+async function fontHash(file: string) {
+  const font = await readFile(resolve(root, 'assets/fonts', file));
+  return createHash('sha256').update(font).digest('hex');
+}
+
 for (const entry of entries) {
   const result = await build({
+    define: entry.name === 'gakujoSiteThemeJs' ? {
+      __mbgFontHashes: JSON.stringify({
+        'Mochiy Pop One': await fontHash('MochiyPopOne-Regular.ttf'),
+        'LINE Seed JP': await fontHash('LINESeedJP-Regular.ttf'),
+      }),
+    } : undefined,
     entryPoints: [resolve(root, entry.source)],
     bundle: true,
     format: entry.asset ? 'esm' : 'iife',

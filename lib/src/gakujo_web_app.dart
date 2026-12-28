@@ -2387,7 +2387,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _lastPageStore = widget._lastPageStore ?? GakujoLastPageStore();
     _toolbarLinksStore = widget._toolbarLinksStore ?? GakujoToolbarLinksStore();
     unawaited(_loadToolbarLinks());
-    unawaited(_restoreLocalPreferences());
+    final preferencesReady = _restoreLocalPreferences();
     _macosInputFocusService = const MacosInputFocusService();
     _debugAllowed = widget._debugAllowed ?? kDebugMode;
 
@@ -2505,7 +2505,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             authenticatedBytesLoader: _downloadBytesWithWebViewSession,
           )
         : platformService.createDownloadService();
-    _webViewReady = _configureWebViewController();
+    _webViewReady = _configureWebViewController(preferencesReady);
 
     if (_secureStorageAccessAllowed) {
       unawaited(_loadDownloadRoot());
@@ -10210,15 +10210,24 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  Future<void> _configureWebViewController() async {
+  Future<void> _configureWebViewController(Future<void> preferencesReady) async {
     await _controller.setJavaScriptModeUnrestricted();
+    await preferencesReady;
+    if (!mounted) return;
     try {
-      await _controller.addDocumentStartScript(
-        gakujoPrivacyMaskJs({'enabled': true, 'words': [], 'early': true}),
+      final mask = gakujoPrivacyMaskJs({
+        'enabled': true,
+        'words': [],
+        'early': true,
+      });
+      final theme = _siteTheme.documentStart(
+        appearance: _appearance,
+        brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       );
+      await _controller.addDocumentStartScript('$mask\n;\n$theme');
     } on Object catch (error) {
       developer.log(
-        'Failed to prepare the privacy mask: ${error.runtimeType}',
+        'Failed to prepare document-start scripts: ${error.runtimeType}',
         name: 'MoreBetterGakujo',
       );
     }
