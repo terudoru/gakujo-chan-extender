@@ -12,7 +12,18 @@ const pageHtml = `<!doctype html><meta charset=utf-8>
     body { font-family: serif; color: #252525; background-color: white; }
     table { border-collapse: collapse; } th, td { padding: 10px; border: 1px solid gray; }
     [data-mbg-privacy] { color: transparent !important; background-color: #8a9099 !important; }
+    .tabcell-sel, div.tabmenu-span > div.tabmenu-area { color: white; background: #006642 !important; }
+    .portlet-title { background: #ddd; }
+    div.header-area > div.tab-span, body.portal-body > div.body-span { background: white !important; }
   </style>
+  <body class="portal-body">
+  <div class="portal-setting-area" style="display:none">
+    <form class="portal-setting-form"><input id="portal-header-bgcolor" value="#006642"></form>
+  </div>
+  <div class="tab-span"><div class="tabcell tabcell-sel"><a href="#">連絡通知</a></div></div>
+  <div class="tabmenu-span"><div class="tabmenu-area">連絡通知</div></div>
+  <input type="button" class="ui-button" value="更新">
+  <div class="body-span"><div class="portlet-title">お知らせ</div></div>
   <h2>学務情報システム</h2>
   <table><tr><th>科目名</th><th>提出状況</th></tr>
   <tr><td><a href="#course">情報科学入門 A</a></td><td>未提出</td></tr>
@@ -37,7 +48,7 @@ try {
   await page.goto(origin + '/campusweb/campusportal.do');
   const style = (selector, key) => page.locator(selector).evaluate((el, name) => getComputedStyle(el)[name], key);
   const original = await style('a[href="#course"]', 'color');
-  await page.fill('input', 'まだ入力中');
+  await page.fill('input[name=draft]', 'まだ入力中');
   const apply = async name => {
     const [start, ...chunks] = scripts[name];
     assert.equal(await page.evaluate(start), chunks.length > 0, name);
@@ -52,15 +63,34 @@ try {
     assert.deepEqual(loaded, ['loaded']);
   };
   await apply('kawaii');
-  assert.match(await style('input', 'fontFamily'), /MBG Mochiy Pop One/);
+  assert.match(await style('input[name=draft]', 'fontFamily'), /MBG Mochiy Pop One/);
   await verifyFace(page, 'Mochiy Pop One');
   await verifyFace(page.frames().find(f => f.url() === 'about:srcdoc'), 'Mochiy Pop One');
+  assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(164, 59, 102)');
+  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(164, 59, 102)');
+  assert.equal(await style('.tabcell-sel a', 'color'), await style('td button', 'color'));
+  assert.equal(await style('.portlet-title', 'backgroundColor'), await style('th:first-child', 'backgroundColor'));
+  assert.match(await style('.tabmenu-area', 'fontFamily'), /MBG Mochiy Pop One/);
+  assert.equal(await style('.body-span', 'backgroundColor'), await style('body', 'backgroundColor'));
+  assert.equal(await style('input.ui-button', 'backgroundColor'), await style('td button', 'backgroundColor'));
   const external = page.frames().find(f => f.url().startsWith('https://example.org'));
   assert.doesNotMatch(await external.evaluate(() => getComputedStyle(document.body).fontFamily), /MBG/);
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(164, 59, 102)');
   await apply('custom');
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(24, 64, 128)');
   assert.equal(await style('td button', 'backgroundColor'), 'rgb(24, 64, 128)');
+  const toggleEditor = open => page.locator('.portal-setting-area').evaluate((el, open) => {
+    el.style.display = open ? 'block' : 'none';
+  }, open);
+  await toggleEditor(true);
+  await page.waitForFunction(() => getComputedStyle(document.body).fontFamily === 'serif');
+  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(0, 102, 66)');
+  assert.equal(await page.inputValue('#portal-header-bgcolor'), '#006642');
+  assert.equal(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily.includes('MBG')), false);
+  await toggleEditor(false);
+  await page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('MBG'));
+  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(24, 64, 128)');
+  assert.match(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily), /MBG Mochiy Pop One/);
   assert.equal(await style('#status', 'color'), 'rgb(0, 0, 255)');
   assert.equal(await style('#status >> ..', 'backgroundColor'), 'rgb(255, 255, 0)');
   await page.evaluate(scripts.timeout);
@@ -94,11 +124,15 @@ try {
   assert.equal(await style('a[href="#course"]', 'color'), original);
   assert.equal(await frameColor(), original);
   assert.equal(await style('body', 'fontFamily'), 'serif');
+  assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(0, 102, 66)');
   assert.doesNotMatch(await style(timeoutButton, 'fontFamily'), /MBG/);
   assert.equal(await style('.mbg-preview-button', 'backgroundColor'), 'rgb(0, 128, 0)');
   assert.equal(await page.evaluate(() => document.fonts.size), 0);
-  assert.equal(await page.inputValue('input'), 'まだ入力中');
-  await page.evaluate(() => { document.querySelector('input').id = 'portal-header-bgcolor'; });
+  assert.equal(await page.inputValue('input[name=draft]'), 'まだ入力中');
+  await page.evaluate(() => {
+    document.querySelector('.portal-setting-area').remove();
+    document.querySelector('input[name=draft]').id = 'portal-header-bgcolor';
+  });
   assert.equal(await page.evaluate(scripts.kawaii[0]), false);
   assert.equal(await style('body', 'fontFamily'), 'serif');
   assert.equal(await page.inputValue('#portal-header-bgcolor'), 'まだ入力中');

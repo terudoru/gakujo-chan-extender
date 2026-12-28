@@ -17,15 +17,17 @@ declare global {
 function sheet(c: Palette) {
   // Privacy covers and embedded viewers own their own text and backgrounds.
   // Keep the portal's own Customize color chips and live preview authentic.
-  const visible = ':not(:where(html:has(#portal-header-bgcolor), html:has(#portal-header-bgcolor) *), [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)';
+  const visible = ':not(.portal-setting-area, .portal-setting-area *, [data-mbg-privacy], [data-mbg-privacy] *, .mbg-preview-dialog, .mbg-preview-dialog *, .mbg-design, .mbg-design *)';
   // The planner reads the university's blue course numbers as permission
   // to register. Leave those links and timetable cell colors intact.
   const ordinary = ':not(a[onclick*="CallDetail("])';
   const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',');
   const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
-  return `@media screen {
+  // Layered !important rules take priority over the portal's own unlayered
+  // !important palette, including the navigation strip and header panels.
+  return `@layer mbg-portal {
     :root${visible} { color-scheme: ${c.dark ? 'dark' : 'light'}; accent-color: ${c.accent}; }
-    html${visible}, body${visible} {
+    :is(html, body, .body-span, .header-span, .footer-span, .logo-span, .tab-span, .login-top-title)${visible} {
       background-color: ${c.background} !important;
       color: ${c.text} !important;
     }
@@ -35,17 +37,26 @@ function sheet(c: Palette) {
     :is(table, th, td, fieldset, .campussmart-list, .campussmart-list li, input, textarea, select)${visible} {
       border-color: ${c.line} !important;
     }
-    :is(table, td, .campussmart-list, .campussmart-list li, #main-portlet-body, input, textarea, select, option)${visible}:not(:where(:has(a[onclick*="CallDetail("]))) {
+    :is(table, td, .portlet, .campussmart-list, .campussmart-list li, :where(#main-portlet-body), input, textarea, select, option)${visible}:not(:where(:has(a[onclick*="CallDetail("]))) {
       background-color: ${c.card} !important;
       color: ${c.text} !important;
     }
-    :is(th, .campussmart-list li.header, #header, #portal-header, #portal-footer, header, nav, .portlet-header)${visible} {
+    :is(th, .campussmart-list li.header, #header, #portal-header, #portal-footer, header, nav,
+        .portlet-header, .portlet-title, table.keiji-block, td.today)${visible} {
       background: ${c.tint} !important;
       color: ${c.onTint} !important;
     }
     :is(a:link, a:visited, a[onclick], h1, h2, h3, .h3, #portaluser)${visible}${ordinary} {
       color: ${c.accent} !important;
     }
+    :is(.tabcell-sel, .tabmenu-area, .login-top-box)${visible} {
+      background-color: ${c.accent} !important;
+      color: ${c.onAccent} !important;
+    }
+    :is(.tabcell-sel, .tabmenu-area) :is(a, span, #portaluser)${visible}${ordinary} {
+      color: ${c.onAccent} !important;
+    }
+    :is(input, button).ui-button${visible}:not(:disabled) { background-image: none !important; }
     :is(button, input[type=button], input[type=submit], input[type=reset], a.button)${visible}:not(:disabled) {
       color: ${c.onAccent} !important;
       background-color: ${c.accent} !important;
@@ -89,24 +100,37 @@ function sheet(c: Palette) {
   }`;
 }
 
+// The portal keeps Customize in the DOM even while closed. A standalone
+// editor has no portal shell, so leave its preview untouched.
+function standaloneEditor(doc: Document) {
+  const field = doc.getElementById('portal-header-bgcolor');
+  return !!field && !field.closest('.portal-setting-area') && field.getClientRects().length > 0;
+}
+
 function install(font: string) {
   const styles = new WeakMap<Document, HTMLStyleElement>();
+  const panel = document.getElementById('portal-header-bgcolor')?.closest('.portal-setting-area');
+  // Watch only the editor. Its CSS display changes without a page navigation.
+  // Suspend the same sheet in the portal and its frames during live preview.
+  const observer = panel ? new ResizeObserver(sync) : null;
+  if (panel) observer?.observe(panel);
   let revision: number;
   let css: string;
   let face: FontFace | undefined;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
 
   function sync() {
+    const media = panel?.getClientRects().length ? 'not all' : 'screen';
     // collectPageDocuments skips frames the portal cannot access.
     for (const doc of collectPageDocuments(window)) {
-      if (doc.contentType !== 'text/html' || !doc.head ||
-          doc.getElementById('portal-header-bgcolor')) continue;
+      if (doc.contentType !== 'text/html' || !doc.head || standaloneEditor(doc)) continue;
       let style = styles.get(doc);
       if (!style) {
         style = doc.createElement('style');
         styles.set(doc, style);
         doc.addEventListener('load', onLoad, true);
       }
+      if (style.media !== media) style.media = media;
       if (style.textContent !== css) style.textContent = css;
       if (!style.isConnected) doc.head.appendChild(style);
       if (face) doc.fonts.add(face);
@@ -140,6 +164,7 @@ function install(font: string) {
       return true;
     },
     remove() {
+      observer?.disconnect();
       for (const doc of collectPageDocuments(window)) {
         doc.removeEventListener('load', onLoad, true);
         styles.get(doc)?.remove();
@@ -154,7 +179,7 @@ function apply(config: Update | Chunk) {
       document.contentType !== 'text/html') return false;
   const current = window.__MBG_SITE_THEME;
   if ('data' in config) return current?.append(config) ?? false;
-  const editing = document.getElementById('portal-header-bgcolor');
+  const editing = standaloneEditor(document);
   if (current && (editing || current.font !== config.palette?.font)) {
     current.remove();
     delete window.__MBG_SITE_THEME;
