@@ -723,6 +723,17 @@ class FileSystemGakujoDownloadService extends GakujoDownloadService {
   Future<Directory> _ensureChildDirectory(Directory root, String name) async {
     final directory = Directory(p.join(root.path, name));
     await directory.create(recursive: true);
+    if (await FileSystemEntity.type(directory.path, followLinks: false) ==
+        FileSystemEntityType.link) {
+      final resolvedRoot = await root.resolveSymbolicLinks();
+      final target = await directory.resolveSymbolicLinks();
+      if (!p.equals(resolvedRoot, target) && !p.isWithin(resolvedRoot, target)) {
+        throw PlatformException(
+          code: 'invalid_destination',
+          message: '科目フォルダーが保存先の外を指しているため、保存できませんでした',
+        );
+      }
+    }
     return directory;
   }
 

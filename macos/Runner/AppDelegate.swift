@@ -430,12 +430,16 @@ private final class MacosDownloadsBridge: NSObject {
         withIntermediateDirectories: true
       )
 
+      // The course folder may already be there as a link to another place.
+      guard isDownloadPathWithinRoot(
+        parent.resolvingSymlinksInPath(),
+        of: root.resolvingSymlinksInPath()
+      ) else {
+        throw MacosDownloadError.invalidDestination
+      }
       let desiredName = fileName.isEmpty ? "document" : fileName
       let finalName = uniqueFileName(in: parent, desiredName: desiredName)
       let destination = parent.appendingPathComponent(finalName, isDirectory: false)
-      guard isDownloadPathWithinRoot(destination, of: root) else {
-        throw MacosDownloadError.invalidDestination
-      }
       try bytes.write(to: destination, options: .withoutOverwriting)
       let existing = findIdenticalDownload(in: parent, desiredName: desiredName, newFile: destination)
       if existing != nil {
