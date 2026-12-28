@@ -7095,7 +7095,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _showSnackBar('URLをコピーしました');
         return;
       case _ToolbarAction.openExternal:
-        await _launchExternalUrl(Uri.parse(url));
+        final sanitizedUrl = sanitizeGakujoCopyUrl(url);
+        if (sanitizedUrl.isEmpty) {
+          _showSnackBar('このページは外部ブラウザで開けません');
+          return;
+        }
+        await _launchExternalUrl(Uri.parse(sanitizedUrl));
         return;
       case _ToolbarAction.reload:
       case _ToolbarAction.hidePersonalInfo:
