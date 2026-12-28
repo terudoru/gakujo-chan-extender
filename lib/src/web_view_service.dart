@@ -510,6 +510,46 @@ Future<String?> recoverAndroidUploadPhoto({
   }
 }
 
+@visibleForTesting
+Future<void> pruneExpiredAndroidUploads({
+  String? recoveredPhotoPath,
+  Future<Directory> Function()? temporaryDirectory,
+  DateTime? now,
+}) async {
+  const uuid = r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}';
+  final pickerDirectory = RegExp('^$uuid\$');
+  final cameraFile = RegExp('^$uuid' r'[0-9]+\.jpg$');
+  try {
+    final root = await (temporaryDirectory ?? getTemporaryDirectory)();
+    final cutoff = (now ?? DateTime.now()).subtract(const Duration(days: 1));
+    await for (final entry in root.list(followLinks: false)) {
+      try {
+        final name = p.basename(entry.path);
+        final matches = switch (entry) {
+          Directory() =>
+            name.startsWith('mbg-upload-') || pickerDirectory.hasMatch(name),
+          File() => cameraFile.hasMatch(name),
+          _ => false,
+        };
+        if (!matches) continue;
+        if (recoveredPhotoPath != null &&
+            (p.equals(entry.path, recoveredPhotoPath) ||
+                (entry is Directory &&
+                    p.isWithin(entry.path, recoveredPhotoPath)))) {
+          continue;
+        }
+        if ((await entry.stat()).modified.isBefore(cutoff)) {
+          await entry.delete(recursive: entry is Directory);
+        }
+      } on Object {
+        // A failed entry must not prevent cleanup of the others.
+      }
+    }
+  } on Object {
+    // Cache cleanup is best effort.
+  }
+}
+
 enum AndroidUploadSource { recoveredPhoto, camera, scanPdf, files }
 
 /// Whether an input with this `accept` list can take a camera photo (JPEG).
@@ -561,6 +601,7 @@ class _AndroidUploadHostState extends State<_AndroidUploadHost> {
   /// Static because this widget is rebuilt whenever the settings dialog
   /// temporarily removes the WebView.
   static String? _recoveredPhotoPath;
+  static bool _didPruneUploads = false;
 
   @override
   void initState() {
@@ -571,6 +612,10 @@ class _AndroidUploadHostState extends State<_AndroidUploadHost> {
 
   Future<void> _recoverLostPhoto() async {
     final path = await recoverAndroidUploadPhoto(onError: _onError);
+    if (!_didPruneUploads) {
+      _didPruneUploads = true;
+      unawaited(pruneExpiredAndroidUploads(recoveredPhotoPath: path));
+    }
     if (path == null || !mounted) {
       return;
     }
