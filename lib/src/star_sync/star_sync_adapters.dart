@@ -3,8 +3,10 @@ import 'dart:convert';
 import '../gakujo_activity_store.dart';
 import '../gakujo_app_settings.dart';
 import '../gakujo_backup_import.dart';
+import '../gakujo_local_prefs_store.dart';
 import '../secure_storage_transaction.dart';
 import 'star_sync_collections.dart';
+import 'star_sync_document.dart';
 import 'star_sync_engine.dart' show StarSyncAccountMismatchException;
 
 void _checkAccount(bool Function()? stillCurrent) {
@@ -262,6 +264,62 @@ class StarSyncSettingsCollection extends StarSyncCollection {
     for (final key in starSyncPortableSettingKeys)
       if (entries.containsKey(key)) key: entries[key],
   }, basedOn: basedOn, stillCurrent: stillCurrent);
+}
+
+// Separate from secure app settings so each device can opt out of appearance
+// sync independently. Each key has its own clock, including color resets.
+class StarSyncAppearanceCollection extends StarSyncCollection {
+  StarSyncAppearanceCollection({
+    required this.store,
+    required this.operations,
+    required this.publish,
+  });
+
+  final GakujoLocalPrefsStore store;
+  final StorageOperationQueue operations;
+  final void Function(GakujoAppearance) publish;
+
+  @override
+  String get name => 'appearance';
+  @override
+  bool get preferRemoteOnFirstSync => true;
+  @override
+  bool get journalLocalApply => true;
+  @override
+  bool get growOnly => false;
+  @override
+  int? get maxLive => null;
+  @override
+  Comparable Function(Object?)? get order => null;
+
+  @override
+  Future<Map<String, Object?>> readLocal() async =>
+      ((await store.load())?.appearance ?? defaultAppearance).toJson();
+
+  @override
+  Future<bool> applyLocal(
+    Map<String, Object?> entries, {
+    required Map<String, Object?> basedOn,
+    bool Function()? stillCurrent,
+  }) => operations.runExclusive(() async {
+    final next = decodeAppearance(entries);
+    final validated = next.toJson();
+    for (final key in validated.keys) {
+      if (entries.containsKey(key) && validated[key] != entries[key]) {
+        throw const StarSyncFormatException();
+      }
+    }
+    final previous = decodeAppearance(basedOn);
+    final applied = await store.saveAppearance(
+      next,
+      basedOn: previous,
+      stillCurrent: stillCurrent,
+    );
+    if (!applied) return false;
+    _checkAccount(stillCurrent);
+    if (previous != next) publish(next);
+    return true;
+  });
 }
 
 class StarSyncReportDraftsCollection extends StarSyncCollection {

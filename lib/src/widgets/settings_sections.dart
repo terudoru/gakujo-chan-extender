@@ -94,7 +94,9 @@ class SettingsSubheading extends StatelessWidget {
           title,
           style: theme.textTheme.titleSmall?.copyWith(
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: GakujoSurfaceTheme.of(context).kawaii
+                ? FontWeight.w400
+                : FontWeight.w600,
             color: colors.onSurface,
           ),
         ),

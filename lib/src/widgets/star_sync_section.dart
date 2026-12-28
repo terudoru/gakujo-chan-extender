@@ -358,7 +358,7 @@ class _StarSyncSectionState extends State<StarSyncSection> {
         title: Text('この端末のスター（$count件）'),
         content: Text(
           'この端末に残っているお気に入り（${collectionCount('favorites')}件）、'
-          '設定（${collectionCount('settings')}項目）、'
+          '設定（${collectionCount('settings')}項目）、テーマと配色、'
           '下書き（${collectionCount('report-drafts')}件）、'
           '通知済みの締切（${collectionCount('notified-deadlines')}件）も含まれます。'
           '他のアカウントのデータと混ぜない場合は「空にして始める」',

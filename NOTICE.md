@@ -61,6 +61,8 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   - mtx-decompressor 1.9.0: https://github.com/ChristopherVR/mtx-decompressor （npm: https://www.npmjs.com/package/mtx-decompressor/v/1.9.0）
 - アプリの標準フォントに [LINE Seed JP](https://seed.line.me/index_jp.html)（© LY Corporation、SIL OFL 1.1）を使用しています。
   ライセンスは `assets/licenses/LINESeedJP-OFL.txt` にあります。
+- kawaii テーマに [Mochiy Pop One](https://github.com/fontdasu/Mochiypop)（Copyright 2020 The Mochiypop Project Authors、SIL OFL 1.1）を使用しています。
+  ライセンスは `assets/licenses/MochiyPopOne-OFL.txt` にあります。
 - PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
   ライセンスは `assets/licenses/` にあります。
 - macOS 版のアプリ内更新に Sparkle 2.9.6（MIT、https://github.com/sparkle-project/Sparkle）を使用しています。

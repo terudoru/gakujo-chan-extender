@@ -72,6 +72,10 @@ flutter:
           weight: 400
         - asset: assets/fonts/LINESeedJP-Bold.ttf
           weight: 700
+    - family: Mochiy Pop One
+      fonts:
+        - asset: assets/fonts/MochiyPopOne-Regular.ttf
+          weight: 400
   assets:
     - LICENSE.md
     - NOTICE.md

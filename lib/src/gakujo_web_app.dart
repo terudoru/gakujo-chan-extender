@@ -80,6 +80,7 @@ import 'gakujo_gpa_display_script.dart';
 import 'gakujo_history_navigation.dart';
 import 'gakujo_last_page_store.dart';
 import 'gakujo_local_prefs_store.dart';
+import 'gakujo_site_theme.dart';
 import 'gakujo_message_filter_script.dart';
 import 'gakujo_message_list_script.dart';
 import 'gakujo_message_reader_script.dart';
@@ -146,6 +147,7 @@ import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
 import 'widgets/settings_search.dart';
 import 'widgets/settings_card.dart';
+import 'widgets/appearance_settings.dart';
 import 'widgets/settings_sections.dart';
 import 'widgets/settings_workspace.dart';
 import 'widgets/notification_history_dialog.dart';
@@ -810,6 +812,7 @@ class GakujoWebApp extends StatefulWidget {
     this._googleAuth,
     this.linuxOverlayObscured,
     this.onNativePagePointerDown,
+    this.onAppearanceChanged,
   });
 
   final TwoFactorSecretStore? _secretStore;
@@ -828,6 +831,7 @@ class GakujoWebApp extends StatefulWidget {
   final StarSyncGoogleAuth? _googleAuth;
   final ValueListenable<bool>? linuxOverlayObscured;
   final VoidCallback? onNativePagePointerDown;
+  final ValueChanged<GakujoAppearance>? onAppearanceChanged;
 
   @override
   State<GakujoWebApp> createState() => _GakujoWebAppState();
@@ -2171,6 +2175,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   DownloadDestinationSettings _downloadRoot =
       const DownloadDestinationSettings(isConfigured: false);
   GakujoAppSettings _appSettings = const GakujoAppSettings();
+  final _appearanceChanges = ValueNotifier(defaultAppearance);
+  GakujoAppearance get _appearance => _appearanceChanges.value;
+  final _siteTheme = GakujoSiteTheme();
   double? _reportedGpa;
   bool _externalServiceNoticeDismissed = false;
   String? _currentCourseName;
@@ -2307,6 +2314,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _starSyncGoogleAuth = widget._googleAuth ?? createStarSyncGoogleAuth();
     unawaited(_loadPlannerSharing());
     _driveDownloadsLoad = _loadDriveDownloadsPreference();
+    _localPrefsStore = widget._localPrefsStore ?? GakujoLocalPrefsStore();
     _starSyncEngine = StarSyncEngine(
       beforeSync: _restoreGoogleBeforeSync,
       setupGuard: (config) => StarSyncGoogleAuthSession(
@@ -2329,6 +2337,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           localCommitStorage: _appSettingsStore.backupStorage,
           commitLock: _settingsOperations.runExclusive,
           applyWithCommit: _applySyncedSettings,
+        ),
+        StarSyncAppearanceCollection(
+          store: _localPrefsStore,
+          operations: _settingsOperations,
+          publish: (value) {
+            if (mounted) _applyAppearance(value);
+          },
         ),
         StarSyncReportDraftsCollection(
           read: _readSyncedReportDrafts,
@@ -2370,10 +2385,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _updateService = widget._updateService ?? const AppUpdateService();
     _academicCalendarResolver = const GakujoAcademicCalendarResolver();
     _lastPageStore = widget._lastPageStore ?? GakujoLastPageStore();
-    _localPrefsStore = widget._localPrefsStore ?? GakujoLocalPrefsStore();
     _toolbarLinksStore = widget._toolbarLinksStore ?? GakujoToolbarLinksStore();
     unawaited(_loadToolbarLinks());
-    unawaited(_restoreSavedGpa());
+    unawaited(_restoreLocalPreferences());
     _macosInputFocusService = const MacosInputFocusService();
     _debugAllowed = widget._debugAllowed ?? kDebugMode;
 
@@ -2531,6 +2545,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _cancelDriveUploads();
     _deferredPageNavigation?.disposed.complete();
     _status.dispose();
+    _appearanceChanges.dispose();
     _editedAttachment.dispose();
     _linuxPreview.cancel();
     unawaited(_pdfPreviewServer.close());
@@ -3253,6 +3268,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                                   destination: layout.links[entry]?.destination,
                                 ),
                                 size: 18,
+                                color: GakujoSurfaceTheme.of(context).kawaii && _layoutItemEnabled(entry)
+                                    ? switch (entry) {
+                                        'messageStars' || 'addFavorite' => theme.colorScheme.tertiary,
+                                        'copyUrl' || 'openExternal' => theme.colorScheme.secondary,
+                                        _ => theme.colorScheme.primary,
+                                      }
+                                    : null,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -4418,6 +4440,19 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               final canSaveSecret = secretInput.trim().isNotEmpty;
               final canSaveLoginCredentials = loginIdInput.trim().isNotEmpty &&
                   loginPasswordInput.isNotEmpty;
+              Future<void> changeAppearance(
+                GakujoAppearance Function(GakujoAppearance) update,
+              ) async {
+                await _trySaveSettings(() => _settingsOperations.runExclusive(() async {
+                  final next = update(_appearance);
+                  if (next == _appearance) return;
+                  if (await _localPrefsStore.saveAppearance(next) && mounted) {
+                    _applyAppearance(next);
+                    _scheduleStarSync();
+                  }
+                }));
+              }
+
               Future<void> refreshDownloadRoot(
                 Future<DownloadDestinationSettings> Function() action, {
                 bool checking = false,
@@ -4923,7 +4958,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   title: 'ツールバーと画面',
                   startsGroup: true,
                   icon: LucideIcons.panelTop,
-                  subtitle: 'ツールバー・開く画面・お気に入り',
+                  subtitle: 'テーマ・ツールバー・開く画面・お気に入り',
                   child: SettingsSearchColumn.cards(
                     children: [
                       SettingsSearchColumn.rows(children: [
@@ -4938,6 +4973,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         onTap: () => unawaited(_showFavoritesDialog(settingsRoute: settingsRoute)),
                       ),
                       ]),
+                      settingsCardBreak,
+                      ValueListenableBuilder(
+                        valueListenable: _appearanceChanges,
+                        builder: (_, appearance, _) => AppearanceSettingsSection(
+                          appearance: appearance,
+                          onChanged: changeAppearance,
+                        ),
+                      ),
                       settingsCardBreak,
                       SettingsSearchColumn.rows(children: [
                       GakujoPageModeSection(
@@ -9495,11 +9538,38 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  Future<void> _restoreSavedGpa() async {
+  void _applyAppearance(GakujoAppearance value) {
+    if (_appearance == value) return;
+    _appearanceChanges.value = value;
+    widget.onAppearanceChanged?.call(value);
+    _updateSiteTheme();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (_appearance.matchSite) _updateSiteTheme();
+  }
+
+  void _updateSiteTheme() {
+    final url = _currentPageUrl;
+    if (!mounted || !AllowedWebOrigins.canLoad(url, debugAllowed: _debugAllowed)) {
+      return;
+    }
+    final revision = _navigationRevision;
+    unawaited(_siteTheme.apply(
+      appearance: _appearance,
+      brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      evaluate: _controller.runJavaScriptReturningResult,
+      isCurrent: () => mounted && revision == _navigationRevision && _currentPageUrl == url,
+    ));
+  }
+
+  Future<void> _restoreLocalPreferences() async {
     try {
       final prefs = await _localPrefsStore.load();
       final lastGpa = prefs?.lastGpa;
       if (!mounted) return;
+      _applyAppearance(prefs?.appearance ?? defaultAppearance);
       setState(() {
         if (_reportedGpa == null && lastGpa != null) _reportedGpa = lastGpa;
         if (prefs?.externalServiceNoticeDismissed ?? false) {
@@ -9508,7 +9578,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       });
     } on Object catch (error, stackTrace) {
       developer.log(
-        'Failed to restore saved GPA',
+        'Failed to restore local preferences',
         name: 'MoreBetterGakujo',
         error: error,
         stackTrace: stackTrace,
@@ -10385,6 +10455,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               _cancelOfflineRetry();
               _offlineAutoReloads = 0;
               _lastAllowedPageUrl = url;
+              if (_appearance.matchSite || _siteTheme.wasEnabled) {
+                _updateSiteTheme();
+              }
             }
             final identityAllowed = AllowedWebOrigins.canLoad(url, debugAllowed: _debugAllowed);
             final loginUrl = _looksLikeLoginOrTimeoutUrl(url);
@@ -10982,6 +11055,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _starSyncLoad = null;
       });
       await _localPrefsStore.clear();
+      if (mounted) _applyAppearance(defaultAppearance);
       await _settingsOperations.runExclusive(() async {
         _toolbarLinksGeneration++;
         _toolbarLinksLoad = null;

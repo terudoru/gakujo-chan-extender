@@ -88,6 +88,7 @@ void main() {
       'PDFium',
       'freetype',
       'LINE Seed JP',
+      'Mochiy Pop One',
       'Noto Sans CJK',
       'GNU Unifont',
       'Sparkle',
