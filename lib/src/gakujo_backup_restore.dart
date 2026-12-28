@@ -120,8 +120,28 @@ Future<void> restoreGakujoBackup({
       );
     }
     if (downloadHistory != null) {
+      var currentHistory = const <GakujoDownloadHistoryEntry>[];
+      try {
+        currentHistory = await historyStore.load();
+      } on Object {
+        // An unreadable history cannot vouch for any restored locations.
+      }
+      final savedLocations = {
+        for (final entry in currentHistory) (entry.fileName, entry.location),
+      };
       beforeWrite?.call();
-      await historyStore.replaceHistory(downloadHistory);
+      await historyStore.replaceHistory([
+        for (final entry in downloadHistory)
+          if (entry.location == null ||
+              savedLocations.contains((entry.fileName, entry.location)))
+            entry
+          else
+            GakujoDownloadHistoryEntry(
+              fileName: entry.fileName,
+              courseName: entry.courseName,
+              savedAt: entry.savedAt,
+            ),
+      ]);
     }
     if (failedDownloads != null) {
       beforeWrite?.call();

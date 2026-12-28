@@ -122,6 +122,64 @@ void main() {
     );
   });
 
+  for (final canReadHistory in [true, false]) {
+    test('restore checks saved locations (history readable: $canReadHistory)',
+        () async {
+      final storage = _Storage({});
+      final history = GakujoDownloadHistoryStore(secureStorage: storage);
+      const savedLocation = 'file:///C:/Downloads/saved.pdf';
+      const unknownLocation = 'file:///C:/Other/saved.pdf';
+      final savedAt = DateTime.parse(now);
+      await history.add(GakujoDownloadHistoryEntry(
+        fileName: 'saved.pdf',
+        courseName: 'Local course',
+        savedAt: savedAt,
+        location: savedLocation,
+      ));
+      final backup = parseGakujoBackup(jsonEncode({
+        'version': 2,
+        'downloadHistory': [
+          for (final (fileName, location) in [
+            ('saved.pdf', savedLocation),
+            ('saved.pdf', unknownLocation),
+            ('renamed.pdf', savedLocation),
+          ])
+            {
+              'fileName': fileName,
+              'courseName': 'Backup course',
+              'savedAt': now,
+              'location': location,
+            },
+        ],
+      }));
+
+      await restoreGakujoBackup(
+        backup: backup,
+        settingsStore: GakujoAppSettingsStore(secureStorage: storage),
+        historyStore:
+            canReadHistory ? history : _UnreadableHistoryStore(storage),
+        activityStore: GakujoActivityStore(secureStorage: storage),
+        isAllowedUrl: (_) => true,
+        isAllowedNavigationUrl: (_) => true,
+      );
+
+      final entries = await history.load();
+      expect(
+        entries.map((entry) => (entry.fileName, entry.location)),
+        unorderedEquals([
+          ('saved.pdf', canReadHistory ? savedLocation : null),
+          ('saved.pdf', null),
+          ('renamed.pdf', null),
+        ]),
+      );
+      expect(
+        entries.map((entry) => entry.courseName),
+        everyElement('Backup course'),
+      );
+      expect(entries.map((entry) => entry.savedAt), everyElement(savedAt));
+    });
+  }
+
   test('star replacement hook surrounds the restore and skips absent stars',
       () async {
     final storage = _Storage({});
@@ -715,6 +773,15 @@ Future<void> _restore(_Storage storage,
         activityStore: activity ?? GakujoActivityStore(secureStorage: storage),
         isAllowedUrl: (_) => true,
         isAllowedNavigationUrl: (_) => true);
+
+class _UnreadableHistoryStore extends GakujoDownloadHistoryStore {
+  _UnreadableHistoryStore(_Storage storage) : super(secureStorage: storage);
+
+  @override
+  Future<List<GakujoDownloadHistoryEntry>> load() async {
+    throw StateError('History unavailable');
+  }
+}
 
 class _Storage extends FlutterSecureStorage {
   _Storage(this.values);
