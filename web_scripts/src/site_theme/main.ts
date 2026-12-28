@@ -70,7 +70,10 @@ function sheet(c: Palette) {
   const rgb = (hex: string) => channels(hex).join(',');
   // Keep the menu distinct from the page without competing with the active tab.
   const accent = channels(c.accent);
-  const menuTint = channels(c.background).map((v, i) => Math.round(v * .92 + accent[i] * .08)).join(',');
+  const background = channels(c.background);
+  const tint = (amount: number) => 'rgb(' + background.map((v, i) =>
+    Math.round(v + (accent[i] - v) * amount)).join(',') + ')';
+  const menuTint = tint(.08);
   const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
   // Layered !important rules take priority over the portal's own unlayered
   // !important palette, including the navigation strip and header panels.
@@ -113,9 +116,16 @@ function sheet(c: Palette) {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
       border-color: transparent !important;
     }
+    /* A filled border image paints over the portal's inline background but
+       below the controls. Fade only the color, even on single-line menus. */
     ${menu}${visible} {
-      background-color: rgb(${menuTint}) !important;
-      box-shadow: inset 0 0 0 100vmax rgb(${menuTint}) !important;
+      background-color: ${menuTint} !important;
+      box-shadow: none !important;
+      border-image: linear-gradient(to bottom,
+        ${c.background}, ${tint(.01)} 8%, ${tint(.07)} 24%,
+        ${menuTint} 32% 68%,
+        ${tint(.07)} 76%, ${tint(.01)} 92%, ${c.background}
+      ) 0 fill / 0 !important;
     }
     :is(#header-area, .header-area, #tab-span, .tab-span) :is(div, a, img)${visible},
     .tabcell:not(.tabcell-sel)${visible} {

@@ -15,6 +15,7 @@ const pageHtml = `<!doctype html><meta charset=utf-8>
     table { border-collapse: collapse; } th, td { padding: 10px; border: 1px solid gray; }
     [data-mbg-privacy] { color: transparent !important; background-color: #8a9099 !important; }
     .tabcell-sel, div.tabmenu-span > div.tabmenu-area { color: white; background: #006642 !important; }
+    #tabmenu-area { min-height: 60px; }
     #tabmenutable :is(small, span, a) { color: white !important; }
     .portlet-title { background: #ddd; }
     div.header-area > div.tab-span, body.portal-body > div.body-span { background: white !important; }
@@ -63,24 +64,38 @@ try {
   const style = (selector, key) => page.locator(selector).evaluate((el, name) => getComputedStyle(el)[name], key);
   // An inline !important color can win even when the selected tab is themed.
   // Check the actual pixels at the far right of the strip, away from its text.
-  const painted = async selector => {
+  const paintedColumn = async selector => {
     const { data, width, height } = PNG.sync.read(await page.locator(selector).screenshot());
-    const offset = 4 * (Math.floor(height / 2) * width + width - 8);
-    return 'rgb(' + [...data.subarray(offset, offset + 3)].join(', ') + ')';
+    return fraction => {
+      const offset = 4 * (Math.round((height - 1) * fraction) * width + width - 8);
+      return 'rgb(' + [...data.subarray(offset, offset + 3)].join(', ') + ')';
+    };
   };
+  const painted = async selector => (await paintedColumn(selector))(.5);
   const verifyMenu = async () => {
     const background = await style('body', 'backgroundColor');
     const accent = await style('.tabcell-sel', 'backgroundColor');
     const channels = color => color.match(/\d+/g).map(Number);
     const base = channels(background);
     const ink = channels(accent);
-    const strip = await painted('#tabmenu-area');
+    const column = await paintedColumn('#tabmenu-area');
+    const strip = column(.5);
     assert.notEqual(strip, background);
     assert.notEqual(strip, accent);
     channels(strip).forEach((value, i) => {
       assert.ok(Math.abs(value - (base[i] * .92 + ink[i] * .08)) <= 1, strip);
     });
-    assert.equal(await painted('.tabmenu-span .tabmenu-area'), strip);
+    // Sample both a tall menu with an inline color and a single-line menu.
+    for (const sample of [column, await paintedColumn('.tabmenu-span .tabmenu-area')]) {
+      const distance = y => Math.max(...channels(sample(y)).map((v, i) => Math.abs(v - base[i])));
+      assert.equal(sample(.5), strip);
+      for (const edge of [0, 1]) {
+        assert.ok(distance(edge) <= 2, sample(edge));
+        const halfway = distance(edge === 0 ? .15 : .85);
+        assert.ok(halfway > distance(edge) && halfway < distance(.5));
+      }
+    }
+    assert.equal(await style('#tabmenu-area', 'filter'), 'none');
     for (const selector of ['.tabmenu-area', '#tabmenutable small', '#tabmenutable span']) {
       assert.equal(await style(selector, 'color'), await style('body', 'color'));
     }

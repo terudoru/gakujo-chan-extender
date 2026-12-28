@@ -106,7 +106,9 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
     const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const rgb = (hex) => channels(hex).join(",");
     const accent = channels(c.accent);
-    const menuTint = channels(c.background).map((v, i) => Math.round(v * 0.92 + accent[i] * 0.08)).join(",");
+    const background = channels(c.background);
+    const tint = (amount) => "rgb(" + background.map((v, i) => Math.round(v + (accent[i] - v) * amount)).join(",") + ")";
+    const menuTint = tint(0.08);
     const family = '"MBG ' + c.font + '", "' + c.font + '", sans-serif';
     return `@layer mbg-portal {
     :root${visible} { color-scheme: ${c.dark ? "dark" : "light"}; accent-color: ${c.accent}; }
@@ -147,9 +149,16 @@ const String _gakujoSiteThemeJsPrefix = r'''(function(__mbgConfig) {
       box-shadow: inset 0 0 0 100vmax ${c.background} !important;
       border-color: transparent !important;
     }
+    /* A filled border image paints over the portal's inline background but
+       below the controls. Fade only the color, even on single-line menus. */
     ${menu}${visible} {
-      background-color: rgb(${menuTint}) !important;
-      box-shadow: inset 0 0 0 100vmax rgb(${menuTint}) !important;
+      background-color: ${menuTint} !important;
+      box-shadow: none !important;
+      border-image: linear-gradient(to bottom,
+        ${c.background}, ${tint(0.01)} 8%, ${tint(0.07)} 24%,
+        ${menuTint} 32% 68%,
+        ${tint(0.07)} 76%, ${tint(0.01)} 92%, ${c.background}
+      ) 0 fill / 0 !important;
     }
     :is(#header-area, .header-area, #tab-span, .tab-span) :is(div, a, img)${visible},
     .tabcell:not(.tabcell-sel)${visible} {
