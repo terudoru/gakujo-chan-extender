@@ -42,9 +42,10 @@ ThemeData buildGakujoTheme(
 }) => (dark ? gakujoDarkTheme : gakujoTheme)(
   platform: platform,
   windowBackdrop: hasWindowMaterial,
-  fontFamily: platform == TargetPlatform.linux ? 'Noto Sans CJK JP' : null,
+  fontFamily: 'LINE Seed JP',
   fontFamilyFallback: switch (platform) {
     TargetPlatform.linux => const [
+      'Noto Sans CJK JP',
       'Noto Sans JP',
       'Source Han Sans JP',
       'IPAexGothic',

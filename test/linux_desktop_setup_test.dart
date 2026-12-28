@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -715,38 +716,46 @@ void main() {
     }
   });
 
-  test('Linux text uses one Japanese font family before system fallbacks', () {
-    final theme = buildGakujoTheme(TargetPlatform.linux);
-    for (final style in [
-      theme.textTheme.bodyMedium,
-      theme.textTheme.titleLarge,
-    ]) {
-      expect(style!.fontFamily, 'Noto Sans CJK JP');
-      expect(style.fontFamilyFallback, [
-        'Noto Sans JP',
-        'Source Han Sans JP',
-        'IPAexGothic',
-        'IPAGothic',
-        'VL Gothic',
-      ]);
-    }
+  test('LINE Seed JP ships with regular and bold faces', () async {
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    final family = manifest.singleWhere(
+      (entry) => entry['family'] == 'LINE Seed JP',
+    );
+    expect(family['fonts'], [
+      {'asset': 'assets/fonts/LINESeedJP-Regular.ttf', 'weight': 400},
+      {'asset': 'assets/fonts/LINESeedJP-Bold.ttf', 'weight': 700},
+    ]);
   });
 
-  test('Windows adds Japanese fallbacks to the default font selection', () {
-    final defaults = ThemeData(useMaterial3: true).textTheme.bodyMedium!;
-    for (final platform in TargetPlatform.values) {
-      if (platform == TargetPlatform.linux) continue;
-      final style = buildGakujoTheme(platform).textTheme.bodyMedium!;
-      expect(style.fontFamily, defaults.fontFamily, reason: platform.name);
-      expect(
-        style.fontFamilyFallback,
-        platform == TargetPlatform.windows
-            ? const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo']
-            : defaults.fontFamilyFallback,
-        reason: platform.name,
-      );
-    }
-  });
+  for (final platform in TargetPlatform.values) {
+    test('${platform.name} uses LINE Seed JP before system fallbacks', () {
+      debugDefaultTargetPlatformOverride = platform;
+      final fallbacks = switch (platform) {
+        TargetPlatform.linux => const [
+          'Noto Sans CJK JP',
+          'Noto Sans JP',
+          'Source Han Sans JP',
+          'IPAexGothic',
+          'IPAGothic',
+          'VL Gothic',
+        ],
+        TargetPlatform.windows => const ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
+        _ => ThemeData().textTheme.bodyMedium!.fontFamilyFallback,
+      };
+      for (final dark in [false, true]) {
+        final text = buildGakujoTheme(platform, dark: dark).textTheme;
+        for (final style in [
+          text.bodySmall,
+          text.bodyMedium,
+          text.titleLarge,
+        ]) {
+          expect(style!.fontFamily, 'LINE Seed JP');
+          expect(style.fontFamilyFallback, fallbacks);
+        }
+      }
+    });
+  }
 }
 
 PlatformException _lockedError() =>
