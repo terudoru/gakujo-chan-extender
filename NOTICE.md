@@ -59,6 +59,8 @@ Flutter の WebView 向けに実装したものです。Android、iOS/iPadOS、W
   ソースコードは次の場所から入手できます。
   - Mediabunny 1.66.8: https://github.com/Vanilagy/mediabunny （npm: https://www.npmjs.com/package/mediabunny/v/1.66.8）
   - mtx-decompressor 1.9.0: https://github.com/ChristopherVR/mtx-decompressor （npm: https://www.npmjs.com/package/mtx-decompressor/v/1.9.0）
+- アプリの標準フォントに [LINE Seed JP](https://seed.line.me/index_jp.html)（© LY Corporation、SIL OFL 1.1）を使用しています。
+  ライセンスは `assets/licenses/LINESeedJP-OFL.txt` にあります。
 - PDF の代替フォントに Noto Sans CJK と GNU Unifont 18.0.01（SIL OFL 1.1）を使用しています。
   ライセンスは `assets/licenses/` にあります。
 - macOS 版のアプリ内更新に Sparkle 2.9.6（MIT、https://github.com/sparkle-project/Sparkle）を使用しています。

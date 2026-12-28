@@ -87,6 +87,7 @@ void main() {
       'libjpeg',
       'PDFium',
       'freetype',
+      'LINE Seed JP',
       'Noto Sans CJK',
       'GNU Unifont',
       'Sparkle',
