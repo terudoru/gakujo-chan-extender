@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(new URL('../../web_scripts/package.json', import.meta.url));
 const { chromium } = require('playwright-core');
+const { PNG } = require('pngjs');
 const scripts = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const browser = await chromium.launch({ channel: process.env.MBG_BROWSER || 'msedge' });
 const origin = 'https://gakujo.iess.niigata-u.ac.jp';
@@ -22,6 +23,11 @@ const pageHtml = `<!doctype html><meta charset=utf-8>
   </div>
   <div class="tab-span"><div class="tabcell tabcell-sel"><a href="#">連絡通知</a></div></div>
   <div class="tabmenu-span"><div class="tabmenu-area">連絡通知</div></div>
+  <div class="header-area">
+    <div class="logo-span" style="background:#fff !important">大学</div>
+    <div class="tabmenu-area" id="portal-strip" style="background:#006642 !important">連絡通知</div>
+  </div>
+  <div class="portlet" style="box-shadow:3px 3px 3px black">お知らせ</div>
   <input type="button" class="ui-button" value="更新">
   <div class="body-span"><div class="portlet-title">お知らせ</div></div>
   <h2>学務情報システム</h2>
@@ -47,6 +53,13 @@ try {
   }));
   await page.goto(origin + '/campusweb/campusportal.do');
   const style = (selector, key) => page.locator(selector).evaluate((el, name) => getComputedStyle(el)[name], key);
+  // An inline !important color can win even when the selected tab is themed.
+  // Check the actual pixels at the far right of the strip, away from its text.
+  const painted = async selector => {
+    const { data, width, height } = PNG.sync.read(await page.locator(selector).screenshot());
+    const offset = 4 * (Math.floor(height / 2) * width + width - 8);
+    return 'rgb(' + [...data.subarray(offset, offset + 3)].join(', ') + ')';
+  };
   const original = await style('a[href="#course"]', 'color');
   await page.fill('input[name=draft]', 'まだ入力中');
   const apply = async name => {
@@ -67,29 +80,34 @@ try {
   await verifyFace(page, 'Mochiy Pop One');
   await verifyFace(page.frames().find(f => f.url() === 'about:srcdoc'), 'Mochiy Pop One');
   assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(164, 59, 102)');
-  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(164, 59, 102)');
+  assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(164, 59, 102)');
   assert.equal(await style('.tabcell-sel a', 'color'), await style('td button', 'color'));
   assert.equal(await style('.portlet-title', 'backgroundColor'), await style('th:first-child', 'backgroundColor'));
-  assert.match(await style('.tabmenu-area', 'fontFamily'), /MBG Mochiy Pop One/);
+  assert.match(await style('.tabmenu-span .tabmenu-area', 'fontFamily'), /MBG Mochiy Pop One/);
   assert.equal(await style('.body-span', 'backgroundColor'), await style('body', 'backgroundColor'));
   assert.equal(await style('input.ui-button', 'backgroundColor'), await style('td button', 'backgroundColor'));
+  assert.equal(await painted('#portal-strip'), 'rgb(164, 59, 102)');
+  assert.equal(await painted('.logo-span'), await style('body', 'backgroundColor'));
+  assert.doesNotMatch(await style('.portlet', 'boxShadow'), /rgb\(0, 0, 0\)/);
   const external = page.frames().find(f => f.url().startsWith('https://example.org'));
   assert.doesNotMatch(await external.evaluate(() => getComputedStyle(document.body).fontFamily), /MBG/);
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(164, 59, 102)');
   await apply('custom');
   assert.equal(await style('a[href="#course"]', 'color'), 'rgb(24, 64, 128)');
   assert.equal(await style('td button', 'backgroundColor'), 'rgb(24, 64, 128)');
+  assert.equal(await painted('#portal-strip'), 'rgb(24, 64, 128)');
   const toggleEditor = open => page.locator('.portal-setting-area').evaluate((el, open) => {
     el.style.display = open ? 'block' : 'none';
   }, open);
   await toggleEditor(true);
   await page.waitForFunction(() => getComputedStyle(document.body).fontFamily === 'serif');
-  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(0, 102, 66)');
+  assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(0, 102, 66)');
+  assert.equal(await painted('#portal-strip'), 'rgb(0, 102, 66)');
   assert.equal(await page.inputValue('#portal-header-bgcolor'), '#006642');
   assert.equal(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily.includes('MBG')), false);
   await toggleEditor(false);
   await page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('MBG'));
-  assert.equal(await style('.tabmenu-area', 'backgroundColor'), 'rgb(24, 64, 128)');
+  assert.equal(await style('.tabmenu-span .tabmenu-area', 'backgroundColor'), 'rgb(24, 64, 128)');
   assert.match(await page.frameLocator('#inner').locator('a').evaluate(el => getComputedStyle(el).fontFamily), /MBG Mochiy Pop One/);
   assert.equal(await style('#status', 'color'), 'rgb(0, 0, 255)');
   assert.equal(await style('#status >> ..', 'backgroundColor'), 'rgb(255, 255, 0)');
@@ -125,6 +143,7 @@ try {
   assert.equal(await frameColor(), original);
   assert.equal(await style('body', 'fontFamily'), 'serif');
   assert.equal(await style('.tabcell-sel', 'backgroundColor'), 'rgb(0, 102, 66)');
+  assert.equal(await painted('#portal-strip'), 'rgb(0, 102, 66)');
   assert.doesNotMatch(await style(timeoutButton, 'fontFamily'), /MBG/);
   assert.equal(await style('.mbg-preview-button', 'backgroundColor'), 'rgb(0, 128, 0)');
   assert.equal(await page.evaluate(() => document.fonts.size), 0);

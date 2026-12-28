@@ -53,6 +53,28 @@ function sheet(c: Palette) {
       background-color: ${c.accent} !important;
       color: ${c.onAccent} !important;
     }
+    /* The portal sets some backgrounds inline with !important. Paint inside
+       the box, below its content, without rewriting the user's saved palette. */
+    :is(.tabmenu-area, .tabcell-sel)${visible} {
+      box-shadow: inset 0 0 0 100vmax ${c.accent} !important;
+      border-color: ${c.accent} !important;
+    }
+    :is(.header-span, .logo-span, .tab-span, .body-span, .footer-span)${visible} {
+      box-shadow: inset 0 0 0 100vmax ${c.background} !important;
+      border-color: ${c.line} !important;
+    }
+    :is(.portlet, .portlet-title, .tabcell:not(.tabcell-sel))${visible} {
+      border-color: ${c.line} !important;
+      box-shadow: none !important;
+    }
+    .tabcell:not(.tabcell-sel):hover${visible} {
+      background-color: ${c.tint} !important;
+      color: ${c.onTint} !important;
+    }
+    .tabmenu-area .mbg-design-button.mbg-design-primary {
+      --mbg-preview-primary: ${c.onAccent} !important;
+      --mbg-preview-on-primary: ${c.accent} !important;
+    }
     :is(.tabcell-sel, .tabmenu-area) :is(a, span, #portaluser)${visible}${ordinary} {
       color: ${c.onAccent} !important;
     }
