@@ -54,13 +54,16 @@ void main() {
   });
 
   test('does not contact remote UNC locations or file URI hosts', () async {
-    for (final location in [
-      r'\\untrusted.example\share\file.pdf',
-      'file://untrusted.example/share/file.pdf',
-      'file:////untrusted.example/share/file.pdf',
-      'file://localhost//untrusted.example/share/file.pdf',
-      r'\\?\UNC\untrusted.example\share\file.pdf',
-      '//untrusted.example/share/file.pdf',
+    const network = 'ネットワーク上の保存先は開けません';
+    for (final (location, message) in [
+      (r'\\untrusted.example\share\file.pdf', network),
+      ('file://untrusted.example/share/file.pdf', network),
+      ('file:////untrusted.example/share/file.pdf', network),
+      ('file://localhost//untrusted.example/share/file.pdf', network),
+      (r'\\?\UNC\untrusted.example\share\file.pdf', network),
+      ('//untrusted.example/share/file.pdf', network),
+      // Without a drive the target is unclear, but it is not on the network.
+      ('file:///Example%20Folder/file.pdf', 'ファイルを開けませんでした'),
     ]) {
       final messages = <String>[];
       var fileChecks = 0;
@@ -85,7 +88,7 @@ void main() {
       );
       expect(fileChecks, 0, reason: location);
       expect(openCalls, 0, reason: location);
-      expect(messages, ['ネットワーク上の保存先は開けません'], reason: location);
+      expect(messages, [message], reason: location);
     }
   });
 

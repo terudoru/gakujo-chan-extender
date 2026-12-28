@@ -204,7 +204,9 @@ Future<void> openGakujoSavedDownload(
     if (windows && uri.scheme == 'file') {
       final filePath = uri.toFilePath(windows: true);
       if (!RegExp(r'^[a-zA-Z]:\\').hasMatch(filePath)) {
-        reportFailure('ネットワーク上の保存先は開けません');
+        reportFailure(filePath.startsWith(r'\\')
+            ? 'ネットワーク上の保存先は開けません'
+            : 'ファイルを開けませんでした');
         return;
       }
       uri = Uri.file(filePath, windows: true);
