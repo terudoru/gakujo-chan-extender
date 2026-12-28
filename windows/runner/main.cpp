@@ -90,6 +90,12 @@ void RegisterUrlProtocol(const std::wstring& exe_path) {
   RegCloseKey(key);
 }
 
+bool IsResponding(HWND window) {
+  DWORD_PTR result = 0;
+  return SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000,
+                             &result) != 0;
+}
+
 // Returns true once this process owns |mutex|. Otherwise |window| is the
 // running instance's window, or null if none appeared in time.
 bool TakeOverOrFindWindow(HANDLE mutex, HWND* window) {
@@ -105,18 +111,18 @@ bool TakeOverOrFindWindow(HANDLE mutex, HWND* window) {
       return true;
     }
     // A hidden window is not ready yet or is being destroyed. A visible one may
-    // have just been told to close, so check that it stays.
+    // have just been told to close, so check that it stays. A crashed process
+    // leaves a visible window that no longer responds.
     *window =
         FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"More Better Gakujo");
     if (*window && !IsWindowVisible(*window)) {
       *window = nullptr;
     }
-    if (*window && *window == previous) {
+    if (*window && *window == previous && IsResponding(*window)) {
       return false;
     }
     wait_ms = *window ? 300 : 50;
   } while (GetTickCount64() - start < kTimeoutMs);
-  *window = nullptr;
   return false;
 }
 
