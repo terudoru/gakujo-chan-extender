@@ -45,14 +45,42 @@ jobs:
       - run: flutter test
       - run: flutter build apk --debug
 
-  apple:
+  changes:
+    # Apple builds are the slowest, so pull requests that cannot affect them
+    # skip them. Pushes to main and manual runs always build everything.
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      apple: ${{ steps.apple.outputs.needed }}
+    steps:
+      - id: apple
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          needed=true
+          if [ -n "$PR" ]; then
+            files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            if [ -n "$files" ] && ! grep -qvE '^(windows|linux|android|docs)/|\.md$' <<< "$files"; then
+              needed=false
+            fi
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
+  apple-tests:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
     # Automatic runs repeatedly timed out waiting for an arm64 host.
     # Keep manual builds on Apple Silicon, matching the release jobs.
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-26-intel' }}
+    runs-on: &apple_runner ${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-26-intel' }}
     steps:
       - *checkout_repository
       - *setup_cached_flutter
-      - run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      - &select_xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
       - run: bash scripts/test_darwin_secure_storage.sh
       - run: flutter pub get
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -62,8 +90,17 @@ jobs:
       - run: npm ci
         working-directory: web_scripts
       - run: flutter test
+
+  apple-macos:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: *apple_runner
+    steps:
+      - *checkout_repository
+      - *setup_cached_flutter
+      - *select_xcode
+      - run: flutter pub get
       - run: flutter build macos --debug
-      - run: flutter build ios --debug --no-codesign
       - name: Package macOS debug app
         shell: bash
         run: |
@@ -83,6 +120,17 @@ jobs:
           path: dist/MoreBetterGakujo-macos-debug.zip
           if-no-files-found: error
           retention-days: 7
+
+  apple-ios:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: *apple_runner
+    steps:
+      - *checkout_repository
+      - *setup_cached_flutter
+      - *select_xcode
+      - run: flutter pub get
+      - run: flutter build ios --debug --no-codesign
       - name: Package unsigned iOS debug app
         shell: bash
         run: |
@@ -144,7 +192,7 @@ jobs:
     steps:
       - *checkout_repository
       - *setup_cached_flutter
-      - run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      - *select_xcode
       - run: flutter pub get
       - run: flutter build ios --simulator --debug
       - name: Launch on a simulator
