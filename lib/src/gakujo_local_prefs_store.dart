@@ -52,30 +52,41 @@ extension AppearanceSettings on GakujoAppearance {
   };
 }
 
-GakujoAppearance decodeAppearance(Object? raw) {
-  if (raw is! Map<String, dynamic>) return defaultAppearance;
-  int? rgb(Object? value) =>
-      value is int && value >= 0 && value <= 0xffffff ? value : null;
-  return (
-    kawaii: raw['kawaii'] == true,
-    siteOverride: raw['matchSite'] is bool ? raw['matchSite'] as bool : null,
-    standardColor: rgb(raw['standardColor']),
-    kawaiiColor: rgb(raw['kawaiiColor']),
-  );
+GakujoAppearance? decodeAppearance(Object? raw) {
+  if (raw case {
+    'kawaii': final bool kawaii,
+    'matchSite': final bool? siteOverride,
+    'standardColor': final int? standardColor,
+    'kawaiiColor': final int? kawaiiColor,
+  }) {
+    bool valid(int? rgb) => rgb == null || (rgb >= 0 && rgb <= 0xffffff);
+    if (valid(standardColor) && valid(kawaiiColor)) {
+      return (
+        kawaii: kawaii,
+        siteOverride: siteOverride,
+        standardColor: standardColor,
+        kawaiiColor: kawaiiColor,
+      );
+    }
+  }
+  return null;
 }
 
 class GakujoLocalPrefs {
   const GakujoLocalPrefs({
-    this.appearance = defaultAppearance,
+    GakujoAppearance? appearance,
     this.appSettings,
     this.appSettingsKeys,
     this.lastGpa,
     this.externalServiceNoticeDismissed = false,
     this.lastUpdateCheckAt,
     this.dismissedUpdateVersion,
-  });
+  }) : storedAppearance = appearance;
 
-  final GakujoAppearance appearance;
+  // A missing or damaged preference has no opinion during sync. An explicit
+  // reset stores defaultAppearance so it can replace the prior colors.
+  final GakujoAppearance? storedAppearance;
+  GakujoAppearance get appearance => storedAppearance ?? defaultAppearance;
   final GakujoAppSettings? appSettings;
   // Null denotes a complete settings object supplied by the app.
   final Set<String>? appSettingsKeys;
@@ -103,17 +114,13 @@ class GakujoLocalPrefsStore {
       _enqueue(() async => (await _read(await _file()))?.prefs);
 
   Future<bool> saveAppearance(
-    GakujoAppearance appearance, {
-    GakujoAppearance? basedOn,
-    bool Function()? stillCurrent,
+    GakujoAppearance? appearance, {
+    bool Function(GakujoAppearance? previous)? canWrite,
   }) async {
     var accepted = false;
     await _enqueueUpdate((current) {
-      final previous = current?.appearance ?? defaultAppearance;
-      if ((basedOn != null && basedOn != previous) ||
-          stillCurrent?.call() == false) {
-        return null;
-      }
+      final previous = current?.storedAppearance;
+      if (canWrite?.call(previous) == false) return null;
       accepted = true;
       if (previous == appearance) return null;
       return GakujoLocalPrefs(
@@ -133,7 +140,7 @@ class GakujoLocalPrefsStore {
   Future<void> saveAppSettings(GakujoAppSettings settings) {
     return _enqueueUpdate((current) {
       return GakujoLocalPrefs(
-        appearance: current?.appearance ?? defaultAppearance,
+        appearance: current?.storedAppearance,
         lastUpdateCheckAt: current?.lastUpdateCheckAt,
         dismissedUpdateVersion: current?.dismissedUpdateVersion,
         appSettings: settings.copyWith(savedLoginId: null),
@@ -147,7 +154,7 @@ class GakujoLocalPrefsStore {
   Future<void> saveLastGpa(double? gpa) {
     return _enqueueUpdate((current) {
       return GakujoLocalPrefs(
-        appearance: current?.appearance ?? defaultAppearance,
+        appearance: current?.storedAppearance,
         lastUpdateCheckAt: current?.lastUpdateCheckAt,
         dismissedUpdateVersion: current?.dismissedUpdateVersion,
         appSettings: current?.appSettings,
@@ -162,7 +169,7 @@ class GakujoLocalPrefsStore {
   Future<void> saveExternalServiceNoticeDismissed(bool dismissed) {
     return _enqueueUpdate((current) {
       return GakujoLocalPrefs(
-        appearance: current?.appearance ?? defaultAppearance,
+        appearance: current?.storedAppearance,
         lastUpdateCheckAt: current?.lastUpdateCheckAt,
         dismissedUpdateVersion: current?.dismissedUpdateVersion,
         appSettings: current?.appSettings,
@@ -179,7 +186,7 @@ class GakujoLocalPrefsStore {
   }) {
     return _enqueueUpdate((current) {
       return GakujoLocalPrefs(
-        appearance: current?.appearance ?? defaultAppearance,
+        appearance: current?.storedAppearance,
         appSettings: current?.appSettings,
         appSettingsKeys: current?.appSettingsKeys,
         lastGpa: current?.lastGpa,
@@ -305,8 +312,8 @@ class GakujoLocalPrefsStore {
           key != 'externalServiceNoticeDismissed' &&
           !keys.contains(key));
     }
-    final appearance = prefs.appearance;
-    if (appearance != defaultAppearance) {
+    final appearance = prefs.storedAppearance;
+    if (appearance != null) {
       encoded['appearance'] = appearance.toJson();
     }
     return encoded;

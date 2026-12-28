@@ -26,11 +26,11 @@ class _Prefs extends Fake implements GakujoLocalPrefsStore {
 
   @override
   Future<bool> saveAppearance(
-    GakujoAppearance value, {
-    GakujoAppearance? basedOn,
-    bool Function()? stillCurrent,
+    GakujoAppearance? value, {
+    bool Function(GakujoAppearance? previous)? canWrite,
   }) async {
-    await onSave?.call(value);
+    if (canWrite?.call(initial?.storedAppearance) == false) return false;
+    await onSave?.call(value ?? defaultAppearance);
     return true;
   }
 

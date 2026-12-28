@@ -283,10 +283,10 @@ class StarSyncAppearanceCollection extends StarSyncCollection {
   String get name => 'appearance';
   @override
   bool get preferRemoteOnFirstSync => true;
+  // Color resets write explicit nulls. Missing keys must never become
+  // deletions: the last sync snapshot can restore a lost preferences file.
   @override
-  bool get journalLocalApply => true;
-  @override
-  bool get growOnly => false;
+  bool get growOnly => true;
   @override
   int? get maxLive => null;
   @override
@@ -294,7 +294,7 @@ class StarSyncAppearanceCollection extends StarSyncCollection {
 
   @override
   Future<Map<String, Object?>> readLocal() async =>
-      ((await store.load())?.appearance ?? defaultAppearance).toJson();
+      (await store.load())?.storedAppearance?.toJson() ?? {};
 
   @override
   Future<bool> applyLocal(
@@ -302,22 +302,19 @@ class StarSyncAppearanceCollection extends StarSyncCollection {
     required Map<String, Object?> basedOn,
     bool Function()? stillCurrent,
   }) => operations.runExclusive(() async {
-    final next = decodeAppearance(entries);
-    final validated = next.toJson();
-    for (final key in validated.keys) {
-      if (entries.containsKey(key) && validated[key] != entries[key]) {
-        throw const StarSyncFormatException();
-      }
-    }
+    // Clearing a snapshot can leave only the keys edited since the snapshot.
+    final next = entries.isEmpty
+        ? null
+        : decodeAppearance({...defaultAppearance.toJson(), ...entries});
+    if (next == null && entries.isNotEmpty) throw const StarSyncFormatException();
     final previous = decodeAppearance(basedOn);
     final applied = await store.saveAppearance(
       next,
-      basedOn: previous,
-      stillCurrent: stillCurrent,
+      canWrite: (local) => local == previous && (stillCurrent?.call() ?? true),
     );
     if (!applied) return false;
     _checkAccount(stillCurrent);
-    if (previous != next) publish(next);
+    if (previous != next) publish(next ?? defaultAppearance);
     return true;
   });
 }
