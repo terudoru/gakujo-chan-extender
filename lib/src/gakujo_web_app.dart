@@ -44,6 +44,7 @@ import 'app_update_service.dart';
 import 'base32.dart';
 import 'drive_planner_handoff.dart';
 import 'course_planner_handoff.dart';
+import 'private_clipboard.dart';
 import 'generated/registration_assist.g.dart';
 import 'registration_handoff.dart';
 import 'generated/privacy_mask.g.dart';

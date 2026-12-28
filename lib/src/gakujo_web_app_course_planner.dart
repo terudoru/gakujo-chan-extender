@@ -435,23 +435,9 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     CoursePlannerSource source,
     CoursePlannerImportKind kind,
   ) async {
-    final approved = await showGakujoDialog<bool>(
-      context: context,
-      builder: (dialog) => GakujoAlertDialog(
-        title: Text('${kind.label}を履修手帖用にコピー'),
-        content: const Text('成績などの個人情報です。履修手帖にだけ貼り付けてください'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('キャンセル'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('コピー'),
-          ),
-        ],
-      ),
-    );
+    final clearLater = await clipboardOpenToOtherApps();
+    if (!mounted) return;
+    final approved = await _confirmCoursePlannerCopy(kind.label, clearLater);
     if (approved != true || !mounted) return;
     if (!source.stillCurrent()) {
       _showSnackBar('学情の画面が変わりました。照会画面で再試行してください');
@@ -464,7 +450,7 @@ extension _CoursePlannerActions on _GakujoWebAppState {
       _showSnackBar('照会結果を読み取れません。画面を確認してください');
       return;
     }
-    await Clipboard.setData(ClipboardData(text: token));
+    await copyPrivateText(token, clearLater: clearLater);
     if (mounted) {
       _showCoursePlannerCopied(
         'コピー完了。履修手帖の設定 →「More Better Gakujo から貼り付け」',
@@ -477,11 +463,34 @@ extension _CoursePlannerActions on _GakujoWebAppState {
     bool Function() stillCurrent,
   ) async {
     final labels = handoffs.map((handoff) => handoff.$1.label).join('、');
-    final approved = await showGakujoDialog<bool>(
+    final clearLater = await clipboardOpenToOtherApps();
+    if (!mounted) return;
+    final approved = await _confirmCoursePlannerCopy(labels, clearLater);
+    if (approved != true || !mounted) return;
+    if (!stillCurrent()) {
+      _showSnackBar('学情の画面が変わりました。再試行してください');
+      return;
+    }
+    await copyPrivateText(
+      joinCoursePlannerHandoffs(handoffs),
+      clearLater: clearLater,
+    );
+    if (mounted) {
+      _showCoursePlannerCopied(
+        '${handoffs.length}件コピー完了。履修手帖の設定 →「More Better Gakujo から貼り付け」',
+      );
+    }
+  }
+
+  Future<bool?> _confirmCoursePlannerCopy(String labels, bool clearLater) {
+    return showGakujoDialog<bool>(
       context: context,
       builder: (dialog) => GakujoAlertDialog(
         title: Text('$labelsを履修手帖用にコピー'),
-        content: const Text('成績などの個人情報です。履修手帖にだけ貼り付けてください'),
+        content: Text(
+          '成績などの個人情報です。履修手帖にだけ貼り付けてください'
+          '${clearLater ? '\n3分後にクリップボードから消します' : ''}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
@@ -494,19 +503,6 @@ extension _CoursePlannerActions on _GakujoWebAppState {
         ],
       ),
     );
-    if (approved != true || !mounted) return;
-    if (!stillCurrent()) {
-      _showSnackBar('学情の画面が変わりました。再試行してください');
-      return;
-    }
-    await Clipboard.setData(
-      ClipboardData(text: joinCoursePlannerHandoffs(handoffs)),
-    );
-    if (mounted) {
-      _showCoursePlannerCopied(
-        '${handoffs.length}件コピー完了。履修手帖の設定 →「More Better Gakujo から貼り付け」',
-      );
-    }
   }
 
   void _showCoursePlannerCopied(String message) {
