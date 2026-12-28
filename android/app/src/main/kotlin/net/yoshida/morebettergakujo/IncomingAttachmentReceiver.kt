@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -16,12 +17,14 @@ import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 internal class IncomingAttachmentReceiver {
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile
     private var revision = 0
+    private var activeCopy: CancellationSignal? = null
     private var channel: MethodChannel? = null
     private var pending: Map<String, String>? = null
 
@@ -50,6 +53,7 @@ internal class IncomingAttachmentReceiver {
 
     fun detach() {
         revision++
+        cancelCopy()
         channel?.setMethodCallHandler(null)
         channel = null
         discard(pending)
@@ -69,6 +73,7 @@ internal class IncomingAttachmentReceiver {
     fun receive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_SEND) return
         val request = ++revision
+        cancelCopy()
         if (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION == 0) {
             publish(request, error("unavailable"))
             return
@@ -91,10 +96,12 @@ internal class IncomingAttachmentReceiver {
             return
         }
         val app = context.applicationContext
-        worker.execute {
-            if (request != revision) return@execute
+        val signal = CancellationSignal()
+        activeCopy = signal
+        thread(name = "incoming-attachment-copy") {
+            if (request != revision) return@thread
             val received = try {
-                copy(app, uri)
+                copy(app, uri, signal)
             } catch (_: TooLarge) {
                 error("too_large")
             } catch (_: IOException) {
@@ -102,7 +109,19 @@ internal class IncomingAttachmentReceiver {
             } catch (_: RuntimeException) {
                 error("unavailable")
             }
-            main.post { publish(request, received) }
+            main.post {
+                if (request == revision) activeCopy = null
+                publish(request, received)
+            }
+        }
+    }
+
+    private fun cancelCopy() {
+        val signal = activeCopy ?: return
+        activeCopy = null
+        // Provider cancellation and stream close can block.
+        thread(name = "incoming-attachment-cancel") {
+            runCatching { signal.cancel() }
         }
     }
 
@@ -140,11 +159,11 @@ internal class IncomingAttachmentReceiver {
         return if (stream == null || stream == item) item else null
     }
 
-    private fun copy(context: Context, uri: Uri): Map<String, String> {
+    private fun copy(context: Context, uri: Uri, signal: CancellationSignal): Map<String, String> {
         val resolver = context.contentResolver
         val name = resolver.query(
             uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-            null, null, null,
+            null, null, null, signal,
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
@@ -154,6 +173,7 @@ internal class IncomingAttachmentReceiver {
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (nameIndex < 0) null else cursor.getString(nameIndex)
         }.orEmpty()
+        signal.throwIfCanceled()
         val extension = name.substringAfterLast('.', "")
         val suffix = extension.ifEmpty {
             val providerMime = resolver.getType(uri)?.lowercase(Locale.ROOT)
@@ -170,12 +190,21 @@ internal class IncomingAttachmentReceiver {
         val destination = File(directory, fileName)
         var copied = false
         try {
-            val stream = resolver.openInputStream(uri) ?: throw IOException()
+            val descriptor = resolver.openAssetFileDescriptor(uri, "r", signal)
+                ?: throw IOException()
+            val stream = try {
+                descriptor.createInputStream()
+            } catch (error: IOException) {
+                runCatching { descriptor.close() }
+                throw error
+            }
             stream.use { input ->
+                signal.setOnCancelListener { runCatching { input.close() } }
                 destination.outputStream().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     var total = 0L
                     while (true) {
+                        signal.throwIfCanceled()
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
@@ -185,10 +214,12 @@ internal class IncomingAttachmentReceiver {
                     if (total == 0L) throw IOException()
                 }
             }
+            signal.throwIfCanceled()
             copied = true
             return mapOf("path" to destination.path, "name" to fileName, "mimeType" to mime)
         } finally {
             if (!copied) directory.deleteRecursively()
+            signal.setOnCancelListener(null)
         }
     }
 

@@ -8,6 +8,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_history_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_download_request.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -748,6 +749,67 @@ void main() {
     }
   });
 
+  group('configured folder links', () {
+    late Directory temporary;
+    late Directory root;
+    const bytes = [1, 2, 3];
+
+    setUp(() async {
+      temporary = await Directory.systemTemp.createTemp('mbg-download-links-');
+      addTearDown(() => temporary.delete(recursive: true));
+      root = await Directory(p.join(temporary.path, 'root')).create();
+    });
+
+    test('rejects a course link to a folder outside the root', () async {
+      final outside = await Directory(p.join(temporary.path, 'outside')).create();
+      await _createDirectoryLink(p.join(root.path, 'course'), outside.path);
+
+      await expectLater(
+        _dedupeService(root, bytes).download(
+          _dedupeRequest,
+          saveMode: DownloadSaveMode.autoSortToConfiguredFolder,
+        ),
+        throwsA(
+          isA<PlatformException>()
+              .having((error) => error.code, 'code', 'invalid_destination')
+              .having(
+                (error) => error.message,
+                'message',
+                '科目フォルダーが保存先の外を指しているため、保存できませんでした',
+              ),
+        ),
+      );
+      expect(await outside.list().toList(), isEmpty);
+    });
+
+    test('saves through a course link within the root', () async {
+      final inside = await Directory(p.join(root.path, 'inside')).create();
+      final course = p.join(root.path, 'course');
+      await _createDirectoryLink(course, inside.path);
+
+      final result = await _dedupeService(root, bytes).download(
+        _dedupeRequest,
+        saveMode: DownloadSaveMode.autoSortToConfiguredFolder,
+      );
+      expect(result.location, p.join(course, 'x.pdf'));
+      expect(await File(p.join(inside.path, 'x.pdf')).readAsBytes(), bytes);
+    });
+
+    test('saves through a linked root and a linked course inside it', () async {
+      final alias = p.join(temporary.path, 'alias');
+      final inside = await Directory(p.join(root.path, 'inside')).create();
+      await _createDirectoryLink(alias, root.path);
+      await _createDirectoryLink(p.join(root.path, 'course'), inside.path);
+
+      final result = await _dedupeService(Directory(alias), bytes).download(
+        _dedupeRequest,
+        saveMode: DownloadSaveMode.autoSortToConfiguredFolder,
+      );
+      expect(result.location, p.join(alias, 'course', 'x.pdf'));
+      expect(await File(p.join(inside.path, 'x.pdf')).readAsBytes(), bytes);
+    });
+  });
+
   group('configured folder duplicate downloads', () {
     late Directory directory;
 
@@ -903,6 +965,17 @@ void main() {
       expect(await File(results.first.location!).readAsBytes(), [1, 2, 3]);
     });
   });
+}
+
+Future<void> _createDirectoryLink(String path, String target) async {
+  final link = Link(path);
+  if (Platform.isWindows) {
+    final result = await Process.run('cmd', ['/c', 'mklink', '/J', path, target]);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  } else {
+    await link.create(target);
+  }
+  addTearDown(() => link.delete());
 }
 
 const _dedupeRequest = GakujoDownloadRequest(

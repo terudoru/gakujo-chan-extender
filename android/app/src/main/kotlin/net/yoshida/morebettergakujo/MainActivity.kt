@@ -700,6 +700,7 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "supportsDeviceCredential" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                "clipboardOpenToOtherApps" -> result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
                 else -> result.notImplemented()
             }
         }

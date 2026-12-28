@@ -333,11 +333,15 @@ private final class IosDownloadsBridge: NSObject, UIDocumentPickerDelegate {
         courseName: courseName,
         autoSortByCourse: autoSortByCourse
       )
-      let finalName = try uniqueFileName(in: parent, desiredName: fileName)
-      let destination = parent.appendingPathComponent(finalName)
-      guard isDownloadPathWithinRoot(destination, of: root) else {
+      // The course folder may already be there as a link to another place.
+      guard isDownloadPathWithinRoot(
+        parent.resolvingSymlinksInPath(),
+        of: root.resolvingSymlinksInPath()
+      ) else {
         throw DownloadFolderError.invalidDestination
       }
+      let finalName = try uniqueFileName(in: parent, desiredName: fileName)
+      let destination = parent.appendingPathComponent(finalName)
       try typedData.data.write(to: destination, options: .withoutOverwriting)
       let existing = findIdenticalDownload(in: parent, desiredName: fileName, newFile: destination)
       if existing != nil {
