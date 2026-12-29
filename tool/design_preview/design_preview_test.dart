@@ -705,6 +705,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tap(menu);
+    await capture('53-toolbar-menu-clean');
+    await closeRoute();
+
     await webViewEvent(
       'onLoadError',
       windows.WebErrorStatus.disconnected.index,
@@ -840,6 +844,9 @@ void main() {
       await tap(sidebarSection(label));
       await capture(name);
       if (name == '08-settings-appearance') {
+        await tap(find.text('変更'));
+        await capture('54-theme-color');
+        await tap(find.text('キャンセル'));
         await revealAndTap('ツールバーとメニューを編集');
         expect(find.byType(GakujoToolbarLayoutEditor), findsOneWidget);
         expect(find.text('成績'), findsOneWidget);
@@ -895,7 +902,16 @@ void main() {
         await tap(up);
         expect(prefs.savedSettings!.desktopZoomSettings.fixedPercent, 100);
       }
+      if (name == '16-settings-sync') {
+        await revealAndTap('データ管理');
+        await capture('55-data-management');
+        await closeRoute();
+      }
       if (name == '17-settings-coursework') {
+        await revealAndTap('保存済み課題一覧');
+        await tap(find.text('レポート・小テスト・アンケート'));
+        await capture('56-saved-assignments');
+        await closeRoute();
         await revealAndTap('連絡の除外キーワード');
         await capture('19-settings-excluded-keywords');
         await closeRoute();
@@ -910,6 +926,11 @@ void main() {
         await closeRoute();
       }
       if (name == '14-settings-downloads') {
+        await revealAndTap('ダウンロード記録');
+        await tap(find.text('授業ごとの資料'));
+        await tap(find.text('情報科学入門'));
+        await capture('57-course-materials');
+        await closeRoute();
         for (final (label, filename, row) in [
           ('ダウンロード履歴', '25-download-history', '講義資料.pdf'),
           ('失敗したダウンロード', '26-failed-downloads', '課題の説明.pdf'),
@@ -919,7 +940,7 @@ void main() {
           expect(find.text(row), findsOneWidget);
           await capture(filename);
           if (filename == '25-download-history') {
-            await tap(find.byTooltip('保存場所をコピー'));
+            await tap(find.byTooltip('保存場所をコピー').first);
             expect(
               find.descendant(
                 of: find.ancestor(
@@ -1138,6 +1159,13 @@ void main() {
     expect(find.text('保存データをリセット'), findsOneWidget);
     await capture('29-secure-storage-recovery');
     await closeRoute();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(previewApp(settingsStore: GakujoAppSettingsStore()));
+    await tester.pumpAndSettle();
+    expect(find.text('初回セットアップ'), findsOneWidget);
+    await capture('58-initial-setup');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
 
@@ -1386,6 +1414,30 @@ Map<int, MockStreamHandlerEventSink> _mockPlatform(
         savedAt: DateUtils.dateOnly(DateTime.now()),
         location: 'C:/Downloads/情報科学入門/講義資料.pdf',
       ).toJson(),
+      GakujoDownloadHistoryEntry(
+        fileName: '演習問題.docx',
+        courseName: '情報科学入門',
+        savedAt: DateUtils.dateOnly(DateTime.now()),
+        location: 'C:/Downloads/情報科学入門/演習問題.docx',
+      ).toJson(),
+      GakujoDownloadHistoryEntry(
+        fileName: '配布資料.pdf',
+        courseName: '日本国憲法',
+        savedAt: DateUtils.dateOnly(DateTime.now()),
+        location: 'C:/Downloads/日本国憲法/配布資料.pdf',
+      ).toJson(),
+    ]),
+    'more_better_gakujo_cached_report_lists': jsonEncode([
+      GakujoCachedReportList(
+        title: 'レポート・小テスト・アンケート',
+        url: 'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do',
+        capturedAt: DateTime(2026, 12, 21, 9),
+        items: const [
+          'レポート 第3回レポート（情報科学入門） 未提出 締切 2026/12/25 23:59',
+          '小テスト 第10回確認テスト（日本国憲法） 未提出 締切 2026/12/26 17:00',
+          'アンケート 授業アンケート（情報科学入門） 提出済 締切 2027/01/08 23:59',
+        ],
+      ).toJson(),
     ]),
     'more_better_gakujo_failed_downloads': jsonEncode([
       GakujoFailedDownloadEntry(
@@ -1412,7 +1464,7 @@ Map<int, MockStreamHandlerEventSink> _mockPlatform(
   );
 
   // Keep the real Windows WebView widget and return a blank test texture.
-  const textureIds = [73, 74, 75];
+  const textureIds = [73, 74, 75, 76];
   final sinks = <int, MockStreamHandlerEventSink>{};
   var nextTexture = 0;
   final messenger = tester.binding.defaultBinaryMessenger;
