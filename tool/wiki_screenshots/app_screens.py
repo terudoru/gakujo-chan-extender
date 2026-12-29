@@ -37,6 +37,7 @@ CROPS = {
     "sync": ("52-drive-sync", 360, 24, 920, 698),
     "backup": ("16-settings-sync", 384, 228, 1128, 690),
     "data-management": ("55-data-management", 360, 204, 920, 596),
+    "settings-search": ("39-settings-search-results", 0, 0, 1128, 460),
     "registration-assist": ("21-registration-assist", 0, 680, 640, 800),
 }
 

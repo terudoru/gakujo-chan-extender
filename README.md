@@ -16,9 +16,9 @@
 |---|---|
 | [インストールと更新](https://github.com/terudoru/gakujo-chan-extender/wiki/インストールと更新) | OS ごとの入れ方と更新、Linux での使い方 |
 | [はじめての設定](https://github.com/terudoru/gakujo-chan-extender/wiki/はじめての設定) | ログイン、2段階認証、資料の保存先 |
-| [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 使える機能と、止め方 |
+| [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 全機能の索引 |
 | [授業カレンダー連携](https://github.com/terudoru/gakujo-chan-extender/wiki/授業カレンダー連携) | 授業の予定をカレンダーに入れる |
-| [同期とバックアップ](https://github.com/terudoru/gakujo-chan-extender/wiki/同期とバックアップ) | 端末間の同期、Google ドライブ保存、履修手帖との連携 |
+| [同期とバックアップ](https://github.com/terudoru/gakujo-chan-extender/wiki/同期とバックアップ) | 端末間の同期、バックアップ、データの削除 |
 | [困ったとき](https://github.com/terudoru/gakujo-chan-extender/wiki/困ったとき) | 症状ごとの直し方と、不具合・要望の送り方 |
 
 ## 開発
