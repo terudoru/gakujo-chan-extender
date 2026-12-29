@@ -2,6 +2,7 @@
 // Pass --dart-define=GAKUJO_PHONE=true for Android at 393 x 852 (DPR 1).
 // Add --dart-define=GAKUJO_PHONE_SIZE=small (320 x 640) or landscape (852 x 393).
 // Add --dart-define=GAKUJO_DARK=true for the matching dark capture.
+// Pass --dart-define=GAKUJO_KAWAII=true for the kawaii theme.
 // Pass --dart-define=GAKUJO_LARGE_TEXT=true for 150% text and keyboard checks.
 // Pass --dart-define=GAKUJO_IMAGE_SCALE=2 for sharper README and wiki images.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
@@ -48,6 +49,7 @@ import 'package:webview_flutter_windows/webview_flutter_windows.dart'
 
 const _phone = bool.fromEnvironment('GAKUJO_PHONE');
 const _dark = bool.fromEnvironment('GAKUJO_DARK');
+const _kawaii = bool.fromEnvironment('GAKUJO_KAWAII');
 const _largeText = bool.fromEnvironment('GAKUJO_LARGE_TEXT');
 const _phoneSize = String.fromEnvironment('GAKUJO_PHONE_SIZE');
 const _imageScale = 0.0 + int.fromEnvironment('GAKUJO_IMAGE_SCALE', defaultValue: 1);
@@ -94,7 +96,10 @@ void main() {
                 if (_phoneSize.isNotEmpty) _phoneSize,
                 if (_largeText) 'large',
                 if (_dark) 'dark',
+                if (_kawaii) 'kawaii',
               ].join('_')
+            : _kawaii
+            ? 'design_preview_kawaii'
             : _dark
             ? 'design_preview_dark'
             : _largeText
@@ -130,6 +135,7 @@ void main() {
                   _phone ? TargetPlatform.android : TargetPlatform.windows,
                   hasWindowMaterial: !_phone,
                   dark: _dark,
+                  kawaii: _kawaii,
                 ),
                 themeMode: ThemeMode.light,
                 home: GakujoWebApp(
@@ -1290,6 +1296,17 @@ Future<void> _loadPreviewFonts() async {
   // Material's default family directly.
   for (final family in ['Segoe UI', 'Roboto', 'Yu Gothic UI', 'Meiryo UI']) {
     await (FontLoader(family)..addFont(Future.value(bytes))).load();
+  }
+  // flutter_test does not register the app's own fonts.
+  for (final (family, files) in [
+    ('LINE Seed JP', ['LINESeedJP-Regular', 'LINESeedJP-Bold']),
+    ('Mochiy Pop One', ['MochiyPopOne-Regular']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load('assets/fonts/$file.ttf'));
+    }
+    await loader.load();
   }
 
   final icons = await _materialIconsFile().readAsBytes();
