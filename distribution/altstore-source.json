@@ -20,13 +20,13 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "0.80.0",
-          "buildVersion": "96",
-          "marketingVersion": "0.80.0 (96)",
-          "date": "2026-12-27",
+          "version": "0.80.1",
+          "buildVersion": "97",
+          "marketingVersion": "0.80.1 (97)",
+          "date": "2026-12-29",
           "localizedDescription": "iOS/iPadOS self-signed build. See the GitHub release notes for details.",
-          "downloadURL": "https://github.com/terudoru/gakujo-chan-extender/releases/download/v0.80.0/MoreBetterGakujo-v0.80.0.ipa",
-          "size": 52142287,
+          "downloadURL": "https://github.com/terudoru/gakujo-chan-extender/releases/download/v0.80.1/MoreBetterGakujo-v0.80.1.ipa",
+          "size": 59549084,
           "minOSVersion": "15.0"
         }
       ],
