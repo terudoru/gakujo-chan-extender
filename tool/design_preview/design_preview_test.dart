@@ -842,6 +842,9 @@ void main() {
       ('課題と連絡', '17-settings-coursework'),
     ]) {
       await tap(sidebarSection(label));
+      if (_kawaii && name == '08-settings-appearance') {
+        await tap(find.text('kawaii'));
+      }
       await capture(name);
       if (name == '08-settings-appearance') {
         await tap(find.text('変更'));
@@ -1525,6 +1528,12 @@ class _PreviewPrefs extends Fake implements GakujoLocalPrefsStore {
 
   @override
   Future<GakujoLocalPrefs?> load() async => null;
+
+  @override
+  Future<bool> saveAppearance(
+    GakujoAppearance appearance, {
+    GakujoAppearance? previous,
+  }) async => true;
 
   @override
   Future<void> saveUpdateCheck({
