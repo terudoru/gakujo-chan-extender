@@ -12,6 +12,7 @@ import tempfile
 import time
 
 
+INSTALL_GUIDE = 'https://github.com/terudoru/gakujo-chan-extender/wiki/インストールと更新'
 IOS_PENDING = 'iOS/iPadOS: デバッグ完了後に追加予定です。既存版は過去のリリースをご覧ください。'
 
 
@@ -19,6 +20,9 @@ def initial_notes(tag: str) -> str:
     return f'''More Better Gakujo {tag}
 
 ## ダウンロード
+
+手順は [インストールと更新]({INSTALL_GUIDE})
+
 - **macOS**: `*.dmg`（Developer ID未署名。初回は「プライバシーとセキュリティ」から「このまま開く」を選択）
   ビルド・起動検証済み。全機能の実機検証は継続中です。
 - **Windows**: `*.exe`（インストーラー） / `*.zip`（ポータブル版）

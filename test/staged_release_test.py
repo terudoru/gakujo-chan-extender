@@ -50,6 +50,7 @@ class StagedReleaseTest(unittest.TestCase):
         self.assertEqual(len([x for x in calls[1] if x.endswith(('.dmg', '.apk', '.exe', '.zip', '.tar.gz', '.deb', '.AppImage'))]), 7)
         self.assertIn('**Linux**', calls[1][calls[1].index('--notes') + 1])
         self.assertIn(staged.IOS_PENDING, calls[1][calls[1].index('--notes') + 1])
+        self.assertIn(f'({staged.INSTALL_GUIDE})', calls[1][calls[1].index('--notes') + 1])
         self.assertIn('--draft=false', calls[-1])
         self.assertIn('--latest', calls[-1])
 
