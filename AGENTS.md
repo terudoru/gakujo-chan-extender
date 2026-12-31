@@ -13,4 +13,4 @@
 
 ## GitHub
 
-- `gh` の既定リポジトリは upstream（koji-genba）になっている。このフォークを操作するときは `--repo terudoru/gakujo-chan-extender` を付ける。
+- 複数のリモートがある場合は、`gh` の操作先を `--repo terudoru/gakujo-chan-extender` で指定する。

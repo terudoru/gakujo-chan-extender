@@ -22,7 +22,7 @@ flutter test
 npm --prefix web_scripts run check
 ```
 
-このリポジトリは `koji-genba/gakujo-chan-extender` の fork なので、Pull Request の送り先に上流が選ばれることがあります。`gh` では送り先を指定してください。
+GitHub CLI（`gh`）で Pull Request を送る場合は、次のように送り先を指定してください。
 
 ```sh
 gh pr create --repo terudoru/gakujo-chan-extender --base main
