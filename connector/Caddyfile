@@ -1,0 +1,10 @@
+{$MBG_HOST} {
+	@outside {
+		path /share /share/* /admin /admin/*
+		not remote_ip {$MBG_MANAGEMENT_NETS}
+	}
+	respond @outside 403
+	reverse_proxy connector:8787 {
+		header_up X-Real-IP {remote_host}
+	}
+}

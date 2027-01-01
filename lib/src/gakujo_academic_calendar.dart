@@ -270,32 +270,36 @@ class GakujoAcademicCalendar {
         break;
       }
     }
-    if (builtIn == null) {
-      return term;
+    // One entry per civil day. A published exception replaces either kind
+    // of bundled exception. Within one source a day off (null) takes priority.
+    final timetable = <DateTime, int?>{};
+    for (final source in [?builtIn, term]) {
+      for (final swap in source.classDaySwaps) {
+        timetable[_dateKey(swap.date)] = swap.weekday;
+      }
+      for (final date in source.noClassDates) {
+        timetable[_dateKey(date)] = null;
+      }
     }
-    final noClassDates = {
-      for (final date in term.noClassDates) _dateKey(date): date,
-      for (final date in builtIn.noClassDates) _dateKey(date): date,
-    }.values.toList()
-      ..sort();
-    final classDaySwaps = {
-      for (final swap in builtIn.classDaySwaps) _dateKey(swap.date): swap,
-      // The published PDF wins over the embedded copy for the same date.
-      for (final swap in term.classDaySwaps) _dateKey(swap.date): swap,
-    }.values.toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final dates = timetable.keys.where(term.contains).toList()..sort();
     return GakujoAcademicTerm(
       academicYear: term.academicYear,
       name: term.name,
       start: term.start,
       end: term.end,
       sourceUrl: term.sourceUrl,
-      noClassDates: noClassDates,
-      classDaySwaps: classDaySwaps,
+      noClassDates: [
+        for (final date in dates)
+          if (timetable[date] == null) date,
+      ],
+      classDaySwaps: [
+        for (final date in dates)
+          if (timetable[date] case final weekday?)
+            GakujoClassDaySwap(date: date, weekday: weekday),
+      ],
     );
   }
 
-  static String _dateKey(DateTime date) {
-    return '${date.year}-${date.month}-${date.day}';
-  }
+  static DateTime _dateKey(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 }

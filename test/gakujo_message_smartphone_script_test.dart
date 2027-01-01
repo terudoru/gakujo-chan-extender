@@ -60,6 +60,7 @@ void main() {
     ('onePage', true),
     ('partialPage', false),
     ('itemCap', false),
+    ('unsafeNext', false),
   ]) {
     test('first-page fetch reports whether $scenario is the whole list',
         () async {
@@ -69,6 +70,165 @@ void main() {
       expect(fetched['result']['complete'], complete);
     });
   }
+
+  for (final scenario in ['desktop', 'unread']) {
+    for (final (name, listing, count, complete) in [
+      ('exact limit', {'rows': 60}, 60, true),
+      ('next page', {'rows': 60, 'next': true}, 60, false),
+      ('over limit', {'rows': 61}, 60, false),
+      if (scenario == 'desktop')
+        ('missing link beyond limit', {'rows': 61, 'issue': 'link'}, 60, false),
+      ('missing title', {'rows': 2, 'issue': 'title'}, 1, false),
+      ('missing link', {'rows': 2, 'issue': 'link'}, 1, false),
+      ('missing date', {'rows': 2, 'issue': 'date'},
+          scenario == 'desktop' ? 1 : 2, false),
+      ('count mismatch', {'rows': 1, 'label': '未読一覧 未読が2件あります。'}, 1, false),
+      ('conflicting totals', {'rows': 1, 'label': '未読一覧 1件 未読が2件あります。'},
+          1, false),
+      if (scenario == 'unread')
+        ('malformed action', {'rows': 2, 'issue': 'malformed'}, 1, false),
+      ('duplicate', {'rows': 2, 'issue': 'duplicate', 'label': '未読一覧 2件'},
+          1, false),
+      ('unrecognized entry', {'rows': 1, 'issue': 'unknown'}, 1, false),
+      ('row despite zero', {'rows': 1, 'label': '未読一覧 0件'}, 1, false),
+      ('explicit zero', {'rows': 0, 'label': '未読一覧 未読が0件あります。'}, 0, true),
+    ]) {
+      test('unread headings $scenario $name', () async {
+        final fetched = await _evaluate('fetch', scenario, [
+          gakujoMessageListFetchScript,
+        ], listing: listing);
+        expect(fetched['requests'], [
+          {
+            'method': 'GET',
+            'url': '/campusweb/campussquare.do?_flowId=KJW0001100-flow',
+            'async': false,
+          },
+        ]);
+        expect(fetched['navigations'], 0);
+        final result = fetched['result'];
+        expect(result['status'], 'ok');
+        expect(result['items'], hasLength(count));
+        expect(result['complete'], complete);
+      });
+    }
+
+    for (final (name, listing) in [
+      ('no rows or count', {'rows': 0}),
+      ('positive count', {'rows': 0, 'label': '未読一覧 未読が10件あります。'}),
+      ('unrelated zero', {'rows': 0, 'label': '未読一覧 既読0件'}),
+      ('reply count', {'rows': 0, 'label': '未読一覧 返信未読が0件あります。'}),
+      ('conflicting zero', {'rows': 0, 'label': '未読一覧 0件 未読が2件あります。'}),
+      ('zero with unknown entry',
+          {'rows': 0, 'label': '未読一覧 0件', 'issue': 'unknown'}),
+      ('zero with next page', {'rows': 0, 'label': '未読一覧 0件', 'next': true}),
+      ('only title missing', {'rows': 1, 'issue': 'title'}),
+      if (scenario == 'desktop')
+        ('only date missing', {'rows': 1, 'issue': 'date'}),
+    ]) {
+      test('unread headings $scenario rejects $name', () async {
+        final fetched = await _evaluate('fetch', scenario, [
+          gakujoMessageListFetchScript,
+        ], listing: listing);
+        expect(fetched['requests'], hasLength(1));
+        expect(fetched['result'], {
+          'status': 'missing',
+          'items': [],
+          'complete': false,
+        });
+      });
+    }
+  }
+
+  for (final (mode, script) in [
+    ('headings', gakujoMessageListFetchScript),
+    ('keywords', gakujoKeywordMessageListFetchScript),
+  ]) {
+    test('desktop $mode keeps only dated links in the unread table', () async {
+      final fetched = await _evaluate('fetch', 'desktop', [script],
+          listing: {'rows': 1, 'issue': 'otherTable'});
+      expect(fetched['requests'], hasLength(1));
+      expect(fetched['navigations'], 0);
+      final result = fetched['result'];
+      expect((result['items'] as List).single['title'], _title);
+      expect(result['complete'], isTrue);
+    });
+  }
+
+  test('a smartphone genre action cannot join the unread rows', () async {
+    final fetched = await _evaluate('fetch', 'unread', [
+      gakujoMessageListFetchScript,
+    ], listing: {'rows': 2, 'issue': 'mixed', 'title': '別件'});
+    final result = fetched['result'];
+    expect((result['items'] as List).single['title'], _title);
+    expect(result['complete'], isFalse);
+  });
+
+  const unread = '?_eventId=displayMidoku&keijitype=1&genrecd=40&seqNo=7';
+  test('an unread action outside the desktop list is left unparsed', () async {
+    final fetched = await _evaluate('fetch', 'desktop', [
+      gakujoMessageListFetchScript,
+    ], listing: {'rows': 1, 'issue': 'otherTable', 'otherHref': unread});
+    final result = fetched['result'];
+    expect((result['items'] as List).single['title'], _title);
+    expect(result['complete'], isFalse);
+  });
+
+  for (final (name, href) in [
+    ('ordinary link', '/other'),
+    ('read action', unread.replaceFirst('displayMidoku', 'confirm')),
+    ('other origin', 'https://example.test/campusweb/campussquare.do$unread'),
+    ('other path', '/other$unread'),
+    ('ambiguous action', '$unread&_eventId=confirm'),
+    ('missing identity', '?_eventId=displayMidoku&seqNo=7'),
+  ]) {
+    test('desktop headings skip $name in the unread table', () async {
+      final fetched = await _evaluate('fetch', 'desktop', [
+        gakujoMessageListFetchScript,
+      ], listing: {'rows': 2, 'title': '別件', 'href': href});
+      final result = fetched['result'];
+      expect((result['items'] as List).single['title'], _title);
+      expect(result['complete'], isFalse);
+      expect(fetched['requests'], hasLength(1));
+    });
+  }
+
+  test('a date in a smartphone subject cannot supply a missing posting date',
+      () async {
+    const subject = '2026/12/24 休講';
+    final fetched = await _evaluate('fetch', 'unread', [
+      gakujoMessageListFetchScript,
+    ], listing: {'rows': 1, 'issue': 'date', 'title': subject});
+    final result = fetched['result'];
+    final item = (result['items'] as List).single;
+    expect(item['title'], subject);
+    expect(item['text'], startsWith(subject));
+    expect(item['postedAt'], '');
+    expect(result['complete'], isFalse);
+  });
+
+  test('keyword paging keeps later headings after a skipped row', () async {
+    final fetched = await _evaluate('fetch', 'pagedDesktop', [
+      gakujoKeywordMessageListFetchScript,
+    ], listing: {'issue': 'date'});
+    expect(fetched['requests'], hasLength(2));
+    expect(fetched['result']['status'], 'ok');
+    expect(fetched['result']['complete'], isFalse);
+    final items = fetched['result']['items'] as List;
+    expect(items, hasLength(61));
+    expect(items.last['url'], contains('seqNo=508243'));
+  });
+
+  test('overlapping next page keeps new headings and reports partial coverage',
+      () async {
+    final fetched = await _evaluate('fetch', 'pagedDesktop', [
+      gakujoKeywordMessageListFetchScript,
+    ], listing: {'issue': 'overlap'});
+    expect(fetched['requests'], hasLength(2));
+    expect(fetched['result']['complete'], isFalse);
+    final items = fetched['result']['items'] as List;
+    expect(items, hasLength(61));
+    expect(items.last['url'], contains('seqNo=508243'));
+  });
 
   for (final (scenario, requests, status) in [
     ('requestCap', 4, 'ok'),
@@ -330,7 +490,8 @@ void main() {
 String _pageScanScript() => gakujoPageTextActivityJs;
 
 Future<Map<String, dynamic>> _evaluate(
-    String mode, String scenario, List<String> scripts) async {
+    String mode, String scenario, List<String> scripts,
+    {Map<String, Object>? listing}) async {
   final directory =
       Directory.systemTemp.createTempSync('gakujo_message_mobile_');
   try {
@@ -341,7 +502,12 @@ Future<Map<String, dynamic>> _evaluate(
           encoding: utf8);
     final input = File.fromUri(directory.uri.resolve('input.json'))
       ..writeAsStringSync(
-          jsonEncode({'mode': mode, 'scenario': scenario, 'scripts': scripts}),
+          jsonEncode({
+            'mode': mode,
+            'scenario': scenario,
+            'scripts': scripts,
+            'listing': listing,
+          }),
           encoding: utf8);
     final result = await Process.run('node', [harness.path, input.path],
         stdoutEncoding: utf8, stderrEncoding: utf8);

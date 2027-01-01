@@ -60,7 +60,7 @@ function calendarClassChangesFetch() {
         for (var c = 0; c < cells.length; c += 1) {
           var dateMatch = cells[c].match(/([0-9]{1,2})月([0-9]{1,2})日/);
           var periodMatch = cells[c].match(/^([1-7])限/);
-          var codeMatch = cells[c].match(/^[0-9]{3}[A-Z][0-9]{4}$/);
+          var codeMatch = cells[c].match(/^\d{3}[A-Z][A-Z0-9]{4,5}$/);
           if (!date && dateMatch) {
             var month = Number(dateMatch[1]);
             var year = day.getFullYear() +
@@ -72,6 +72,9 @@ function calendarClassChangesFetch() {
             code = cells[c];
             course = cells[c + 1] || '';
           }
+        }
+        if (!date || !period || !code || !course) {
+          throw new Error('Invalid class change row');
         }
         changes.push({
           kind: rows[i].className.trim(),

@@ -23,6 +23,9 @@ import 'package:webview_flutter_linux/webview_flutter_linux.dart'
 
 import 'host_launcher.dart';
 import 'generated/assignment_attachment.g.dart';
+import 'generated/connector_read.g.dart';
+import 'generated/report_instructions.g.dart';
+import 'generated/report_watch.g.dart';
 import 'generated/history_marker.g.dart';
 import 'generated/document_cookie.g.dart';
 import 'generated/document_title.g.dart';
@@ -36,6 +39,11 @@ import 'generated/preview_navigate.g.dart';
 import 'generated/portal_auth_state_probe.g.dart';
 import 'generated/authenticated_session_reset.g.dart';
 import 'allowed_web_origins.dart';
+import 'gakujo_connector.dart';
+import 'gakujo_connector_balances.dart';
+import 'gakujo_connector_class_info.dart';
+import 'gakujo_connector_registrations.dart';
+import 'gakujo_connector_syllabus.dart';
 import 'app_update_flow.dart';
 import 'app_update_installer.dart';
 import 'app_update_method.dart';
@@ -133,6 +141,7 @@ import 'two_factor_secret_store.dart';
 import 'web_view_service.dart';
 import 'windows_webview_authenticated_download.dart';
 import 'widgets/app_about_section.dart';
+import 'widgets/gakujo_connector_dialog.dart';
 import 'widgets/app_data_sections.dart';
 import 'widgets/app_update_banner.dart';
 import 'widgets/dialog_empty_state.dart';
@@ -159,6 +168,7 @@ export 'widgets/settings_sections.dart';
 
 part 'widgets/gakujo_web_app_private_widgets.dart';
 part 'gakujo_web_app_calendar.dart';
+part 'gakujo_web_app_connector.dart';
 part 'gakujo_web_app_course_planner.dart';
 part 'gakujo_web_app_registration.dart';
 part 'gakujo_web_app_diagnostics.dart';
@@ -2080,7 +2090,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool get _driveDownloadsEnabled => !_driveDownloadsSuspended && _appSettingsLoaded &&
       _driveDownloadPreference.matches(_driveAccountHash, _starSyncGoogleAuth.currentEmail);
   late final _loginIdentity = GakujoLoginIdentity(
-    onActiveChanged: _onAttachmentAccountChanged,
+    onActiveChanged: () {
+      _clearViewedReports();
+      _onAttachmentAccountChanged();
+    },
   );
   String? get _activeLoginAccount => _loginIdentity.active;
   final _notificationHistoryAccount = ValueNotifier<String?>(null);
@@ -2219,6 +2232,10 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   bool _isImportingSettings = false;
   final _backupOperations = StorageOperationQueue();
   final _settingsOperations = StorageOperationQueue();
+  final _connectorOperations = StorageOperationQueue();
+  GakujoViewedReports? _viewedReports;
+  int _reportWatchRevision = 0;
+  int _reportWatchNavigation = -1;
   int _pageModeChangeRevision = 0;
   int _appliedPageModeChangeRevision = 0;
   bool _appSettingsLoaded = false;
@@ -2540,6 +2557,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _downloadNoticeTimer?.cancel();
     _notificationConsumer.dispose();
     _plannerShareRetry?.cancel();
+    _clearViewedReports();
     _notificationHistoryAccount.dispose();
     _registrationSession?.timer?.cancel();
     _cancelDriveUploads();
@@ -2717,6 +2735,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _plannerStudentScopes = <String, String>{};
 
   void _submitLoginAccount(String account) {
+    _clearViewedReports();
     final navigation = _navigationRevision;
     if (_loginIdentity.submit(account, navigation: navigation)) {
       unawaited(_setActiveLoginAccount(null, resync: false).catchError(
@@ -3426,6 +3445,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _togglePersonalInfo() async {
     setState(() => _hidesPersonalInfo = !_hidesPersonalInfo);
+    if (_hidesPersonalInfo) _clearViewedReports();
+    unawaited(_watchReportHeadings());
     _usedPrivacyMask = true;
     final canRunPageScripts = _canRunPageScripts;
     try {
@@ -4900,6 +4921,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                         icon: LucideIcons.externalLink,
                       ),
                       const SizedBox(height: 4),
+                      SettingsNavigationRow(
+                        label: 'コネクタ',
+                        subtitle: '授業・履修・修得単位・学年暦・課題・連絡・資料を共有（MCP・REST API）',
+                        icon: LucideIcons.plug,
+                        onTap: () => unawaited(_showGakujoConnector()),
+                      ),
                       SettingsSwitchTile(
                         label: '外部サービスを開く前に確認',
                         subtitle: const SettingsSearchLabel(
@@ -6307,7 +6334,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                             builder: (context) => GakujoAlertDialog(
                               title: const Text('端末データの削除'),
                               content: const Text(
-                                '履歴・お気に入り・スターなどを削除し、同期・Google ドライブ保存を停止します',
+                                '履歴・お気に入り・スターなどを削除し、同期・Google ドライブ保存を停止します。'
+                                'コネクタの共有は続きます。停止する場合は「コネクタ」で接続を解除してください。',
                               ),
                               actions: [
                                 TextButton(
@@ -6514,6 +6542,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         info: info,
         method: method,
         downloader: _updateDownloader,
+        prepareForUpdate: _deadlineNotificationCoordinator.saveHistoryBeforeUpdate,
         openReleasePage: () => _openUpdateReleasePage(info),
         protectPreviewEdit: _protectPreviewEdit,
         exitApp: _exitForUpdate,
@@ -8288,8 +8317,40 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     required String? notificationAccount,
     required bool Function() stillSameAccount,
   }) async {
+    final result = await _readAssignmentList(
+      now,
+      notificationAccount: notificationAccount,
+      stillSameAccount: stillSameAccount,
+    );
+    if (result == null || !stillSameAccount()) return null;
+    await _activityStore.mergeAssignments(
+      result.assignments,
+      isWholeList: result.whole,
+      wholeListCapturedAt: now,
+    );
+    return (
+      entries: deadlineEntriesForAssignments(
+        result.assignments,
+        url: _reportListPortalUrl,
+        detectedAt: now,
+      ),
+      partial: result.partial,
+    );
+  }
+
+  Future<({List<GakujoAssignment> assignments, bool partial, bool whole})?>
+  _readAssignmentList(
+    DateTime now, {
+    required String? notificationAccount,
+    required bool Function() stillSameAccount,
+    Map<GakujoAssignment, String>? instructions,
+    Map<GakujoAssignment, String>? references,
+    Map<GakujoAssignment, PendingReportTarget>? pendingReports,
+  }) async {
     final result = await _controller
-        .runJavaScriptReturningResult(gakujoAssignmentListFetchScript)
+        .runJavaScriptReturningResult(instructions == null
+            ? gakujoAssignmentListFetchScript
+            : gakujoConnectorReportListScript)
         .timeout(const Duration(seconds: 60));
     if (!stillSameAccount()) return null;
     final decoded = jsonDecode(_stringFromJavaScriptResult(result));
@@ -8308,17 +8369,57 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     // The page count includes rows whose deadline could not be parsed.
     // Update readable rows without treating the missing ones as withdrawals.
     final partial = assignments.length != rows.length;
-    await _activityStore.mergeAssignments(
-      assignments,
-      isWholeList: !partial && rows.length == decoded['total'],
-      wholeListCapturedAt: now,
-    );
+    final whole = !partial && rows.length == decoded['total'];
+    final details = decoded['details'];
+    final indices = decoded['references'];
+    final pending = decoded['pendingReports'];
+    if (whole && pendingReports != null && pending is List) {
+      for (final candidate in pending.whereType<Map>()) {
+        final index = candidate['index'];
+        final id = candidate['id'];
+        if (index is! int ||
+            index < 0 ||
+            index >= assignments.length ||
+            id is! String ||
+            !RegExp(r'^01/\d{1,12}/\d{4}/\d{1,8}$').hasMatch(id)) {
+          continue;
+        }
+        final item = assignments[index];
+        final period = rows[index]['period'];
+        if (item.kind == 'レポート' &&
+            item.status == '未提出' &&
+            period is String &&
+            period.isNotEmpty &&
+            period.length <= 200) {
+          pendingReports[item] = (id: id, period: period);
+        }
+      }
+    }
+    if (whole && references != null && indices is List) {
+      for (final index in indices.whereType<int>()) {
+        if (index >= 0 && index < assignments.length && assignments[index].kind == 'レポート') {
+          final period = rows[index]['period'];
+          if (period is String && period.isNotEmpty && period.length <= 200) {
+            references[assignments[index]] = period;
+          }
+        }
+      }
+    }
+    if (whole && instructions != null && details is List) {
+      for (final detail in details.whereType<Map>()) {
+        final index = detail['index'];
+        final text = detail['content'];
+        if (index is! int || index < 0 || index >= assignments.length ||
+            text is! String || text.length > 10000) {
+          continue;
+        }
+        final item = assignments[index];
+        if (item.kind == 'レポート') instructions[item] = text;
+      }
+    }
     return (
-      entries: deadlineEntriesForAssignments(
-        assignments,
-        url: _reportListPortalUrl,
-        detectedAt: now,
-      ),
+      assignments: assignments,
+      whole: whole,
       partial: partial,
     );
   }
@@ -8493,6 +8594,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (!stillCurrent()) return;
     if (authState == GakujoPortalAuthState.authenticated) {
       _authenticatedPageUrl = url;
+      unawaited(_watchReportHeadings());
       unawaited(_autoSharePlannerResults());
       _sessionRecoveryUrl = selectGakujoSessionRecoveryUrl(
         navigationCandidateUrl: url,
@@ -10960,33 +11062,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   Future<void> _resetSecureStorageAfterConfirmation() async {
-    final confirmed = await showGakujoDialog<bool>(
-      context: context,
-      builder: (context) {
-        return GakujoAlertDialog(
-          title: const Text('保存データのリセット'),
-          content: const Text(
-            'ログイン情報・2FA秘密鍵・設定・履歴を削除します。'
-            'ログイン情報と2FA設定は再入力が必要です。',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('キャンセル'),
-            ),
-            FilledButton(
-              style: gakujoDestructiveStyle(context, filled: true),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('リセット'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true) {
-      return;
-    }
+    if (!await _disconnectDeviceShares(resetStorage: true)) return;
 
     var revocationUnconfirmed = false;
     SecureStorageFactory.reopenLinuxKeyringGate();

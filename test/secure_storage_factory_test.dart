@@ -5,8 +5,9 @@ import 'package:morebettergakujo_flutter/src/secure_storage_factory.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('iOS device-only keys cover the six secret keys', () {
+  test('iOS device-only keys cover all secret keys', () {
     expect(SecureStorageFactory.iosDeviceOnlyKeys, {
+      'more_better_gakujo_connector',
       'more_better_gakujo_login_credentials_v2',
       'more_better_gakujo_login_id',
       'more_better_gakujo_login_password',

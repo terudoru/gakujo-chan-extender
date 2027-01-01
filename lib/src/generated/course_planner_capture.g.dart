@@ -179,7 +179,19 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       return color === "rgb(0, 0, 255)" || color === "rgb(0, 0, 238)";
     }
   };
-  function extractor(view) {
+  function registrationLinks(doc) {
+    return Array.from(doc.querySelectorAll('table a[onclick*="CallDetail"]')).filter((link) => /\bCallDetail\s*\(/.test(link.getAttribute("onclick")));
+  }
+  function pendingMark(node, view) {
+    if (!node) return false;
+    const text = node.nodeType === 1 && view.visible(node) ? view.text(node) : node.nodeType === 3 ? node.textContent : "";
+    return normalized(text) === "?";
+  }
+  function registrationScope(text) {
+    const m = /^(?:((?:19|20)\d{2})年度)?第?([12一二])学期$/.exec(text.replace(/\s/g, ""));
+    if (m) return { year: m[1], semester: m[2] === "1" || m[2] === "一" ? "first" : "second" };
+  }
+  function extractor(view, onSkippedRegistration) {
     const visible2 = (el) => view.visible(el);
     function leaf(el) {
       if (!el || el.querySelector(
@@ -223,12 +235,16 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       const names2 = kind === "grades" ? gradeColumns : columns;
       for (const row of Array.from(table.rows).slice(0, 5)) {
         const cells = Array.from(row.cells);
-        if (cells.some((c) => c.rowSpan !== 1)) continue;
         const labels = cells.map((c) => names2[label(c)] || "");
         const has = (s) => labels.includes(s);
         const courseGrade = (has("科目名") || has("開講番号")) && (has("評価") || has("合否"));
         const match = kind === "balances" ? !courseGrade && has("科目区分") && has("既修得単位数") : kind === "registration" ? has("開講番号") && (has("登録状況") || has("科目名") && isRejected(table, row)) : courseGrade && (has("単位数") || has("修得単位数"));
-        if (match) return { row, labels };
+        if (!match) continue;
+        if (cells.some((c) => c.rowSpan !== 1)) {
+          if (kind === "registration" && visible2(row)) onSkippedRegistration == null ? void 0 : onSkippedRegistration();
+          continue;
+        }
+        return { row, labels };
       }
       return null;
     }
@@ -238,15 +254,28 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       return Array.from(table.rows).slice(0, headerRow.rowIndex).some((row) => row.cells.length === 1 && label(row.cells[0]) === rejected);
     }
     function tableData(table, kind) {
+      var _a;
       if (!visible2(table)) return null;
       const h = header(table, kind);
       if (!h) return null;
       const denied = kind === "registration" && isRejected(table, h.row);
       const projection = h.labels.map((name, i) => ({ name, i })).filter((c) => allowed[kind].includes(c.name));
-      if (new Set(projection.map((c) => c.name)).size !== projection.length)
+      if (new Set(projection.map((c) => c.name)).size !== projection.length) {
+        if (kind === "registration") onSkippedRegistration == null ? void 0 : onSkippedRegistration();
         return null;
+      }
+      const skipped = (cells) => {
+        if (kind !== "registration" || !onSkippedRegistration) return;
+        const values = cells.map((c) => visible2(c) ? normalized(view.text(c)) : "");
+        if (!values.some(Boolean)) return;
+        const note = cells.length === 1 && !denied || /^(?:※|(?:注|注記|注意|備考)(?:$|:))/.test(values[0]);
+        if (note && !values.some((v) => codePattern.test(v.replace(/^\?\s*/, "")))) return;
+        onSkippedRegistration();
+      };
       const headers = projection.map((c) => c.name);
       const rows = [headers];
+      const reportGap = kind === "registration" && onSkippedRegistration;
+      const term = reportGap && h.labels.includes("学期") ? registrationTerm(table.ownerDocument) : void 0;
       for (const row of Array.from(table.rows).slice(h.row.rowIndex + 1)) {
         const cells = Array.from(row.cells);
         if (cells.some(
@@ -255,40 +284,61 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
           )
         ))
           break;
+        if (!visible2(row)) continue;
+        if (reportGap) {
+          const labels = cells.map((c) => columns[label(c)] || "");
+          if (labels.includes("開講番号") || cells.length === 1 && label(cells[0]) === rejected) {
+            if (cells.length === h.labels.length && cells.every((c, i) => label(c) === label(h.row.cells[i]))) continue;
+            reportGap();
+            break;
+          }
+        }
         if (cells.length !== h.labels.length || cells.some(
           (c, i) => c.colSpan !== h.row.cells[i].colSpan || c.rowSpan !== 1
-        ) || !visible2(row))
+        )) {
+          skipped(cells);
           continue;
+        }
         const vals = projection.map(({ name, i }) => {
-          var _a;
+          var _a2;
           const cell = cells[i];
           const value = visible2(cell) ? academicValue(name, leaf(cell)) : "";
-          if (!value && offeringColumns.includes(name) && (cell.childElementCount || ((_a = cell.textContent) == null ? void 0 : _a.trim())))
+          if (!value && offeringColumns.includes(name) && (cell.childElementCount || ((_a2 = cell.textContent) == null ? void 0 : _a2.trim())))
             return "要確認";
           return value;
         });
         const get = (k) => vals[headers.indexOf(k)];
-        if (kind === "balances" ? !(get("科目区分") && get("既修得単位数")) : kind === "registration" ? !get("開講番号") : !((get("単位数") || get("修得単位数")) && (get("科目名") || get("開講番号")) && (get("開講番号") || get("評価") || get("合否"))))
+        if (reportGap && get("開講番号")) {
+          const year = cells[h.labels.indexOf("年度")];
+          const scope = term && registrationScope(label(cells[h.labels.indexOf("学期")]));
+          if (year && ((_a = year.textContent) == null ? void 0 : _a.trim()) && !get("年度") || scope && (scope.semester !== (term == null ? void 0 : term.semester) || scope.year && scope.year !== term.year)) {
+            reportGap();
+            continue;
+          }
+        }
+        if (kind === "balances" ? !(get("科目区分") && get("既修得単位数")) : kind === "registration" ? !get("開講番号") : !((get("単位数") || get("修得単位数")) && (get("科目名") || get("開講番号")) && (get("開講番号") || get("評価") || get("合否")))) {
+          skipped(cells);
           continue;
+        }
         rows.push(vals);
       }
       return rows.length > 1 ? { heading: denied ? rejected : names[kind], rows } : null;
     }
     function registrationMeetings(doc) {
       const meetings = [];
-      for (const link of Array.from(
-        doc.querySelectorAll('table a[onclick*="CallDetail("]')
-      )) {
+      for (const link of registrationLinks(doc)) {
         if (!visible2(link)) continue;
         const args = (link.getAttribute("onclick") || "").match(
-          /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/
+          /\bCallDetail\s*\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/
         );
         if (!args) continue;
         let shown = leaf(link);
-        const prev = link.previousSibling;
-        if (normalized(prev == null ? void 0 : prev.textContent) === "?") shown = "?" + shown;
+        if (!shown.startsWith("?") && pendingMark(link.previousSibling, view)) shown = "?" + shown;
         const displayed = shown.replace(/^\?\s*/, "").match(codePattern);
-        if (!displayed || displayed[1] !== args[2]) continue;
+        if (!displayed || displayed[1] !== args[2]) {
+          onSkippedRegistration == null ? void 0 : onSkippedRegistration();
+          continue;
+        }
         const blue = view.blue(link.querySelector("font,span") || link);
         const status = shown.startsWith("?") ? blue ? "要確認" : "申請中" : blue ? "許可" : "要確認";
         const br = link.nextElementSibling;
@@ -318,11 +368,8 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
         if (label(cell) !== "年度・学期" || !visible2(cell)) continue;
         const value = cell.nextElementSibling;
         if (!value || !visible2(value)) continue;
-        const found = /^((?:19|20)\d{2})年度\s*第?([12一二])学期$/.exec(leaf(value));
-        if (!found) continue;
-        const year = found[1];
-        const semester = ["1", "一"].includes(found[2]) ? "first" : "second";
-        scopes.set(year + semester, { year, semester });
+        const scope = registrationScope(label(value));
+        if (scope == null ? void 0 : scope.year) scopes.set(scope.year + scope.semester, scope);
       }
       return scopes.size === 1 ? scopes.values().next().value : void 0;
     }
@@ -330,12 +377,24 @@ const String _coursePlannerCaptureJsPrefix = r'''(function(__mbgConfig) {
       const term = registrationTerm(doc);
       if (!term) return null;
       const slots = /* @__PURE__ */ new Map();
+      const conflicts = /* @__PURE__ */ new Set();
       for (const _a of registrationMeetings(doc)) {
         const _b = _a, { year } = _b, meeting = __objRest(_b, ["year"]);
-        if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) return null;
+        if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) {
+          if (!onSkippedRegistration) return null;
+          onSkippedRegistration();
+          continue;
+        }
         const key = `${meeting.code}/${meeting.day}/${meeting.period}`;
+        if (conflicts.has(key)) continue;
         const previous = slots.get(key);
-        if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) return null;
+        if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) {
+          if (!onSkippedRegistration) return null;
+          onSkippedRegistration();
+          slots.delete(key);
+          conflicts.add(key);
+          continue;
+        }
         slots.set(key, meeting);
       }
       return slots.size ? __spreadProps(__spreadValues({}, term), { meetings: [...slots.values()] }) : null;

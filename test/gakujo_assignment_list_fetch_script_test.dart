@@ -20,6 +20,102 @@ void main() {
     ]);
   });
 
+  for (final text in ['B 状態：未提出', 'B 実施期間： 状態：未提出']) {
+    test(
+      'a missing smartphone period keeps the total unknown ($text)',
+      () async {
+        final result = await _evaluate(
+          expectedRows: 1,
+          pages: [
+            {
+              'rows': [
+                {'title': 'A'},
+                {'title': 'B', 'text': text},
+              ],
+            },
+          ],
+        );
+        expect((result['rows'] as List).single['title'], 'A');
+        expect(result['total'], -1);
+      },
+    );
+  }
+
+  test('smartphone titles are not paging controls', () async {
+    final result = await _evaluate(
+      expectedRows: 2,
+      pages: [
+        {
+          'rows': [
+            {'title': '一歩前へ'},
+            {'title': '次へ進む'},
+          ],
+          'controls': [
+            {
+              'tag': 'a',
+              'row': 1,
+              'textContent': '次へ進む',
+              'attributes': {'href': '?_eventId=answer'},
+            },
+          ],
+        },
+      ],
+    );
+    expect(result['requests'], hasLength(1));
+    expect(result['total'], 2);
+  });
+
+  test('smartphone actions use whole registration codes', () async {
+    const codes = [
+      '260DA201',
+      '260ABC123',
+      '260da201',
+      '260DA201XX',
+      '1260DA201',
+    ];
+    final result = await _evaluate(
+      expectedRows: codes.length,
+      pages: [
+        {
+          'rows': [
+            for (final code in codes)
+              {
+                'title': '演習 $code',
+                'onclick':
+                    "return callEnqInfoSearch('refer', '01', '1234567', "
+                    "'2026', '12', '$code');",
+              },
+          ],
+        },
+      ],
+    );
+    expect((result['rows'] as List).map((row) => row['code']), [
+      '260DA201',
+      '260ABC123',
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  test('smartphone title labels cannot supply the deadline or status', () async {
+    const title = '実施期間：2025/01/01 12:00 状態：提出済';
+    final result = await _evaluate(expectedRows: 1, pages: [
+      {
+        'rows': [
+          {'title': title},
+        ],
+      },
+    ]);
+    final row = (result['rows'] as List).single as Map;
+    final assignment =
+        GakujoAssignment.fromReportRow(row, capturedAt: DateTime(2026))!;
+    expect(assignment.title, title);
+    expect(assignment.course, 'テスト科目');
+    expect(assignment.dueInJapan, DateTime.utc(2026, 10, 28, 16, 31));
+    expect(assignment.status, '未提出');
+  });
+
   for (final (name, control) in [
     (
       '次へ link',
@@ -30,6 +126,14 @@ void main() {
       },
     ),
     ('前へ button', {'tag': 'button', 'textContent': '前へ戻る'}),
+    (
+      '前へ submit',
+      {
+        'tag': 'input',
+        'value': '前へ',
+        'attributes': {'type': 'submit'},
+      },
+    ),
     (
       'paging onclick',
       {
@@ -95,7 +199,42 @@ void main() {
     expect(result['total'], 12);
   });
 
+  const nextPage = {
+    'tag': 'a',
+    'textContent': '次へ',
+    'attributes': {'href': '?_flowExecutionKey=page2&_eventId=paging'},
+  };
   for (final smartphone in [false, true]) {
+    for (final (first, second, total) in [
+      ('1～1/3件', '', -1),
+      ('1～1/3件', '2～2/2件', -1),
+      ('1～1/2件', '', 2),
+      ('1件表示', '2～2/2件', 2),
+    ]) {
+      test('paging totals "$first" then "$second" (smartphone: $smartphone)',
+          () async {
+        final result = await _evaluate(expectedRows: 2, pages: [
+          {
+            'smartphone': smartphone,
+            'count': first,
+            'rows': [
+              {'title': 'A'},
+            ],
+            'controls': [nextPage],
+          },
+          {
+            'smartphone': smartphone,
+            'count': second,
+            'rows': [
+              {'title': 'B'},
+            ],
+          },
+        ]);
+        expect(result['requests'], hasLength(2));
+        expect(result['total'], total);
+      });
+    }
+
     test('a title count does not stop paging (smartphone: $smartphone)',
         () async {
       final result = await _evaluate(expectedRows: 2, pages: [
@@ -128,6 +267,51 @@ void main() {
           ['1件の調査', '2件の調査']);
     });
   }
+
+  for (final query in [
+    '_eventId=answer',
+    '_eventId=paging&_eventId=submit',
+    '_eventId=paging&_eventId_answer=1',
+  ]) {
+    test('next links never request a different event ($query)', () async {
+      final result = await _evaluate(count: '1～12/24件', controls: [
+        {
+          ...nextPage,
+          'attributes': {'href': '?_flowExecutionKey=page2&$query'},
+        },
+      ]);
+      expect(result['requests'], hasLength(1));
+      expect(result['total'], -1);
+    });
+  }
+
+  test('an input button can page without executing its handler', () async {
+    final result = await _evaluate(expectedRows: 2, pages: [
+      {
+        'count': '1～1/2件',
+        'rows': [
+          {'title': 'A'},
+        ],
+        'controls': [
+          {
+            'tag': 'input',
+            'value': '次へ',
+            'attributes': {
+              'type': 'button',
+              'onclick': "location.href='?_flowExecutionKey=p2&_eventId=paging'",
+            },
+          },
+        ],
+      },
+      {
+        'count': '2～2/2件',
+        'rows': [
+          {'title': 'B'},
+        ],
+      },
+    ]);
+    expect(result['total'], 2);
+  });
 
   test('an unread page keeps the total unknown', () async {
     final result = await _evaluate(

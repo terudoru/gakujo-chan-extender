@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1885,6 +1886,48 @@ void main() {
   });
 
   group('calendar integration safety', () {
+    test('connector waits for restoration before capturing the page', () async {
+      final finished = Completer<String?>();
+      var listening = false;
+      var loadedWhileListening = false;
+      var revision = 0;
+      int? captured;
+      final pending = restoreConnectorPage(
+        url: 'home',
+        waitForFinish: () {
+          listening = true;
+          return finished.future;
+        },
+        load: () async {
+          loadedWhileListening = listening;
+          revision++;
+        },
+        isCurrent: () => revision == 2,
+      ).then((ok) {
+        if (ok) captured = revision;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(captured, isNull);
+      expect(loadedWhileListening, isTrue);
+      revision++; // WebView2 reports navigationStarting after loadUrl returns.
+      finished.complete('home');
+      await pending;
+      expect(captured, 2);
+      revision++;
+      expect(captured, isNot(revision));
+    });
+
+    test('connector rejects missing, replaced and superseded returns', () async {
+      for (final result in [null, 'login', 'home']) {
+        expect(await restoreConnectorPage(
+          url: 'home',
+          waitForFinish: () async => result,
+          load: () async {},
+          isCurrent: () => result != 'home',
+        ), isFalse);
+      }
+    });
+
     test('calendar validation advances by civil dates', () {
       final next = gakujoCalendarDateAfterDays(DateTime(2026, 10, 31), 1);
       expect(next, DateTime(2026, 11, 1));
@@ -2156,13 +2199,14 @@ void main() {
             r'final authState = await _readPortalAuthState\(\);\s*'
             r'if \(authState == GakujoPortalAuthState\.login \|\|\s*'
             r'authState == GakujoPortalAuthState\.twoFactor\) \{\s*'
-            r'_showSnackBar\(\s*gakujoCalendarSourceMissingMessage\(\s*authState,\s*'
+            r'reportProblem\(\s*gakujoCalendarSourceMissingMessage\(\s*authState,\s*'
             r"fallback:\s*'取り込める授業がありません。スケジュールページで再試行してください',"
             r'\s*\),\s*\);\s*return;\s*\}\s*\}\s*'
             r'final resolvedTerm = preferredTerm \?\?\s*'
             r'await _resolveCalendarTerm\(\s*extraction: extraction,\s*'
-            r'settings: settings,\s*\);\s*'
-            r'if \(resolvedTerm == null\) \{\s*return;\s*\}\s*'
+            r'settings: settings,\s*'
+            r"manualActionLabel: previewOnly == null \? '書き出し' : '内容を確認',\s*\);\s*"
+            r'if \(resolvedTerm == null\) \{\s*cancelled\(\);\s*return;\s*\}\s*'
             r'if \(preferredTerm == null && extraction\.termRange == null\) \{'
             r'[\s\S]*?final rangedExtraction = await _readCalendarScheduleForImport\('
             r'\s*preferredTermRange: resolvedTerm\.termRange,\s*\);',
@@ -2176,6 +2220,7 @@ void main() {
             r'if \(rangedExtraction\.courses\.isEmpty\) \{\s*'
             r'await _showCalendarSourceMissingMessage\(\s*'
             r"'授業を読み込めません。スケジュールページで再試行してください',"
+            r'\s*report: reportProblem,'
             r'\s*\);\s*return;\s*\}\s*'
             r'extractedCourses = rangedExtraction\.courses;',
           ),
@@ -2242,7 +2287,10 @@ void main() {
     expect(
       export,
       matches(RegExp(
-        r"on TimeoutException \{\s*_showSnackBar\('"
+        r'void reportProblem\(String message\) \{\s*'
+        r'if \(previewOnly != null\) throw ConnectorException\(message\);\s*'
+        r'_showSnackBar\(message\);\s*\}[\s\S]*?'
+        r"on TimeoutException \{\s*reportProblem\('"
         r'学情が応答しません。再試行してください'
         r"'\);\s*\} on Object catch",
       )),

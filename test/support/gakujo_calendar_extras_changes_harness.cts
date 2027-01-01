@@ -12,6 +12,19 @@ const weeks: any = {
     row('even kyuko-hoko highlighted', ['1月9日(土)', '3限', '263T0506', 'プログラミング基礎Ⅰ', '岩城', 'A-101']),
   ],
 };
+if (scenario === 'alphanumeric') {
+  weeks['20261228'] = [
+    row('kyuko-kyuko', ['12月29日(火)', '1限', '260DA201', '演習', '旧室']),
+    row('kyuko-kyoshitsu', ['12月30日(水)', '2限', '264T12AB3', '講義', '新室']),
+  ];
+  weeks['20270104'] = [
+    row('kyuko-hoko', ['1月9日(土)', '3限', '260DA201', '演習', '別室']),
+  ];
+} else if (scenario?.startsWith('invalid-')) {
+  weeks['20270104'].push(
+    row('kyuko-kyuko', ['1月8日(金)', '1限', scenario.slice(8), '演習', '旧室']),
+  );
+}
 let lastUrl = '';
 class XMLHttpRequest {
   [key: string]: any;

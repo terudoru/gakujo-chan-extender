@@ -60,8 +60,138 @@ void main() {
     expect(packets, [(kind, token)]);
     expect(complete, isTrue);
     expect(readCoursePlannerBalancePdf(_calendarPdf([contents.skip(1).join('\n')])), isNull);
+    for (final prefix in ['第１学期', '第2学期']) {
+      final titled = [...contents]..[0] = cell('$prefix履修科目確認表', 250, 780);
+      expect(readCoursePlannerBalancePdf(_calendarPdf([titled.join('\n')])), report);
+    }
+    // Synthetic descending values keep the rightmost zero while exercising
+    // four touching decimal runs in a compact layout.
+    final tight = [
+      contents.first, cell('区分', 352, 752),
+      cell('履修単位', 420, 752), cell('既修得単位', 484, 752),
+      for (var i = 0; i < 4; i++) cell(i.isEven ? '昼間' : '夜間', 414 + i * 34, 736),
+      cell('合計', 310, 715),
+      for (var i = 0; i < 4; i++) cell('${(3 - i) * 2}.0', 412 + i * 34, 715),
+    ];
+    final compact = readCoursePlannerBalancePdf(_calendarPdf([tight.join('\n')]));
+    expect(compact?['tables'].single['rows'].last, ['合計', '2.0', '0.0']);
+    final unrelated = [...contents]..[0] = cell('別の履修科目確認表', 250, 780);
+    expect(readCoursePlannerBalancePdf(_calendarPdf([unrelated.join('\n')])), isNull);
     final wrongGroup = [...contents]..[3] = cell('他の単位数', 497, 752);
     expect(readCoursePlannerBalancePdf(_calendarPdf([wrongGroup.join('\n')])), isNull);
+  });
+
+  test('credit columns use their headings when integer and decimal runs touch', () {
+    String cell(String value, int x, int y, [int size = 10]) =>
+        'BT 1 0 0 1 $x $y Tm /CID $size Tf <${value.codeUnits.map(_hex).join()}> Tj ET';
+    // Synthetic columns are 30 points wide, with centers at 420, 450, 480 and 510.
+    final header = [
+      cell('履修科目確認表', 250, 780),
+      cell('区分', 350, 752),
+      cell('履修単位', 415, 752),
+      cell('既修得単位', 470, 752),
+      for (var i = 0; i < 4; i++) cell(i.isEven ? '昼間' : '夜間', 410 + 30 * i, 736),
+    ];
+    List<String> row(int y, String label, List<String> values) => [
+      cell(label, 320, y),
+      for (final (i, v) in values.indexed)
+        if (v.isNotEmpty) cell(v, 405 + 30 * i, y, v.length == 2 ? 15 : 10),
+    ];
+    final bytes = _calendarPdf([
+      [
+        ...header,
+        ...row(715, '教養', ['10', '20', '30', '40']),
+        ...row(690, '専門', ['8.0', '12', '3', '0.0']),
+        ...row(665, '共通', ['12', '8.0', '０', '３．５']),
+        ...row(640, '合計', ['99', '88', '＊2', '']),
+      ].join('\n'),
+      [
+        ...header,
+        cell('選択', 320, 715),
+        cell('1', 466, 715, 7), cell('2.0', 473, 715, 7),
+        cell('１', 500, 715), cell('０', 510, 715),
+        // A run straddling two columns cannot safely be split into two values.
+        cell('不明', 320, 690), cell('2030', 445, 690), cell('4', 505, 690),
+        cell('境界', 320, 665), cell('3', 475, 665), cell('4', 490, 665),
+        // The center is in the day column, but the run extends into night.
+        cell('跨り', 320, 640), cell('3040', 466, 640),
+        // Reassemble split labels before checking for private fields.
+        cell('教', 320, 615), cell('養', 330, 615), cell('6', 475, 615),
+        cell('学生氏', 320, 590), cell('名', 350, 590), cell('7', 475, 590),
+      ].join('\n'),
+      [
+        // The subheadings as well as the four numbers can touch.
+        ...header.take(2),
+        cell('履修単位', 408, 752, 8), cell('既修得単位', 450, 752, 8),
+        for (var i = 0; i < 4; i++) cell(i.isEven ? '昼間' : '夜間', 405 + 20 * i, 736),
+        cell('演習', 320, 715),
+        for (final (i, v) in ['11', '22', '33', '44'].indexed) cell(v, 405 + 20 * i, 715),
+      ].join('\n'),
+    ]);
+    final report = readCoursePlannerBalancePdf(bytes);
+    expect(report?['tables'].single['rows'].skip(1).toList(), [
+      ['教養', '30', '40'],
+      ['専門', '3', '0.0'],
+      ['共通', '0', '3.5'],
+      ['合計', '*2', ''],
+      ['選択', '12.0', '10'],
+      ['教養', '6', ''],
+      ['演習', '33', '44'],
+    ]);
+  });
+
+  test('right-aligned decimal credits can overhang their columns', () {
+    String cell(String value, int x, int y) =>
+        'BT 1 0 0 1 $x $y Tm /CID 10 Tf <${value.codeUnits.map(_hex).join()}> Tj ET';
+    // Synthetic headings are centered at 420, 450, 480 and 510.
+    // The font boxes of the printed values extend beyond the separators.
+    final page = [
+      cell('履修科目確認表', 250, 780),
+      cell('区分', 350, 752),
+      cell('履修単位', 415, 752),
+      cell('既修得単位', 470, 752),
+      for (var i = 0; i < 4; i++)
+        cell(i.isEven ? '昼間' : '夜間', 410 + 30 * i, 736),
+      cell('教育', 320, 715),
+      cell('6.0', 416, 715), cell('4.0', 449, 715),
+      cell('2.0', 476, 715), cell('0.0', 505, 715),
+      // A longer first value also crosses the left edge of the grid.
+      cell('文化', 320, 690),
+      cell('12.0', 401, 690), cell('0.0', 447, 690),
+      cell('１３．０', 467, 690), cell('4.0', 503, 690),
+      // Two values in one column, or a fifth value in the numeric area.
+      cell('重複', 320, 665),
+      cell('6.0', 416, 665), cell('4.0', 449, 665),
+      cell('2.0', 476, 665), cell('3.0', 478, 665),
+      cell('余分', 320, 640),
+      cell('6.0', 416, 640), cell('4.0', 449, 640),
+      cell('2.0', 476, 640), cell('3.0', 483, 640), cell('0.0', 505, 640),
+      // The second value is centered on the active/earned boundary.
+      cell('境界', 320, 615),
+      cell('6.0', 416, 615), cell('4.0', 450, 615),
+      cell('2.0', 476, 615), cell('0.0', 505, 615),
+      // Missing night value, with an ambiguous day value.
+      cell('欠落', 320, 590),
+      cell('6.0', 416, 590), cell('4.0', 449, 590), cell('2.0', 476, 590),
+      // A single run starting in the middle of the previous column can
+      // contain two merged values, even if its center looks correct.
+      cell('結合', 320, 565),
+      cell('6.0', 405, 565), cell('4.0', 428, 565),
+      cell('112.0', 448, 565), cell('0.0', 505, 565),
+      // The day/night pair still needs distinct origins and a close match
+      // to the earned headings even if all four centers are in order.
+      cell('接近', 320, 540),
+      cell('6.0', 416, 540), cell('4.0', 449, 540),
+      cell('2.0', 477, 540), cell('0.0', 488, 540),
+      cell('ずれ', 320, 515),
+      cell('6.0', 416, 515), cell('4.0', 449, 515),
+      cell('2.0', 479, 515), cell('0.0', 505, 515),
+    ];
+    final report = readCoursePlannerBalancePdf(_calendarPdf([page.join('\n')]));
+    expect(report?['tables'].single['rows'].skip(1).toList(), [
+      ['教育', '2.0', '0.0'],
+      ['文化', '13.0', '4.0'],
+    ]);
   });
 
   final exceedsLimits = isA<FormatException>().having(

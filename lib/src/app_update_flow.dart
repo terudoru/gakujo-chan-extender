@@ -19,34 +19,49 @@ Future<void> runAppUpdate({
   required AppUpdateInfo info,
   required AppUpdateMethod? method,
   required AppUpdateDownloader downloader,
+  required Future<void> Function() prepareForUpdate,
   required Future<void> Function() openReleasePage,
   required bool Function() protectPreviewEdit,
   required Future<void> Function() exitApp,
   Future<bool> Function(String) openStoreLink = _openStoreLink,
 }) async {
+  Future<void> openManualUpdate() async {
+    await prepareForUpdate();
+    if (context.mounted) await openReleasePage();
+  }
+
   switch (method) {
     case null:
-      await openReleasePage();
+      await openManualUpdate();
     case AppUpdateDownload():
       await _runDownloadUpdate(
         context: context,
         info: info,
         method: method,
         downloader: downloader,
-        openReleasePage: openReleasePage,
+        prepareForUpdate: prepareForUpdate,
+        openReleasePage: openManualUpdate,
         protectPreviewEdit: protectPreviewEdit,
         exitApp: exitApp,
       );
     case AppUpdateStore():
-      await _runStoreUpdate(context, method, openStoreLink, openReleasePage);
+      await _runStoreUpdate(
+        context,
+        method,
+        openStoreLink,
+        openManualUpdate,
+        prepareForUpdate,
+      );
     case AppUpdateNative():
       try {
+        await prepareForUpdate();
+        if (!context.mounted) return;
         await method.start();
       } on AppUpdateCancelled {
         return;
       } on Object {
         if (context.mounted) {
-          await _showFailure(context, '更新を開始できませんでした。', openReleasePage);
+          await _showFailure(context, '更新を開始できませんでした。', openManualUpdate);
         }
       }
   }
@@ -61,6 +76,7 @@ Future<void> _runStoreUpdate(
   AppUpdateStore method,
   Future<bool> Function(String) openStoreLink,
   Future<void> Function() openReleasePage,
+  Future<void> Function() prepareForUpdate,
 ) async {
   final copyIpaUrl = method.copyIpaUrl;
   final choice = await showGakujoDialog<Object>(
@@ -100,11 +116,14 @@ Future<void> _runStoreUpdate(
       ],
     ),
   );
+  if (choice == null || !context.mounted) return;
   if (choice == _UpdateChoice.releasePage) {
     await openReleasePage();
-  } else if (choice == _UpdateChoice.copyIpa &&
-      copyIpaUrl != null &&
-      context.mounted) {
+    return;
+  }
+  await prepareForUpdate();
+  if (!context.mounted) return;
+  if (choice == _UpdateChoice.copyIpa && copyIpaUrl != null) {
     try {
       await Clipboard.setData(ClipboardData(text: copyIpaUrl.toString()));
     } on Object {
@@ -112,7 +131,7 @@ Future<void> _runStoreUpdate(
         await _showFailure(context, 'URL をコピーできませんでした。', openReleasePage);
       }
     }
-  } else if (choice is AppUpdateStoreLink && context.mounted) {
+  } else if (choice is AppUpdateStoreLink) {
     try {
       if (await openStoreLink(choice.url)) return;
     } on Object {
@@ -129,6 +148,7 @@ Future<void> _runDownloadUpdate({
   required AppUpdateInfo info,
   required AppUpdateDownload method,
   required AppUpdateDownloader downloader,
+  required Future<void> Function() prepareForUpdate,
   required Future<void> Function() openReleasePage,
   required bool Function() protectPreviewEdit,
   required Future<void> Function() exitApp,
@@ -249,9 +269,15 @@ Future<void> _runDownloadUpdate({
     );
     downloaded = true;
     closeProgress();
+    if (!context.mounted) return;
+    await prepareForUpdate();
     if (!context.mounted || (requiresAppExit && protectPreviewEdit())) return;
     await installer.install(file, asset);
-    if (requiresAppExit && context.mounted) await exitApp();
+    if (requiresAppExit && context.mounted) {
+      // More notifications can arrive while the installer is starting.
+      await prepareForUpdate();
+      if (context.mounted) await exitApp();
+    }
   } on AppUpdateCancelled {
     closeProgress();
   } on AppUpdateRestartException {

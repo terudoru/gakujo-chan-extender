@@ -87,6 +87,117 @@ void main() {
           hasLength(2));
     });
 
+    test('title matching preserves case and qualifiers', () {
+      final notice = change('kyuko-kyuko', '2026-10-20', '1', '演習IIB', '');
+      final course = _weekly.first.copyWith(title: '演習 ⅡＢ ◆◇');
+      expect(GakujoCalendarExport.matchesClassChange(course, notice), isTrue);
+      for (final title in ['演習IIb', '演習II', '◆演習IIB', '演習IIB（英語）']) {
+        expect(
+          GakujoCalendarExport.matchesClassChange(
+            course.copyWith(title: title),
+            notice,
+          ),
+          isFalse,
+        );
+      }
+      expect(
+        GakujoCalendarExport.matchesClassChange(
+          course.copyWith(title: 'ﾌﾟﾛｸﾞﾗﾐﾝｸﾞⅣ'),
+          change('kyuko-kyuko', '2026-10-20', '1', 'プログラミングＩＶ', ''),
+        ),
+        isTrue,
+      );
+    });
+
+    test('a cancellation needs one meeting and one course identity', () {
+      final day = DateTime(2026, 10, 20);
+      final course = _weekly.first.copyWith(title: '演習 ⅡＢ ◆');
+      final other = course.copyWith(title: '演習IIB', location: 'B-200');
+      GakujoClassChange cancel(String code) => GakujoClassChange(
+            kind: GakujoClassChangeKind.cancelled,
+            date: day,
+            period: 1,
+            course: '演習IIB',
+            courseCode: code,
+          );
+      final coded = cancel('263G5023');
+      final different = other.copyWith(courseCode: '263G5024');
+      final preview = <GakujoClassChange>[];
+      List<GakujoCalendarCourse> apply(
+        List<GakujoCalendarCourse> courses,
+        List<GakujoClassChange> changes,
+      ) {
+        preview.clear();
+        return GakujoCalendarExport.applyClassChanges(
+          courses,
+          changes,
+          termRange: _term,
+          onMatched: preview.add,
+        );
+      }
+
+      for (final input in [
+        [different],
+        [course, other],
+        [other, course],
+        [different, course],
+        [course.copyWith(weekday: DateTime.monday)],
+        [course.copyWith(period: 2)],
+        [
+          course.copyWith(
+            recursWeekly: false,
+            sourceDate: DateTime(2026, 10, 13),
+          ),
+        ],
+      ]) {
+        expect(apply(input, [coded]), input);
+        expect(preview, isEmpty);
+      }
+      expect(apply([course], [coded, cancel('263G5024')]), [course]);
+      expect(preview, isEmpty);
+      final exact = other.copyWith(courseCode: ' ２６３ｇ５０２３ ');
+      expect(apply([exact, different], [cancel('')]), [exact, different]);
+      expect(preview, isEmpty);
+      final updated = apply([course, exact, different], [coded]);
+      expect(updated.map((c) => c.excludedDates), [[], [day], []]);
+      expect(preview, [coded]);
+      final notices = [coded, cancel('')];
+      for (final changes in [notices, notices.reversed.toList()]) {
+        final result = apply([course, exact], changes);
+        expect(result.map((c) => c.excludedDates), [[], [day]]);
+        expect(preview, [coded]);
+      }
+      final anotherDay = other.copyWith(weekday: DateTime.monday);
+      final unique = apply([course, anotherDay], [coded]);
+      expect(unique.map((c) => c.excludedDates), [[day], []]);
+      expect(preview, [coded]);
+    });
+
+    test('term filtering keeps uncoded meetings in different rooms distinct', () {
+      final day = DateTime(2026, 10, 20);
+      final regular = _weekly.first.copyWith(title: '演習', sourceDate: day);
+      final other = regular.copyWith(location: 'B-200');
+      final courses = GakujoCalendarExport.filterCoursesForTerm(
+        courses: [regular, other],
+        termRange: _term,
+        termName: '第3ターム',
+      );
+      final updated = GakujoCalendarExport.applyClassChanges(
+        courses,
+        [change('kyuko-kyuko', '2026-10-20', '1', '演習', '')],
+        termRange: _term,
+      );
+      final events = GakujoCalendarEventBuilder.buildEvents(
+        courses: updated,
+        rangeStart: day,
+        rangeEnd: day,
+      );
+      expect(
+        events.map((event) => event.location),
+        unorderedEquals(['計算機演習室', 'B-200']),
+      );
+    });
+
     test('a cancelled class is left out and a make-up class added', () {
       final courses = GakujoCalendarExport.applyClassChanges(_weekly, [
         change('kyuko-kyuko', '2026-10-20', '1', 'プログラミング基礎Ⅰ', ''),
@@ -182,7 +293,7 @@ void main() {
       );
     });
 
-    test('the page rows are read week by week', () async {
+    Future<String> fetchChanges([String? scenario]) async {
       final result = await Process.run(
         'node',
         [
@@ -191,12 +302,17 @@ void main() {
             start: DateTime(2026, 12, 28),
             end: DateTime(2027, 1, 10),
           ),
+          ?scenario,
         ],
         stdoutEncoding: utf8,
         stderrEncoding: utf8,
       );
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-      final payload = jsonDecode(result.stdout as String) as Map;
+      expect(result.exitCode, 0, reason: '$scenario: ${result.stderr}');
+      return result.stdout as String;
+    }
+
+    test('the page rows are read week by week', () async {
+      final payload = jsonDecode(await fetchChanges()) as Map;
       expect(payload['requests'], [
         '_flowId=KHW0001100-flow',
         'k1 20261228',
@@ -219,24 +335,86 @@ void main() {
       );
     });
 
+    test('alphanumeric registration codes identify all three changes', () async {
+      final changes = GakujoCalendarExport.classChangesFromJson(
+        await fetchChanges('alphanumeric'),
+      );
+      expect(
+        changes.map((c) => (c.kind, c.courseCode, c.course)),
+        [
+          (GakujoClassChangeKind.cancelled, '260DA201', '演習'),
+          (GakujoClassChangeKind.roomChange, '264T12AB3', '講義'),
+          (GakujoClassChangeKind.makeUp, '260DA201', '演習'),
+        ],
+      );
+      const seminar = GakujoCalendarCourse(
+        title: '演習',
+        weekday: DateTime.tuesday,
+        period: 1,
+        courseCode: '260DA201',
+      );
+      final events = GakujoCalendarEventBuilder.buildEvents(
+        courses: GakujoCalendarExport.applyClassChanges([
+          seminar,
+          seminar.copyWith(courseCode: '260DA202'),
+          _weekly.last.copyWith(title: '講義', courseCode: '264T12AB3'),
+        ], changes),
+        rangeStart: DateTime(2026, 12, 28),
+        rangeEnd: DateTime(2027, 1, 10),
+      );
+      expect(
+        events.where((e) => e.start.day == 29).single.courseCode,
+        '260DA202',
+      );
+      expect(events.where((e) => e.start.day == 30).single.location, '新室');
+      expect(events.where((e) => e.start.day == 6).single.location, 'B-200');
+      final makeUp = events.where((e) => e.start.day == 9).single;
+      expect(
+        (makeUp.courseCode, makeUp.period, makeUp.location),
+        ('260DA201', 3, '別室'),
+      );
+    });
+
+    test('an unreadable row cannot silently turn into a partial success',
+        () async {
+      for (final code in ['260DA20', '260DA20123', '260Da201', 'x260DA201']) {
+        final raw = await fetchChanges('invalid-$code');
+        expect(
+          () => GakujoCalendarExport.classChangesFromJson(raw),
+          throwsFormatException,
+          reason: code,
+        );
+      }
+    });
+
+    test('decoding rejects invalid rows even alongside a valid change', () {
+      const valid = {
+        'kind': 'kyuko-kyuko',
+        'date': '2026-10-20',
+        'period': '1',
+        'code': '260DA201',
+        'course': '演習',
+      };
+      for (final row in [
+        null,
+        {...valid, 'date': '2026-02-29'},
+        {...valid, 'period': '8'},
+        {...valid, 'kind': 'kyuko-hoko kyuko-kyuko'},
+        {...valid, 'course': ''},
+      ]) {
+        final raw = jsonEncode({'status': 'ok', 'changes': [valid, row]});
+        expect(
+          () => GakujoCalendarExport.classChangesFromJson(raw),
+          throwsFormatException,
+          reason: '$row',
+        );
+      }
+    });
+
     test('a failed week is rejected while successful empty weeks are accepted',
         () async {
       for (final scenario in ['httpError', 'htmlError', 'timeout', 'empty']) {
-        final result = await Process.run(
-          'node',
-          [
-            'test/support/gakujo_calendar_extras_changes_harness.cts',
-            GakujoCalendarExport.classChangesFetchScript(
-              start: DateTime(2026, 12, 28),
-              end: DateTime(2027, 1, 10),
-            ),
-            scenario,
-          ],
-          stdoutEncoding: utf8,
-          stderrEncoding: utf8,
-        );
-        expect(result.exitCode, 0, reason: '$scenario: ${result.stderr}');
-        final raw = result.stdout as String;
+        final raw = await fetchChanges(scenario);
         final payload = jsonDecode(raw) as Map;
         expect(
           payload['requests'],

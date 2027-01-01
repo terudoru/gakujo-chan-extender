@@ -13,6 +13,7 @@ import 'gakujo_academic_calendar.dart';
 import 'gakujo_assignment.dart';
 import 'gakujo_calendar_service.dart';
 import 'gakujo_dated_activity.dart';
+import 'gakujo_text_normalization.dart';
 
 int _parseWeeklyInterval(String? value) {
   final interval = int.tryParse(value ?? '');
@@ -280,7 +281,11 @@ class GakujoClassChange {
     final date = GakujoCalendarCourse._parseDateOnly(json['date']?.toString());
     final period = int.tryParse(json['period']?.toString() ?? '');
     final course = json['course']?.toString().trim() ?? '';
-    if (kinds.length != 1 || date == null || period == null || course.isEmpty) {
+    if (kinds.length != 1 ||
+        date == null ||
+        period == null ||
+        !GakujoCalendarExport.periodTimes.containsKey(period) ||
+        course.isEmpty) {
       return null;
     }
     return GakujoClassChange(
@@ -298,10 +303,12 @@ class GakujoCalendarExtraction {
   const GakujoCalendarExtraction({
     required this.courses,
     required this.termRange,
+    this.locationCandidates = const [],
   });
 
   final List<GakujoCalendarCourse> courses;
   final GakujoCalendarTermRange? termRange;
+  final List<GakujoCalendarCourse> locationCandidates;
 }
 
 class _IcalendarEvent {
@@ -604,7 +611,8 @@ class GakujoCalendarExport {
     });
   }
 
-  /// A failed fetch must not be mistaken for a successful empty change list.
+  /// A failed fetch or an unreadable notice could leave a cancelled class
+  /// on the calendar. Only a complete list (possibly empty) is usable.
   static List<GakujoClassChange> classChangesFromJson(String raw) {
     final decoded = jsonDecode(raw);
     final changes =
@@ -612,81 +620,154 @@ class GakujoCalendarExport {
     if (changes is! List) {
       throw const FormatException('Failed to read class changes');
     }
-    return [
-      for (final change in changes.whereType<Map<dynamic, dynamic>>())
-        ?GakujoClassChange.fromJson(change),
-    ];
+    final result = <GakujoClassChange>[];
+    for (final row in changes) {
+      final change = row is Map ? GakujoClassChange.fromJson(row) : null;
+      if (change == null) {
+        throw const FormatException('Invalid class change row');
+      }
+      result.add(change);
+    }
+    return result;
+  }
+
+  static bool matchesClassChange(
+    GakujoCalendarCourse course,
+    GakujoClassChange change,
+  ) {
+    final code = GakujoCalendarCourse._normalizeCourseCode(course.courseCode);
+    final other = GakujoCalendarCourse._normalizeCourseCode(change.courseCode);
+    if (code.isNotEmpty && other.isNotEmpty) return code == other;
+    final key = gakujoCourseTitleKey(displayTitleForCourse(course));
+    return key.isNotEmpty && key == gakujoCourseTitleKey(change.course);
   }
 
   /// Applies 休講・補講・教室変更 to courses: a cancelled meeting is
   /// left out, a make-up class is added once, and a room change moves that
-  /// one meeting to the new room.
+  /// one meeting to the new room. [onMatched] reports the same decisions
+  /// to the agenda, even when the last meeting is cancelled.
   static List<GakujoCalendarCourse> applyClassChanges(
     List<GakujoCalendarCourse> courses,
-    Iterable<GakujoClassChange> changes,
-  ) {
-    String compact(String value) => value.replaceAll(RegExp(r'\s+'), '');
-    bool sameCourse(GakujoCalendarCourse course, GakujoClassChange change) {
-      final code = courseCodeFromText(course.courseCode);
-      if (code.isNotEmpty && change.courseCode.isNotEmpty) {
-        return code == change.courseCode;
-      }
-      return compact(displayTitleForCourse(course)) == compact(change.course);
-    }
-
-    final excluded = <int, List<DateTime>>{};
-    final added = <GakujoCalendarCourse>[];
-    final cancellations = <GakujoClassChange>[];
-    final seen =
-        <(GakujoClassChangeKind, DateTime, int, String, String, String)>{};
+    Iterable<GakujoClassChange> changes, {
+    GakujoCalendarTermRange? termRange,
+    void Function(GakujoClassChange)? onMatched,
+  }) {
+    final excluded = <int, Set<DateTime>>{};
+    final meetings = [...courses];
     final byPeriod = <int, List<int>>{};
     for (var i = 0; i < courses.length; i++) {
       (byPeriod[courses[i].period] ??= []).add(i);
     }
+    final seen =
+        <(GakujoClassChangeKind, DateTime, int, String, String, String)>{};
+    final notices = <GakujoClassChange>[];
+    final noticeCodes = <(DateTime, int, String), Set<String>>{};
     for (final change in changes) {
       final day = _dateOnly(change.date);
-      if (!seen.add((
-        change.kind,
-        day,
-        change.period,
-        change.courseCode,
-        change.course,
-        change.room,
-      ))) {
-        continue;
-      }
-      final matches = [
-        for (final i in byPeriod[change.period] ?? const <int>[])
-          if ((courses[i].recursWeekly ||
-                  (courses[i].sourceDate != null &&
-                      _dateOnly(courses[i].sourceDate!) == day)) &&
-              sameCourse(courses[i], change))
-            i,
-      ];
-      if (change.kind != GakujoClassChangeKind.makeUp) {
-        for (final index in matches) {
-          excluded.putIfAbsent(index, () => []).add(change.date);
+      final code = GakujoCalendarCourse._normalizeCourseCode(change.courseCode);
+      final title = gakujoCourseTitleKey(change.course);
+      if (seen.add((change.kind, day, change.period, code, title, change.room))) {
+        notices.add(change);
+        if (code.isNotEmpty) {
+          (noticeCodes[(day, change.period, title)] ??= {}).add(code);
         }
       }
-      if (change.kind == GakujoClassChangeKind.cancelled) {
-        cancellations.add(change);
-        continue;
+    }
+
+    List<int> matchingMeetings(GakujoClassChange change) {
+      final day = _dateOnly(change.date);
+      final weekday = timetableWeekdayFor(
+        day,
+        termRange?.classDaySwaps ?? const [],
+      );
+      final exact = <int>[];
+      final byTitle = <int>[];
+      final title = gakujoCourseTitleKey(change.course);
+      for (final i in byPeriod[change.period] ?? const <int>[]) {
+        final course = meetings[i];
+        if (course.recursWeekly) {
+          if (!inWeeklySeries(course, day) ||
+              (termRange != null &&
+                  (course.weekday != weekday ||
+                      termRange.noClassDates.contains(day)))) {
+            continue;
+          }
+        } else if (course.sourceDate == null ||
+            _dateOnly(course.sourceDate!) != day) {
+          continue;
+        }
+        if (course.excludedDates.any((d) => _dateOnly(d) == day) ||
+            (excluded[i]?.contains(day) ?? false)) {
+          continue;
+        }
+        if (course.courseCode.trim().isNotEmpty &&
+            change.courseCode.trim().isNotEmpty &&
+            matchesClassChange(course, change)) {
+          exact.add(i);
+        } else if (title.isNotEmpty &&
+            gakujoCourseTitleKey(displayTitleForCourse(course)) == title) {
+          byTitle.add(i);
+        }
       }
-      final base = matches.isEmpty ? null : courses[matches.first];
+      if (exact.isNotEmpty) return exact;
+      // Without a timetable retain legacy swap-day exclusions, but prefer
+      // the actual weekday when several weekly courses share a title.
+      if (termRange == null &&
+          byTitle.any((i) =>
+              meetings[i].recursWeekly && meetings[i].weekday == weekday)) {
+        byTitle.removeWhere((i) =>
+            meetings[i].recursWeekly && meetings[i].weekday != weekday);
+      }
+      final codes = noticeCodes[(day, change.period, title)];
+      if (byTitle.isEmpty || (codes != null && codes.length > 1)) {
+        return const [];
+      }
+      // A swap may be listed both as a weekly class and as a dated
+      // meeting. Exclude both observations only for the same room and title.
+      final first = meetings[byTitle.first];
+      if (!matchesClassChange(first, change)) return const [];
+      if (byTitle.length == 1) return byTitle;
+      final last = meetings[byTitle.last];
+      if (byTitle.length == 2 &&
+          first.recursWeekly != last.recursWeekly &&
+          first.courseCode == last.courseCode &&
+          displayTitleForCourse(first) == displayTitleForCourse(last) &&
+          displayLocationForCourse(first) == displayLocationForCourse(last)) {
+        return byTitle;
+      }
+      return const [];
+    }
+
+    final matched = <GakujoClassChange>{};
+    for (final change in notices) {
+      if (change.kind == GakujoClassChangeKind.cancelled) continue;
+      final matches = matchingMeetings(change);
+      if (onMatched != null &&
+          (matches.isNotEmpty ||
+              courses.any((c) => matchesClassChange(c, change)))) {
+        matched.add(change);
+      }
+      if (change.kind == GakujoClassChangeKind.roomChange) {
+        for (final index in matches) {
+          (excluded[index] ??= {}).add(_dateOnly(change.date));
+        }
+      }
+      final base = matches.isEmpty ? null : meetings[matches.first];
       final room = change.room.isNotEmpty
           ? change.room
           : base == null
               ? ''
               : displayLocationForCourse(base);
-      added.add(
+      (byPeriod[change.period] ??= []).add(meetings.length);
+      meetings.add(
         (base ??
                 GakujoCalendarCourse(
                   title: change.course,
                   weekday: change.date.weekday,
                   period: change.period,
-                  courseCode: change.courseCode,
                 ))
             .copyWith(
+          courseCode: change.courseCode.isNotEmpty ? change.courseCode : null,
           weekday: change.date.weekday,
           period: change.period,
           location: room,
@@ -697,24 +778,28 @@ class GakujoCalendarExport {
         ),
       );
     }
-    // Apply cancellations after all replacements so input order cannot revive them.
-    added.removeWhere(
-      (course) => cancellations.any(
-        (change) =>
-            _dateOnly(course.sourceDate!) == _dateOnly(change.date) &&
-            course.period == change.period &&
-            sameCourse(course, change),
-      ),
-    );
+    // Resolve against the same snapshot after room changes. Cancelling
+    // one class must not make an ambiguous second notice appear unique.
+    final cancellations = {
+      for (final change in notices)
+        if (change.kind == GakujoClassChangeKind.cancelled)
+          change: matchingMeetings(change),
+    };
+    for (final MapEntry(key: change, value: indices) in cancellations.entries) {
+      if (indices.isEmpty) continue;
+      matched.add(change);
+      for (final index in indices) {
+        (excluded[index] ??= {}).add(_dateOnly(change.date));
+      }
+    }
+    if (onMatched != null) notices.where(matched.contains).forEach(onMatched);
     return [
-      for (var i = 0; i < courses.length; i += 1)
-        if (excluded[i] case final dates?)
-          courses[i].copyWith(
-            excludedDates: [...courses[i].excludedDates, ...dates],
-          )
-        else
-          courses[i],
-      ...added,
+      for (final (i, course) in meetings.indexed)
+        if (i < courses.length || !excluded.containsKey(i))
+          if (excluded[i] case final dates?)
+            course.copyWith(excludedDates: [...course.excludedDates, ...dates])
+          else
+            course,
     ];
   }
 
@@ -725,67 +810,83 @@ class GakujoCalendarExport {
     return gakujoCalendarRegistrationPageFetchJs;
   }
 
-  /// Gakujo's schedule export has no classrooms, while the schedule page
-  /// shows one per class; fill the gaps from the page.
+  /// Gakujo's schedule export has no classrooms. Registration includes
+  /// both semesters, so never infer the requested term from a manual range.
   static List<GakujoCalendarCourse> withPageLocations(
     List<GakujoCalendarCourse> courses,
-    List<GakujoCalendarCourse> pageCourses,
-  ) {
+    List<GakujoCalendarCourse> pageCourses, {
+    String? termName,
+    GakujoCalendarTermRange? termRange,
+  }) {
+    if (pageCourses.isEmpty) return courses;
     String title(GakujoCalendarCourse course) =>
-        displayTitleForCourse(course).replaceAll(RegExp(r'\s+'), '');
+        gakujoCourseTitleKey(displayTitleForCourse(course));
     String code(GakujoCalendarCourse course) =>
         GakujoCalendarCourse._normalizeCourseCode(course.courseCode);
-    final byCodeSlot = <String, String>{};
-    final bySlot = <String, List<GakujoCalendarCourse>>{};
-    final byPeriod = <String, List<GakujoCalendarCourse>>{};
+    final term = termCodeFromTermName(termName ?? '');
+    final official = term != null && termName == '第$termターム';
+    final year = official && termRange != null
+        ? GakujoAcademicCalendar.academicYearFor(termRange.start)
+            .toString()
+            .substring(2)
+        : null;
+    final byCodeSlot = <(String, int, int), List<GakujoCalendarCourse>>{};
+    final byPeriod = <(String, int), List<GakujoCalendarCourse>>{};
     for (final course in pageCourses) {
-      final location = displayLocationForCourse(course);
-      if (location.isEmpty) {
-        continue;
-      }
       final courseCode = code(course);
-      if (courseCode.isNotEmpty) {
-        byCodeSlot.putIfAbsent(
-          '$courseCode|${course.weekday}|${course.period}',
-          () => location,
-        );
-      }
-      bySlot
-          .putIfAbsent(
-            '${title(course)}|${course.weekday}|${course.period}',
-            () => [],
-          )
-          .add(course);
-      byPeriod
-          .putIfAbsent('${title(course)}|${course.period}', () => [])
-          .add(course);
-    }
-    if (byPeriod.isEmpty) {
-      return courses;
-    }
-    String? locationFor(GakujoCalendarCourse course) {
-      final courseCode = code(course);
-      final exact = courseCode.isEmpty
-          ? null
-          : byCodeSlot['$courseCode|${course.weekday}|${course.period}'];
-      if (exact != null) {
-        return exact;
-      }
-      for (final matches in [
-        bySlot['${title(course)}|${course.weekday}|${course.period}'],
-        byPeriod['${title(course)}|${course.period}'],
-      ]) {
-        for (final candidate in matches ?? const <GakujoCalendarCourse>[]) {
-          final candidateCode = code(candidate);
-          if (courseCode.isEmpty ||
-              candidateCode.isEmpty ||
-              courseCode == candidateCode) {
-            return displayLocationForCourse(candidate);
+      if (official) {
+        final digit = termCodeFromCourseCode(courseCode);
+        final hints = _selectedTermCodesFromHint(course.termHint);
+        if ((digit != null && digit != 0 && digit != term) ||
+            (hints.isNotEmpty && !hints.contains(term))) {
+          continue;
+        }
+        if (termRange != null) {
+          final date = course.sourceDate;
+          if ((digit != null && year != null && !courseCode.startsWith(year)) ||
+              (date != null &&
+                  (date.isBefore(termRange.start) ||
+                      date.isAfter(termRange.end)))) {
+            continue;
           }
         }
       }
-      return null;
+      if (courseCode.isNotEmpty && displayLocationForCourse(course).isNotEmpty) {
+        final slot = (courseCode, course.weekday, course.period);
+        (byCodeSlot[slot] ??= []).add(course);
+      }
+      final key = title(course);
+      if (key.isNotEmpty) (byPeriod[(key, course.period)] ??= []).add(course);
     }
+
+    String? uniqueRoom(Iterable<GakujoCalendarCourse> candidates) {
+      final codes = <String>{};
+      final rooms = <String>{};
+      for (final candidate in candidates) {
+        final courseCode = code(candidate);
+        if (courseCode.isNotEmpty) codes.add(courseCode);
+        final room = displayLocationForCourse(candidate);
+        if (room.isNotEmpty) rooms.add(room);
+      }
+      return codes.length > 1 ? null : rooms.singleOrNull;
+    }
+
+    String? locationFor(GakujoCalendarCourse course) {
+      final courseCode = code(course);
+      final exact = byCodeSlot[(courseCode, course.weekday, course.period)];
+      if (exact != null) return uniqueRoom(exact);
+      final candidates = byPeriod[(title(course), course.period)];
+      if (candidates == null) return null;
+      final compatible = candidates.where((candidate) {
+        final other = code(candidate);
+        return courseCode.isEmpty || other.isEmpty || other == courseCode;
+      });
+      final sameDay = compatible.where((c) => c.weekday == course.weekday);
+      // A different weekday can be a swap. Do not use it to break a tie.
+      final hasRoom = sameDay.any((c) => displayLocationForCourse(c).isNotEmpty);
+      return uniqueRoom(hasRoom ? sameDay : compatible);
+    }
+
     return [
       for (final course in courses)
         if (displayLocationForCourse(course).isEmpty)
@@ -1154,7 +1255,7 @@ class GakujoCalendarExport {
   static List<GakujoCalendarCourse> _mergeCourseSlots(
     List<GakujoCalendarCourse> courses,
   ) {
-    final seen = <String, int>{};
+    final seen = <(String, String), int>{};
     final merged = <GakujoCalendarCourse>[];
     for (final course in courses) {
       final key = [
@@ -1166,9 +1267,24 @@ class GakujoCalendarExport {
         if (!course.recursWeekly && course.sourceDate != null)
           GakujoCalendarCourse._dateOnly(course.sourceDate!),
       ].join('\u{1f}');
-      final index = seen[key];
+      // Preserve simultaneous, uncoded classes in distinct rooms until
+      // notices can check uniqueness. A missing room can still be filled.
+      var slot = (key, '');
+      final first = seen[slot];
+      if (first != null && course.courseCode.trim().isEmpty) {
+        final previous = merged[first];
+        final room = displayLocationForCourse(course);
+        final priorRoom = displayLocationForCourse(previous);
+        if (previous.sourceDate == course.sourceDate &&
+            room.isNotEmpty &&
+            priorRoom.isNotEmpty &&
+            priorRoom != room) {
+          slot = (key, room);
+        }
+      }
+      final index = seen[slot];
       if (index == null) {
-        seen[key] = merged.length;
+        seen[slot] = merged.length;
         merged.add(course);
       } else {
         merged[index] = _mergeCourse(merged[index], course);

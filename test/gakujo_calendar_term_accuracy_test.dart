@@ -202,6 +202,59 @@ void main() {
       GakujoClassDaySwap(date: DateTime(2026, 4, 27), weekday: 3),
     ];
 
+    test('published swaps restore classes without overriding individual notices',
+        () {
+      final off = DateTime(2026, 4, 27);
+      final moved = DateTime(2026, 4, 29);
+      final term = GakujoAcademicCalendar.mergeWithBuiltInDetails(
+        GakujoAcademicTerm(
+          academicYear: 2026,
+          name: '第1ターム',
+          start: DateTime(2026, 4, 8),
+          end: DateTime(2026, 6, 4),
+          sourceUrl: 'test',
+          noClassDates: [off],
+          classDaySwaps: [
+            GakujoClassDaySwap(date: moved, weekday: DateTime.monday),
+          ],
+        ),
+      );
+      final courses = GakujoCalendarExport.applyClassChanges([
+        monday,
+        wednesday,
+        monday.copyWith(title: '休講科目', period: 3),
+        monday.copyWith(title: '個別授業', recursWeekly: false, sourceDate: off),
+      ], [
+        GakujoClassChange(
+          kind: GakujoClassChangeKind.cancelled,
+          date: moved,
+          period: 3,
+          course: '休講科目',
+        ),
+      ]);
+      final events = GakujoCalendarEventBuilder.buildEvents(
+        courses: courses,
+        rangeStart: off,
+        rangeEnd: moved,
+        noClassDates: term.noClassDates,
+        classDaySwaps: term.classDaySwaps,
+      );
+      expect(events.map((e) => (e.start.day, e.title)), [
+        (27, '個別授業'),
+        (29, '月曜1限'),
+      ]);
+      final ics = GakujoCalendarExport.buildIcs(
+        courses: courses,
+        rangeStart: term.start,
+        rangeEnd: term.end,
+        noClassDates: term.noClassDates,
+        classDaySwaps: term.classDaySwaps,
+      );
+      expect(ics, contains('DTSTART;TZID=Asia/Tokyo:20260427T084500'));
+      expect(ics, contains('DTSTART;TZID=Asia/Tokyo:20260429T084500'));
+      expect(ics, isNot(contains('DTSTART;TZID=Asia/Tokyo:20260429T130000')));
+    });
+
     test('native events move to the swapped timetable', () {
       final events = GakujoCalendarEventBuilder.buildEvents(
         courses: const [monday, wednesday],

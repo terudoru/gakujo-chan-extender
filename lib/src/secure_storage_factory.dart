@@ -37,6 +37,7 @@ class SecureStorageFactory {
   const SecureStorageFactory._();
 
   static const iosDeviceOnlyKeys = <String>{
+    'more_better_gakujo_connector',
     'more_better_gakujo_login_credentials_v2',
     'more_better_gakujo_login_id',
     'more_better_gakujo_login_password',
@@ -46,6 +47,7 @@ class SecureStorageFactory {
   };
 
   static const macosMigrationKeys = [
+    'more_better_gakujo_connector',
     'more_better_gakujo_2fa_secret',
     'more_better_gakujo_active_login_account',
     'more_better_gakujo_activity_changes',

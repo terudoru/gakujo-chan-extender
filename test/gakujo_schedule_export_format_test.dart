@@ -339,6 +339,62 @@ void main() {
     }
   });
 
+  test('uncoded classrooms require a unique match across terms', () {
+    final course = coursesFrom([allDay('20261204', '1限:物理学')]).single;
+    const page = [
+      GakujoCalendarCourse(
+        title: '物理学',
+        weekday: DateTime.friday,
+        period: 1,
+        courseCode: '263G5023',
+        location: 'A-101',
+      ),
+      GakujoCalendarCourse(
+        title: '物理学',
+        weekday: DateTime.friday,
+        period: 1,
+        courseCode: '264G5023',
+        location: 'B-200',
+      ),
+    ];
+    final range = GakujoCalendarTermRange(
+      start: DateTime(2026, 12, 2),
+      end: DateTime(2027, 2, 12),
+    );
+    String room(List<GakujoCalendarCourse> candidates, {String? term}) =>
+        GakujoCalendarExport.withPageLocations(
+          [course],
+          candidates,
+          termName: term,
+          termRange: range,
+        ).single.location;
+    for (final candidates in [page, page.reversed.toList()]) {
+      expect(room(candidates), isEmpty);
+      expect(room(candidates, term: '第3ターム・第4ターム'), isEmpty);
+      expect(room(candidates, term: '第4ターム'), 'B-200');
+      expect(room([...candidates, page.last], term: '第4ターム'), 'B-200');
+    }
+    expect(room([page.first], term: '第4ターム'), isEmpty);
+    for (final code in ['264G5023', '264G5024', '260G5023', '']) {
+      final other = page.last.copyWith(courseCode: code, location: 'C-300');
+      for (final pair in [
+        [page.last, other],
+        [other, page.last],
+      ]) {
+        expect(room(pair, term: '第4ターム'), isEmpty);
+        expect(
+          room(
+            [for (final c in pair) c.copyWith(weekday: DateTime.tuesday)],
+            term: '第4ターム',
+          ),
+          isEmpty,
+        );
+      }
+    }
+    final stale = page.first.copyWith(courseCode: '254G5023');
+    expect(room([stale, page.last], term: '第4ターム'), 'B-200');
+  });
+
   test('exact normalized code and slot takes priority over title matches', () {
     const course = GakujoCalendarCourse(
       title: '物理学',

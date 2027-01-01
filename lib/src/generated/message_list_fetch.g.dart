@@ -47,6 +47,70 @@ const String gakujoMessageListFetchJs = r'''
     };
   }
 
+  // web_scripts/src/shared/message_list.ts
+  var messageIdentity = ["keijitype", "genrecd", "seqNo"];
+  var allowed = /* @__PURE__ */ new Set(["_flowExecutionKey", "_eventId", ...messageIdentity]);
+  function messageTarget(raw, endpoint, event) {
+    let url;
+    try {
+      url = new URL(raw, endpoint);
+    } catch (e) {
+      return null;
+    }
+    const params = url.searchParams;
+    const id = messageIdentity.map((k) => params.get(k));
+    if (url.href.split("?")[0] !== endpoint || url.hash || [...params.keys()].some((k) => !allowed.has(k) || params.getAll(k).length !== 1) || params.get("_eventId") !== event || id.some((value) => !value || !/^\d{1,24}$/.test(value))) return null;
+    return { url, id: id.join("/") };
+  }
+  function messageListText(doc) {
+    const skip = 'script,style,noscript,template,[hidden],[aria-hidden="true"],.hidden,.d-none,.invisible';
+    let body = doc.body;
+    if (body.querySelector(skip)) {
+      body = body.cloneNode(true);
+      for (const el of Array.from(body.querySelectorAll(skip))) el.remove();
+    }
+    return (body.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  var unreadCounts = /未読(?:一覧|(?:の連絡通知)?[がは])\s*[（(:：]?\s*(?:全\s*)?\d+\s*件/g;
+  function unreadMessageTotal(body) {
+    const counts = (body.replace(/返信\s*未読/g, "返信").match(unreadCounts) || []).map((label) => Number(label.match(/\d+/)[0]));
+    return counts.some((n) => n !== counts[0]) ? NaN : counts[0];
+  }
+  function matchesUnreadTotal(total, count) {
+    return total === void 0 ? count > 0 : count === total;
+  }
+  function messageControls(doc) {
+    return new Set(Array.from(doc.querySelectorAll(
+      '[href*="seqNo="],[onclick*="seqNo="],table.bgnone div.button'
+    )));
+  }
+  function messageDay(value) {
+    const match = /^(\d{4})\/(\d{1,2})\/(\d{1,2})(?!\d)/.exec(value);
+    if (!match) return "";
+    const [, year, month, day] = match.map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? [year, month, day].join("/") : "";
+  }
+  function mobileMessage(button, base) {
+    try {
+      return readSmartphoneMessageRow(button, base);
+    } catch (e) {
+      return null;
+    }
+  }
+  function messageTable(doc, header) {
+    const text = (el) => (el.textContent || "").replace(/\s+/g, " ").trim();
+    const headers = Array.from(doc.querySelectorAll("th")).filter((th) => text(th) === header);
+    if (!headers.length) return null;
+    const table = headers[0].closest("table");
+    const row = headers[0].closest("tr");
+    if (headers.length !== 1 || !table || !row) throw Error();
+    const labels = Array.from(row.cells, text);
+    const subjects = labels.filter((label) => label === "表題" || header === "未読" && label === "件名");
+    if (subjects.length !== 1 || ["掲載日時", "ジャンル"].some((name) => labels.filter((label) => label === name).length !== 1)) throw Error();
+    return { table, labels, subjectIndex: labels.indexOf(subjects[0]) };
+  }
+
   // web_scripts/src/shared/message_list_paging.ts
   function messageListFlowKey(doc, base) {
     var link = doc.querySelector('a[href*="_flowExecutionKey="]');
@@ -108,6 +172,7 @@ const String gakujoMessageListFetchJs = r'''
 
   // web_scripts/src/message_list_fetch/main.ts
   function messageListFetch() {
+    var _a;
     var expanded = typeof __mbgExpandMessageList !== "undefined" && __mbgExpandMessageList;
     var complete = false;
     function result(status, items2) {
@@ -122,58 +187,92 @@ const String gakujoMessageListFetchJs = r'''
       xhr.send(null);
       if (xhr.status < 200 || xhr.status >= 400) throw new Error("http");
       var doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
+      var body = messageListText(doc);
+      var total2 = unreadMessageTotal(body);
+      var desktop = messageTable(doc, "表題");
       var mobile = doc.querySelectorAll('div.button[onclick*="seqNo="]');
-      var smartphone = mobile.length > 0 && text(doc.body).indexOf("連絡通知") >= 0;
-      if (String(doc.title || "").indexOf("連絡通知") < 0 && !smartphone) return null;
-      return { doc, mobile, smartphone };
+      var smartphone = !desktop && mobile.length > 0 && body.includes("連絡通知");
+      var emptyMobile = total2 === 0 && body.includes("連絡通知") && body.includes("未読一覧");
+      if (!String(doc.title || "").includes("連絡通知") && !smartphone && !emptyMobile) return null;
+      return { doc, desktop, mobile, smartphone, total: total2 };
     }
     try {
-      let add2 = function(item2) {
-        if (expanded) {
-          var params = new URL(item2.url).searchParams;
-          var identity = JSON.stringify([params.get("keijitype"), params.get("genrecd"), params.get("seqNo")]);
-          if (params.has("seqNo") && seen.has(identity)) return;
-          seen.add(identity);
+      let add2 = function(id, item2) {
+        if (seen.has(id)) {
+          if (!replay.delete(id)) rowsComplete = false;
+          return;
         }
-        items.push({ title: item2.title, url: item2.url, text: item2.text });
+        seen.add(id);
+        items.push(item2);
       };
       var add = add2;
       var base = location.origin + "/campusweb/";
+      var endpoint = base + "campussquare.do";
       var page = fetchList("/campusweb/campussquare.do?_flowId=KJW0001100-flow");
       if (!page) return result("missing", []);
       var items = [];
       var seen = /* @__PURE__ */ new Set();
+      var replay = /* @__PURE__ */ new Set();
       var limit = expanded ? 500 : 60;
       var partial = false;
+      var total = page.total;
+      var rowsComplete = true;
       for (var index = 0; page && index < 4; index += 1) {
         var previousCount = items.length;
+        var unparsed = messageControls(page.doc);
         if (page.smartphone) {
+          var unread = page.doc.querySelector('div.button[onclick*="_eventId=displayMidoku"]');
+          if (!unread) rowsComplete = false;
           for (var m = 0; m < page.mobile.length && items.length < limit; m += 1) {
-            var item = readSmartphoneMessageRow(page.mobile[m], base);
-            if (item) add2(item);
+            var item = mobileMessage(page.mobile[m], endpoint);
+            if (!item) continue;
+            var action = messageTarget(item.url, endpoint, unread ? "displayMidoku" : "confirm");
+            if (!action) continue;
+            var heading = { title: item.title, url: item.url, text: item.text };
+            if (messageDay(item.postedAt)) unparsed.delete(page.mobile[m]);
+            else heading.postedAt = "";
+            add2(action.id, heading);
           }
-        } else {
-          var rows = page.doc.querySelectorAll("tr");
-          for (var i = 0; i < rows.length && items.length < limit; i += 1) {
+        } else if (page.desktop) {
+          var { table, labels, subjectIndex } = page.desktop;
+          var dateIndex = labels.indexOf("掲載日時");
+          var rows = table.querySelectorAll("tr");
+          for (var i = 0; i < rows.length; i += 1) {
+            if (rows[i].closest("table") !== table || rows[i].querySelector("th")) continue;
             var cells = rows[i].cells;
-            var link = rows[i].querySelector("a[href]");
-            if (!cells || cells.length < 3 || !link || rows[i].querySelector("tr") || !/^[0-9]{4}\/[0-9]{1,2}\/[0-9]{1,2}/.test(text(cells[0]))) continue;
-            add2({
-              title: text(link),
-              url: new URL(link.getAttribute("href"), base).href,
+            if (items.length >= limit) {
+              rowsComplete = false;
+              break;
+            }
+            var links = (_a = cells[subjectIndex]) == null ? void 0 : _a.querySelectorAll("a[href]");
+            var link = (links == null ? void 0 : links.length) === 1 ? links[0] : null;
+            var title = text(link);
+            var target = link && messageTarget(link.getAttribute("href"), endpoint, "displayMidoku");
+            var postedAt = text(cells[dateIndex]);
+            if (cells.length !== labels.length || rows[i].querySelector("tr") || !messageDay(postedAt) || !link || !title || !target) {
+              if (text(rows[i])) rowsComplete = false;
+              continue;
+            }
+            unparsed.delete(link);
+            add2(target.id, {
+              title,
+              url: target.url.href,
+              postedAt: dateIndex === 0 ? void 0 : postedAt,
               // In a detached document, textContent does not separate cells.
               text: expanded ? Array.from(cells, text).filter(Boolean).join(" ") : text(rows[i])
             });
           }
         }
-        if (!expanded) {
-          complete = items.length < limit && nextMessageListPage(page.doc, base) === "";
+        if (unparsed.size) rowsComplete = false;
+        if (!expanded || total === 0 && !items.length) {
+          complete = nextMessageListPage(page.doc, base) === "";
           break;
         }
         if (items.length >= limit || index === 3 || location.origin !== "https://gakujo.iess.niigata-u.ac.jp") break;
         if (items.length === previousCount && index > 0) break;
         try {
           var larger = index === 0 ? largerMessageListPage(page.doc, base) : null;
+          replay = larger ? new Set(seen) : /* @__PURE__ */ new Set();
           var next = (larger == null ? void 0 : larger.url) || nextMessageListPage(page.doc, base);
           if (!next) {
             complete = next === "";
@@ -186,6 +285,8 @@ const String gakujoMessageListFetchJs = r'''
           break;
         }
       }
+      complete = complete && rowsComplete && matchesUnreadTotal(total, items.length);
+      if (!items.length && !complete) return result("missing", []);
       return result(partial ? "partial" : "ok", items);
     } catch (e) {
       return result("error", []);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'gakujo_dated_activity.dart';
+import 'gakujo_text_normalization.dart';
 import 'gakujo_startup_settings.dart';
 import 'gakujo_automation_settings.dart';
 export 'gakujo_automation_settings.dart';
@@ -571,34 +572,8 @@ class GakujoMessageNotificationSettings {
   }
 }
 
-// Fold the ASCII and katakana width variants handled by the list's NFKC
-// search. Dart has no built-in Unicode normalization.
 String normalizeGakujoSearchText(String value) {
-  const halfwidthKana =
-      '。「」、・ヲァィゥェォャュョッーアイウエオ'
-      'カキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモ'
-      'ヤユヨラリルレロワン\u3099\u309a';
-  const voicedBase = 'ウカキクケコサシスセソタチツテトハヒフヘホワヰヱヲ';
-  const voiced = 'ヴガギグゲゴザジズゼゾダヂヅデドバビブベボヷヸヹヺ';
-  const semiVoicedBase = 'ハヒフヘホ';
-  const semiVoiced = 'パピプペポ';
-  return value
-      .replaceAllMapped(RegExp(r'[\uff01-\uff9f\uffe5]'), (match) {
-        final char = match[0]!;
-        final code = char.codeUnitAt(0);
-        if (code <= 0xff5e) return String.fromCharCode(code - 0xfee0);
-        if (code >= 0xff61 && code <= 0xff9f) {
-          return halfwidthKana[code - 0xff61];
-        }
-        return code == 0xffe5 ? '¥' : char;
-      })
-      .replaceAllMapped(RegExp(r'([ァ-ヲ])([\u3099\u309a])'), (match) {
-        final isVoiced = match[2] == '\u3099';
-        final index = (isVoiced ? voicedBase : semiVoicedBase).indexOf(
-          match[1]!,
-        );
-        return index < 0 ? match[0]! : (isVoiced ? voiced : semiVoiced)[index];
-      })
+  return normalizeGakujoTextWidth(value)
       .toLowerCase()
       .replaceAll(RegExp(r'[\s\u3000]+'), ' ')
       .trim();

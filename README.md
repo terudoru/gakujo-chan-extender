@@ -18,6 +18,7 @@
 | [はじめての設定](https://github.com/terudoru/gakujo-chan-extender/wiki/はじめての設定) | ログイン、2段階認証、資料の保存先 |
 | [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 全機能の索引 |
 | [授業カレンダー連携](https://github.com/terudoru/gakujo-chan-extender/wiki/授業カレンダー連携) | 授業の予定をカレンダーに入れる |
+| [コネクタ](connector/README.md) | 授業予定・履修登録・シラバス・修得単位・年間学年暦・休補講・課題本文・既読と未読の連絡・添付や授業資料のテキストを選び、MCP や REST API で共有する。[セルフホスト](connector/README.md#セルフホスト)にも対応 |
 | [同期とバックアップ](https://github.com/terudoru/gakujo-chan-extender/wiki/同期とバックアップ) | 端末間の同期、バックアップ、データの削除 |
 | [困ったとき](https://github.com/terudoru/gakujo-chan-extender/wiki/困ったとき) | 症状ごとの直し方と、不具合・要望の送り方 |
 

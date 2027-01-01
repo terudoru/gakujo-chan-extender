@@ -866,6 +866,11 @@ class GakujoDeadlineNotificationCoordinator {
   final _deferredReminders =
       <({int generation, Future<void> Function() notify})>[];
 
+  /// Queue behind pending posts, including their history and dedup writes.
+  /// On Apple platforms also save deliveries still in Notification Center.
+  Future<void> saveHistoryBeforeUpdate() =>
+      _operations.run(_notificationService.collectHistory);
+
   Future<bool> _hasPermission(bool allowPermissionRequest) async {
     if (allowPermissionRequest) {
       return _notificationService.requestPermission();

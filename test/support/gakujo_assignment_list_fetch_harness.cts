@@ -12,7 +12,10 @@ function assignmentDocument({smartphone = true, count = '', controls = [],
     const title: any = record.title;
     const block: any = {
       textContent: record.text || `${title} (テスト科目) 実施期間：${period} 状態：未提出`,
-      querySelector() { return null; },
+      querySelector(selector: string) {
+        if (!record.onclick || selector !== '[onclick*="callEnqInfoSearch"]') return null;
+        return { getAttribute(name: string) { return name === 'onclick' ? record.onclick : null; } };
+      },
     };
     return {textContent: title, closest() { return block; }};
   });
@@ -49,13 +52,18 @@ function assignmentDocument({smartphone = true, count = '', controls = [],
         get textContent() {
           return [count, ...titles.filter((_: any, i: any) => !removed.has(i))
             .map((title: any) => title.closest().textContent),
-            ...controls.map((control: any) => control.textContent || '')].join(' ');
+            ...controls.filter((control: any) => !removed.has(control.row))
+              .map((control: any) => control.textContent || '')].join(' ');
         },
         querySelector(selector: any) {
           assert.equal(selector, 'table:nth-of-type(2)');
           return smartphone ? null : {rows: [{}, ...records.map((_: any, i: any) => row(i))]};
         },
         querySelectorAll(selector: any) {
+          if (selector === 'select[name="_displayCount"]') return [];
+          if (selector === 'a, button, input[type="submit"], input[type="button"]') {
+            return form.querySelectorAll(selector).filter((control: any) => !removed.has(control.row));
+          }
           assert.equal(selector, 'ul.campussmart-list span.h3');
           return smartphone ? titles.map((_: any, i: any) => ({
             closest(selector: any) {
@@ -72,9 +80,9 @@ function assignmentDocument({smartphone = true, count = '', controls = [],
         return controls.filter((control: any) => control.tag === 'input' && control.attributes?.type === 'hidden')
           .map((control: any) => ({name: control.attributes.name, value: control.value || ''}));
       }
-      assert.equal(selector, 'a, button, input[type="submit"]');
+      assert.equal(selector, 'a, button, input[type="submit"], input[type="button"]');
       return controls.filter((control: any) => ['a', 'button'].includes(control.tag) ||
-        control.tag === 'input' && control.attributes?.type === 'submit');
+        control.tag === 'input' && ['submit', 'button'].includes(control.attributes?.type));
     },
     querySelector(selector: any) {
       if (selector === 'ul.campussmart-list') return groups[0] || null;

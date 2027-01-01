@@ -247,7 +247,24 @@ export function staticView(href: string): View {
   };
 }
 
-export function extractor(view: View) {
+export function registrationLinks(doc: Document) {
+  return Array.from(doc.querySelectorAll<HTMLAnchorElement>('table a[onclick*="CallDetail"]'))
+    .filter(link => /\bCallDetail\s*\(/.test(link.getAttribute("onclick")!));
+}
+
+export function pendingMark(node: Node | null, view: View) {
+  if (!node) return false;
+  const text = node.nodeType === 1 && view.visible(node as Element)
+    ? view.text(node as Element) : node.nodeType === 3 ? node.textContent : "";
+  return normalized(text) === "?";
+}
+
+export function registrationScope(text: string) {
+  const m = /^(?:((?:19|20)\d{2})年度)?第?([12一二])学期$/.exec(text.replace(/\s/g, ""));
+  if (m) return { year: m[1], semester: m[2] === "1" || m[2] === "一" ? "first" : "second" } as const;
+}
+
+export function extractor(view: View, onSkippedRegistration?: () => void) {
   const visible = (el: Element) => view.visible(el);
   function leaf(el: Element | null) {
     if (
@@ -313,8 +330,6 @@ export function extractor(view: View) {
     const names = kind === "grades" ? gradeColumns : columns;
     for (const row of Array.from(table.rows).slice(0, 5)) {
       const cells = Array.from(row.cells);
-      // Positional projection is valid only in a rectangular, single-header table.
-      if (cells.some((c) => c.rowSpan !== 1)) continue;
       const labels = cells.map((c) => names[label(c)] || "");
       const has = (s: string) => labels.includes(s);
       const courseGrade =
@@ -326,7 +341,13 @@ export function extractor(view: View) {
             ? has("開講番号") &&
               (has("登録状況") || (has("科目名") && isRejected(table, row)))
             : courseGrade && (has("単位数") || has("修得単位数"));
-      if (match) return { row, labels };
+      if (!match) continue;
+      // Positional projection is valid only in a rectangular, single-header table.
+      if (cells.some((c) => c.rowSpan !== 1)) {
+        if (kind === "registration" && visible(row)) onSkippedRegistration?.();
+        continue;
+      }
+      return { row, labels };
     }
     return null;
   }
@@ -348,10 +369,25 @@ export function extractor(view: View) {
     const projection = h.labels
       .map((name, i) => ({ name, i }))
       .filter((c) => allowed[kind].includes(c.name));
-    if (new Set(projection.map((c) => c.name)).size !== projection.length)
+    if (new Set(projection.map((c) => c.name)).size !== projection.length) {
+      if (kind === "registration") onSkippedRegistration?.();
       return null;
+    }
+    // Report gaps at the point of rejection, before empty tables disappear.
+    // Ignore repeated headers, blank separators and notes. Even a title alone
+    // in a denied row can signal a missing course number.
+    const skipped = (cells: HTMLTableCellElement[]) => {
+      if (kind !== "registration" || !onSkippedRegistration) return;
+      const values = cells.map(c => visible(c) ? normalized(view.text(c)) : "");
+      if (!values.some(Boolean)) return;
+      const note = (cells.length === 1 && !denied) || /^(?:※|(?:注|注記|注意|備考)(?:$|:))/.test(values[0]);
+      if (note && !values.some(v => codePattern.test(v.replace(/^\?\s*/, "")))) return;
+      onSkippedRegistration();
+    };
     const headers = projection.map((c) => c.name);
     const rows = [headers];
+    const reportGap = kind === "registration" && onSkippedRegistration;
+    const term = reportGap && h.labels.includes("学期") ? registrationTerm(table.ownerDocument) : undefined;
     for (const row of Array.from(table.rows).slice(h.row.rowIndex + 1)) {
       const cells = Array.from(row.cells);
       // Some layouts reuse the same physical table for a second section.
@@ -364,14 +400,25 @@ export function extractor(view: View) {
         )
       )
         break;
+      if (!visible(row)) continue;
+      if (reportGap) {
+        const labels = cells.map(c => columns[label(c)] || "");
+        if (labels.includes("開講番号") || (cells.length === 1 && label(cells[0]) === rejected)) {
+          if (cells.length === h.labels.length && cells.every((c, i) => label(c) === label(h.row.cells[i]))) continue;
+          // A new section may reorder the columns or describe rejected courses.
+          reportGap();
+          break;
+        }
+      }
       if (
         cells.length !== h.labels.length ||
         cells.some(
           (c, i) => c.colSpan !== h.row.cells[i].colSpan || c.rowSpan !== 1,
-        ) ||
-        !visible(row)
-      )
+        )
+      ) {
+        skipped(cells);
         continue;
+      }
       const vals = projection.map(({ name, i }) => {
         const cell = cells[i];
         const value = visible(cell) ? academicValue(name, leaf(cell)) : "";
@@ -385,6 +432,15 @@ export function extractor(view: View) {
         return value;
       });
       const get = (k: string) => vals[headers.indexOf(k)];
+      if (reportGap && get("開講番号")) {
+        const year = cells[h.labels.indexOf("年度")];
+        const scope = term && registrationScope(label(cells[h.labels.indexOf("学期")]));
+        if ((year && year.textContent?.trim() && !get("年度")) ||
+            (scope && (scope.semester !== term?.semester || (scope.year && scope.year !== term.year)))) {
+          reportGap();
+          continue;
+        }
+      }
       if (
         kind === "balances"
           ? !(get("科目区分") && get("既修得単位数"))
@@ -395,8 +451,10 @@ export function extractor(view: View) {
                 (get("科目名") || get("開講番号")) &&
                 (get("開講番号") || get("評価") || get("合否"))
               )
-      )
+      ) {
+        skipped(cells);
         continue;
+      }
       rows.push(vals);
     }
     return rows.length > 1
@@ -409,19 +467,19 @@ export function extractor(view: View) {
   // Timetable CELL backgrounds describe term length, never permission.
   function registrationMeetings(doc: Document) {
     const meetings: (Meeting & {year: string})[] = [];
-    for (const link of Array.from(
-      doc.querySelectorAll<HTMLAnchorElement>('table a[onclick*="CallDetail("]'),
-    )) {
+    for (const link of registrationLinks(doc)) {
       if (!visible(link)) continue;
       const args = (link.getAttribute("onclick") || "").match(
-        /\bCallDetail\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/,
+        /\bCallDetail\s*\(\s*'(\d{4})'\s*,\s*'[A-Za-z0-9]+'\s*,\s*'(\d{3}[A-Z][A-Z0-9]{4,5})'\s*,\s*'([1-7])'\s*,\s*'([1-7])'\s*\)/,
       );
       if (!args) continue;
       let shown = leaf(link);
-      const prev = link.previousSibling;
-      if (normalized(prev?.textContent) === "?") shown = "?" + shown;
+      if (!shown.startsWith("?") && pendingMark(link.previousSibling, view)) shown = "?" + shown;
       const displayed = shown.replace(/^\?\s*/, "").match(codePattern);
-      if (!displayed || displayed[1] !== args[2]) continue;
+      if (!displayed || displayed[1] !== args[2]) {
+        onSkippedRegistration?.();
+        continue;
+      }
       const blue = view.blue(link.querySelector("font,span") || link);
       const status = shown.startsWith("?")
         ? blue
@@ -466,11 +524,8 @@ export function extractor(view: View) {
       if (label(cell) !== "年度・学期" || !visible(cell)) continue;
       const value = cell.nextElementSibling;
       if (!value || !visible(value)) continue;
-      const found = /^((?:19|20)\d{2})年度\s*第?([12一二])学期$/.exec(leaf(value));
-      if (!found) continue;
-      const year = found[1];
-      const semester = ["1", "一"].includes(found[2]) ? "first" : "second";
-      scopes.set(year + semester, {year, semester});
+      const scope = registrationScope(label(value));
+      if (scope?.year) scopes.set(scope.year + scope.semester, scope);
     }
     return scopes.size === 1 ? scopes.values().next().value : undefined;
   }
@@ -479,11 +534,25 @@ export function extractor(view: View) {
     const term = registrationTerm(doc);
     if (!term) return null;
     const slots = new Map<string, Meeting>();
+    const conflicts = new Set<string>();
     for (const {year, ...meeting} of registrationMeetings(doc)) {
-      if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) return null;
+      // Only the connector can explicitly flag a partial result. Other
+      // callers still need the entire snapshot to be unambiguous.
+      if (year !== term.year || !meeting.code.startsWith(year.slice(-2))) {
+        if (!onSkippedRegistration) return null;
+        onSkippedRegistration();
+        continue;
+      }
       const key = `${meeting.code}/${meeting.day}/${meeting.period}`;
+      if (conflicts.has(key)) continue;
       const previous = slots.get(key);
-      if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) return null;
+      if (previous && (previous.status !== meeting.status || previous.title !== meeting.title)) {
+        if (!onSkippedRegistration) return null;
+        onSkippedRegistration();
+        slots.delete(key);
+        conflicts.add(key);
+        continue;
+      }
       slots.set(key, meeting);
     }
     return slots.size ? {...term, meetings:[...slots.values()]} : null;

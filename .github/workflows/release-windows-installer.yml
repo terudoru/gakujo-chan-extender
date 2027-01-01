@@ -17,6 +17,7 @@ concurrency:
 
 env:
   APP_NAME: MoreBetterGakujo
+  MBG_CONNECTOR_ORIGIN: ${{ vars.MBG_CONNECTOR_ORIGIN }}
 
 jobs:
   verify_release:

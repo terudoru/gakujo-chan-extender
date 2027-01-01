@@ -14,6 +14,7 @@ import 'package:morebettergakujo_flutter/src/gakujo_message_list_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
+import 'package:morebettergakujo_flutter/src/generated/report_instructions.g.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_transaction.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
@@ -110,6 +111,16 @@ class _Page {
   List<Map<String, String>>? messageItems;
   bool messageListComplete = false;
   List<Map<String, String>>? assignmentRows;
+  int reportReads = 0;
+  int referenceRequests = 0;
+  int unreadHeadingRequests = 0;
+  int noticeRequests = 0;
+  int attachmentRequests = 0;
+  final attachmentChunks = <Map<String, Object>>[];
+  bool simulateSubmissionResponse = false;
+  int balanceReads = 0;
+  int? reportRevision;
+  bool readingHeading = false;
   int assignmentFetches = 0;
   int messageFetches = 0;
   var reloads = 0;
@@ -233,12 +244,107 @@ class _Page {
         return 'script';
       case 'executeScript':
         final script = call.arguments as String;
-        if (assignmentRows != null && script == gakujoAssignmentListFetchScript) {
+        if (script.contains('__mbgConnectorBalances')) {
+          balanceReads++;
+          return jsonEncode(jsonEncode({
+            'complete': true,
+            'rows': [
+              {'category':'外国語（昼間）','earned':'1.5','name':'PRIVATE'},
+              {'category':'英語（夜間）','earned':'0','grade':'PRIVATE'},
+            ],
+          }));
+        }
+        if (script.contains('window.__mbgConnectorRegistrations') ||
+            (script.contains('__mbgConnectorRegistrations') && script.contains('RSW0001000-flow'))) {
+          return jsonEncode(jsonEncode({
+            'complete': true,
+            'rows': [
+              {'courseCode':'123A4567','title':'履修した講義','status':'許可','credits':'2','year':'2026'},
+              {'courseCode':'260H2056','title':'ロシア言語文化概説A','status':'許可','year':'2026'},
+            ],
+            if (script.contains('"schedule":true')) 'semesters': [
+              [{'semester':1, 'meetings':[{'day':1, 'period':2}]}],
+              [{'semester':2, 'meetings':[{'day':2, 'period':3}]}],
+            ],
+          }));
+        }
+        if (script.contains('"attachment":"111-0"') && script.contains('__mbgConnectorRead')) {
+          attachmentRequests++;
+          final bytes = utf8.encode('前半と後半');
+          attachmentChunks.addAll([
+            {'chunk': base64Encode(bytes.sublist(0, 4))},
+            {'chunk': base64Encode(bytes.sublist(4))},
+            {'complete': true},
+          ]);
+          return jsonEncode('pending');
+        }
+        if (script.startsWith('window.__mbgConnectorRead?.take(') && attachmentChunks.isNotEmpty) {
+          return jsonEncode(jsonEncode(attachmentChunks.removeAt(0)));
+        }
+        if (script.contains('"notice":{') && script.contains('__mbgConnectorRead')) {
+          noticeRequests++;
+          expect(script, contains('"messageContent":true'));
+          expect(script, contains('"id":"1/2/3"'));
+          expect(script, isNot(contains('"openUnread":true')));
+          return jsonEncode(jsonEncode({
+            'content':'授業連絡の本文', 'attachmentCount':2, 'courseCode':'123A4567',
+            if (script.contains('"listAttachments":true'))
+              'files': [{'name': '資料.txt', 'format': 'txt', 'handle': '111-0'}],
+            'sender':'PRIVATE', 'url':'PRIVATE',
+          }));
+        }
+        if (script.contains('"unreadMessages":true') && script.contains('__mbgConnectorRead')) {
+          unreadHeadingRequests++;
+          expect(script, isNot(contains('"openUnread":true')));
+          expect(script, isNot(contains('"messageContent":true')));
+          return jsonEncode(jsonEncode({
+            'status': 'ok', 'complete': messageListComplete, 'items': messageItems,
+          }));
+        }
+        if (script.contains('"readMessages":true') && script.contains('__mbgConnectorRead')) {
+          return jsonEncode(jsonEncode({
+            'status': 'ok', 'complete': false,
+            'items': [
+              {'title':'確認済みの連絡','genre':'お知らせ','postedAt':'2099/10/01',
+                'url':'PRIVATE','id':'1/2/3','source':'displayJugyo'},
+            ],
+          }));
+        }
+        if (script.contains('__MBG_REPORT_WATCH_DISPOSE')) {
+          final match = RegExp(r'"revision":(\d+)').firstMatch(script);
+          reportRevision = int.tryParse(match?.group(1) ?? '');
+        }
+        if (script == gakujoReportInstructionsJs) {
+          reportReads++;
+          if (simulateSubmissionResponse) return jsonEncode('null');
+          if (readingHeading) {
+            return jsonEncode(jsonEncode({
+              'kind': 'レポート', 'source': 'heading', 'code': '123A4567',
+              'title': '閲覧した課題', 'content': '前の画面の見出し',
+            }));
+          }
+          return jsonEncode(jsonEncode({
+            ...assignmentRows!.first,
+            'content': '実験結果を表にまとめる',
+            'answer': 'PRIVATE',
+          }));
+        }
+        if (simulateSubmissionResponse && script.contains('__mbgConnectorRead') &&
+            script.contains('"code":')) {
+          expect(script, contains(jsonEncode(assignmentRows!.first['period'])));
+          referenceRequests++;
+          return jsonEncode(jsonEncode({'stop': true}));
+        }
+        if (assignmentRows != null && (script == gakujoAssignmentListFetchScript ||
+            script == gakujoConnectorReportListScript)) {
           assignmentFetches++;
           return jsonEncode(jsonEncode({
             'status': 'ok',
             'rows': assignmentRows,
             'total': assignmentRows!.length,
+            if (simulateSubmissionResponse) 'references': [0, 2],
+            if (script == gakujoConnectorReportListScript)
+              'details': [{'index': 1, 'content': '一覧で示された課題文'}],
           }));
         }
         if (messageItems != null && script == gakujoAssignmentListFetchScript) {
@@ -346,6 +452,19 @@ class _Page {
     await tester.pumpAndSettle();
   }
 
+  Future<void> showReport(int revision) async {
+    readingHeading = true;
+    events.success({
+      'type':'webMessageReceived',
+      'value':jsonEncode({
+        'channel':'GakujoMessageStars',
+        'message':jsonEncode({'type':'reportVisible', 'revision': revision}),
+      }),
+    });
+    await tester.pumpAndSettle();
+    readingHeading = false;
+  }
+
   Future<void> select(String kind) async {
     final before = loads.length;
     if (kind == 'starred') {
@@ -392,6 +511,283 @@ class _Page {
     await tap(_homeButton);
     expect(loads.skip(before), [_home]);
     await finish(_home, storageHeld: true);
+  }
+}
+
+class _DeletionClient extends Fake implements HttpClient {
+  bool offline = false;
+  final stopped = <String>[];
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    if (offline || method != 'DELETE' || url.path != '/share') {
+      throw const SocketException('offline');
+    }
+    return _DeletionRequest(() => stopped.add(url.host));
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _Headers extends Fake implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+}
+
+class _DeletionRequest extends Fake implements HttpClientRequest {
+  _DeletionRequest(this.sent);
+  final VoidCallback sent;
+  @override
+  HttpHeaders get headers => _Headers();
+  @override
+  set followRedirects(bool value) {}
+  @override
+  set contentLength(int value) {}
+  @override
+  Future<HttpClientResponse> close() async {
+    sent();
+    return _Deleted();
+  }
+}
+
+class _Deleted extends Fake implements HttpClientResponse {
+  @override
+  int get statusCode => 204;
+  @override
+  HttpHeaders get headers => _Headers();
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => const Stream<List<int>>.empty().listen(onData, onDone: onDone);
+}
+
+Future<void> _verifyDeviceDisconnect(WidgetTester tester) async {
+  final app = _Page(tester);
+  final client = _DeletionClient();
+  const key = 'more_better_gakujo_connector';
+  Map<String, String> record(String id) => {
+    'origin': 'https://$id.example.org',
+    'key': id * 43,
+    'lastShared': '2026-12-29T00:00:00+09:00',
+  };
+  app.storage.data['more_better_gakujo_active_login_account'] = 'student-a';
+  app.storage.data[key] = jsonEncode({'student-a': record('a')});
+  final tile = find.widgetWithText(ListTile, 'コネクタ');
+  try {
+    await HttpOverrides.runZoned(() async {
+      await app.mount();
+      await app.finish(_home);
+      await app.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+      if (find.text('コネクタ').evaluate().isEmpty) {
+        await app.tap(find.text('アカウントと連携').first);
+      }
+      await app.tap(tile);
+      client.offline = true;
+      await app.tap(find.text('接続を解除'));
+      await app.tap(find.text('削除して解除'));
+      await app.tap(find.text('端末の設定だけを削除'));
+      expect(find.textContaining('最長30日間'), findsOneWidget);
+      await app.tap(find.text('端末からのみ削除'));
+      expect(app.storage.data[key], '{}');
+      client.offline = false;
+      for (final count in [0, 1, 2]) {
+        if (count != 0) {
+          app.storage.data[key] = jsonEncode({
+            if (count == 2) 'student-a': record('a'),
+            'student-b': record('b'),
+          });
+          await app.tap(tile);
+        }
+        client.stopped.clear();
+        expect(find.textContaining('student-b'), findsNothing);
+        expect(find.textContaining('b.example.org'), findsNothing);
+        await app.tap(find.text('この端末の共有を停止（記録 $count件）'));
+        await app.tap(find.text('記録のある共有を停止'));
+        expect(find.textContaining('最長30日間'), findsOneWidget);
+        expect(find.textContaining('停止しました'), count == 0 ? findsNothing : findsOneWidget);
+        expect(client.stopped, [
+          if (count == 2) 'a.example.org',
+          if (count >= 1) 'b.example.org',
+        ]);
+        expect(app.storage.data[key], '{}');
+        await app.tap(find.text('閉じる').hitTestable());
+      }
+      await app.tap(tile);
+      expect(find.text('内容を確認'), findsOneWidget);
+      expect(find.text('接続を解除'), findsNothing);
+    }, createHttpClient: (_) => client);
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _verifySignedOutDisconnect(WidgetTester tester) async {
+  final app = _Page(tester);
+  try {
+    await app.mount();
+    await app.finish(_home);
+    await app.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+    if (find.text('コネクタ').evaluate().isEmpty) {
+      await app.tap(find.text('アカウントと連携').first);
+    }
+    await app.tap(find.widgetWithText(ListTile, 'コネクタ'));
+    expect(find.text('内容を確認'), findsNothing);
+    await app.tap(find.text('この端末の共有を停止'));
+    expect(find.textContaining('アカウントを問わず'), findsOneWidget);
+    expect(find.text('ペアリングコードを発行'), findsNothing);
+    await app.tap(find.text('記録のある共有を停止'));
+    expect(find.textContaining('停止できる共有の記録はありません'), findsOneWidget);
+    expect(find.textContaining('最長30日間'), findsOneWidget);
+    expect(find.textContaining('停止しました'), findsNothing);
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _verifyConnectorPreview(WidgetTester tester) async {
+  final app = _Page(tester);
+  app.storage.data['more_better_gakujo_active_login_account'] = 'fixture-student';
+  app.assignmentRows = [
+    {
+      'kind': 'レポート',
+      'title': '演習の提出',
+      'course': '情報科学',
+      'code': 'A123',
+      'status': '未提出',
+      'period': '2099/10/01 09:30 ～ 2099/10/30 09:30',
+    },
+  ];
+  try {
+    await app.mount();
+    await app.finish(_home);
+    final revision = app.reportRevision!;
+    await app.showReport(revision);
+    expect(app.reportReads, 1);
+    await app.finish(_report);
+    await app.showReport(revision);
+    expect(app.reportReads, 1, reason: 'a signal from an old page must be ignored');
+    await app.tap(find.byTooltip(RegExp(r'^設定(?: \(|$)')));
+    if (find.text('コネクタ').evaluate().isEmpty) {
+      await app.tap(find.text('アカウントと連携').first);
+    }
+    await app.tap(find.widgetWithText(ListTile, 'コネクタ'));
+    await app.tap(find.text('授業予定'));
+    app.assignmentRows!.add({'title': '読めない課題'});
+    await app.tap(find.text('内容を確認'));
+    expect(find.textContaining('課題の一覧をすべて取得できません'), findsOneWidget);
+    expect(find.text('共有する'), findsNothing);
+    app.assignmentRows!.removeLast();
+    await app.tap(find.text('内容を確認'));
+    expect(find.textContaining('情報科学 レポート 演習の提出 未提出'), findsOneWidget);
+    expect(find.textContaining('fixture-student'), findsNothing);
+    expect(app.reportReads, 1, reason: 'no extra detail read without opt-in');
+    expect(app.balanceReads, 0);
+    expect(find.textContaining('前の画面の見出し'), findsNothing);
+    expect(find.textContaining('A123'), findsNothing);
+    await app.tap(find.text('戻る'));
+    await app.tap(find.text('課題本文'));
+    app.assignmentRows!.add({...app.assignmentRows!.first, 'title': '演習の続き'});
+    app.assignmentRows!.add({...app.assignmentRows!.first, 'title':'閲覧した課題', 'code':'123A4567'});
+    await app.tap(find.text('課題の開講番号・開始日時'));
+    await app.tap(find.text('未読連絡の見出し'));
+    await app.tap(find.text('既読連絡の見出し'));
+    await app.tap(find.text('履修登録状況'));
+    await app.tap(find.text('履修の学期・曜日・時限'));
+    await app.tap(find.text('シラバスの要点'));
+    await app.tap(find.text('公式シラバスのURL'));
+    await app.tap(find.text('区分別の修得単位数'));
+    app.messageItems = [
+      {'title':'学内のお知らせ', 'postedAt':'2099/10/02', 'url':'PRIVATE', 'text':'2099/10/03 PRIVATE'},
+    ];
+    await tester.tap(find.text('内容を確認'));
+    await tester.pump();
+    await app.waitFor('bundled syllabus preview', () => find.text('戻る').evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    expect(app.reportReads, 2);
+    expect(app.unreadHeadingRequests, 1);
+    expect(find.textContaining('実験結果を表にまとめる'), findsOneWidget);
+    expect(find.textContaining('一覧で示された課題文'), findsOneWidget);
+    expect(find.textContaining('前の画面の見出し'), findsOneWidget);
+    expect(find.textContaining('2099-10-01 お知らせ 確認済みの連絡'), findsOneWidget);
+    expect(find.textContaining('既読連絡 1件（一覧の一部のみ）'), findsOneWidget);
+    expect(find.textContaining('2026年度 123A4567 履修した講義 許可 2単位'), findsOneWidget);
+    expect(find.textContaining('第1学期　月曜2限'), findsOneWidget);
+    expect(find.textContaining('第2学期　火曜3限'), findsOneWidget);
+    expect(find.textContaining('チェックテスト 30%'), findsOneWidget);
+    expect(find.textContaining('バルト三国'), findsOneWidget);
+    expect(find.textContaining('01_260H2056_ja_JP.html'), findsOneWidget);
+    expect(find.textContaining('公式シラバス　未収録'), findsOneWidget);
+    expect(app.balanceReads, 1);
+    expect(find.textContaining('外国語（昼間）　1.5単位'), findsOneWidget);
+    expect(find.textContaining('英語（夜間）　0単位'), findsOneWidget);
+    expect(app.storage.data.toString(), isNot(contains('外国語（昼間）')));
+    expect(app.storage.data.toString(), isNot(contains('260H2056')));
+    expect(app.storage.data.toString(), isNot(contains('前の画面の見出し')));
+    expect(find.textContaining('本文あり3件、未取得0件'), findsOneWidget);
+    expect(find.textContaining('開講番号 A123'), findsOneWidget);
+    expect(find.textContaining('2099-10-02 学内のお知らせ'), findsOneWidget);
+    expect(find.textContaining('PRIVATE'), findsNothing);
+    expect(app.storage.data.toString(), isNot(contains('実験結果を表にまとめる')));
+    expect(app.storage.data.containsKey('more_better_gakujo_connector'), isFalse);
+    await app.tap(find.text('戻る'));
+    await app.tap(find.text('シラバスの要点'));
+    await app.tap(find.text('公式シラバスのURL'));
+    await app.tap(find.text('区分別の修得単位数'));
+    app.simulateSubmissionResponse = true;
+    await app.tap(find.text('内容を確認'));
+    expect(app.balanceReads, 1);
+    expect(find.textContaining('外国語（昼間）'), findsNothing);
+    expect(find.textContaining('チェックテスト 30%'), findsNothing);
+    expect(app.referenceRequests, 1, reason: 'an input page must stop the next reference');
+    expect(app.unreadHeadingRequests, 2);
+    expect(find.textContaining('本文あり2件、未取得1件'), findsOneWidget);
+    expect(find.textContaining('PRIVATE'), findsNothing);
+    expect(app.noticeRequests, 0);
+    await app.tap(find.text('戻る'));
+    await app.tap(find.text('課題'));
+    await app.tap(find.text('未読連絡の見出し'));
+    await app.tap(find.text('連絡本文と添付件数'));
+    await app.tap(find.text('連絡のジャンル・科目・掲示期間'));
+    await app.tap(find.text('内容を確認'));
+    expect(app.unreadHeadingRequests, 2, reason: 'unread headings are now off');
+    expect(app.noticeRequests, 0);
+    await app.tap(find.text('既読の本文をまとめて取得'));
+    expect(app.noticeRequests, 1);
+    expect(find.textContaining('授業連絡の本文'), findsOneWidget);
+    expect(find.textContaining('添付 2件'), findsOneWidget);
+    expect(find.textContaining('PRIVATE'), findsNothing);
+    expect(app.storage.data.toString(), isNot(contains('授業連絡の本文')));
+    expect(app.attachmentRequests, 0);
+    await app.tap(find.text('戻る'));
+    await app.tap(find.text('添付ファイル・授業資料のテキスト'));
+    await app.tap(find.text('内容を確認'));
+    await app.tap(find.text('既読の本文をまとめて取得'));
+    await app.tap(find.text('確認済みの連絡'));
+    expect(app.attachmentRequests, 0);
+    final load = find.text('学情から読み込む　資料.txt');
+    await tester.ensureVisible(load);
+    await tester.tap(load);
+    await tester.pump();
+    await app.waitFor('attachment review', () => find.text('確認して追加').evaluate().isNotEmpty);
+    expect(app.attachmentRequests, 1);
+    expect(app.attachmentChunks, isEmpty);
+    expect(find.text('前半と後半'), findsOneWidget);
+    await app.tap(find.text('確認して追加'));
+    expect(find.textContaining('前半と後半'), findsOneWidget);
+    expect(app.storage.data.toString(), isNot(matches('前半と後半|資料.txt|111-0')));
+    await app.tap(find.text('確認済みの連絡'));
+    await app.tap(find.byTooltip('この資料を外す'));
+    expect(find.textContaining('前半と後半'), findsNothing);
+    expect(find.textContaining('授業連絡の本文'), findsWidgets);
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   }
 }
 
@@ -742,6 +1138,9 @@ void main() {
 
       // Exercise the message scan on the same fake clock as the other mounts.
       await _verifyPartialAssignments(tester);
+      await _verifyConnectorPreview(tester);
+      await _verifyDeviceDisconnect(tester);
+      await _verifySignedOutDisconnect(tester);
       await _verifyBackgroundMessageScan(tester);
       await _verifyKeywordReadReconciliation(tester, complete: true);
       await _verifyKeywordReadReconciliation(tester, complete: false);

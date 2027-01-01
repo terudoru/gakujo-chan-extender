@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!package*.json
+!schema.sql
+!src/
+!src/*.js
+!selfhost/
+!selfhost/*.js

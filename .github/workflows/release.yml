@@ -32,6 +32,7 @@ concurrency:
 
 env:
   APP_NAME: MoreBetterGakujo
+  MBG_CONNECTOR_ORIGIN: ${{ vars.MBG_CONNECTOR_ORIGIN }}
   RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
   RELEASE_NOTES: "iOS/iPadOS self-signed build. See the GitHub release notes for details."
 

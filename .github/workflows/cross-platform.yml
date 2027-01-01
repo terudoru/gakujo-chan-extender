@@ -41,6 +41,8 @@ jobs:
         working-directory: web_scripts
       - run: npm run check
         working-directory: web_scripts
+      - run: npm ci && npm test
+        working-directory: connector
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug

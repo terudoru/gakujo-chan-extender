@@ -1,6 +1,6 @@
 import type {} from 'node:fs';
 const vm: any = require('node:vm');
-const {mode, scenario, scripts} = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+const {mode, scenario, scripts, listing} = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
 const base: any = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/';
 const title: any = '情報セキュリティ概論 第4回 授業資料';
 let rowReads: any = 0, urlReads: any = 0, navigations: any = 0;
@@ -109,9 +109,9 @@ function list(page = 0) {
     const header: any = add(table, 'tr');
     for (const label of ['掲載日時','表題','返信未読','ジャンル','所属','氏名','連絡通知期間']) add(header, 'th', label);
     const first = scenario === 'pagedDesktop' ? page * 60 : scenario === 'requestCap' ? page : 0;
-    const end = scenario === 'pagedDesktop' ? (page === 1 ? 62 : 60)
+    const end = listing?.rows ?? (scenario === 'pagedDesktop' ? (page === 1 ? 62 : 60)
       : scenario === 'desktop' ? 160 : scenario === 'itemCap' ? 500
-      : scenario === 'requestCap' ? first + 1 : 2;
+      : scenario === 'requestCap' ? first + 1 : 2);
     for (let i: any = first; i < end; i += 1) {
       const row: any = add(table, 'tr');
       for (const value of ['2026/10/22 14:00:54 ', null, ' - ', '授業連絡 ', '工学部 ', '落合 博幸 ', '2026/10/22 13:57～2026/11/05 13:57']) {
@@ -119,7 +119,8 @@ function list(page = 0) {
         if (value === null) {
           const heading: any = add(cell, 'a', ` ${title} `, {href:
             'campussquare.do?_flowExecutionKey=' + (page === 0 ? 'desktop%20key' : 'next%20key') +
-            '&_eventId=displayMidoku&keijitype=1&genrecd=40&seqNo=' + (508182 + i)});
+            '&_eventId=displayMidoku&keijitype=1&genrecd=40&seqNo=' +
+            (508182 + (listing?.issue === 'overlap' && page === 1 && i === first ? i - 1 : i))});
           if (i === 0) { root.heading = heading; root.row = row; }
         }
       }
@@ -134,8 +135,8 @@ function list(page = 0) {
   }
   if (scenario === 'missing') { root.title = 'ログイン'; root.body.textContent = 'ログイン'; return root; }
   if (scenario === 'noMessageLabel') root.body.textContent = '別の機能';
-  add(root.body, '#text', '未読一覧 未読が160件あります。 ');
-  for (let i: any = 0; i < 160; i += 1) {
+  if (!listing) add(root.body, '#text', '未読一覧 未読が160件あります。 ');
+  for (let i: any = 0; i < (listing?.rows ?? 160); i += 1) {
     const table: any = add(add(add(add(root.body, 'table'), 'tr'), 'td'), 'table', '', {class: 'bgnone'});
     const body: any = add(table, 'tbody');
     add(add(add(add(add(add(body, 'tr'), 'td'), 'table', '', {class: 'bgnone'}), 'tbody'), 'tr'), 'td', ' 授業連絡 ', {class: 'center category-frame'});
@@ -188,6 +189,38 @@ function click(target: any) {
 }
 let inner: any = mode === 'detail'
   ? detail(['attachment', 'longBody', 'topWithIframe', 'iframe', 'bothDocuments'].includes(scenario)) : list();
+if (mode === 'fetch' && listing) {
+  inner.body._text += listing.label ?? '未読一覧 ';
+  if (listing.next) add(inner.body, 'a', '次へ', {href: 'campussquare.do?_eventId=paging&_displayOffset=60'});
+  if (listing.issue === 'unknown') {
+    add(inner.body, 'a', '見出し', {href: 'campussquare.do?_eventId=displayMidoku&seqNo=42'});
+  }
+  if (listing.issue === 'date') inner.row.cells[0].textContent = '';
+  if (listing.title) inner.heading.textContent = listing.title;
+  if (listing.issue === 'otherTable') {
+    const otherRow = add(add(inner.body, 'table'), 'tr');
+    add(otherRow, 'td', '2026/12/24');
+    add(add(otherRow, 'td'), 'a', '別件', {href: listing.otherHref || '/other'});
+    add(otherRow, 'td', '備考');
+  }
+  if (listing.href) inner.heading.setAttribute('href', listing.href);
+  if (listing.issue === 'duplicate') {
+    const action = inner.action || inner.heading;
+    const attr = inner.action ? 'onclick' : 'href';
+    action.setAttribute(attr, action.getAttribute(attr).replace('508182', '508183'));
+  }
+  if (listing.issue === 'mixed') {
+    inner.action.setAttribute('onclick', inner.action.getAttribute('onclick').replace('displayMidoku', 'confirm'));
+  }
+  if (listing.issue === 'malformed') {
+    inner.action.setAttribute('onclick', "location.href='https://[invalid/?seqNo=1'");
+  }
+  if (listing.issue === 'title') inner.heading.textContent = '';
+  if (listing.issue === 'link') {
+    if (inner.action) delete inner.action.attributes.onclick;
+    else inner.querySelectorAll('a[href*="seqNo="]').at(-1).remove();
+  }
+}
 const outer: any = scenario === 'iframe' || (mode === 'remember' && scenario !== 'topWithIframe') ? doc() : inner;
 if (outer !== inner) outer.frame = {contentWindow: {document: inner}};
 if (scenario === 'topWithIframe') outer.frame = {contentWindow: {document: doc()}};

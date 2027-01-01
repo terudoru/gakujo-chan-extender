@@ -7,9 +7,10 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 import 'gakujo_academic_calendar_pdf_limits.dart';
 
 const coursePlannerBalancePdfLimit = 2 * 1024 * 1024;
-const _reportTitle = '履修科目確認表';
+final _reportTitle = RegExp(r'^(?:第[12]学期)?履修科目確認表$');
 const _dayColumn = '既修得単位(昼間)';
 const _nightColumn = '既修得単位(夜間)';
+const _subheadings = {'昼間', '夜間'};
 final _units = RegExp(r'^\*?\d{1,4}(?:\.\d{1,2})?$');
 final _privateLabel = RegExp(
   r'https?:|[@<>]|学籍番号|在籍番号|学生番号|氏名|メールアドレス|電話番号|\b\d{2}[A-Za-z]\d{4}[A-Za-z]\b|\d{7,}',
@@ -59,42 +60,46 @@ List<List<_Cell>> _lines(PdfPageText page) {
     if (lines.isEmpty || (lines.last.first.y - cell.y).abs() > 2) lines.add([]);
     lines.last.add(cell);
   }
-  return lines.map((line) {
-    final joined = <_Cell>[];
-    for (final cell in line..sort((a, b) => a.left.compareTo(b.left))) {
-      final previous = joined.lastOrNull;
-      final gap = previous == null
-          ? double.infinity
-          : cell.left - previous.right;
-      if (previous != null &&
-          gap >= -cell.height * .35 &&
-          gap <= math.max(1, cell.height * .23)) {
-        joined[joined.length - 1] = (
-          text: previous.text + cell.text,
-          left: previous.left,
-          right: math.max(previous.right, cell.right),
-          y: previous.y,
-          height: math.max(previous.height, cell.height),
-        );
-      } else {
-        joined.add(cell);
-      }
+  for (final line in lines) {
+    line.sort((a, b) => a.left.compareTo(b.left));
+  }
+  return lines;
+}
+
+List<_Cell> _join(List<_Cell> cells) {
+  final joined = <_Cell>[];
+  for (final cell in cells) {
+    final previous = joined.lastOrNull;
+    final gap = previous == null ? double.infinity : cell.left - previous.right;
+    if (previous != null &&
+        gap >= -cell.height * .35 &&
+        gap <= math.max(1, cell.height * .23) &&
+        // Even touching day/night headings define separate columns.
+        !_subheadings.contains(previous.text)) {
+      joined[joined.length - 1] = (
+        text: previous.text + cell.text,
+        left: previous.left,
+        right: math.max(previous.right, cell.right),
+        y: previous.y,
+        height: math.max(previous.height, cell.height),
+      );
+    } else {
+      joined.add(cell);
     }
-    return joined;
-  }).toList();
+  }
+  return joined;
 }
 
 typedef _Grid = ({
   double left,
   double right,
-  double day,
-  double night,
+  List<double> anchors,
   double step,
 });
 
 _Grid? _gridAt(List<List<_Cell>> lines, int index) {
   final sub = lines[index]
-      .where((cell) => const {'昼間', '夜間'}.contains(_heading(cell)))
+      .where((cell) => _subheadings.contains(_heading(cell)))
       .toList();
   if (sub.map(_heading).join('/') != '昼間/夜間/昼間/夜間') return null;
   final anchors = sub.map(_center).toList();
@@ -134,10 +139,37 @@ _Grid? _gridAt(List<List<_Cell>> lines, int index) {
   return (
     left: 2 * _center(label) - edge - label.height,
     right: edge,
-    day: anchors[2],
-    night: anchors[3],
+    anchors: anchors,
     step: step,
   );
+}
+
+bool _nearColumn(double x, double anchor, _Grid grid) =>
+    (x - anchor).abs() < grid.step * .46;
+
+// Compact reports can draw four right-aligned decimals with overlapping
+// font boxes. Only use their printed order when each field is a complete
+// number in its own column. Keep the tighter center check for earned credits.
+bool _compactDecimals(List<_Cell> cells, _Grid grid) {
+  if (cells.length != 4) return false;
+  final anchors = grid.anchors;
+  for (final (i, cell) in cells.indexed) {
+    if (!cell.text.contains('.') || !_units.hasMatch(cell.text)) return false;
+    final x = _center(cell);
+    final left = i == 0 ? grid.right : (anchors[i - 1] + anchors[i]) / 2;
+    final right = i == 3
+        ? anchors.last + grid.step / 2
+        : (anchors[i] + anchors[i + 1]) / 2;
+    if (x <= left || x >= right) return false;
+    // An overhang must not reach back to the preceding header's center.
+    if (i > 0 &&
+        (cell.left <= anchors[i - 1] ||
+            cell.left - cells[i - 1].left < grid.step / 2)) {
+      return false;
+    }
+    if (i >= 2 && !_nearColumn(x, anchors[i], grid)) return false;
+  }
+  return true;
 }
 
 List<String>? _balanceRow(List<_Cell> line, _Grid grid) {
@@ -152,10 +184,43 @@ List<String>? _balanceRow(List<_Cell> line, _Grid grid) {
       _units.hasMatch(label)) {
     return null;
   }
-  String? column(double x) {
-    final found = line
-        .where((cell) => (_center(cell) - x).abs() < grid.step * .46)
-        .toList();
+  final fields = line
+      .where(
+        (cell) =>
+            cell.right > grid.right &&
+            cell.left < grid.anchors.last + grid.step / 2,
+      )
+      .toList();
+  if (_compactDecimals(fields, grid)) {
+    return [label, fields[2].text, fields[3].text];
+  }
+  // A run can be a whole number or just one digit. Assign it before
+  // joining adjacent text, using all four headers to separate active and
+  // earned credits. A run spanning two columns cannot be split reliably.
+  final columns = [for (final _ in grid.anchors) <_Cell>[]];
+  for (final cell in fields) {
+    final x = _center(cell);
+    final matches = [
+      for (final (i, anchor) in grid.anchors.indexed)
+        if (_nearColumn(x, anchor, grid)) i,
+    ];
+    if (matches.length != 1) return null;
+    final index = matches.single;
+    final anchor = grid.anchors[index];
+    // Font boxes can overhang the edge slightly. Check that the estimated
+    // centers of the first and last glyphs still fall in the same column.
+    final inset = (cell.right - cell.left) / (2 * cell.text.length);
+    if ((index > 0 &&
+            cell.left + inset <= (grid.anchors[index - 1] + anchor) / 2) ||
+        (index + 1 < grid.anchors.length &&
+            cell.right - inset >= (anchor + grid.anchors[index + 1]) / 2)) {
+      return null;
+    }
+    columns[index].add(cell);
+  }
+
+  String? column(int index) {
+    final found = _join(columns[index]);
     if (found.isEmpty) return '';
     if (found.length != 1) return null;
     final value = found.single.text;
@@ -163,7 +228,7 @@ List<String>? _balanceRow(List<_Cell> line, _Grid grid) {
     return _units.hasMatch(value) ? value : null;
   }
 
-  final day = column(grid.day), night = column(grid.night);
+  final day = column(2), night = column(3);
   if (day == null || night == null || (day.isEmpty && night.isEmpty)) {
     return null;
   }
@@ -185,16 +250,17 @@ Map<String, dynamic>? readCoursePlannerBalancePdf(Uint8List bytes) {
   final rows = <List<String>>[];
   for (var index = 0; index < document.pageCount; index++) {
     checkAcademicCalendarPdfOperands(document.page(index).contentBytes());
-    final lines = _lines(PdfTextExtractor.extract(document, index));
+    final runs = _lines(PdfTextExtractor.extract(document, index));
+    final lines = runs.map(_join).toList();
     if (index == 0 &&
         !lines
             .take(12)
             .expand((line) => line)
-            .any((cell) => _heading(cell) == _reportTitle)) {
+            .any((cell) => _reportTitle.hasMatch(_heading(cell)))) {
       return null;
     }
     _Grid? grid;
-    for (final (index, line) in lines.indexed) {
+    for (final (index, line) in runs.indexed) {
       final found = _gridAt(lines, index);
       if (found != null) {
         grid = found;
@@ -210,7 +276,7 @@ Map<String, dynamic>? readCoursePlannerBalancePdf(Uint8List bytes) {
     'kind': 'balances',
     'tables': [
       {
-        'heading': _reportTitle,
+        'heading': '履修科目確認表',
         'rows': [
           ['科目区分', _dayColumn, _nightColumn],
           ...rows,

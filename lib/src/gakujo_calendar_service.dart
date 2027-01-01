@@ -87,6 +87,8 @@ class GakujoCalendarEvent {
     required this.end,
     this.location = '',
     this.teacher = '',
+    this.courseCode = '',
+    this.period,
     this.notes = '',
   });
 
@@ -96,6 +98,8 @@ class GakujoCalendarEvent {
   final DateTime end;
   final String location;
   final String teacher;
+  final String courseCode;
+  final int? period;
   final String notes;
 
   Map<String, Object?> toJson() {
@@ -348,6 +352,8 @@ class GakujoCalendarEventBuilder {
               end: end,
               location: location,
               teacher: course.teacher.trim(),
+              courseCode: courseCode,
+              period: course.period,
               notes: notes,
             ),
           ));

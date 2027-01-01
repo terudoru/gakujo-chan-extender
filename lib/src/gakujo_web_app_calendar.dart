@@ -302,6 +302,7 @@ GakujoCalendarExtraction mergeGakujoScheduleExtractionEvidence(
   return GakujoCalendarExtraction(
     courses: winner.courses,
     termRange: winner.termRange ?? other.termRange,
+    locationCandidates: winner.locationCandidates,
   );
 }
 
@@ -433,18 +434,46 @@ class _GakujoCalendarTermRangeDialogState
   }
 }
 
+/// loadUrl can complete before the WebView even reports navigationStarting.
+/// Wait for the restored document before the connector binds its preview to it.
+@visibleForTesting
+Future<bool> restoreConnectorPage({
+  required String url,
+  required Future<String?> Function() waitForFinish,
+  required Future<void> Function() load,
+  required bool Function() isCurrent,
+}) async {
+  final finished = waitForFinish();
+  await load();
+  return await finished == url && isCurrent();
+}
+
 extension _GakujoWebAppCalendar on _GakujoWebAppState {
   Future<void> _exportCurrentScheduleToCalendar({
     GakujoCalendarImportSettings? importSettings,
+    void Function(List<GakujoCalendarEvent>, String, GakujoCalendarTermRange,
+        List<GakujoClassChange>?, String?)? previewOnly,
   }) async {
+    void reportProblem(String message) {
+      if (previewOnly != null) throw ConnectorException(message);
+      _showSnackBar(message);
+    }
+
+    void cancelled() {
+      if (previewOnly != null) {
+        throw const ConnectorException('授業予定の取得をキャンセルしました。');
+      }
+    }
+
     if (!_canRunPageScripts) {
-      _showSnackBar('スケジュールページを開いてください');
+      reportProblem('スケジュールページを開いてください');
       return;
     }
 
     final rawSettings = importSettings ?? _appSettings.calendarImportSettings;
     final settings = _effectiveCalendarImportSettings(rawSettings);
-    if (settings.method == GakujoCalendarImportMethod.officialGoogle) {
+    if (previewOnly == null &&
+        settings.method == GakujoCalendarImportMethod.officialGoogle) {
       await _ensureSchedulePageForCalendarImport();
       await _openOfficialGoogleScheduleIntegration(
         showMissingMessage: true,
@@ -461,6 +490,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     // student back to where they started unless it opened a page for them.
     String? returnUrl;
     var keepCurrentPage = false;
+    var previewReady = false;
 
     try {
       returnUrl = await _currentActionableUrl();
@@ -475,10 +505,12 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         preferredTermRange: preferredTerm?.termRange,
       );
       var extractedCourses = extraction.courses;
+      var locationCandidates = extraction.locationCandidates;
       if (extractedCourses.isEmpty &&
           (preferredTerm != null || extraction.termRange != null)) {
         await _showCalendarSourceMissingMessage(
           '取り込める授業がありません。スケジュールページで再試行してください',
+          report: reportProblem,
         );
         return;
       }
@@ -488,7 +520,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         final authState = await _readPortalAuthState();
         if (authState == GakujoPortalAuthState.login ||
             authState == GakujoPortalAuthState.twoFactor) {
-          _showSnackBar(
+          reportProblem(
             gakujoCalendarSourceMissingMessage(
               authState,
               fallback:
@@ -503,8 +535,10 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           await _resolveCalendarTerm(
             extraction: extraction,
             settings: settings,
+            manualActionLabel: previewOnly == null ? '書き出し' : '内容を確認',
           );
       if (resolvedTerm == null) {
+        cancelled();
         return;
       }
       if (preferredTerm == null && extraction.termRange == null) {
@@ -517,10 +551,12 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         if (rangedExtraction.courses.isEmpty) {
           await _showCalendarSourceMissingMessage(
             '授業を読み込めません。スケジュールページで再試行してください',
+            report: reportProblem,
           );
           return;
         }
         extractedCourses = rangedExtraction.courses;
+        locationCandidates = rangedExtraction.locationCandidates;
       }
       final termRange = resolvedTerm.termRange;
       final uidNamespace = resolvedTerm.uidNamespace;
@@ -531,6 +567,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       final coursesWithResolvedAmbiguousTerms =
           await _resolveAmbiguousCalendarCourseTerms(extractedCourses);
       if (coursesWithResolvedAmbiguousTerms == null) {
+        cancelled();
         return;
       }
       var courses = GakujoCalendarExport.filterCoursesForTerm(
@@ -542,21 +579,33 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         termRange: termRange,
         termName: resolvedTerm.termName ?? '',
       );
+      courses = GakujoCalendarExport.withPageLocations(
+        courses,
+        locationCandidates,
+        termName: resolvedTerm.termName,
+        termRange: termRange,
+      );
+      List<GakujoClassChange>? previewChanges;
       if (settings.applyClassChanges && courses.isNotEmpty) {
         final changes = await _readClassChanges(termRange);
         if (changes == null) {
-          _showSnackBar(
-            '休講・補講を取得できず、更新を中止しました。再試行してください',
+          reportProblem(
+            previewOnly != null
+                ? '休講・補講の情報を取得できません。再試行するか、授業予定を外してください。'
+                : '休講・補講を取得できず、更新を中止しました。再試行してください',
           );
           return;
         }
+        if (previewOnly != null) previewChanges = [];
         courses = GakujoCalendarExport.applyClassChanges(
           courses,
           changes,
+          termRange: termRange,
+          onMatched: previewChanges?.add,
         );
       }
       if (courses.isEmpty) {
-        _showSnackBar(
+        reportProblem(
             '${resolvedTerm.termName ?? '選択した期間'}に追加できる授業が見つかりませんでした');
         return;
       }
@@ -568,7 +617,8 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           settings.method == GakujoCalendarImportMethod.deviceCalendar ||
               (settings.method == GakujoCalendarImportMethod.automatic &&
                   _calendarService.supportsDirectSync);
-      if (shouldUseDirect && _calendarService.supportsDirectSync) {
+      if (previewOnly != null ||
+          (shouldUseDirect && _calendarService.supportsDirectSync)) {
         final events = GakujoCalendarEventBuilder.buildEvents(
           courses: courses,
           rangeStart: termRange.start,
@@ -578,6 +628,15 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           uidNamespace: uidNamespace,
           termLabel: termLabel,
         );
+        if (previewOnly != null) {
+          final today = japanWallClock(DateTime.now());
+          final next = resolvedTerm.termName != null &&
+              termRange.start.isAfter(DateTime(today.year, today.month, today.day));
+          previewOnly(events, next ? '次のターム（$termLabel）' : termLabel,
+              termRange, previewChanges, resolvedTerm.termName);
+          previewReady = true;
+          return;
+        }
         // The iOS and macOS bridges still refuse an empty replacement, so
         // only Android clears a range whose last class was cancelled.
         if (events.isEmpty && (Platform.isIOS || Platform.isMacOS)) {
@@ -633,7 +692,11 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       );
     } on PlatformException catch (error) {
       if (isCancelledDownloadError(error)) {
+        cancelled();
         return;
+      }
+      if (previewOnly != null) {
+        throw const ConnectorException('学情のスケジュールを読み込めません。ページを開き直してください。');
       }
       if (_calendarService.supportsDirectSync &&
           (error.code == 'calendar_permission_denied' ||
@@ -693,9 +756,12 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
         error: error,
       );
       _showSnackBar('カレンダー用ファイルを作成できませんでした: ${error.message ?? error.code}');
+    } on ConnectorException {
+      rethrow;
     } on TimeoutException {
-      _showSnackBar('学情が応答しません。再試行してください');
+      reportProblem('学情が応答しません。再試行してください');
     } on Object catch (error, stackTrace) {
+      if (previewOnly != null) return;
       developer.log(
         'Failed to export calendar file',
         name: 'MoreBetterGakujo',
@@ -705,12 +771,14 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
       _showSnackBar('カレンダー用ファイルを作成できませんでした: $error');
     } finally {
       if (!keepCurrentPage) {
-        await _returnAfterCalendarImport(returnUrl);
+        await _returnAfterCalendarImport(returnUrl, previewReady: previewReady);
       }
     }
   }
 
-  Future<void> _returnAfterCalendarImport(String? returnUrl) async {
+  Future<void> _returnAfterCalendarImport(String? returnUrl, {
+    required bool previewReady,
+  }) async {
     if (!mounted ||
         returnUrl == null ||
         !AllowedWebOrigins.canRestoreLastPage(
@@ -726,8 +794,30 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           AllowedWebOrigins.isLoginOrTimeoutPage(currentUrl)) {
         return;
       }
-      await _loadAllowedPageUrl(returnUrl, ownsPageNavigationOperation: true);
+      Future<void> restore() =>
+          _loadAllowedPageUrl(returnUrl, ownsPageNavigationOperation: true);
+      if (!previewReady) {
+        await restore();
+        return;
+      }
+      final restored = await restoreConnectorPage(
+        url: returnUrl,
+        waitForFinish: () => _waitForNextPageFinished(
+          timeout: const Duration(seconds: 8),
+        ),
+        load: restore,
+        isCurrent: () => mounted && _currentPageUrl == returnUrl &&
+            _pendingPageFinishedNavigationRevision == null,
+      );
+      if (!restored) {
+        throw const ConnectorException('元の画面に戻れませんでした。学情のホームから再試行してください。');
+      }
+    } on ConnectorException {
+      rethrow;
     } on Object catch (error, stackTrace) {
+      if (previewReady) {
+        throw const ConnectorException('元の画面に戻れませんでした。学情のホームから再試行してください。');
+      }
       developer.log(
         'Failed to return after calendar import',
         name: 'MoreBetterGakujo',
@@ -740,9 +830,12 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
   /// Calendar import reads the logged-in schedule page. When the session has
   /// expired the portal shows its login form instead, and the generic "not
   /// found" message would send the student to the wrong fix.
-  Future<void> _showCalendarSourceMissingMessage(String fallback) async {
+  Future<void> _showCalendarSourceMissingMessage(
+    String fallback, {
+    void Function(String)? report,
+  }) async {
     final authState = await _readPortalAuthState();
-    _showSnackBar(
+    (report ?? _showSnackBar)(
       gakujoCalendarSourceMissingMessage(authState, fallback: fallback),
     );
   }
@@ -1772,15 +1865,16 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
     }
   }
 
-  Future<GakujoCalendarExtraction> _withClassrooms(
+  Future<GakujoCalendarExtraction> _withClassroomCandidates(
     GakujoCalendarExtraction official,
     List<GakujoCalendarCourse> pageCourses,
   ) async {
     return GakujoCalendarExtraction(
-      courses: GakujoCalendarExport.withPageLocations(
-        official.courses,
-        [...pageCourses, ...await _readRegistrationCoursesForLocations()],
-      ),
+      courses: official.courses,
+      locationCandidates: [
+        ...pageCourses,
+        ...await _readRegistrationCoursesForLocations(),
+      ],
       termRange: official.termRange,
     );
   }
@@ -1852,7 +1946,10 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
           officialExtraction,
           isOfficial: true,
         )) {
-      return _withClassrooms(officialExtraction, fallbackExtraction.courses);
+      return _withClassroomCandidates(
+        officialExtraction,
+        fallbackExtraction.courses,
+      );
     }
 
     final timetableExtraction = await _readCourseTimetableForCalendarImport(
@@ -1935,7 +2032,7 @@ extension _GakujoWebAppCalendar on _GakujoWebAppState {
               officialExtraction,
               isOfficial: true,
             )) {
-          return _withClassrooms(officialExtraction, extraction.courses);
+          return _withClassroomCandidates(officialExtraction, extraction.courses);
         }
         final timetableExtraction = await _readCourseTimetableForCalendarImport(
           preferredTermRange: termRange ?? extraction.termRange,

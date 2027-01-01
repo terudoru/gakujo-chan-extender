@@ -36,6 +36,10 @@ def main():
     # The app version has no beta suffix, so release builds also carry the tag.
     if release_tag := os.environ.get("RELEASE_TAG", "").strip():
         values["RELEASE_TAG"] = release_tag
+    if origin := os.environ.get("MBG_CONNECTOR_ORIGIN", "").strip():
+        if not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+", origin):
+            parser.error("MBG_CONNECTOR_ORIGIN must be a lowercase HTTPS origin")
+        values["MBG_CONNECTOR_ORIGIN"] = origin
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")

@@ -541,6 +541,7 @@ void checkSettingsShortcuts(double width) {
             final beforeConfirmation = List<String>.of(operations);
             await tap(find.text('この端末の保存データを削除'));
             expect(find.text('端末データの削除'), findsOneWidget);
+            expect(find.textContaining('コネクタの共有は続きます'), findsOneWidget);
             expect(operations, beforeConfirmation);
             await tap(find.text('キャンセル'));
             expect(operations, beforeConfirmation);

@@ -44,6 +44,10 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (!_canRunPageScripts) return;
     try {
       final data = jsonDecode(message);
+      if (data is Map && data['type'] == 'reportVisible') {
+        await _rememberViewedReport(data['revision']);
+        return;
+      }
       if (data is Map && data['type'] == 'gakujoLoginSubmitted') {
         final loginId = data['loginId'];
         if (loginId is String) {

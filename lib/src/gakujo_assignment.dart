@@ -2,6 +2,10 @@ import 'generated/assignment_list_fetch.g.dart';
 
 import 'gakujo_dated_activity.dart';
 
+/// Local identity for a single, explicit request for a report heading.
+/// Never persisted in a deadline, a connector setting or a shared row.
+typedef PendingReportTarget = ({String id, String period});
+
 /// One row of Gakujo's レポート・小テスト・アンケート提出 list: the single
 /// place that tells a submission's exact closing time and whether it has
 /// been handed in.
@@ -13,6 +17,7 @@ class GakujoAssignment {
     required this.course,
     required this.dueAt,
     required this.capturedAt,
+    this.opensAt,
     this.courseCode = '',
     this.url = '',
     this.notificationAccount,
@@ -29,6 +34,8 @@ class GakujoAssignment {
 
   /// The closing moment. Gakujo writes it in Japan time; see [dueInJapan].
   final DateTime dueAt;
+  // Only a live list row has the full period. Keep the cache format unchanged.
+  final DateTime? opensAt;
   final DateTime capturedAt;
   final String url;
   final String? notificationAccount;
@@ -104,12 +111,15 @@ class GakujoAssignment {
     String field(String name) =>
         (row[name]?.toString() ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
     final title = field('title');
-    final dueAt = _closingTime(field('period'));
+    final period = field('period');
+    final dueAt = _periodTime(period);
     if (title.isEmpty || dueAt == null) {
       return null;
     }
+    final opening = _periodTime(period, opening: true);
     return GakujoAssignment(
       kind: field('kind'),
+      opensAt: opening != null && !opening.isAfter(dueAt) ? opening : null,
       title: title,
       status: field('status'),
       course: field('course'),
@@ -133,25 +143,31 @@ class GakujoAssignment {
     r'(?![\d:時分])',
   );
 
-  static DateTime? _closingTime(String period) {
+  static DateTime? _periodTime(String period, {bool opening = false}) {
     final normalized = GakujoDatedActivity.normalizeDateText(period);
     final parts = normalized.split(_periodSeparator);
-    final last = _reportDate.firstMatch(parts.last);
+    // Spaces around ～ can split the same separator twice.
+    if (opening && parts.where((s) => s.trim().isNotEmpty).length != 2) {
+      return null;
+    }
+    final value = opening ? parts.first.trim() : parts.last;
+    final last = _reportDate.firstMatch(value);
     if (last == null) return null;
-    final tail = parts.last.substring(last.end);
+    final tail = value.substring(last.end);
     final time = _reportTime.firstMatch(tail);
+    if (opening && time == null) return null;
     // Only a date without a time may fall back to the end of the day.
     if (time == null && tail.isNotEmpty && tail != 'まで') return null;
     var year = int.tryParse(last.group(1) ?? '');
     final month = int.parse(last.group(2)!);
     final day = int.parse(last.group(3)!);
     if (year == null) {
-      final opening = _reportDate.firstMatch(parts.first);
-      if (opening == null || opening.group(1) == null) {
+      final start = _reportDate.firstMatch(parts.first);
+      if (start == null || start.group(1) == null) {
         return null;
       }
-      year = int.parse(opening.group(1)!);
-      if (month < int.parse(opening.group(2)!)) {
+      year = int.parse(start.group(1)!);
+      if (month < int.parse(start.group(2)!)) {
         year += 1;
       }
     }
@@ -185,7 +201,8 @@ DateTime japanWallClock(DateTime moment) => moment.toUtc().add(_japanOffset);
 /// current page, so assignments stay current without opening the list.
 /// Status is "missing" when Gakujo answers with something else, such as its
 /// login page.
-const gakujoAssignmentListFetchScript = gakujoAssignmentListFetchJs;
+final gakujoAssignmentListFetchScript = gakujoAssignmentListFetchJs({'instructions': false});
+final gakujoConnectorReportListScript = gakujoAssignmentListFetchJs({'instructions': true});
 
 /// Legacy course/title key for notifications, reminders and cross-page
 /// matching. Stored assignment identities also include their kind.

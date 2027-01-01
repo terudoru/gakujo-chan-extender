@@ -1,14 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/app_update_android.dart';
 import 'package:morebettergakujo_flutter/src/app_update_flow.dart';
 import 'package:morebettergakujo_flutter/src/app_update_installer.dart';
 import 'package:morebettergakujo_flutter/src/app_update_method.dart';
 import 'package:morebettergakujo_flutter/src/app_update_service.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_activity_store.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_notification_service.dart';
 
 const _info = AppUpdateInfo(
   currentVersion: '1.0.0',
@@ -74,6 +79,144 @@ Future<BuildContext> _mount(WidgetTester tester) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('notification history across updates', () {
+    const notifications = MethodChannel(
+      'net.yoshida.morebettergakujo/notifications',
+    );
+    const url = 'https://gakujo.iess.niigata-u.ac.jp/campusweb/campusportal.do';
+    const oldEntry = {
+      'title': '旧版の通知',
+      'body': '本文',
+      'postedAtMillis': 1700000000000,
+      'url': url,
+    };
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    GakujoNotificationService service() =>
+        GakujoNotificationService(activeAccount: () => 'a');
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(notifications, null);
+      FlutterSecureStorage.setMockInitialValues({});
+    });
+
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      test(
+        'update waits for a pending post and keeps old entries on $platform',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          FlutterSecureStorage.setMockInitialValues({
+            'more_better_gakujo_notification_history': jsonEncode([
+              {'account': 'a', ...oldEntry},
+              {'account': 'b', ...oldEntry, 'title': '別アカウント'},
+            ]),
+          });
+          final store = GakujoActivityStore();
+          final coordinator = GakujoDeadlineNotificationCoordinator(
+            activityStore: store,
+            notificationService: service(),
+          );
+          await store.mergeDeadlines([
+            GakujoDeadlineEntry(
+              title: '更新直前',
+              url: url,
+              dueText: '提出期限 2099/07/01 17:00',
+              detectedAt: DateTime.now(),
+              notificationAccount: 'a',
+            ),
+          ]);
+          final posting = Completer<void>();
+          final accepted = Completer<bool>();
+          messenger.setMockMethodCallHandler(notifications, (call) async {
+            if (call.method == 'requestPermission') return true;
+            expect(call.method, 'notifyDeadline');
+            posting.complete();
+            return accepted.future;
+          });
+          final sent = coordinator.notifyPendingDeadlines(
+            notificationsEnabled: true,
+          );
+          await posting.future;
+          var ready = false;
+          final saved = coordinator.saveHistoryBeforeUpdate().then(
+            (_) => ready = true,
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(ready, isFalse);
+          accepted.complete(true);
+          await saved;
+          expect(await store.loadNotifiedDeadlineKeys(), hasLength(1));
+          final entries = await service().loadHistory('a');
+          expect(entries.map((entry) => entry.title), ['提出期限', '旧版の通知']);
+          expect(entries.first.body, contains('更新直前'));
+          expect(entries.last.url, oldEntry['url']);
+          expect(
+            entries.last.postedAt.millisecondsSinceEpoch,
+            oldEntry['postedAtMillis'],
+          );
+          await sent;
+        },
+      );
+    }
+
+    testWidgets(
+      'Apple saves delivered notifications before update handoff',
+      (tester) async {
+        final context = await _mount(tester);
+        final delivered = [oldEntry];
+        final saved = <Map<String, Object>>[];
+        messenger.setMockMethodCallHandler(notifications, (call) async {
+          if (call.method != 'loadNotificationHistory') {
+            throw MissingPluginException();
+          }
+          saved.addAll(delivered);
+          return call.arguments == null ? [] : saved;
+        });
+        final isStore = Theme.of(context).platform == TargetPlatform.iOS;
+        final coordinator = GakujoDeadlineNotificationCoordinator(
+          activityStore: GakujoActivityStore(),
+          notificationService: service(),
+        );
+        final update = runAppUpdate(
+          context: context,
+          info: _info,
+          method: isStore
+              ? const AppUpdateStore([
+                  AppUpdateStoreLink('SideStore', 'sidestore://install'),
+                ])
+              : AppUpdateNative(() async => delivered.clear()),
+          downloader: _Downloader(),
+          prepareForUpdate: coordinator.saveHistoryBeforeUpdate,
+          openReleasePage: () async => fail('Opened release page'),
+          openStoreLink: (_) async {
+            delivered.clear();
+            return true;
+          },
+          protectPreviewEdit: () => false,
+          exitApp: () async => fail('Exited app'),
+        );
+        if (isStore) {
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('SideStore'));
+          await tester.pumpAndSettle();
+        }
+        await update;
+        expect(delivered, isEmpty);
+        final entries = await service().loadHistory('a');
+        expect(entries.single.title, oldEntry['title']);
+        expect(entries.single.body, oldEntry['body']);
+        expect(entries.single.url, oldEntry['url']);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }),
+    );
+  });
+
   for (final action in ['SideStore', 'リリースページ', 'キャンセル', 'AltStore']) {
     testWidgets('store choice: $action', (tester) async {
       final context = await _mount(tester);
@@ -81,6 +224,7 @@ void main() {
       final altStore = 'altstore://install';
       String? opened;
       var releasePages = 0;
+      var prepared = false;
       final result = runAppUpdate(
         context: context,
         info: _info,
@@ -89,6 +233,7 @@ void main() {
           AppUpdateStoreLink('AltStore', altStore),
         ]),
         downloader: _Downloader(),
+        prepareForUpdate: () async => prepared = true,
         openReleasePage: () async {
           releasePages++;
         },
@@ -113,6 +258,7 @@ void main() {
         expect(opened, action == 'SideStore' ? sideStore : isNull);
       }
       await result;
+      expect(prepared, action != 'キャンセル');
       expect(releasePages, ['リリースページ', 'AltStore'].contains(action) ? 1 : 0);
     });
   }
@@ -139,6 +285,7 @@ void main() {
       info: _info,
       method: AppUpdateStore.copyIpa(ipa),
       downloader: _Downloader(),
+      prepareForUpdate: () async {},
       openReleasePage: () async => fail('Opened the release page'),
       protectPreviewEdit: () => false,
       exitApp: () async => fail('Exited the app'),
@@ -167,7 +314,9 @@ void main() {
     testWidgets('installer with app exit: $stage', (tester) async {
       final context = await _mount(tester);
       final downloader = _Downloader();
+      final steps = <String>[];
       final installer = _Installer(() async {
+        steps.add('install');
         if (stage == 'cancelled') throw const AppUpdateCancelled();
         if (stage == 'failed') throw StateError('Installer failed');
         if (stage == 'restart failed') throw const AppUpdateRestartException();
@@ -183,9 +332,11 @@ void main() {
           installer: installer,
         ),
         downloader: downloader,
+        prepareForUpdate: () async => steps.add('save'),
         openReleasePage: () async => fail('Opened the release page'),
         protectPreviewEdit: () => editing,
         exitApp: () async {
+          steps.add('exit');
           exited = true;
         },
       );
@@ -226,6 +377,7 @@ void main() {
         expect(asset, same(_asset));
       }
       expect(exited, stage == 'installed');
+      if (exited) expect(steps, ['save', 'install', 'save', 'exit']);
     });
   }
 
@@ -246,6 +398,7 @@ void main() {
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final downloader = _Downloader();
+      var prepared = false;
       final result = runAppUpdate(
         context: context,
         info: _info,
@@ -255,6 +408,7 @@ void main() {
           installer: const AndroidAppInstaller(channel: channel),
         ),
         downloader: downloader,
+        prepareForUpdate: () async => prepared = true,
         openReleasePage: () async => fail('Opened the release page'),
         protectPreviewEdit: () => fail('Asked for the edit guard'),
         exitApp: () async => fail('Exited the app'),
@@ -282,6 +436,7 @@ void main() {
         expect(downloader.fileName, isNull);
       }
       await result;
+      expect(prepared, allowed);
     });
   }
 }

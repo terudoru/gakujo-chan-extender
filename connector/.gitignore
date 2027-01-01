@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.cloudflare/
+.dev.vars*
+.env*
+data/
+*.sqlite
+*.sqlite-*
