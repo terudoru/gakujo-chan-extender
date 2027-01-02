@@ -316,6 +316,64 @@ void main() {
     });
   }
 
+  for (final scenario in ['desktopUnread', 'phoneUnread']) {
+    test('$scenario opens the matching unread row without a genre fetch',
+        () async {
+      final lookup = await _open(scenario, lookup: true);
+      expect(lookup['requests'], hasLength(1));
+      expect(lookup['pages'], isEmpty);
+      expect(lookup['result']['status'], 'ok');
+      expect(Uri.parse(lookup['result']['url']).queryParameters, {
+        '_flowExecutionKey': 'key1',
+        '_eventId': 'displayMidoku',
+        'keijitype': '1',
+        'genrecd': '40',
+        'seqNo': '507762',
+      });
+      expect(lookup['remembered']['title'], '表題');
+    });
+  }
+
+  // Each pair is the starting offset and number of rows fetched.
+  const first = [0, 100];
+  const predicted = [1200, 100];
+  const batches = [
+    [0, 500],
+    [500, 500],
+    [1000, 500],
+  ];
+  const cases = {
+    'near': [first, [100, 100]],
+    'deep': [first, predicted],
+    'ascending': [first, predicted],
+    'phoneDeep': [first, predicted],
+    'miss': [first, predicted, [0, 500]],
+    'unsorted': [first, ...batches],
+    'phoneSequential': [first, ...batches],
+    'unsafe': [first, ...batches],
+    'unavailable': [first, ...batches],
+    'full': batches,
+  };
+  for (final entry in cases.entries) {
+    test('${entry.key} finds the exact star with the expected list requests',
+        () async {
+      final lookup = await _open(entry.key, lookup: true);
+      expect(lookup['pages'], entry.value);
+      final requests = (lookup['requests'] as List).cast<String>();
+      expect(requests, hasLength(entry.value.length + 1));
+      expect(requests, everyElement(isNot(contains('seqNo='))));
+      expect(lookup['result']['status'], 'ok');
+      expect(Uri.parse(lookup['result']['url']).queryParameters, {
+        '_flowExecutionKey': 'key${requests.length}',
+        '_eventId': 'confirm',
+        'keijitype': '1',
+        'genrecd': '40',
+        'seqNo': '507762',
+      });
+      expect(lookup['remembered']['title'], '表題');
+    });
+  }
+
   for (final scenario in ['ok', 'smartphone', 'smartphoneMixedKeys']) {
     test('$scenario reopen rotates keys and checks the 500-row genre list',
         () async {
@@ -459,16 +517,20 @@ void main() {
   }
 }
 
-Future<Map<String, dynamic>> _open(String scenario) => _evaluate(
-    'test/support/gakujo_message_star_script_open_harness.cts',
-    [
-      GakujoMessageStarScript.buildOpen(
-        keijitype: '1',
-        genrecd: '40',
-        seqNo: '507762',
-      )
-    ],
-    scenario);
+Future<Map<String, dynamic>> _open(String scenario, {bool lookup = false}) =>
+    _evaluate(
+      lookup
+          ? 'test/support/gakujo_message_star_lookup_harness.cts'
+          : 'test/support/gakujo_message_star_script_open_harness.cts',
+      [
+        GakujoMessageStarScript.buildOpen(
+          keijitype: '1',
+          genrecd: '40',
+          seqNo: '507762',
+        ),
+      ],
+      scenario,
+    );
 
 Future<Map<String, dynamic>> _evaluate(
     String harness, List<String> scripts, String scenario) async {
