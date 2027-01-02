@@ -1443,6 +1443,63 @@ void main() {
   );
 
   testWidgets(
+    'a malformed invitation replaces the hint on a narrow phone without sending',
+    (tester) async {
+      smallPhone(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final service = _Service()
+        ..management = (method, url, key, body, check) async => _reply(400);
+      await _open(tester, service, defaultOrigin: '');
+      await _tap(tester, '招待コードを使う');
+      final url = find.widgetWithText(TextField, 'MCP サーバー URL');
+      final input = find.widgetWithText(TextField, '招待コード');
+      TextField field() => tester.widget<TextField>(input);
+      await tester.enterText(url, 'https://lab.example.org/mcp');
+      await tester.pumpAndSettle();
+      expect(find.text('登録先　https://lab.example.org'), findsOneWidget);
+      final hint = field().decoration!.helperText!;
+      expect(hint, contains('32文字'));
+      await tester.enterText(input, '1234');
+      await _tap(tester, '登録する');
+      expect(field().controller!.text, isEmpty);
+      expect(service.methods, isEmpty);
+      expect(service.storage.values, isEmpty);
+      expect(find.textContaining('32文字'), findsOneWidget);
+      expect(find.text(hint), findsNothing);
+      expect(field().decoration!.error, isNotNull);
+      final error = tester.widget<Text>(find.textContaining('32文字')).data!;
+      expect(error, contains('32文字'));
+      expect(error, contains('a〜f'));
+      expect(
+        find.ancestor(of: find.text(error), matching: input),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.text(error)).flagsCollection.isLiveRegion,
+        isTrue,
+      );
+      await tester.enterText(input, 'abcd');
+      await tester.pumpAndSettle();
+      expect(field().decoration!.error, isNull);
+      expect(find.text(hint), findsOneWidget);
+      await _tap(tester, '登録する');
+      expect(find.text(error), findsOneWidget);
+      await tester.enterText(url, _server.resolve('/mcp').toString());
+      await tester.pumpAndSettle();
+      expect(field().decoration!.error, isNull);
+      expect(service.methods, isEmpty);
+      await tester.enterText(input, _invite);
+      await _tap(tester, '登録する');
+      expect(service.methods, ['GET', 'POST']);
+      expect(field().controller!.text, isEmpty);
+      expect(field().decoration!.error, isNull);
+      expect(find.textContaining('招待コードが無効です'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'join without capturing data, restart and remove an unshared device',
     (tester) async {
       smallPhone(tester);
@@ -1687,7 +1744,8 @@ void main() {
     await _open(tester, service, defaultOrigin: preset);
     expect(find.text('セルフホストの手順を見る'), findsNothing);
     await _tap(tester, '内容を確認');
-    expect(find.textContaining('セルフホスト'), findsOneWidget);
+    expect(find.text('共有先　$preset'), findsOneWidget);
+    expect(find.text('自分のMCPサーバーを使う'), findsOneWidget);
     await _tap(tester, '自分のMCPサーバーを使う');
     final address = find.widgetWithText(TextField, 'MCP サーバー URL');
     expect(tester.widget<TextField>(address).controller!.text, isEmpty);
@@ -1708,16 +1766,22 @@ void main() {
     final service = _Service();
     await _open(tester, service, defaultOrigin: '');
     await _tap(tester, '内容を確認');
-    expect(find.textContaining('セルフホスト'), findsOneWidget);
+    expect(find.textContaining('セルフホスト'), findsNothing);
     expect(find.text('自分のMCPサーバーを使う'), findsNothing);
     expect(find.text('既定のサーバーに戻す'), findsNothing);
-    expect(find.textContaining('「コピー」だけなら空欄'), findsOneWidget);
+    expect(find.text('コピーだけなら空欄で構いません。'), findsOneWidget);
+    expect(find.textContaining('今日の課題'), findsOneWidget);
+    expect(find.textContaining('別の学生'), findsNothing);
+    expect(find.textContaining('ほかのアプリからも読める'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextField, 'MCP サーバー URL'),
       _server.resolve('/mcp').toString(),
     );
     await tester.pumpAndSettle();
     expect(find.text('送信先　${_server.origin}'), findsOneWidget);
+    expect(find.textContaining('30日間保存'), findsOneWidget);
+    expect(find.textContaining('接続を許可したサービス'), findsOneWidget);
+    expect(find.textContaining('信頼できる共有先'), findsOneWidget);
     expect(service.methods, isEmpty);
   });
 
@@ -1747,6 +1811,8 @@ void main() {
     expect(find.text('既定のサーバーに戻す'), findsNothing);
     expect(address, findsNothing);
     expect(find.textContaining('「戻る」→「接続を解除」'), findsOneWidget);
+    expect(find.textContaining('以前の共有内容をすべて置き換えます'), findsOneWidget);
+    expect(find.textContaining('追加した項目は接続済みのサービスにも渡ります'), findsOneWidget);
     await _tap(tester, '戻る');
     expect(find.text('接続を解除'), findsOneWidget);
     expect(service.methods, ['GET', 'PUT', 'POST']);
@@ -2936,7 +3002,9 @@ void main() {
         return true;
       },
     );
-    expect(find.textContaining('サーバーがなくても'), findsOneWidget);
+    expect(find.textContaining('サーバーがなくてもコピーできます'), findsOneWidget);
+    expect(find.textContaining('MCP での共有には自分のサーバーが必要'), findsOneWidget);
+    expect(find.text('授業と課題は今日以降が対象です。'), findsOneWidget);
     expect(opened, isEmpty);
     await _tap(tester, 'セルフホストの手順を見る');
     expect(opened, [

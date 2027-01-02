@@ -206,6 +206,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
     with WidgetsBindingObserver {
   final _address = TextEditingController();
   final _invite = TextEditingController();
+  String? _inviteError;
   bool _joining = false;
   bool _showConnections = false;
   ConnectorConnections? _connections;
@@ -293,6 +294,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
           _message = 'Google ログインを開始できませんでした。もう一度お試しください。';
         }
       }
+    } on ConnectorInviteFormatException catch (error) {
+      _inviteError = error.message;
     } on ConnectorException catch (error) {
       _message = error.message;
     } on Object {
@@ -477,6 +480,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
     if (_joining) {
       _joining = false;
       _invite.clear();
+      _inviteError = null;
       return;
     }
     if (_confirmConnection != null) {
@@ -1094,12 +1098,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
       labelText: 'MCP サーバー URL',
       hintText: 'https://agenda.example.org/mcp',
       helperText: _joining
-          ? '招待を受けたサーバーの HTTPS URL を入力してください。'
-          : 'HTTPS の URL を末尾の /mcp まで入力します。「コピー」だけなら空欄で構いません。',
+          ? '招待元の HTTPS URL を入力してください。'
+          : 'コピーだけなら空欄で構いません。',
       helperMaxLines: 4,
     ),
     onChanged: (_) => setState(() {
       _invite.clear();
+      _inviteError = null;
       _message = null;
       _editingOrigin = true;
     }),
@@ -1117,6 +1122,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
   void _join(Uri destination) {
     final code = _invite.text;
     _invite.clear();
+    _inviteError = null;
     unawaited(
       _run('端末を登録中', () async {
         final outcome = await _connector.join(destination, code);
@@ -1535,7 +1541,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                 if (origin == null && agenda == null) _serverAddress(),
                 if (destination != null) ...[
                   Text('登録先　${destination.origin}'),
-                  const Text('招待元のドメインと一致することを確認してください。登録時に共有内容は送信しません。'),
+                  const Text('招待元とドメインが一致するか確認してください。登録時に共有内容は送りません。'),
                   TextField(
                     controller: _invite,
                     obscureText: true,
@@ -1544,10 +1550,21 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                     enableIMEPersonalizedLearning: false,
                     autofillHints: null,
                     keyboardType: TextInputType.visiblePassword,
-                    decoration: const InputDecoration(
+                    onChanged: (_) {
+                      if (_inviteError != null) {
+                        setState(() => _inviteError = null);
+                      }
+                    },
+                    decoration: InputDecoration(
                       labelText: '招待コード',
                       helperText: '半角の数字と英小文字 a〜f の32文字',
-                      helperMaxLines: 2,
+                      helperMaxLines: 3,
+                      error: _inviteError == null
+                          ? null
+                          : Semantics(
+                              liveRegion: true,
+                              child: Text(_inviteError!),
+                            ),
                     ),
                   ),
                 ] else
@@ -1627,7 +1644,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                       '共有対象は${agenda.documentCount}件です。対象外にした連絡の添付も、削除するまで10件に数えます。',
                     ),
                   const Text(
-                    'ここでは資料を単独で追加できます。連絡やレポートの添付にする場合は下の各件名から選んでください。接続済みのサービスも確認後のテキストを読めます。',
+                    '単独の資料はここから、添付は各件名から選べます。確認後のテキストは接続済みのサービスも読めます。',
                   ),
                   _files(agenda, null),
                   if (!agenda.extras.contains(AgendaExtra.reportContent))
@@ -1731,8 +1748,6 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                     Text('$problem 項目を減らすか、コピーをご利用ください。')
                 else if (origin == null &&
                     (_editingOrigin || widget.defaultOrigin.isEmpty)) ...[
-                  if (widget.defaultOrigin.isEmpty)
-                    const Text('共有先は自分で用意したサーバー（セルフホスト）です。'),
                   _serverAddress(),
                   if (destination != null) Text('送信先　${destination.origin}'),
                   if (widget.defaultOrigin.isNotEmpty)
@@ -1745,8 +1760,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                     ),
                 ] else ...[
                   Text('共有先　${_address.text}'),
-                  if (origin == null) ...[
-                    const Text('別のサーバーでセルフホストする場合は、共有する前に切り替えてください。'),
+                  if (origin == null)
                     SettingsNavigationRow(
                       label: '自分のMCPサーバーを使う',
                       icon: LucideIcons.server,
@@ -1754,8 +1768,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                         _address.clear();
                         _editingOrigin = true;
                       }),
-                    ),
-                  ] else
+                    )
+                  else
                     const Text('サーバーを変更するには「戻る」→「接続を解除」を選んでください。'),
                 ],
                 if (_sharingProblem == null && destination != null)
@@ -1768,7 +1782,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                 if (agenda.extras.contains(AgendaExtra.messageContent) ||
                     agenda.extras.contains(AgendaExtra.reportContent))
                   const Text(
-                    '本文に入力した学情の内部リンクを含む行は共有・コピー時に省略します。上の確認欄でご確認ください。',
+                    '学情の内部リンクを含む行は共有・コピー時に省きます。',
                   ),
                 const Text('コピーした内容はほかのアプリからも読める場合があります。'),
               ] else if (_loaded && _connector.cleanupRequired) ...[
@@ -1871,8 +1885,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                 ] else ...[
                   if (widget.defaultOrigin.isEmpty) ...[
                     const Text(
-                      'MCP や REST API で共有するには、専用のサーバーを自分で用意します（セルフホスト）。'
-                      'サーバーがなくても「内容を確認」からコピーできます。',
+                      'サーバーがなくてもコピーできます。MCP での共有には自分のサーバーが必要です。',
                     ),
                     _openService(
                       'セルフホストの手順を見る',
@@ -1882,8 +1895,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                   _inviteButton(),
                 ],
                 const SettingsHairline(),
-                const SettingsSubheading('次回の共有・コピーに含める項目'),
-                _hint('授業と課題は今日以降が対象です。追加項目は必要なものを選び、内容を確認してから共有またはコピーできます。'),
+                const SettingsSubheading('共有・コピーする項目'),
+                _hint('授業と課題は今日以降が対象です。'),
                 SettingsSearchColumn.rows(
                   children: [
                     _option(
@@ -1963,7 +1976,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                     ],
                     _extra(
                       AgendaExtra.documents,
-                      'PDF・DOCX・PPTX・XLSX・TXT・MD・CSV の文字を端末で抽出します。1ファイル5 MiB、30,000文字、各連絡・レポートに5件、単独の資料を含め合計10件まで。長い資料は必要な部分を切り出して選んでください。',
+                      'PDF・DOCX・PPTX・XLSX・TXT・MD・CSV の文字を端末で抽出します。1ファイル5 MiB・30,000文字、連絡・レポートごとに5件、単独の資料を含め計10件まで。',
                     ),
                     _extra(
                       AgendaExtra.registrations,

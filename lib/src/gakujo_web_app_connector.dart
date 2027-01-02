@@ -92,7 +92,7 @@ extension _GakujoConnectorActions on _GakujoWebAppState {
           content: Text(
             _hidesPersonalInfo
                 ? '個人情報の非表示を解除してから開いてください。'
-                : '学情にログインすると、授業予定や課題、連絡を選んでコピーしたり、自分のサーバーで共有したりできます。',
+                : 'コピーや共有をするには、学情にログインしてください。',
           ),
           actions: [
             TextButton(

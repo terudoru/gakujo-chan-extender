@@ -23,6 +23,11 @@ class ConnectorException implements Exception {
   final String message;
 }
 
+class ConnectorInviteFormatException extends ConnectorException {
+  const ConnectorInviteFormatException()
+    : super('半角の数字と英小文字 a〜f で32文字入力してください。');
+}
+
 enum AgendaExtra {
   classDetails('授業の開講番号・時限'),
   teachers('担当教員'),
@@ -1609,7 +1614,7 @@ class GakujoConnector {
     return _operations.run(() async {
       _checkRecord(record);
       if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(code)) {
-        throw const ConnectorException('招待コードは半角の数字と英小文字 a〜f の32文字です。');
+        throw const ConnectorInviteFormatException();
       }
       final key = await _keyFor(destination);
       _checkRecord(record);

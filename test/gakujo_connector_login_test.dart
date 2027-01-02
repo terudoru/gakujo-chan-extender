@@ -138,7 +138,8 @@ void main() {
       }
       await app.tap(find.widgetWithText(ListTile, 'コネクタ'));
       expect(find.byType(GakujoConnectorDialog), findsNothing);
-      expect(find.textContaining('学情にログインすると'), findsOneWidget);
+      expect(find.text('コピーや共有をするには、学情にログインしてください。'), findsOneWidget);
+      expect(find.text('この端末の共有を停止'), findsOneWidget);
       await tester.pump(const Duration(minutes: 6));
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
