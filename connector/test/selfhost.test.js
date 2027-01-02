@@ -224,6 +224,45 @@ test('share PUT checks headers before 100 Continue and releases capacity on canc
   assert.equal((await put()).status, 204);
 });
 
+test('concurrent MCP and REST reads stay isolated after restart', async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), 'mbg-devices-'));
+  const db = join(temp.path, 'devices.sqlite');
+  const devices = ['甲', '乙'].map(title => ({
+    owner: bearer(secret()),
+    data: { ...snapshot, assignments: [{ ...snapshot.assignments[0], title }] },
+  }));
+  {
+    await using app = await start(db);
+    for (const device of devices) {
+      const put = await app.send('/share', {
+        method: 'PUT', headers: { ...device.owner, ...json }, body: JSON.stringify(device.data),
+      });
+      assert.equal(put.status, 204);
+      const response = await app.send('/share/token', { method: 'POST', headers: device.owner });
+      assert.equal(response.status, 200);
+      device.headers = bearer((await response.json()).token);
+    }
+  }
+  await using app = await start(db);
+  await Promise.all(devices.map(async ({ headers, data }) => {
+    const client = new Client({ name: 'local', version: '1' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(origin + '/mcp'), {
+      requestInit: { headers }, fetch: (url, init) => app.send(new URL(url).pathname, init),
+    }));
+    try {
+      const [result, response] = await Promise.all([
+        client.callTool({ name: 'get_gakujo_agenda', arguments: {} }),
+        app.send('/mcp/agenda', { headers }),
+      ]);
+      assert.deepEqual(result.structuredContent, data);
+      assert.deepEqual(JSON.parse(result.content[0].text), data);
+      assert.deepEqual(await response.json(), data);
+    } finally {
+      await client.close();
+    }
+  }));
+});
+
 test('persistent share over 256 KiB, OAuth pairing, refresh, real MCP client, REST, update and disconnect', async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), 'mbg-'));
   const db = join(temp.path, 'test.sqlite');

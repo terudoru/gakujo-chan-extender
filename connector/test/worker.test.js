@@ -883,8 +883,8 @@ test('app → consent → read-only OAuth client → update → revoke', async t
   assert.deepEqual(await (await getWith(await issueToken())).json(), changed);
 });
 
-async function readers({ mf, send, owner }) {
-  const { token } = await (await send('/share/token', { method: 'POST', headers: auth(owner) })).json();
+async function readers({ mf, send, owner }, credential) {
+  const token = credential ?? (await (await send('/share/token', { method: 'POST', headers: auth(owner) })).json()).token;
   const headers = auth(token);
   const rest = query => send('/mcp/agenda' + query, { headers });
   const agent = new Client({ name: 'test', version: '1.0.0' });
@@ -901,6 +901,94 @@ async function readers({ mf, send, owner }) {
   };
   return { rest, agent, call, read, check };
 }
+
+test('one OAuth client reads only the paired device across users, refresh, updates and removal', async t => {
+  const app = await managed(t);
+  const { call, mode, invite, join, send, issue, manage, read, db } = app;
+  assert.equal((await mode('multi')).status, 204);
+  const member = await invite('甲', 2 * 1024 * 1024);
+  const client = await oauthClient(send);
+  const all = { includeContent: true, includeAttachments: true };
+  const data = (label, count = 1) => {
+    const text = { contentStatus: 'available', content: label + '本文' };
+    const file = { format: 'txt', title: label, content: label + '添付' };
+    return {
+      capturedAt: example.capturedAt,
+      classes: [{ ...example.classes[0], title: label }],
+      assignments: [{ ...example.assignments[0], ...text, title: label }],
+      registrations: [{ ...study, title: label }], registrationsComplete: true,
+      creditBalances: [{ category: label, earned: '2' }], creditBalancesComplete: true,
+      readMessages: [{ ...text, title: label, attachments: [file] }], readComplete: true,
+      unreadMessages: Array.from({ length: count }, (_, i) => ({
+        ...text, title: label + i, content: label + 'x'.repeat(9800) + i,
+      })), unreadComplete: true, documents: [file],
+    };
+  };
+  const enroll = async (code, snapshot) => {
+    const owner = secret();
+    assert.equal((await join(code, owner)).status, 204);
+    saved(await manage('PUT', snapshot, owner), 'required');
+    const pairing = await (await manage('POST', undefined, owner)).json();
+    const consent = await client.login(pairing.code);
+    const tokens = await (await client.exchange(consent)).json();
+    assert.ok(tokens.access_token && tokens.refresh_token);
+    return { owner, snapshot, tokens, direct: await issue(owner) };
+  };
+  const a = await enroll(member.code, data('甲', 55));
+  const b = await enroll((await invite('乙')).code, data('乙'));
+  const extra = await (await call('/admin/users/' + member.id + '/invite', 'POST')).json();
+  const c = await enroll(extra.code, data('丙'));
+  assert.ok(await db.prepare('SELECT 1 FROM share_parts').first());
+  const check = async (token, snapshot, other) => {
+    assert.ok(token);
+    const { agent, check } = await readers(app, token);
+    try {
+      await check(all, snapshot);
+      const { capturedAt, readMessages, readComplete } = snapshot;
+      await check({ ...all, message: 'read:1' }, { capturedAt, readMessages, readComplete });
+      await check({ ...all, message: 'read:1', query: other }, { capturedAt, readMessages: [], readComplete });
+    } finally {
+      await agent.close();
+    }
+  };
+  const devices = [a, b, c];
+  await Promise.all(devices.map(async (device, i) => {
+    const { owner, snapshot, direct, tokens } = device;
+    const other = devices[(i + 1) % devices.length].snapshot.classes[0].title;
+    challenge(await read(owner));
+    challenge(await manage('POST', undefined, tokens.access_token));
+    challenge(await manage('POST', undefined, direct));
+    await check(tokens.access_token, snapshot, other);
+    const refreshed = await client.refresh(tokens.refresh_token);
+    assert.equal(refreshed.status, 200);
+    device.tokens = await refreshed.json();
+    await check(device.tokens.access_token, snapshot, other);
+    await check(direct, snapshot, other);
+  }));
+  const list = async device => (await (await call('/share/connections', 'GET', undefined, device.owner)).json()).connections;
+  const connection = (await list(a)).find(item => item.type === 'oauth');
+  const before = await list(b);
+  assert.equal(before.length, 2);
+  assert.ok(before.every(item => item.id !== connection.id));
+  const remove = device => call('/share/connections/' + connection.id, 'DELETE', undefined, device.owner);
+  assert.equal((await remove(b)).status, 204);
+  const updated = data('更新');
+  saved(await manage('PUT', updated, a.owner), 'unchanged');
+  await check(a.tokens.access_token, updated, '乙');
+  const replacement = await issue(a.owner);
+  challenge(await read(a.direct));
+  assert.equal((await remove(a)).status, 204);
+  challenge(await read(a.tokens.access_token));
+  await invalidGrant(await client.refresh(a.tokens.refresh_token));
+  await check(replacement, updated, '乙');
+  assert.equal((await manage('DELETE', undefined, a.owner)).status, 204);
+  challenge(await read(replacement));
+  assert.deepEqual(await list(b), before);
+  for (const device of [b, c]) {
+    await check(device.tokens.access_token, device.snapshot, '更新');
+    await check(device.direct, device.snapshot, '更新');
+  }
+});
 
 test('extended snapshot is opt-in, filters report content by deadline and clears it on update', async t => {
   const app = await setup(t);

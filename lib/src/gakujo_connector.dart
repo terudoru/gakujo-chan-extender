@@ -321,6 +321,7 @@ class AgendaNotice {
 /// The preview, clipboard and remote connector share the same agenda items.
 class GakujoAgenda {
   GakujoAgenda._(
+    this._account,
     this.capturedAt,
     this.classes,
     this.assignments,
@@ -341,6 +342,8 @@ class GakujoAgenda {
     this._current,
   );
 
+  // Local only. A preview may outlive the dialog that requested it.
+  final String _account;
   final String capturedAt;
   final List<Map<String, String>>? classes;
   final List<Map<String, String>>? assignments;
@@ -440,7 +443,10 @@ class GakujoAgenda {
   final bool Function()? _current;
   bool get isCurrent => _current?.call() ?? true;
 
-  void checkCurrent() {
+  void checkCurrent({String? account}) {
+    if (account != null && account != _account) {
+      throw const ConnectorException('別のアカウントの内容は共有できません。内容を再取得してください。');
+    }
     if (!isCurrent) {
       throw const ConnectorException('学情の画面が変わりました。戻って内容を再取得してください。');
     }
@@ -736,6 +742,7 @@ class GakujoAgenda {
     changes?.sort((a, b) => a['date']!.compareTo(b['date']!));
     academicDates?.sort((a, b) => a['date']!.compareTo(b['date']!));
     return GakujoAgenda._(
+      account,
       jst(japanWallClock(now)),
       classes,
       assignments,
@@ -1302,14 +1309,17 @@ class GakujoConnector {
     _setEntry(null);
     _invalidRecord = null;
     if (!records.containsKey(account)) return;
+    final Map<String, dynamic> entry;
     try {
-      final entry = records[account] as Map<String, dynamic>;
+      entry = records[account] as Map<String, dynamic>;
       _validatedOrigin(entry);
-      _setEntry(entry);
     } on Object {
       // The rest of the device's records can still be used independently.
       _invalidRecord = jsonEncode(records[account]);
+      return;
     }
+    _checkUniqueKey(records, entry);
+    _setEntry(entry);
   }
 
   static Map<String, dynamic> _records(String? raw) => raw == null
@@ -1325,7 +1335,18 @@ class GakujoConnector {
     return origin;
   }
 
-  Future<Map<String, dynamic>> _matchingRecords() async {
+  void _checkUniqueKey(Map<String, dynamic> records, Map<String, dynamic> entry) {
+    for (final other in records.entries) {
+      if (other.key == account) continue;
+      if (other.value case {'key': final String key} when key == entry['key']) {
+        throw const ConnectorException(
+          'この端末で共有の管理キーが重複しています。「この端末の共有を停止」から解除してください。',
+        );
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _matchingRecords({bool stopping = false}) async {
     final raw = await _storage.read(key: _storageKey);
     check();
     final next = _records(raw);
@@ -1333,6 +1354,7 @@ class GakujoConnector {
         jsonEncode(next[account]) != (_invalidRecord ?? jsonEncode(_entry))) {
       throw const ConnectorException('共有状況が変わりました。画面を開き直してください。');
     }
+    if (!stopping && _entry != null) _checkUniqueKey(next, _entry!);
     return next;
   }
 
@@ -1340,10 +1362,15 @@ class GakujoConnector {
     Map<String, dynamic>? entry, {
     _ShareSession? session,
   }) async {
-    final next = await _matchingRecords();
+    // Device-wide disconnect must still be able to revoke ambiguous keys.
+    final stopping = entry == null || entry['revoking'] == true;
+    final next = await _matchingRecords(stopping: stopping);
     if (entry == null) {
       next.remove(account);
     } else {
+      if (!stopping && entry['key'] != _entry?['key']) {
+        _checkUniqueKey(next, entry);
+      }
       next[account] = entry;
     }
     await _storage.write(key: _storageKey, value: jsonEncode(next));
@@ -1497,7 +1524,7 @@ class GakujoConnector {
     // Freeze both the payload and its local summary on confirmation. The
     // storage queue and server discovery can each yield to later edits.
     _checkSharingAllowed();
-    agenda.checkCurrent();
+    agenda.checkCurrent(account: account);
     final problem = agenda.sharingProblem;
     if (problem != null) throw ConnectorException(problem);
     final bytes = utf8.encode(jsonEncode(agenda));

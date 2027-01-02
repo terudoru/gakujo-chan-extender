@@ -1529,10 +1529,7 @@ GakujoPortalAuthState gakujoPortalAuthStateFromSignals({
   return GakujoPortalAuthState.unknown;
 }
 
-@visibleForTesting
-GakujoPortalAuthState gakujoPortalAuthStateFromJavaScriptResult(
-  Object? result,
-) {
+Map? _portalAuthSignals(Object? result) {
   Object? decoded = result;
   for (var attempt = 0; attempt < 2 && decoded is String; attempt += 1) {
     try {
@@ -1541,9 +1538,15 @@ GakujoPortalAuthState gakujoPortalAuthStateFromJavaScriptResult(
       break;
     }
   }
-  if (decoded is! Map) {
-    return GakujoPortalAuthState.unknown;
-  }
+  return decoded is Map ? decoded : null;
+}
+
+@visibleForTesting
+GakujoPortalAuthState gakujoPortalAuthStateFromJavaScriptResult(
+  Object? result,
+) {
+  final decoded = _portalAuthSignals(result);
+  if (decoded == null) return GakujoPortalAuthState.unknown;
   return gakujoPortalAuthStateFromSignals(
     hasLoginFields: decoded['hasLoginFields'] == true,
     hasTwoFactorField: decoded['hasTwoFactorField'] == true,
@@ -1579,13 +1582,13 @@ class GakujoLoginIdentity {
   String? pending;
   String? restored;
   int revision = 0;
-  int? pendingNavigation;
+  ({int navigation, int document})? pendingPage;
   bool pageConfirmed = false;
   bool pageSeen = false;
 
-  bool submit(String account, {int? navigation}) {
+  bool submit(String account, {int? navigation, int document = 0}) {
     pending = account;
-    pendingNavigation = navigation;
+    pendingPage = navigation == null ? null : (navigation: navigation, document: document);
     restored = null;
     pageConfirmed = false;
     revision++;
@@ -1605,18 +1608,25 @@ class GakujoLoginIdentity {
     if (!AllowedWebOrigins.isLoginOrTimeoutPage(url)) return;
     // The login form posts back to login.do, so the submitted candidate must
     // survive its own navigation; a failed login drops it in loginFormShown.
+    if (AllowedWebOrigins.isLogoutPage(url) || AllowedWebOrigins.isTimeoutPage(url)) {
+      pending = null;
+      pendingPage = null;
+    }
     challenge();
     cancelUploads();
   }
 
   /// A login form on a page loaded after the submit means the login failed.
   /// A probe that started before a newer submit leaves that one alone.
-  void loginFormShown({required int probeRevision, required int navigation}) {
-    final submittedAt = pendingNavigation;
+  void loginFormShown({required int probeRevision, required int navigation, int document = 0}) {
+    final submittedAt = pendingPage;
     if (pending == null || probeRevision != revision) return;
-    if (submittedAt != null && navigation <= submittedAt) return;
+    if (submittedAt != null && navigation <= submittedAt.navigation &&
+        document <= submittedAt.document) {
+      return;
+    }
     pending = null;
-    pendingNavigation = null;
+    pendingPage = null;
   }
 
   String? confirm(GakujoPortalAuthState authState) {
@@ -1625,7 +1635,7 @@ class GakujoLoginIdentity {
     pageConfirmed = true;
     final account = pending ?? restored;
     pending = null;
-    pendingNavigation = null;
+    pendingPage = null;
     restored = null;
     return account;
   }
@@ -2730,7 +2740,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   void _submitLoginAccount(String account) {
     _clearViewedReports();
     final navigation = _navigationRevision;
-    if (_loginIdentity.submit(account, navigation: navigation)) {
+    final document = _courseDocument;
+    if (_loginIdentity.submit(account, navigation: navigation, document: document)) {
       unawaited(_setActiveLoginAccount(null, resync: false).catchError(
         (Object error, StackTrace stackTrace) {
           developer.log('Failed to clear active login account',
@@ -2744,9 +2755,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     bool stillThisSubmit() =>
         mounted &&
         _loginIdentity.pending == account &&
-        _loginIdentity.pendingNavigation == navigation;
+        _loginIdentity.pendingPage == (navigation: navigation, document: document);
     Timer(const Duration(seconds: 30), () {
-      if (_mainFrameNavigationStarts == starts && stillThisSubmit()) {
+      if (_mainFrameNavigationStarts == starts && _courseDocument == document && stillThisSubmit()) {
         _dropPendingLogin();
       }
     });
@@ -2759,7 +2770,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   void _dropPendingLogin() {
     _loginIdentity.pending = null;
-    _loginIdentity.pendingNavigation = null;
+    _loginIdentity.pendingPage = null;
   }
 
   Future<void> _storedLoginAccountWrites = Future<void>.value();
@@ -6230,7 +6241,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     var revocationUnconfirmed = false;
     Future<void> clearAll() async {
       _discardHistoryNavigation();
-      _loginIdentity.pending = null;
+      _dropPendingLogin();
       _loginIdentity.restored = null;
       await _setActiveLoginAccount(null, resync: false);
       try {
@@ -7053,7 +7064,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     // Windows and Linux report accepted reloads after the POST guard.
     if (defaultTargetPlatform != TargetPlatform.windows &&
         defaultTargetPlatform != TargetPlatform.linux) {
-      _beginNavigation();
+      _beginNavigation(reload: true);
     }
     if (bypassCache && controller is WebViewFlutterGakujoWebViewController) {
       await controller.reloadBypassCache();
@@ -7474,7 +7485,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     await _injectMessageFilterIfAllowed();
   });
 
-  void _beginNavigation({bool preservesPendingMessageOpen = false, bool pageStarted = false}) {
+  void _beginNavigation({
+    bool preservesPendingMessageOpen = false,
+    bool pageStarted = false,
+    bool reload = false,
+  }) {
+    // Moving elsewhere abandons the login. Reloading the 2FA form does not.
+    if (!pageStarted && !reload && _loginIdentity.pendingPage != null) {
+      _dropPendingLogin();
+    }
     _linuxPreview.cancel();
     _setRegistrationAvailable(false);
     if (!pageStarted) _finishRegistration('別の画面への操作があったため終了しました。');
@@ -7533,7 +7552,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         _offlineRetryNavigationRevision != _navigationRevision) {
       return;
     }
-    _beginNavigation();
+    _beginNavigation(reload: true);
     _offlineAutoReloads += 1;
     final navigationRevision = _navigationRevision;
     _setStatus('', kind: _StatusKind.loading);
@@ -8513,21 +8532,35 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         }
         final probeRevision = _loginIdentity.revision;
         final navigation = _navigationRevision;
+        final document = _courseDocument;
         final result = await _controller.runJavaScriptReturningResult(
           gakujoPortalAuthStateProbeScript,
         );
         if (!_canRunPageScripts || !(stillValid?.call() ?? true) ||
-            navigation != _navigationRevision) {
+            navigation != _navigationRevision || document != _courseDocument) {
           return GakujoPortalAuthState.unknown;
         }
-        final state = gakujoPortalAuthStateFromJavaScriptResult(
-          result,
-        );
+        final signals = _portalAuthSignals(result);
+        final state = gakujoPortalAuthStateFromJavaScriptResult(signals);
+        // Native WebView history gestures need not pass through the app's
+        // navigation commands. A previous document cannot prove a new login.
+        final submittedAt = _loginIdentity.pendingPage;
+        if (submittedAt != null && probeRevision == _loginIdentity.revision) {
+          final type = signals?['navigationType'];
+          // WebView2 can load a new document without a URL change.
+          final samePage = submittedAt == (navigation: navigation, document: document);
+          if ((!samePage && type == 'back_forward') ||
+              (state == GakujoPortalAuthState.authenticated &&
+                  (samePage || type != 'navigate'))) {
+            _dropPendingLogin();
+          }
+        }
         if (state == GakujoPortalAuthState.login &&
             navigation == _navigationRevision) {
           _loginIdentity.loginFormShown(
             probeRevision: probeRevision,
             navigation: navigation,
+            document: document,
           );
         }
         if (state == GakujoPortalAuthState.login ||
@@ -10398,7 +10431,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       GakujoNavigationDelegate(
         onNavigationRequest: _handleNavigationRequest,
         onReloadAccepted: () {
-          if (mounted) _beginNavigation();
+          if (mounted) _beginNavigation(reload: true);
         },
         onConfirmFormResubmission: () async {
           if (!mounted || _calendarOperationGate.isRunning) return false;
@@ -11056,7 +11089,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     SecureStorageFactory.reopenLinuxKeyringGate();
     try {
       _discardHistoryNavigation();
-      _loginIdentity.pending = null;
+      _dropPendingLogin();
       _loginIdentity.restored = null;
       await _setActiveLoginAccount(null, resync: false);
       if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {

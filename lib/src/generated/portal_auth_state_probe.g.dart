@@ -7,6 +7,23 @@ const String gakujoPortalAuthStateProbeJs = r'''
 "use strict";
 (() => {
   // web_scripts/src/portal_auth_state_probe/main.ts
+  function navigationType() {
+    var _a, _b;
+    const page = window;
+    try {
+      if (page.__mbgPortalLeft === void 0) {
+        page.addEventListener("pagehide", () => {
+          page.__mbgPortalLeft = true;
+        }, { once: true });
+        page.__mbgPortalLeft = false;
+      }
+      if (page.__mbgPortalLeft) return "back_forward";
+      const entry = page.performance.getEntriesByType("navigation")[0];
+      return (_b = (_a = entry == null ? void 0 : entry.type) != null ? _a : ["navigate", "reload", "back_forward"][page.performance.navigation.type]) != null ? _b : "unknown";
+    } catch (_) {
+      return "unknown";
+    }
+  }
   function portalAuthStateProbe() {
     var documents = [];
     function collect(win) {
@@ -122,6 +139,7 @@ const String gakujoPortalAuthStateProbeJs = r'''
       }
     }
     return JSON.stringify({
+      navigationType: navigationType(),
       hasLoginFields,
       hasTwoFactorField,
       hasAuthenticatedMarker

@@ -109,7 +109,7 @@ void main() {
           if (call.arguments == gakujoPortalAuthStateProbeScript) {
             return loginVisible
                 ? '{"hasLoginFields":true}'
-                : '{"hasAuthenticatedMarker":true}';
+                : '{"hasAuthenticatedMarker":true,"navigationType":"navigate"}';
           }
           return '{}';
       }

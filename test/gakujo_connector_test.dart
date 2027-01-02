@@ -50,7 +50,11 @@ StarSyncHttpResponse discovery(Uri url, String key, List<int> body) {
   );
 }
 
-GakujoAgenda sample({bool classes = true, bool assignments = true}) {
+GakujoAgenda sample({
+  bool classes = true,
+  bool assignments = true,
+  String account = 'student-a',
+}) {
   GakujoAssignment report(String? account, DateTime due, String title) =>
       GakujoAssignment(
         kind: 'レポート',
@@ -65,7 +69,7 @@ GakujoAgenda sample({bool classes = true, bool assignments = true}) {
       );
   return GakujoAgenda.capture(
     now: _now,
-    account: 'student-a',
+    account: account,
     events: !classes
         ? null
         : [
@@ -968,11 +972,64 @@ void main() {
     );
   }
 
+  test('a preview belongs only to the account that captured it', () async {
+    final service = _Service();
+    final a = service.connect(), b = service.connect('student-b');
+    final first = sample();
+    final second = sample(account: 'student-b');
+    await a.share(_server, first);
+    await b.share(_server, second);
+    expect(service.shared, hasLength(2));
+    expect(service.shared.values, [
+      jsonDecode(jsonEncode(first)),
+      jsonDecode(jsonEncode(second)),
+    ]);
+    expect(jsonEncode(service.shared), isNot(contains('student-')));
+    final saved = service.storage.values.values.single;
+    service.methods.clear();
+    await expectLater(b.share(_server, first), _problem('アカウント'));
+    await expectLater(a.share(_server, second), _problem('アカウント'));
+    expect(service.methods, isEmpty);
+    expect(service.storage.values.values.single, saved);
+  });
+
+  testWidgets('a mismatched preview is never displayed or copied', (tester) async {
+    final service = _Service();
+    await _open(tester, service, agenda: sample(account: 'student-b'));
+    await _tap(tester, '内容を確認');
+    expect(find.textContaining('別のアカウント'), findsOneWidget);
+    expect(find.textContaining('別の学生'), findsNothing);
+    expect(find.text('コピー'), findsNothing);
+    expect(find.text('共有する'), findsNothing);
+    expect(service.methods, isEmpty);
+  });
+
+  test('switching account cancels queued uploads and pairing', () async {
+    final service = _Service();
+    var current = true;
+    final app = GakujoConnector(
+      account: 'student-a',
+      current: () => current,
+      storage: service.storage,
+      request: service.send,
+    );
+    await app.share(_server, sample());
+    service.methods.clear();
+    final upload = app.share(_server, sample(classes: false));
+    final pair = app.issueCode();
+    final token = app.issueReadToken();
+    current = false;
+    for (final result in [upload, pair, token]) {
+      await expectLater(result, _problem('ログイン状態'));
+    }
+    expect(service.methods, isEmpty);
+  });
+
   test('a grant selected for one owner cannot be deleted by another', () async {
     final service = _Service();
     final a = service.connect(), b = service.connect('student-b');
     await a.share(_server, sample());
-    await b.share(_server, sample());
+    await b.share(_server, sample(account: 'student-b'));
     service.management = (method, url, key, body, check) async =>
         _reply(200, _list([_grant('a' * 64)]));
     final selected = (await a.connections()).items.single;
@@ -2430,7 +2487,7 @@ void main() {
     };
     return GakujoAgenda.capture(
       now: DateTime(2026),
-      account: 'a',
+      account: 'student-a',
       readList: list(false),
       unreadList: list(true),
       current: current,
@@ -3872,22 +3929,46 @@ void main() {
     );
   }
 
+  test('duplicate owner keys cannot authorize a second account', () async {
+    final service = _Service();
+    final a = service.connect();
+    await a.share(_server, sample());
+    final store = service.storage.values;
+    final records = jsonDecode(store.values.single) as Map;
+    records['student-b'] = {...records['student-a'] as Map, 'classes': false};
+    store[store.keys.single] = jsonEncode(records);
+    service.methods.clear();
+    final b = service.connect('student-b');
+    await expectLater(b.load(), _problem('重複'));
+    expect(b.origin, isNull);
+    expect(b.canPair, isFalse);
+    await expectLater(b.issueCode(), throwsA(isA<ConnectorException>()));
+    await expectLater(a.connections(), _problem('重複'));
+    await expectLater(a.issueReadToken(), _problem('重複'));
+    await expectLater(a.share(_server, sample()), _problem('重複'));
+    expect(service.methods, isEmpty);
+    expect(await service.stop(), DeviceDisconnectResult.disconnected);
+    expect(service.shared, isEmpty);
+  });
+
   test(
     'restart requires a check per account, even for identical saved bytes',
     () async {
       final service = _Service();
       await service.connect().share(_server, sample());
       final records = jsonDecode(service.storage.values.values.single);
-      records['student-b'] = records['student-a'];
       final restarted = _ReadOnlyStorage(jsonEncode(records));
       service.overrideStorage = restarted;
       service.methods.clear();
       final a = service.connect();
       final b = service.connect('student-b');
       await a.load();
-      await b.load();
       await a.checkStatus();
       expect(a.active, isTrue);
+      // Exercise the in-memory session cache independently of duplicate keys
+      // in a single storage read, which are now rejected during load.
+      restarted.data = jsonEncode({'student-b': records['student-a']});
+      await b.load();
       expect(b.needsStatusCheck, isTrue);
       expect(b.lastShared, isNull);
       for (final issue in [b.issueCode, b.issueReadToken]) {
@@ -4223,7 +4304,9 @@ void main() {
   ) async {
     final service = _Service();
     expect(await service.stop(), DeviceDisconnectResult.noRecords);
-    await service.connect('student-b').share(_server, sample());
+    await service
+        .connect('student-b')
+        .share(_server, sample(account: 'student-b'));
     final store = service.storage.values;
     final key = store.keys.single;
     store[key] = jsonEncode({
@@ -4475,7 +4558,7 @@ void main() {
       await a.load();
       await b.load();
       await a.share(_server, sample());
-      await b.share(_server, sample());
+      await b.share(_server, sample(account: 'student-b'));
       service.methods.clear();
       var calls = 0;
       Future<DeviceDisconnectResult> stop() =>
