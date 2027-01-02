@@ -93,6 +93,29 @@ test('Google partial configuration fails closed while allowing device withdrawal
   assert.equal((await manage('DELETE')).status, 204);
 });
 
+test('Google browser pages use the shared IP limit and explain when to retry', async t => {
+  const config = structuredClone(packaged);
+  for (const [name, value] of Object.entries(google)) config.env[name] = { type: 'text', value };
+  config.env.LIMIT.simple.limit = 2;
+  config.env.IP_LIMIT.simple.limit = 6;
+  const { send, owner, manage } = await setup(t, config);
+  const start = await send('/share/google/start', { method: 'POST', headers: auth(owner) });
+  const { ticket } = await start.json();
+  // GET is repeatable. Allow a minute boundary during the test.
+  const visit = () => send('/google/start?ticket=' + ticket);
+  for (let i = 0; i < 6; i++) assert.equal((await visit()).status, 200);
+  let limited;
+  for (let i = 0; i < 7; i++) {
+    limited = await visit();
+    if (limited.status === 429) break;
+    assert.equal(limited.status, 200);
+  }
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('Retry-After'), '60');
+  assert.match(await limited.text(), /1分/);
+  assert.equal((await manage('DELETE')).status, 204);
+});
+
 test('Google app login and client consent share an identity on Workers', async t => {
   const config = structuredClone(packaged);
   for (const [name, value] of Object.entries(google)) config.env[name] = { type: 'text', value };

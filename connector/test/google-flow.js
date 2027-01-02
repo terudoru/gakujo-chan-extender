@@ -102,11 +102,14 @@ export function fixture(send, googleServer) {
       body: JSON.stringify({ client_name: 'Test client', redirect_uris: [redirect], token_endpoint_auth_method: 'none' }),
     })).json();
     const verifier = secret();
-    async function consent(sub) {
-      const start = await send('/authorize?' + new URLSearchParams({
+    function authorize() {
+      return send('/authorize?' + new URLSearchParams({
         response_type: 'code', client_id, redirect_uri: redirect, code_challenge: challenge(verifier),
         code_challenge_method: 'S256', resource: origin + '/mcp', scope: 'agenda:read offline_access', state: 'app-state',
       }));
+    }
+    async function consent(sub) {
+      const start = await authorize();
       const path = googleServer.authorize(start, sub);
       const page = await send(path, { headers: { cookie: cookie(start) } });
       assert.equal(page.status, 200);
@@ -136,9 +139,42 @@ export function fixture(send, googleServer) {
     }
     const refresh = refresh_token => send('/token', { method: 'POST',
       body: new URLSearchParams({ grant_type: 'refresh_token', client_id, refresh_token }) });
-    return { consent, exchange, refresh };
+    return { authorize, consent, exchange, refresh };
   }
   return { device, action, upload, read, stop, begin, link, client };
+}
+
+async function checkMcpCancellation(send, authorize) {
+  async function cancellation() {
+    const start = await authorize();
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const params = new URLSearchParams({
+      state, error: 'access_denied', error_description: 'private', redirect_uri: 'https://other.example.org/',
+    });
+    return (extra = '', binding = cookie(start)) =>
+      send('/google/callback?' + params + extra, { headers: { cookie: binding } });
+  }
+  const cancel = await cancellation();
+  const localError = response => {
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.has('location'), false);
+  };
+  localError(await cancel('', ''));
+  localError(await cancel('&state=duplicate'));
+  const denied = await cancel();
+  assert.equal(denied.status, 303);
+  const url = new URL(denied.headers.get('location'));
+  assert.equal(url.origin + url.pathname, 'https://client.example.org/callback');
+  assert.deepEqual([...url.searchParams].sort(), [
+    ['error', 'access_denied'], ['iss', origin], ['state', 'app-state'],
+  ]);
+  assert.equal(denied.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(denied.headers.get('set-cookie'), /Max-Age=0/i);
+  localError(await cancel());
+  for (const extra of ['&code=unexpected', '&error=other']) {
+    const malformed = await cancellation();
+    localError(await malformed(extra));
+  }
 }
 
 export async function exerciseGoogle(send, googleServer, db, kv) {
@@ -172,7 +208,10 @@ export async function exerciseGoogle(send, googleServer, db, kv) {
   const other = secret();
   const third = await link(other, bob);
   assert.equal((await upload(other, '別人')).status, 204);
-  const { consent, exchange, refresh } = await client();
+  const { authorize, consent, exchange, refresh } = await client();
+  await checkMcpCancellation(send, authorize);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM google_consents').first('n'), 0);
+  assert.equal((await kv.list({ prefix: 'grant:' })).keys.length, 0);
   const empty = await consent('google-sub-other');
   assert.doesNotMatch(empty.html, /value="allow"/);
   assert.match((await empty.submit('', 'deny')).headers.get('location'), /access_denied/);

@@ -1,3 +1,4 @@
+import { authorizationErrorRedirect } from '@cloudflare/workers-oauth-provider';
 import { digest } from './members.js';
 import { googleAuthorization, googleIdentity, randomToken } from './google-oidc.js';
 import { lifetime } from './shares.js';
@@ -159,6 +160,11 @@ export async function googleCallback(req, env, consent) {
       new Headers({ 'Set-Cookie': name + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' }));
     }
     const upstream = await env.OAUTH_PROVIDER.finishUpstream(req);
+    // Only the bound MCP request knows the client's redirect URI and state.
+    // Do not forward Google's state, error text or any other callback fields.
+    if (!params.has('code') && params.getAll('error').length === 1 && params.get('error') === 'access_denied') {
+      return redirect(authorizationErrorRedirect(upstream.request, 'access_denied'), upstream.headers);
+    }
     if (!code || params.has('error')) return invalid();
     const { nonce, verifier } = upstream.data;
     const identity = await googleIdentity(env, code, nonce, verifier);

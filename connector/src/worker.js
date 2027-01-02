@@ -38,7 +38,9 @@ async function manage(request, env, ip, pathname) {
   if (!await allowed(env.LIMIT, bucket + owner)) return throttled();
   const google = !revoke && googleEnabled(env);
   if (pathname.startsWith('/share/google')) {
-    if (pathname.endsWith('/start') && !await allowed(env.LIMIT, 'google:' + ip)) return throttled();
+    // Cap new pending rows separately from the per-device management limit.
+    if (pathname === '/share/google/start' && request.method === 'POST' &&
+        !await allowed(env.BURST_LIMIT, 'google:' + ip)) return throttled();
     return googleDevice(request, db, owner, google);
   }
   if (pathname === '/share/join') {
@@ -259,7 +261,12 @@ async function route(req, env, ctx) {
       pathname.startsWith('/share/google/')) return manage(req, env, ip, pathname);
   if (pathname.startsWith('/google/')) {
     if (!googleEnabled(env)) return error(404);
-    if (!await allowed(env.LIMIT, 'login:' + ip)) return throttled();
+    // A single device visits the start page, posts the form and returns from Google.
+    if (!await allowed(env.IP_LIMIT, 'login:' + ip)) {
+      return page('ログインが混み合っています',
+        '<p>1分ほど待ってから、連携を始めたアプリやサービスでもう一度お試しください。</p>',
+        new Headers({ 'Retry-After': '60' }), 429);
+    }
     if (pathname === '/google/start') return devicePage(req, env);
   }
   if (pathname === '/register') {

@@ -90,6 +90,21 @@ for (const cases of [
   }
 });
 
+test('Google login at a shared IP supports a class of devices but still limits each owner', async t => {
+  await using app = await start(':memory:', '', google);
+  const { link, device } = googleFixture(t, app);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  for (let i = 0; i < 31; i++) await link(secret(), 'student-' + i);
+  const key = secret();
+  for (let i = 0; i < 30; i++) assert.equal((await device(key, '/google/start')).status, 200);
+  assert.equal((await device(key, '/google/start')).status, 429);
+  assert.equal((await device(secret(), '/google/start')).status, 200);
+  t.mock.timers.tick(60_000);
+  for (let i = 0; i < 120; i++) assert.equal((await device(secret(), '/google/start')).status, 200);
+  assert.equal((await device(secret(), '/google/start')).status, 429);
+  assert.equal((await device(key, '/google', 'GET')).status, 200);
+});
+
 test('Google links are immutable, pending attempts are disposable and DELETE always wins', async t => {
   await using app = await start(':memory:', '', google);
   const { link, begin, device, action, stop } = googleFixture(t, app);
