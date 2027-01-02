@@ -10,7 +10,7 @@
    - 自分でサーバーを運用する場合（[セルフホスト](#セルフホスト)）は、初回の確認画面で「自分のMCPサーバーを使う」を押します。「既定のサーバーに戻す」で元の設定に戻せます。
    - 「MCP サーバー URL」欄に HTTPS URL（例 `https://agenda.example.org/mcp`）を入力します。最初から欄が表示されていれば、直接入力できます。
    - 招待制のサーバーでは「招待コードを使う」を選び、管理者から受け取ったコードで端末を登録します。招待は端末・学情アカウントごとに必要です。同じ利用者が端末を追加する場合は、管理者に端末追加用の招待を依頼してください。端末を登録しただけでは学情のデータは送信されません。
-4. 「共有する」を押します。接続先に登録する URL とペアリングコードが表示されます。
+4. 「共有する」を押し、「コネクタを追加」で[接続先を選びます](#サービスから接続する)。
 
 ### 共有できる項目
 
@@ -97,17 +97,26 @@
 
 ## サービスから接続する
 
-**リモート MCP に対応する場合**は、接続先の設定に「MCP サーバー URL」を追加し、OAuth を選びます。ブラウザーでサーバーのドメイン、アプリ名、接続先を確認してください。自分で接続を始めた場合だけ、この許可画面にペアリングコードを入力します。コードは最長10分間、1回限り有効です。先に共有期限が切れた場合は、もう一度共有して接続してください。接続先を追加するときは「ペアリングコードを発行」を押します。
+初回は共有直後に「コネクタを追加」が開きます。共有中にもう一度開くには「ペアリングコードを発行」を押します。接続先を選ぶだけでは、外部ページは開かず、トークンも発行されません。
 
-**REST API や Bearer 認証を使う場合**は、コードの下にある「REST API・その他の認証方法」を開きます。接続先に合わせて REST API の URL または OpenAPI 定義 URL を登録します。OAuth が使えない場合は「トークンを発行してコピー」を押し、接続先の安全な認証欄に貼り付けます。読み取り専用トークンは最長30日間有効で、再発行すると以前のトークンは無効になります。**コードやトークンはチャットや URL に貼らないでください。**
+### Claude・ChatGPT
 
-| 接続先 | 設定を確認する場所 |
-|---|---|
-| [Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) | Custom Connector で API 情報を求められたら、OpenAPI 定義 URL を使います。 |
-| [ChatGPT の Dots](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) | Plugins で利用できるか確認します。[カスタム MCP サーバーの登録](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)にはワークスペースの権限が必要です。 |
-| [Claude Duet](https://support.claude.com/en/articles/11725091-when-to-use-desktop-and-web-connectors) | Claude のリモートコネクタを使います。Duet では一部機能に制限があります。 |
+1. 接続先を選び、「URLをコピーしてClaudeを開く」または「URLをコピーしてChatGPTを開く」を押します。別の端末で設定するときは「MCP サーバー URL」を末尾の `/mcp` まで入力してください。クラウドから到達できる HTTPS の URL が必要です。
+2. 接続先で次の操作をします。名前を求められたら「More Better Gakujo」と入力します。
+   - [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) では[コネクタ](https://claude.ai/customize/connectors)からカスタムコネクタを追加し、URL を貼り付けて OAuth を選びます。
+   - [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) では Web 版の [Plugins](https://chatgpt.com/plugins) →「＋」→「Add custom MCP server」で URL を貼り付け、OAuth を選びます。作成には対応する契約とワークスペースの権限が必要です。
+3. 自分で接続を始めた場合だけ、ブラウザーで共有サーバーのドメイン、アプリ名、接続先を確認し、許可画面にペアリングコードを入力します。コードは最長10分間、1回限り有効です。期限切れや別の接続先の追加には再発行が必要です。先に共有期限が切れたら、もう一度共有してください。
 
-各製品の掲載済みコネクタではありません。利用できる方式は契約や管理者の設定によって異なります。接続後は「取得日時と今週の未提出の課題を教えて」などで、学情の表示と照らし合わせてください。
+### Muse・その他のサービス
+
+- [Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) では「Muse への依頼文をコピー」を押し、依頼文を Muse に貼り付けます。共有サーバーの OpenAPI 定義 URL と読み取り専用コネクタの作成手順が入ります。共有内容、コード、トークンは含みません。Muse での動作は実アカウントでは未確認です。
+- 「その他」ではリモート MCP の URL と OAuth を使えます。REST API や Bearer 認証を使う場合は「REST API・その他の認証方法」を開き、必要に応じて REST API の URL または OpenAPI 定義 URL を登録します。
+
+Bearer 認証では、接続先に安全な認証欄がある場合だけ「トークンを発行してコピー」を押し、その欄に貼り付けます。読み取り専用トークンは最長30日間有効です。再発行すると、以前のトークンを使うすべてのサービスから読み取れなくなります。**コードやトークンはチャットや URL に貼らないでください。**
+
+### 接続を確かめる
+
+接続したコネクタを選んで「取得日時と今週の未提出の課題を教えて」などと尋ね、共有した内容と照らし合わせてください。各製品の掲載済みコネクタではありません。利用できる方式は契約や管理者の設定によって異なります。[ChatGPT の Dots](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) では Plugins を、[Claude Duet](https://support.claude.com/en/articles/11725091-when-to-use-desktop-and-web-connectors) ではリモートコネクタの利用可否を確認してください。
 
 ## 更新と解除
 

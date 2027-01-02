@@ -204,6 +204,9 @@ class _Service {
       expect(url.path, anyOf('/share', '/share/token'));
       return StarSyncHttpResponse(404, _Headers(), []);
     }
+    if (method == 'POST' && url == _server.resolve('/share/token')) {
+      return _reply(200, {'token': 'mbg_${'a' * 64}'});
+    }
     expect(url, _server.resolve('/share'));
     if (method == 'PUT') {
       if (putStatus == 204) shared[key] = jsonDecode(utf8.decode(body));
@@ -248,6 +251,7 @@ Future<void> _open(
   WidgetTester tester,
   _Service service, {
   String? defaultOrigin,
+  Future<bool> Function(Uri)? openUrl,
   GakujoAgenda? agenda,
   GakujoAgenda Function(Set<AgendaExtra> extras)? academicCapture,
   Future<XFile?> Function()? pickFile,
@@ -262,6 +266,7 @@ Future<void> _open(
       home: Scaffold(
         body: GakujoConnectorDialog(
           connector: service.connect(),
+          openUrl: openUrl ?? (_) async => false,
           loadNotice: loadNotice,
           loadReport: loadReport,
           pickFile: pickFile,
@@ -3978,6 +3983,127 @@ void main() {
     expect(find.textContaining('共有中　'), findsNothing);
   });
 
+  testWidgets('service guides copy only public setup data on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final service = _Service();
+    final opened = <String>[];
+    final copies = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copies.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    await _open(
+      tester,
+      service,
+      defaultOrigin: 'https://default.example.org',
+      openUrl: (url) async {
+        opened.add(url.toString());
+        return true;
+      },
+    );
+    await _tap(tester, '内容を確認');
+    await _tap(tester, '自分のMCPサーバーを使う');
+    const mcp = 'https://agenda.example.org/mcp';
+    await tester.enterText(find.widgetWithText(TextField, 'MCP サーバー URL'), mcp);
+    await tester.pumpAndSettle();
+    await _tap(tester, '共有する');
+    for (final name in ['ChatGPT', 'Muse', 'その他', 'Claude']) {
+      await _tap(tester, name);
+    }
+    expect(opened, isEmpty);
+    expect(copies, isEmpty);
+    expect(service.methods, ['GET', 'PUT', 'POST']);
+    expect(find.textContaining('カスタムコネクタ'), findsOneWidget);
+    expect(find.text(mcp), findsOneWidget);
+    expect(find.text('トークンを発行してコピー'), findsNothing);
+    await _tap(tester, 'URLをコピーしてClaudeを開く');
+    expect(opened, ['https://claude.ai/customize/connectors']);
+    expect(copies, [mcp]);
+
+    await _tap(tester, 'ChatGPT');
+    expect(find.textContaining('Plugins'), findsOneWidget);
+    expect(find.textContaining('権限'), findsOneWidget);
+    expect(find.text(mcp), findsOneWidget);
+    expect(find.textContaining('カスタムコネクタ'), findsNothing);
+    await _tap(tester, 'URLをコピーしてChatGPTを開く');
+    expect(opened.last, 'https://chatgpt.com/plugins');
+    expect(copies, [mcp, mcp]);
+
+    await _tap(tester, 'Muse');
+    expect(find.text('0123456789abcdef1234'), findsNothing);
+    expect(find.text(mcp), findsNothing);
+    expect(
+      find.text('https://agenda.example.org/openapi.json'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'Muse のヘルプを開く');
+    expect(opened, [
+      'https://claude.ai/customize/connectors',
+      'https://chatgpt.com/plugins',
+      'https://www.meta.com/en-gb/help/superintelligence/1687253048996149/',
+    ]);
+    expect(copies, [mcp, mcp]);
+    await _tap(tester, 'Muse への依頼文をコピー');
+    final prompt = copies.last;
+    expect(prompt, contains('https://agenda.example.org/openapi.json'));
+    expect(prompt, contains('GET /mcp/agenda'));
+    expect(prompt, contains('Bearer'));
+    expect(prompt, contains('チャットでは求めない'));
+    expect(prompt, contains('認証欄がなければ中止'));
+    expect(prompt, isNot(contains('0123456789abcdef1234')));
+    expect(prompt, isNot(contains('mbg_')));
+    expect(prompt, isNot(contains('課題1')));
+    expect(prompt, isNot(contains(service.shared.keys.single)));
+    expect(service.methods, ['GET', 'PUT', 'POST']);
+    await _tap(tester, 'トークンを発行してコピー');
+    expect(service.methods, ['GET', 'PUT', 'POST', 'POST']);
+    expect(copies.last, 'mbg_${'a' * 64}');
+    expect(find.textContaining('mbg_'), findsNothing);
+    await _tap(tester, 'Muse への依頼文をコピー');
+    expect(copies.last, prompt);
+    await tester.pump(const Duration(minutes: 3));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('failed launches keep the MCP URL and pairing code available', (
+    tester,
+  ) async {
+    final service = _Service();
+    var attempts = 0;
+    await _open(
+      tester,
+      service,
+      openUrl: (_) async {
+        if (++attempts == 1) return false;
+        throw const FormatException();
+      },
+    );
+    await _tap(tester, '内容を確認');
+    await _tap(tester, '共有する');
+    await _tap(tester, 'ChatGPT');
+    for (var i = 1; i <= 2; i++) {
+      await _tap(tester, 'URLをコピーしてChatGPTを開く');
+      expect(attempts, i);
+      expect(find.textContaining('開けませんでした'), findsOneWidget);
+      expect(find.text('https://agenda.example.org/mcp'), findsOneWidget);
+      expect(find.text('0123456789abcdef1234'), findsOneWidget);
+    }
+    expect(service.methods, ['GET', 'PUT', 'POST']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('normal ten minute code timeout does not end a valid share', (
     tester,
   ) async {
@@ -3985,11 +4111,15 @@ void main() {
     await service.connect().share(_server, sample());
     await _open(tester, service);
     await _tap(tester, 'ペアリングコードを発行');
+    await _tap(tester, 'ChatGPT');
     await tester.pump(const Duration(minutes: 9));
     expect(find.text('0123456789abcdef1234'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
     expect(find.text('0123456789abcdef1234'), findsNothing);
     expect(find.text('ペアリングコードを発行'), findsOneWidget);
+    await _tap(tester, 'ペアリングコードを発行');
+    expect(find.textContaining('Plugins'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   for (final token in [false, true]) {
@@ -4653,6 +4783,7 @@ void main() {
       expect(requests, isEmpty);
       await tap('共有する');
       expect(find.text('https://agenda.example.org/mcp'), findsOneWidget);
+      await tap('その他');
       await tap('REST API・その他の認証方法');
       expect(
         find.text('https://agenda.example.org/mcp/agenda'),
