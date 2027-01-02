@@ -27,6 +27,19 @@ double settingsRowHeight(BuildContext context) =>
 double settingsTwoLineRowHeight(BuildContext context) =>
     isGakujoPhone(context) ? 68 : 64;
 
+ListTileThemeData settingsListTileTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  return ListTileTheme.of(context).copyWith(
+    minTileHeight: isGakujoPhone(context) ? 48 : 40,
+    titleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurface,
+    ),
+    subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    ),
+  );
+}
+
 /// One tone for the header, sidebar and page, so only the cards stand out.
 Color settingsBackground(BuildContext context) {
   final colors = Theme.of(context).colorScheme;

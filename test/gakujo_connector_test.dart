@@ -21,6 +21,8 @@ import 'package:morebettergakujo_flutter/src/generated/connector_read.g.dart';
 import 'package:morebettergakujo_flutter/src/generated/report_watch.g.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_transport.dart';
 import 'package:morebettergakujo_flutter/src/widgets/gakujo_connector_dialog.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_card.dart';
+import 'package:morebettergakujo_flutter/src/widgets/settings_sections.dart';
 
 import 'support/memory_secure_storage.dart';
 
@@ -4062,6 +4064,44 @@ void main() {
     expect(find.text('端末の設定だけを削除'), findsNothing);
     expect(find.text('記録の削除を再試行'), findsOneWidget);
     expect(find.textContaining('共有中　'), findsNothing);
+  });
+
+  testWidgets('connector uses settings rows and keeps phone tap targets', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _open(tester, _Service());
+
+    void checkStep(String title) {
+      expect(find.widgetWithText(SettingsSubheading, title), findsOneWidget);
+      expect(find.byType(SettingsCard), findsOneWidget);
+    }
+
+    checkStep('コネクタ');
+    final classes = find.widgetWithText(CheckboxListTile, '授業予定');
+    final context = tester.element(classes);
+    expect(
+      ListTileTheme.of(context).titleTextStyle,
+      settingsListTileTheme(context).titleTextStyle,
+    );
+    expect(tester.getSize(classes).height, greaterThanOrEqualTo(48));
+    await _tap(tester, '内容を確認');
+    checkStep('共有内容の確認');
+    await _tap(tester, '共有する');
+    checkStep('コネクタを追加');
+    for (final service in ['Claude', 'ChatGPT']) {
+      final row = find.widgetWithText(ListTile, 'URLをコピーして$serviceを開く');
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    }
+    final copy = find.ancestor(
+      of: find.byTooltip('MCP サーバー URLをコピー'),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.getSize(copy).shortestSide, greaterThanOrEqualTo(48));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('service guides copy only public setup data on a narrow phone', (
