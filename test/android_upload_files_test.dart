@@ -268,6 +268,34 @@ void main() {
     expect(result, isEmpty);
     expect(messages, isEmpty);
   });
+
+  test('preserves a custom PDF filename from the scanner', () async {
+    final pdf = await cachedFile('第3回レポート.pdf');
+    final result = await pickAndroidUploadFiles(
+      const _SelectorParams(acceptTypes: ['application/pdf']),
+      chooseSource: (_, _) async => AndroidUploadSource.scanPdf,
+      scanPdf: () async => XFile(pdf.path, name: '第3回レポート.pdf'),
+    );
+
+    expect(result, [pdf.uri.toString()]);
+    expect(
+      File.fromUri(Uri.parse(result.single)).uri.pathSegments.last,
+      '第3回レポート.pdf',
+    );
+  });
+
+  test('recovers the first readable photo from multi-image lost data', () async {
+    final cached = await cachedFile('gallery.jpg');
+    final errors = <String>[];
+    final path = await recoverAndroidUploadPhoto(
+      imagePicker: _FakeImagePicker(
+        recovery: LostDataResponse(files: [XFile(cached.path)]),
+      ),
+      onError: errors.add,
+    );
+    expect(path, cached.path);
+    expect(errors, isEmpty);
+  });
 }
 
 // cross_file currently ignores the constructor's name on dart:io. Model a

@@ -683,7 +683,7 @@ const String _gakujoAssignmentAttachmentJsPrefix = r'''(function(__mbgConfig) {
             group = doc.createElement("span");
             group.appendChild(button2("共有したファイルを添付", "share"));
             group.appendChild(button2("編集したファイルを添付", "edited"));
-            if (__mbgConfig.scan) group.appendChild(button2("撮ってPDFにする", "scan"));
+            if (__mbgConfig.scan) group.appendChild(button2("写真をPDFにする", "scan"));
             if (__mbgConfig.drop) {
               group.setAttribute("data-mbg-attachment-drop-group", "");
               group.style.display = "block";

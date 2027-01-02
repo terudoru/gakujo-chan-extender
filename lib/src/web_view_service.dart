@@ -492,7 +492,11 @@ Future<String?> recoverAndroidUploadPhoto({
     if (response.exception case final error?) {
       throw error;
     }
-    final path = response.file?.path;
+    final path = response.file?.path ??
+        response.files
+            ?.map((file) => file.path)
+            .where((path) => path.isNotEmpty)
+            .firstOrNull;
     if (response.isEmpty || path == null || path.isEmpty) {
       return null;
     }
@@ -729,7 +733,7 @@ class _AndroidUploadHostState extends State<_AndroidUploadHost> {
             if (acceptsPdf)
               ListTile(
                 leading: const Icon(LucideIcons.scanText, size: 18),
-                title: const Text('撮ってPDFにする'),
+                title: const Text('写真をPDFにする'),
                 onTap: () =>
                     Navigator.of(sheetContext).pop(AndroidUploadSource.scanPdf),
               ),

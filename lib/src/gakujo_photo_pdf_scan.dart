@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -18,34 +19,105 @@ const _maxPhotoBytes = 12 * 1024 * 1024;
 const _maxPhotoPixels = 24000000;
 const _photoSize = 1800;
 const _uploadLimit = 5000000;
-const _fileName = '撮影した答案.pdf';
+const _defaultBaseFileName = '撮影した答案';
+const _pdfExtension = '.pdf';
+const _maxFileNameLength = 200;
+const _maxFileNameBytes = 240;
 const _directoryPrefix = 'mbg-photo-pdf-';
 const _unreadablePhoto = '写真を読み込めませんでした。撮り直してください。';
 const _oversizePdf = '5 MBを超えました。ページを分けてください';
 
 typedef GakujoScannedPhoto = ({String path, int turns});
+typedef _ScannerPage = ({int id, String path, int turns});
 
-/// Opens a camera session and returns the temporary PDF chosen by the user.
-/// The caller can discard it after transferring the bytes to an upload field.
+/// Normalizes a user-supplied PDF filename to a safe single-component `.pdf`
+/// name, falling back to `撮影した答案.pdf` when empty or unusable.
+@visibleForTesting
+String normalizeGakujoPhotoPdfFileName(String raw) {
+  var value = raw
+      .replaceAll(
+        RegExp(
+          r'[\x00-\x1F\x7F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+        ),
+        '',
+      )
+      .replaceAll(RegExp(r'[\\/:*?"<>|]'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  while (value.toLowerCase().endsWith(_pdfExtension)) {
+    value = value.substring(0, value.length - _pdfExtension.length).trimRight();
+  }
+  value = value.replaceFirst(RegExp(r'[. ]+$'), '');
+  if (value.isEmpty || value == '.' || value == '..') {
+    value = _defaultBaseFileName;
+  }
+  final firstSegment = value.split('.').first.trimRight();
+  if (RegExp(
+    r'^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$',
+    caseSensitive: false,
+  ).hasMatch(firstSegment)) {
+    value = '_$value';
+  }
+  final maxStemLength = _maxFileNameLength - _pdfExtension.length;
+  final maxStemBytes =
+      _maxFileNameBytes - utf8.encode(_pdfExtension).length;
+  if (value.length > maxStemLength ||
+      utf8.encode(value).length > maxStemBytes) {
+    final shortened = StringBuffer();
+    var bytes = 0;
+    for (final rune in value.runes) {
+      final char = String.fromCharCode(rune);
+      final charBytes = utf8.encode(char).length;
+      if (shortened.length + char.length > maxStemLength ||
+          bytes + charBytes > maxStemBytes) {
+        break;
+      }
+      shortened.write(char);
+      bytes += charBytes;
+    }
+    value = shortened.toString().replaceFirst(RegExp(r'[. ]+$'), '');
+    if (value.isEmpty || value == '.' || value == '..') {
+      value = _defaultBaseFileName;
+    }
+  }
+  return '$value$_pdfExtension';
+}
+
+/// Opens a photo-to-PDF session (camera or existing photos) and returns the
+/// temporary PDF chosen by the user. The caller can discard it after
+/// transferring the bytes to an upload field.
 Future<XFile?> showGakujoPhotoPdfScanner(
   BuildContext context, {
   XFile? Function()? takeRecoveredPhoto,
+  @visibleForTesting ImagePicker? imagePicker,
+  @visibleForTesting Future<Directory> Function()? temporaryDirectory,
 }) {
-  unawaited(_pruneExpiredPdfs());
+  unawaited(_pruneExpiredPdfs(temporaryDirectory: temporaryDirectory));
   return showGakujoDialog<XFile>(
     context: context,
-    builder: (context) =>
-        _PhotoPdfScanner(takeRecoveredPhoto: takeRecoveredPhoto),
+    builder: (context) => _PhotoPdfScanner(
+      takeRecoveredPhoto: takeRecoveredPhoto,
+      imagePicker: imagePicker,
+      temporaryDirectory: temporaryDirectory,
+    ),
   );
 }
 
-Future<void> discardGakujoPhotoPdf(XFile file) async {
+Future<void> discardGakujoPhotoPdf(
+  XFile file, {
+  @visibleForTesting Future<Directory> Function()? temporaryDirectory,
+}) async {
   try {
-    final directory = File(file.path).parent.absolute;
-    final root = (await getTemporaryDirectory()).absolute;
-    if (file.name == _fileName &&
+    final entity = File(file.path).absolute;
+    final directory = entity.parent.absolute;
+    final root = (await (temporaryDirectory ?? getTemporaryDirectory)()).absolute;
+    final baseName = p.basename(entity.path);
+    final entityType =
+        await FileSystemEntity.type(entity.path, followLinks: false);
+    if (baseName.toLowerCase().endsWith(_pdfExtension) &&
         directory.parent.path == root.path &&
         _isScanDirectory(directory) &&
+        entityType != FileSystemEntityType.link &&
         await FileSystemEntity.type(directory.path, followLinks: false) ==
             FileSystemEntityType.directory) {
       await _deletePdfDirectory(directory);
@@ -60,9 +132,11 @@ bool _isScanDirectory(Directory directory) => directory.uri.pathSegments
     .last
     .startsWith(_directoryPrefix);
 
-Future<void> _pruneExpiredPdfs() async {
+Future<void> _pruneExpiredPdfs({
+  Future<Directory> Function()? temporaryDirectory,
+}) async {
   try {
-    final root = await getTemporaryDirectory();
+    final root = await (temporaryDirectory ?? getTemporaryDirectory)();
     final cutoff = DateTime.now().subtract(const Duration(days: 1));
     await for (final entry in root.list(followLinks: false)) {
       if (entry is Directory &&
@@ -77,9 +151,17 @@ Future<void> _pruneExpiredPdfs() async {
 }
 
 Future<void> _deletePdfDirectory(Directory directory) async {
-  await _deleteTemporaryPhoto(
-    p.join(directory.path, _fileName),
-  );
+  try {
+    await for (final entry in directory.list(followLinks: false)) {
+      if (entry is File &&
+          await FileSystemEntity.type(entry.path, followLinks: false) ==
+              FileSystemEntityType.file) {
+        await _deleteTemporaryPhoto(entry.path);
+      }
+    }
+  } on FileSystemException {
+    // Another cleanup can have removed the directory already.
+  }
   try {
     await directory.delete();
   } on FileSystemException {
@@ -176,28 +258,41 @@ Uint8List _encodePage(img.Image photo, int byteLimit) {
 }
 
 class _PhotoPdfScanner extends StatefulWidget {
-  const _PhotoPdfScanner({this.takeRecoveredPhoto});
+  const _PhotoPdfScanner({
+    this.takeRecoveredPhoto,
+    this.imagePicker,
+    this.temporaryDirectory,
+  });
 
   final XFile? Function()? takeRecoveredPhoto;
+  final ImagePicker? imagePicker;
+  final Future<Directory> Function()? temporaryDirectory;
 
   @override
   State<_PhotoPdfScanner> createState() => _PhotoPdfScannerState();
 }
 
 class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
-  final _picker = ImagePicker();
-  final _pages = <GakujoScannedPhoto>[];
+  late final _picker = widget.imagePicker ?? ImagePicker();
+  final _fileNameController =
+      TextEditingController(text: _defaultBaseFileName);
+  final _pages = <_ScannerPage>[];
   late bool _canAddRecovered = widget.takeRecoveredPhoto != null;
+  int _nextPageId = 0;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    for (final page in _pages) {
-      unawaited(_deleteTemporaryPhoto(page.path));
+    _fileNameController.dispose();
+    for (final path in {for (final page in _pages) page.path}) {
+      unawaited(_deleteTemporaryPhoto(path));
     }
     super.dispose();
   }
+
+  _ScannerPage _newPage(String path) =>
+      (id: _nextPageId++, path: path, turns: 0);
 
   Future<void> _takePhoto() async {
     if (_busy || _pages.length >= _maxPages) return;
@@ -215,7 +310,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
       );
       if (photo == null || photo.path.isEmpty) return;
       if (mounted) {
-        setState(() => _pages.add((path: photo.path, turns: 0)));
+        setState(() => _pages.add(_newPage(photo.path)));
       } else {
         await _deleteTemporaryPhoto(photo.path);
       }
@@ -230,13 +325,83 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
     }
   }
 
+  Future<void> _pickPhotos() async {
+    if (_busy || _pages.length >= _maxPages) return;
+    final remaining = _maxPages - _pages.length;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final picked = <XFile>[];
+      if (remaining == 1) {
+        final photo = await _picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: _photoSize.toDouble(),
+          maxHeight: _photoSize.toDouble(),
+          imageQuality: 92,
+          requestFullMetadata: false,
+        );
+        if (photo != null) picked.add(photo);
+      } else {
+        picked.addAll(
+          await _picker.pickMultiImage(
+            maxWidth: _photoSize.toDouble(),
+            maxHeight: _photoSize.toDouble(),
+            imageQuality: 92,
+            limit: remaining,
+            requestFullMetadata: false,
+          ),
+        );
+      }
+      final paths = [
+        for (final photo in picked)
+          if (photo.path.isNotEmpty) photo.path,
+      ];
+      if (paths.isEmpty) return;
+      if (!mounted) {
+        for (final path in paths.toSet()) {
+          await _deleteTemporaryPhoto(path);
+        }
+        return;
+      }
+      final toAdd = paths.take(remaining).toList();
+      final dropped = paths.skip(remaining).toList();
+      final keptPaths = {
+        for (final page in _pages) page.path,
+        ...toAdd,
+      };
+      for (final path in dropped.toSet()) {
+        if (!keptPaths.contains(path)) {
+          unawaited(_deleteTemporaryPhoto(path));
+        }
+      }
+      setState(() {
+        for (final path in toAdd) {
+          _pages.add(_newPage(path));
+        }
+        if (dropped.isNotEmpty) {
+          _error = '最大$_maxPagesページのため、先頭${toAdd.length}枚を追加しました。';
+        }
+      });
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _error = '写真へのアクセス許可を確認してください';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _addRecoveredPhoto() {
     if (_busy || !_canAddRecovered || _pages.length >= _maxPages) return;
     final photo = widget.takeRecoveredPhoto?.call();
     setState(() {
       _canAddRecovered = false;
       if (photo != null && photo.path.isNotEmpty) {
-        _pages.add((path: photo.path, turns: 0));
+        _pages.add(_newPage(photo.path));
         _error = null;
       } else {
         _error = '撮影した写真が見つかりませんでした。';
@@ -245,20 +410,23 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
   }
 
   // A second tap can arrive before the row is rebuilt after an edit.
-  bool _showsPhoto(int index, String path) =>
-      !_busy && index < _pages.length && _pages[index].path == path;
+  bool _showsPhoto(int index, int id) =>
+      !_busy && index < _pages.length && _pages[index].id == id;
 
-  void _removePhoto(int index, GakujoScannedPhoto photo) {
-    if (!_showsPhoto(index, photo.path)) return;
+  void _removePhoto(int index, _ScannerPage photo) {
+    if (!_showsPhoto(index, photo.id)) return;
     setState(() {
       _pages.removeAt(index);
       _error = null;
     });
-    unawaited(_deleteTemporaryPhoto(photo.path));
+    if (!_pages.any((page) => page.path == photo.path)) {
+      unawaited(_deleteTemporaryPhoto(photo.path));
+    }
   }
 
   Future<void> _createPdf() async {
     if (_busy || _pages.isEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;
       _error = null;
@@ -266,14 +434,22 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
     Directory? directory;
     var transferred = false;
     try {
-      final bytes = await compute(buildGakujoPhotoPdf, List.of(_pages));
+      final fileName = normalizeGakujoPhotoPdfFileName(
+        _fileNameController.text,
+      );
+      final pages = <GakujoScannedPhoto>[
+        for (final page in _pages) (path: page.path, turns: page.turns),
+      ];
+      final bytes = await compute(buildGakujoPhotoPdf, pages);
       if (!mounted) return;
-      final root = await getTemporaryDirectory();
+      final root = await (widget.temporaryDirectory ?? getTemporaryDirectory)();
       directory = await root.createTemp(_directoryPrefix);
-      final file = File(p.join(directory.path, _fileName));
+      final file = File(p.join(directory.path, fileName));
       await file.writeAsBytes(bytes);
       if (!mounted) return;
-      Navigator.of(context).pop(XFile(file.path, mimeType: 'application/pdf'));
+      Navigator.of(context).pop(
+        XFile(file.path, name: fileName, mimeType: 'application/pdf'),
+      );
       transferred = true;
     } on FormatException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -303,13 +479,30 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
               iconSize: 20,
               icon: const Icon(LucideIcons.x),
             ),
-            title: const Text('撮ってPDFにする'),
+            title: const Text('写真をPDFにする'),
           ),
           body: SafeArea(
             top: false,
             child: Column(
               children: [
                 if (_busy) const LinearProgressIndicator(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TextField(
+                    controller: _fileNameController,
+                    enabled: !_busy,
+                    maxLines: 1,
+                    textInputAction: TextInputAction.done,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
+                    decoration: const InputDecoration(
+                      labelText: 'PDFファイル名',
+                      hintText: _defaultBaseFileName,
+                      suffixText: _pdfExtension,
+                      isDense: true,
+                    ),
+                  ),
+                ),
                 if (_error case final error?)
                   Padding(
                     padding: const EdgeInsets.all(12),
@@ -322,7 +515,9 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
                   ),
                 Expanded(
                   child: _pages.isEmpty
-                      ? const Center(child: Text('答案を1ページずつ撮影してください。'))
+                      ? const Center(
+                          child: Text('答案を撮影するか、写真を選んでください。'),
+                        )
                       : ReorderableListView.builder(
                           buildDefaultDragHandles: false,
                           itemCount: _pages.length,
@@ -355,6 +550,11 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
                         icon: const Icon(LucideIcons.camera),
                         label: Text(_pages.isEmpty ? '写真を撮る' : '続けて撮る'),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: canAdd ? _pickPhotos : null,
+                        icon: const Icon(LucideIcons.images),
+                        label: const Text('写真を選ぶ'),
+                      ),
                       FilledButton(
                         onPressed: _busy || _pages.isEmpty ? null : _createPdf,
                         child: Text('PDFを添付（${_pages.length}ページ）'),
@@ -373,7 +573,7 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
   Widget _buildPage(int index) {
     final photo = _pages[index];
     return ListTile(
-      key: ValueKey(photo.path),
+      key: ValueKey(photo.id),
       leading: SizedBox.square(
         dimension: 52,
         child: RotatedBox(
@@ -396,9 +596,10 @@ class _PhotoPdfScannerState extends State<_PhotoPdfScanner> {
             onPressed: _busy
                 ? null
                 : () {
-                    if (!_showsPhoto(index, photo.path)) return;
+                    if (!_showsPhoto(index, photo.id)) return;
                     setState(() {
                       _pages[index] = (
+                        id: photo.id,
                         path: photo.path,
                         turns: (_pages[index].turns + 1) % 4,
                       );
