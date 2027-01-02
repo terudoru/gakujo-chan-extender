@@ -1,4 +1,22 @@
 export {};
+
+// A document restored from the back/forward cache can retain the navigation
+// timing of its original load. Remember pagehide across probes of that document.
+function navigationType() {
+  const page = window as Window & { __mbgPortalLeft?: boolean };
+  try {
+    if (page.__mbgPortalLeft === undefined) {
+      page.addEventListener('pagehide', () => { page.__mbgPortalLeft = true; }, { once: true });
+      page.__mbgPortalLeft = false;
+    }
+    if (page.__mbgPortalLeft) return 'back_forward';
+    const entry = page.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    return entry?.type ?? ['navigate', 'reload', 'back_forward'][page.performance.navigation.type] ?? 'unknown';
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
 function portalAuthStateProbe(): string {
   var documents: Document[] = [];
   function collect(win: Window) {
@@ -131,6 +149,7 @@ function portalAuthStateProbe(): string {
   }
 
   return JSON.stringify({
+    navigationType: navigationType(),
     hasLoginFields: hasLoginFields,
     hasTwoFactorField: hasTwoFactorField,
     hasAuthenticatedMarker: hasAuthenticatedMarker

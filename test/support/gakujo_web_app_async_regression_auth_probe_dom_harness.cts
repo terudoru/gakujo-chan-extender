@@ -73,6 +73,17 @@ function createWindow(specs, frameElement = null) {
 
 const window = createWindow(specs);
 const document = window.document;
-const output: any = vm.runInNewContext(generatedScript, {window, document});
+const navigation = process.argv[4];
+const events = new EventTarget();
+window.addEventListener = events.addEventListener.bind(events);
+window.performance = {
+  getEntriesByType: () => navigation ? [{type: navigation === 'cached' ? 'navigate' : navigation}] : [],
+};
+const probe = () => vm.runInNewContext(generatedScript, {window, document});
+if (navigation === 'cached') {
+  probe();
+  events.dispatchEvent(new Event('pagehide'));
+}
+const output: any = probe();
 process.stdout.write(output);
 

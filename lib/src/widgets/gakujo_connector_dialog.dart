@@ -1928,7 +1928,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                                 _assignments,
                                 Set.unmodifiable(_extras),
                               );
-                              captured.checkCurrent();
+                              captured.checkCurrent(account: _connector.account);
                               _agenda = captured;
                               _selectedReports.clear();
                               _noticePage = 0;

@@ -143,6 +143,17 @@ void main() {
       expect(uploadAborted, isTrue);
     });
 
+    test('logout and timeout abandon a pending account before returning to the portal', () {
+      for (final transition in ['logout', 'timeout']) {
+        final identity = GakujoLoginIdentity()..submit('account-b', navigation: 3);
+        identity.invalidateLoginNavigation(
+          'https://gakujo.iess.niigata-u.ac.jp/campusweb/campussquare.do?_eventId=$transition',
+          () {},
+        );
+        expect(identity.confirm(GakujoPortalAuthState.authenticated), isNull);
+      }
+    });
+
     test('a login form after the submit drops the candidate; 2FA keeps it', () {
       final identity = GakujoLoginIdentity();
       identity.submit('account-b', navigation: 3);
@@ -803,6 +814,17 @@ void main() {
   });
 
   group('portal authentication state', () {
+    test('the portal probe distinguishes fresh loads from history and cached documents', () async {
+      for (final type in ['navigate', 'reload', 'back_forward', 'cached', '']) {
+        final result = await _evaluateAuthProbe([], navigation: type);
+        expect(result['navigationType'], switch (type) {
+          'cached' => 'back_forward',
+          '' => 'unknown',
+          _ => type,
+        });
+      }
+    });
+
     group('embedding frames', () {
       const login = [
         {'tag': 'input', 'name': 'userId'},
@@ -2382,14 +2404,16 @@ List<GakujoCalendarCourse> _coursesForWeekdays(List<int> weekdays) {
 }
 
 Future<Map<String, dynamic>> _evaluateAuthProbe(
-  List<Map<String, Object>> elements,
-) async {
+  List<Map<String, Object>> elements, {
+  String navigation = 'navigate',
+}) async {
   final result = await Process.run(
       'node',
       [
         'test/support/gakujo_web_app_async_regression_auth_probe_dom_harness.cts',
         gakujoPortalAuthStateProbeScript,
         jsonEncode(elements),
+        navigation,
       ],
       stdoutEncoding: utf8,
       stderrEncoding: utf8);
