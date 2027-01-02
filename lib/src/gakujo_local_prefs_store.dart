@@ -43,7 +43,6 @@ extension AppearanceSettings on GakujoAppearance {
     kawaiiColor: (forKawaii ?? kawaii) ? rgb : kawaiiColor,
   );
 
-  // Explicit nulls let a reset participate in per-key sync like any edit.
   Map<String, Object?> toJson() => {
     'kawaii': kawaii,
     'matchSite': siteOverride,
@@ -89,8 +88,7 @@ class GakujoLocalPrefs {
     this.dismissedUpdateVersion,
   });
 
-  // Only fields chosen here or received from sync participate in merging.
-  // Missing fields use the default for display without writing that default.
+  // Older versions saved only the fields that had changed.
   final Map<String, Object?> appearanceValues;
   GakujoAppearance get appearance =>
       decodeAppearance(appearanceValues) ?? defaultAppearance;
@@ -120,38 +118,10 @@ class GakujoLocalPrefsStore {
   Future<GakujoLocalPrefs?> load() =>
       _enqueue(() async => (await _read(await _file()))?.prefs);
 
-  Future<bool> saveAppearance(
-    GakujoAppearance appearance, {
-    GakujoAppearance? previous,
-  }) => updateAppearance((stored) {
-    final before =
-        (previous ?? decodeAppearance(stored) ?? defaultAppearance).toJson();
-    final next = appearance.toJson();
-    // A direct reset on an unconfigured device explicitly chooses all defaults.
-    if (stored.isEmpty && previous == null && appearance == defaultAppearance) {
-      return next;
-    }
-    return {
-      ...stored,
-      for (final entry in next.entries)
-        if (entry.value != before[entry.key]) entry.key: entry.value,
-    };
-  });
-
-  // Read, compare and replace in the same file operation queue. Returning
-  // null from update refuses a stale sync without touching the file.
-  Future<bool> updateAppearance(
-    Map<String, Object?>? Function(Map<String, Object?> stored) update,
-  ) async {
-    var accepted = false;
-    await _enqueueUpdate((current) {
-      final stored = current?.appearanceValues ?? const <String, Object?>{};
-      final next = update(stored);
-      if (next == null) return null;
-      accepted = true;
-      if (identical(stored, next)) return null;
+  Future<void> saveAppearance(GakujoAppearance appearance) {
+    return _enqueueUpdate((current) {
       return GakujoLocalPrefs(
-        appearanceValues: next,
+        appearanceValues: appearance.toJson(),
         appSettings: current?.appSettings,
         appSettingsKeys: current?.appSettingsKeys,
         lastGpa: current?.lastGpa,
@@ -161,7 +131,6 @@ class GakujoLocalPrefsStore {
         dismissedUpdateVersion: current?.dismissedUpdateVersion,
       );
     });
-    return accepted;
   }
 
   Future<void> saveAppSettings(GakujoAppSettings settings) {

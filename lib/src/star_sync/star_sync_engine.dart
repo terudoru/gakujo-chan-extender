@@ -24,6 +24,7 @@ const starSyncStateKey = 'more_better_gakujo_star_sync_state';
 const _keyringPath = 'stars/keyring.json';
 const _deviceDirectory = 'stars/devices';
 const _backupDirectory = 'backups';
+const _legacyAppearance = 'appearance';
 const _collectionMaxBytes = 8 * 1024 * 1024;
 const _clearCollectionsKey = '\u0000collection-snapshot';
 const starSyncPendingDraftClearKey = 'more_better_gakujo_pending_draft_clear';
@@ -244,9 +245,10 @@ class StarSyncState {
       remoteCache: Map<String, dynamic>.from(json['remoteCache'] as Map),
       collectionStates: Map<String, dynamic>.from(
         json['collectionStates'] as Map? ?? {},
-      ),
+      )..remove(_legacyAppearance),
       disabledCollections: (json['disabledCollections'] as List? ?? [])
           .whereType<String>()
+          .where((name) => name != _legacyAppearance)
           .toSet(),
       retiredKeyIds: {
         for (final entry in (json['retiredKeyIds'] as Map? ?? {}).entries)
@@ -339,6 +341,7 @@ class StarSyncEngine {
   final List<StarSyncCollection> _collections;
 
   bool collectionEnabled(String name) =>
+      _collections.any((item) => item.name == name) &&
       !(_state?.disabledCollections.contains(name) ?? false);
 
   Future<void> setCollectionEnabled(String name, bool enabled) =>
@@ -684,6 +687,8 @@ class StarSyncEngine {
         final snapshots = Map<String, dynamic>.from(
           jsonDecode(encodedCollections) as Map,
         );
+        // An interrupted setup from an older version may still include a theme.
+        snapshots.remove(_legacyAppearance);
         for (final entry in snapshots.entries.toList()) {
           final matches = _collections.where((item) => item.name == entry.key);
           if (matches.length != 1 || entry.value is! Map) {
@@ -933,7 +938,7 @@ class StarSyncEngine {
       }
       await transport.delete(entry.path);
     }
-    for (final name in _collectionNames()) {
+    for (final name in _collectionNames(forDeletion: true)) {
       for (final entry in await transport.list('sync/$name')) {
         if (_currentAccount() != account) {
           throw const StarSyncAccountMismatchException();
@@ -2098,7 +2103,9 @@ class StarSyncEngine {
     });
   }
 
-  Set<String> _collectionNames() => {
+  Set<String> _collectionNames({bool forDeletion = false}) => {
+    // Keep old Drive files reachable only for an explicit reset or deletion.
+    if (forDeletion) _legacyAppearance,
     for (final collection in _collections)
       if (RegExp(r'^[a-z0-9-]+$').hasMatch(collection.name)) collection.name,
     for (final name in _state?.collectionStates.keys ?? <String>[])
@@ -3198,7 +3205,7 @@ class StarSyncEngine {
       await _requireBoundAccount();
       _assertCurrentAccount(_state!);
       await transport.delete('$_backupDirectory/$deviceId');
-      for (final name in _collectionNames()) {
+      for (final name in _collectionNames(forDeletion: true)) {
         await _requireBoundAccount();
         _assertCurrentAccount(_state!);
         await transport.delete('sync/$name/$deviceId');
@@ -3224,7 +3231,7 @@ class StarSyncEngine {
             await _requireBoundAccount();
             _assertCurrentAccount(_state!);
             await transport.delete('$_deviceDirectory/${_state!.deviceId}');
-            for (final name in _collectionNames()) {
+            for (final name in _collectionNames(forDeletion: true)) {
               await _requireBoundAccount();
               _assertCurrentAccount(_state!);
               await transport.delete('sync/$name/${_state!.deviceId}');

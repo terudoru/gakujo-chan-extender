@@ -48,6 +48,21 @@ void main() {
     expect((await store.load())!.appearance, defaultAppearance);
   });
 
+  test('a partial theme saved by an older version survives the next edit', () async {
+    final file = File('${directory.path}/${GakujoLocalPrefsStore.fileName}');
+    await file.writeAsString(jsonEncode({
+      'version': 1,
+      'appearance': {'kawaii': true, 'kawaiiColor': 0x84cafe},
+    }));
+    final initial = defaultAppearance.select(kawaii: true).withColor(0x84cafe);
+    expect((await store.load())!.appearance, initial);
+    final edited = initial.select(matchSite: false);
+    await store.saveAppearance(edited);
+    await store.saveAppSettings(const GakujoAppSettings());
+    final reopened = GakujoLocalPrefsStore(directory: directory);
+    expect((await reopened.load())!.appearance, edited);
+  });
+
   test('legacy or invalid appearance data leaves site styling off', () async {
     final file = File('${directory.path}/${GakujoLocalPrefsStore.fileName}');
     for (final raw in [null, 'bad', {'kawaii': 1, 'matchSite': 'yes',

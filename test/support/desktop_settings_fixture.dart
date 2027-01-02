@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_app_settings.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_report_draft_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
 import 'package:morebettergakujo_flutter/src/web_view_service.dart';
@@ -25,12 +26,8 @@ class _Prefs extends Fake implements GakujoLocalPrefsStore {
   final Future<void> Function(GakujoAppearance)? onSave;
 
   @override
-  Future<bool> saveAppearance(
-    GakujoAppearance value, {
-    GakujoAppearance? previous,
-  }) async {
+  Future<void> saveAppearance(GakujoAppearance value) async {
     await onSave?.call(value);
-    return true;
   }
 
   final GakujoLocalPrefs? initial;
@@ -156,6 +153,9 @@ class DesktopSettingsFixture {
       if (call.method == 'executeScript') {
         if (call.arguments == gakujoPortalAuthStateProbeScript) {
           return jsonEncode({'hasLoginFields': true});
+        }
+        if (call.arguments == GakujoReportDraftScript.buildExportAll()) {
+          return jsonEncode('{}');
         }
         return jsonEncode('');
       }

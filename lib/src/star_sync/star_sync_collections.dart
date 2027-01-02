@@ -21,7 +21,6 @@ typedef StarSyncCommitApply = Future<bool> Function(
 const starSyncCollectionLabels = {
   'favorites': 'お気に入り',
   'settings': '設定',
-  'appearance': 'テーマと配色',
   'report-drafts': 'レポート下書き',
   'notified-deadlines': '通知済みの締切',
 };

@@ -392,10 +392,11 @@ void main() {
         },
       ),
     );
+    expect(find.byKey(const ValueKey('appearance')), findsNothing);
+    expect(find.text('テーマと配色'), findsNothing);
     for (final entry in const {
       'favorites': 'お気に入り',
       'settings': '設定',
-      'appearance': 'テーマと配色',
       'report-drafts': 'レポート下書き',
       'notified-deadlines': '通知済みの締切',
     }.entries) {
@@ -743,6 +744,7 @@ void main() {
     await tester.tap(find.text('Google ドライブで同期'));
     await tester.pumpAndSettle();
     expect(find.textContaining('お気に入り（2件）'), findsOneWidget);
+    expect(find.textContaining('テーマと配色'), findsNothing);
     expect(find.textContaining('下書き（未確認件）'), findsOneWidget);
     expect(find.text('空にして始める'), findsOneWidget);
   });

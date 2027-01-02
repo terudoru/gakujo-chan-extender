@@ -2355,13 +2355,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
           commitLock: _settingsOperations.runExclusive,
           applyWithCommit: _applySyncedSettings,
         ),
-        StarSyncAppearanceCollection(
-          store: _localPrefsStore,
-          operations: _settingsOperations,
-          publish: (value) {
-            if (mounted) _applyAppearance(value);
-          },
-        ),
         StarSyncReportDraftsCollection(
           read: _readSyncedReportDrafts,
           apply: _applySyncedReportDrafts,
@@ -4467,13 +4460,8 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 await _trySaveSettings(() => _settingsOperations.runExclusive(() async {
                   final next = update(_appearance);
                   if (next == _appearance) return;
-                  if (await _localPrefsStore.saveAppearance(
-                    next,
-                    previous: _appearance,
-                  ) && mounted) {
-                    _applyAppearance(next);
-                    _scheduleStarSync();
-                  }
+                  await _localPrefsStore.saveAppearance(next);
+                  if (mounted) _applyAppearance(next);
                 }));
               }
 

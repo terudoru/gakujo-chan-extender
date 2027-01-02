@@ -2685,6 +2685,48 @@ void main() {
     engine.dispose();
   });
 
+  test('upgrade skips a theme clear and still clears favorites', () async {
+    final remote = _Transport();
+    final storage = _Storage();
+    final favorites = _Collection('favorites');
+    final appearance = _Collection('appearance')..entries = {'kawaii': true};
+    StarSyncEngine make({required bool legacy}) => StarSyncEngine(
+      activityStore: GakujoActivityStore(secureStorage: storage),
+      secureStorage: storage,
+      loginId: () => 'A',
+      transportFactory: (_) => remote,
+      collections: [if (legacy) appearance, favorites],
+    );
+    final old = make(legacy: true);
+    await old.setUpWithDrive(config);
+    favorites.entries = {'old': 'favorite'};
+    final state = jsonDecode(storage.values[starSyncStateKey]!) as Map;
+    state['pendingLocalClear'] = await old.snapshotLocalStars();
+    state['collectionStates']['appearance']['pendingApplyRetry'] = true;
+    state['collectionStates']['appearance']['applyRefusals'] = 5;
+    storage.values[starSyncStateKey] = jsonEncode(state);
+    final path = 'sync/appearance/${state['deviceId']}';
+    final uploaded = remote.files[path]!;
+    remote.files['sync/appearance/peer'] = [1];
+    old.dispose();
+
+    final engine = make(legacy: false);
+    addTearDown(engine.dispose);
+    await engine.load();
+    expect(favorites.entries, isEmpty);
+    await engine.syncNow();
+    expect(engine.status.value.lastError, isNull);
+    final saved = jsonDecode(storage.values[starSyncStateKey]!) as Map;
+    expect(saved['pendingLocalClear'], isEmpty);
+    expect(saved['collectionStates'], isNot(contains('appearance')));
+    expect(saved['pendingLocalChange'], isFalse);
+    expect(engine.collectionEnabled('appearance'), isFalse);
+    expect(engine.collectionEnabled('favorites'), isTrue);
+    expect(remote.files[path], same(uploaded));
+    expect(remote.gets, isNot(contains('sync/appearance/peer')));
+    expect(remote.files['sync/appearance/peer'], [1]);
+  });
+
   test('setup snapshot includes disabled collections', () async {
     final remote = _Transport();
     final storage = _Storage();
@@ -5213,7 +5255,7 @@ void main() {
     expect(idsB, idsA);
   });
 
-  test('disable deletes this device file once when requested', () async {
+  test('disable deletes this device and its legacy theme once when requested', () async {
     final remote = _Transport();
     final storage = _Storage();
     final engine = StarSyncEngine(
@@ -5223,8 +5265,14 @@ void main() {
       transportFactory: (_) => remote,
     );
     await engine.setUpWithDrive(config);
+    final id = jsonDecode(storage.values[starSyncStateKey]!)['deviceId'];
+    remote.files['sync/appearance/$id'] = [1];
+    remote.files['sync/appearance/other'] = [2];
     await engine.disable(deleteOwnRemoteFile: true);
-    expect(remote.deletes, 1);
+    expect(remote.deletes, 2);
+    expect(remote.files, isNot(contains('stars/devices/$id')));
+    expect(remote.files, isNot(contains('sync/appearance/$id')));
+    expect(remote.files['sync/appearance/other'], [2]);
   });
   test(
     'disabled setup reset removes old device files and clears local stars',
@@ -6904,9 +6952,11 @@ void main() {
     );
     await engine.setUpWithDrive(config);
     remote.files['sync/drafts/old-device'] = [1];
+    remote.files['sync/appearance/old-device'] = [2];
     remote.files['mbg-gakujo-handoff.v1.json'] = [7, 8, 9];
     await engine.resetRemoteWithDrive();
     expect(remote.files.containsKey('sync/drafts/old-device'), isFalse);
+    expect(remote.files.containsKey('sync/appearance/old-device'), isFalse);
     expect(remote.files['mbg-gakujo-handoff.v1.json'], [7, 8, 9]);
   });
 

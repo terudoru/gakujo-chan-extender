@@ -1530,10 +1530,7 @@ class _PreviewPrefs extends Fake implements GakujoLocalPrefsStore {
   Future<GakujoLocalPrefs?> load() async => null;
 
   @override
-  Future<bool> saveAppearance(
-    GakujoAppearance appearance, {
-    GakujoAppearance? previous,
-  }) async => true;
+  Future<void> saveAppearance(GakujoAppearance appearance) async {}
 
   @override
   Future<void> saveUpdateCheck({
