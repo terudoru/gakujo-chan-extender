@@ -94,17 +94,17 @@ env.IsNavigationAllowed = (url: any, allowlist: any) => {
   env.allowlist = allowlist;
   return allowed(url);
 };
-const plannerPolicy: any = {hosts: ['gakujo.terudoru.com'], host_suffixes: [], path_prefixes: ['/syllabus/']};
-for (const suffix of ['/syllabus/', '/syllabus/nested', '/syllabus/?course=a#plan']) {
-  assert.equal(env.IsNavigationAllowed('https://gakujo.terudoru.com' + suffix, plannerPolicy), true, suffix);
+const scopedPolicy: any = {hosts: ['docs.example.test'], host_suffixes: [], path_prefixes: ['/guide/']};
+for (const suffix of ['/guide/', '/guide/nested', '/guide/?section=a#intro']) {
+  assert.equal(env.IsNavigationAllowed('https://docs.example.test' + suffix, scopedPolicy), true, suffix);
 }
-for (const url of ['about:blank', 'https://gakujo.terudoru.com/planner/',
-  'https://gakujo.terudoru.com/syllabus', 'https://evil.invalid/syllabus/',
-  'https://gakujo.terudoru.com/syllabus/../outside',
-  'https://gakujo.terudoru.com/syllabus/%2e%2e/outside',
-  'https://gakujo.terudoru.com/syllabus/..',
-  'https://gakujo.terudoru.com/SYLLABUS/']) {
-  assert.equal(env.IsNavigationAllowed(url, plannerPolicy), false, url);
+for (const url of ['about:blank', 'https://docs.example.test/other/',
+  'https://docs.example.test/guide', 'https://evil.invalid/guide/',
+  'https://docs.example.test/guide/../outside',
+  'https://docs.example.test/guide/%2e%2e/outside',
+  'https://docs.example.test/guide/..',
+  'https://docs.example.test/GUIDE/']) {
+  assert.equal(env.IsNavigationAllowed(url, scopedPolicy), false, url);
 }
 const replayable: any = predicate(navigation, 'IsReplayableGakujoDownload', 'url', env);
 for (const query of ['_eventId=download', 'fileId=42&_EVENTID=DOWNLOAD', '_eventId=download&fileId=42#file']) {

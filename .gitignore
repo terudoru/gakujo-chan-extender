@@ -62,10 +62,6 @@ proxmox-jobs.sqlite3
 /docs/TASKS.md
 /docs/private/
 
-# Ignore the local build of the standalone legacy planner.
-/site/planner/
-/course_planner/dist/
-
 # Nix build outputs
 /result
 /result-*

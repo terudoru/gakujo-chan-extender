@@ -64,6 +64,8 @@ void main() {
       expect(auth.tokens, 0);
 
       await fixture.tap(find.text(cleanup));
+      expect(find.textContaining('履修手帖'), findsNothing);
+      expect(find.textContaining('成績・履修情報・時間割'), findsOneWidget);
       await fixture.tap(find.text('キャンセル').last);
       expect(auth.tokens, 0);
 

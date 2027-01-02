@@ -132,13 +132,13 @@ void main() {
   test(
     'the Flutter asset agrees with every public catalog row and pack',
     () async {
-      const source = 'course_planner/src';
+      const source = 'tool/connector_syllabus';
       final catalog = jsonDecode(
         File('$source/catalog-2026.json').readAsStringSync(),
       ) as Map;
       final packs = <String, Map>{};
       for (final file in Directory(
-        '$source/archive/content/packs',
+        '$source/packs',
       ).listSync().whereType<File>()) {
         if (!file.uri.pathSegments.last.startsWith('2026-')) continue;
         final pack = jsonDecode(file.readAsStringSync()) as Map;

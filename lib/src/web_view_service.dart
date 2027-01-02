@@ -829,9 +829,6 @@ class GakujoJavaScriptChannelGuard {
 class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   WebViewFlutterGakujoWebViewController(this._inner);
 
-  /// Called by dedicated hosted screens after checking their document URL.
-  Future<void> installTrustedChannels() => _inner.runJavaScript(_channelGuard.installScript());
-
   final WebViewController _inner;
   final GakujoJavaScriptChannelGuard _channelGuard = GakujoJavaScriptChannelGuard();
   final Stopwatch _contentProcessRecoveryClock = Stopwatch()..start();
@@ -886,13 +883,6 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
     final platform = _inner.platform;
     if (platform is LinuxWebViewController) {
       platform.setOnDownloadProgress(handler);
-    }
-  }
-
-  Future<void> setLinuxBlobDownloadScope(String scope) async {
-    final platform = _inner.platform;
-    if (platform is LinuxWebViewController) {
-      await platform.setBlobDownloadScope(scope);
     }
   }
 
@@ -976,11 +966,6 @@ class WebViewFlutterGakujoWebViewController implements GakujoWebViewController {
   Future<bool> hasLinuxFocus() async {
     final platform = _inner.platform;
     return platform is LinuxWebViewController && await platform.hasFocus();
-  }
-
-  Future<void> setLinuxZoomFactor(double zoom) async {
-    final platform = _inner.platform;
-    if (platform is LinuxWebViewController) await platform.setZoomFactor(zoom);
   }
 
   Future<void> releaseLinuxFocus() async {

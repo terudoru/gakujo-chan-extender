@@ -83,15 +83,13 @@ flutter build linux --debug
 | Windows アプリ | `build/windows/x64/runner/Debug/morebettergakujo_flutter.exe` |
 | Linux アプリ | `build/linux/x64/debug/bundle/` |
 
-### 履修手帖と公開シラバス
+### コネクタ用の公開シラバス
 
-履修手帖は本人だけが使う独立したサイトです。アプリには画面、ログイン、データの自動共有、コピー、履修登録への転記を組み込みません。以前共有したデータだけは Google アカウントの設定から確認後に削除できます。通常の同期、バックアップ、リセットはこのデータを変更しません。
+新潟大学の[公開シラバス](https://syllabus.niigata-u.ac.jp/campus-sy/)を基に、2026年度の4,347科目の一覧と開講所属別の資料を [tool/connector_syllabus/](../tool/connector_syllabus/) に収録しています。資料を更新したら `node tool/generate_connector_syllabus.mjs` でアプリ同梱の索引を再生成し、`node tool/generate_connector_syllabus.mjs --check` で一致を確認してください。
 
-`course_planner/` は旧版の保管場所です。公開シラバスの資料だけを `tool/generate_connector_syllabus.mjs` がビルド時に参照します。アプリは生成済みの同梱データを使います。`node tool/generate_connector_syllabus.mjs --check` で一致を確認してください。
+### 旧版で共有した学情データの削除
 
-旧版を個人で動かすには `course_planner/` で `npm ci`、`npm run dev` を実行し、表示されたローカル URL を開きます。`npm test` で単位計算と取り込み形式、Chrome があれば `npm run test:browser` で画面を確認できます。ビルド先は `course_planner/dist/` です。アプリの GitHub Pages には含めません。
-
-[年度別シラバス](../course_planner/src/archive/README.md)・[旧版の帳票取り込み](../course_planner/src/imports/README.md)・[旧版の端末間同期](../course_planner/sync/README.md)
+以前使った Google アカウントでログインし、設定の「アカウントと連携」から「以前共有した学情データを削除」を選んで確認すると、旧版が共有した成績・履修情報・時間割を削除できます。通常の同期、バックアップ、リセットではこれらのファイルを変更しません。
 
 ## 不具合・要望の受付
 

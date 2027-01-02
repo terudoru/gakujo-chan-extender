@@ -2874,7 +2874,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         title: const Text('共有した学情データを削除しますか？'),
         content: const Text(
           'Google ドライブから、旧版で共有した成績・履修情報・時間割を削除します。'
-          '履修手帖からも参照できなくなります。履修計画と通常の同期データは残ります。',
+          '履修計画と通常の同期データは残ります。',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('キャンセル')),

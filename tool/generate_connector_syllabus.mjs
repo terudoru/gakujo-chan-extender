@@ -4,8 +4,8 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 
 const year = "2026";
-const source = new URL("../course_planner/src/", import.meta.url);
-const directory = new URL("archive/content/packs/", source);
+const source = new URL("./connector_syllabus/", import.meta.url);
+const directory = new URL("packs/", source);
 const asset = new URL("../assets/connector_syllabus_2026.json.gz", import.meta.url);
 const read = url => JSON.parse(readFileSync(url, "utf8"));
 

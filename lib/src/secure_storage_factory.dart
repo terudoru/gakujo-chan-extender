@@ -50,6 +50,7 @@ class SecureStorageFactory {
     'more_better_gakujo_connector',
     'more_better_gakujo_2fa_secret',
     'more_better_gakujo_academic_cleanup_v1',
+    'more_better_gakujo_academic_cleanup_v2',
     'more_better_gakujo_active_login_account',
     'more_better_gakujo_activity_changes',
     'more_better_gakujo_activity_snapshots',

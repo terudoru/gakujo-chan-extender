@@ -20,6 +20,7 @@ void main() {
     storage.values.addAll({
       'planner_drive_capture_v5_test': 'cached',
       'planner_drive_capture_v2': 'old',
+      'planner_drive_last_success_first': '2026-12-01T00:00:00Z',
       'more_better_gakujo_planner_login_scope': 'scope',
       'planner_drive_sharing_enabled': 'false',
       'unrelated': 'keep',
@@ -31,6 +32,25 @@ void main() {
       storage.writeKeys.single: 'done',
       'planner_drive_sharing_enabled': 'false',
       'unrelated': 'keep',
+    });
+  });
+
+  test('clears old account timestamps even after the first cleanup', () async {
+    final storage = MemorySecureStorage();
+    storage.values.addAll({
+      'more_better_gakujo_academic_cleanup_v1': 'done',
+      'planner_drive_last_success_first': '2026-12-01T00:00:00Z',
+      'planner_drive_last_success_second': '2026-12-02T00:00:00Z',
+      'planner_drive_sharing_enabled': 'false',
+      'other_last_success_first': 'keep',
+    });
+    await clearLegacyAcademicCache(storage);
+    await clearLegacyAcademicCache(storage);
+    expect(storage.writeKeys, ['more_better_gakujo_academic_cleanup_v2']);
+    expect(storage.values, {
+      'more_better_gakujo_academic_cleanup_v2': 'done',
+      'planner_drive_sharing_enabled': 'false',
+      'other_last_success_first': 'keep',
     });
   });
 
