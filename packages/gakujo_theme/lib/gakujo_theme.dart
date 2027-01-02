@@ -8,6 +8,14 @@ export 'gakujo_dropdown.dart';
 export 'gakujo_motion.dart';
 export 'gakujo_surfaces.dart';
 
+/// Shared by settings sections and dialog titles.
+TextStyle? gakujoSectionTitleStyle(ThemeData theme, {required bool kawaii}) =>
+    theme.textTheme.titleSmall?.copyWith(
+      fontSize: 15,
+      fontWeight: kawaii ? FontWeight.w400 : FontWeight.w600,
+      color: theme.colorScheme.onSurface,
+    );
+
 ThemeData gakujoTheme({
   required TargetPlatform platform,
   String? fontFamily,
@@ -344,6 +352,11 @@ ThemeData _gakujoTheme({
       closeIconColor: colors.onSurfaceVariant,
     ),
     dialogTheme: theme.dialogTheme.copyWith(
+      titleTextStyle: gakujoSectionTitleStyle(theme, kawaii: kawaii),
+      contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        color: colors.onSurface,
+      ),
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       backgroundColor: themed
           ? panel

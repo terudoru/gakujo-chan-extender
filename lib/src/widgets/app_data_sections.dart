@@ -6,6 +6,8 @@ import 'package:gakujo_theme/gakujo_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
+import 'settings_card.dart';
+import 'settings_dialog.dart';
 import 'settings_sections.dart';
 import 'settings_search.dart';
 
@@ -45,42 +47,55 @@ Future<SettingsAction?> chooseSettingsAction(
   final owner = ModalRoute.of(context);
   final choice = await showGakujoDialog<SettingsAction>(
     context: context,
-    builder: (context) => GakujoSimpleDialog(
-      title: Text(title),
-      children: [
-        if (description != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-            child: Text(description),
-          ),
-        for (final action in actions)
-          ListTile(
-            // Lines the icons up with the title.
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            textColor: action.destructive
-                ? Theme.of(context).colorScheme.error
-                : null,
-            iconColor: action.destructive
-                ? Theme.of(context).colorScheme.error
-                : null,
-            leading: Icon(action.icon, size: 18),
-            title: Text(action.label),
-            subtitle: action.description == null
-                ? null
-                : Text(action.description!),
-            onTap: () => Navigator.of(context).pop(action),
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('キャンセル'),
-            ),
+    builder: (context) => SettingsDialogTheme(
+      child: GakujoAlertDialog(
+        insetPadding: const EdgeInsets.all(16),
+        titlePadding: SettingsDialogTheme.titlePadding,
+        contentPadding: SettingsDialogTheme.contentPadding,
+        actionsPadding: SettingsDialogTheme.actionsPadding,
+        title: SettingsSubheading(title),
+        scrollable: true,
+        content: SizedBox(
+          width: 352,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              if (description != null) Text(description),
+              SettingsCard(
+                child: SettingsSearchColumn.rows(
+                  children: [
+                    for (final action in actions)
+                      SettingsBleed(
+                        child: ListTile(
+                          textColor: action.destructive
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                          leading: action.destructive
+                              ? Icon(action.icon, size: 18,
+                                  color: Theme.of(context).colorScheme.error)
+                              : SettingsIconTile(action.icon),
+                          title: Text(action.label),
+                          subtitle: action.description == null
+                              ? null
+                              : Text(action.description!),
+                          onTap: () => Navigator.of(context).pop(action),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('キャンセル'),
+          ),
+        ],
+      ),
     ),
   );
   return context.mounted && owner?.isCurrent != false ? choice : null;

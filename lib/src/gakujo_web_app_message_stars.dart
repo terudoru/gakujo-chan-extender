@@ -226,24 +226,15 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
               final visible = queryStarredMessages(
                 entries, query, sort, search: searchIndex,
               );
-              final size = MediaQuery.sizeOf(context);
-              final searchHeight =
-                  72 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 2;
               final search = TextField(
                 controller: searchController,
-                decoration: InputDecoration(
-                  labelText: phone ? '通知を検索' : '保存した通知を検索',
-                  hintText: '表題・本文・差出人など',
-                  prefixIcon: query.isEmpty
-                      ? const Icon(LucideIcons.search, size: 18)
-                      : null,
-                  suffixIcon: query.isEmpty
+                decoration: settingsSearchDecoration(
+                  context,
+                  label: phone ? '通知を検索' : '保存した通知を検索',
+                  hint: '表題・本文・差出人など',
+                  onClear: query.isEmpty
                       ? null
-                      : IconButton(
-                          tooltip: '検索をクリア',
-                          icon: const Icon(LucideIcons.x, size: 18),
-                          onPressed: () => setDialogState(searchController.clear),
-                        ),
+                      : () => setDialogState(searchController.clear),
                 ),
                 onChanged: (_) => setDialogState(() {}),
               );
@@ -281,11 +272,12 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                     : LucideIcons.search,
                 message: entries.isEmpty ? 'スター付き通知なし' : '一致する通知はありません。',
               );
-              return PhoneDialog(
-                title: _historyDialogTitle(
-                  phone ? 'スター付き通知' : 'スター付き連絡通知',
-                  returned,
-                ),
+              return SettingsListDialog(
+                title: phone ? 'スター付き通知' : 'スター付き連絡通知',
+                icon: gakujoLayoutItemIcon('messageStars'),
+                navigation: _historyDialogNavigation(returned),
+                fullscreenOnPhone: true,
+                compactDesktop: true,
                 appBarActions: phone
                     ? [
                         syncButton,
@@ -315,217 +307,191 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
                       ]
                     : null,
                 appBarBottom: phone && entries.isNotEmpty
-                    ? PreferredSize(
-                        preferredSize: Size.fromHeight(searchHeight),
-                        child: SizedBox(
-                          height: searchHeight,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                            child: search,
+                    ? phoneListSearch(context, search)
+                    : null,
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!phone) ...[
+                      if (entries.isNotEmpty) ...[
+                        search,
+                        const SizedBox(height: 4),
+                      ],
+                      Wrap(
+                        spacing: 16,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (entries.isNotEmpty) ...[
+                            Text('${visible.length} / ${entries.length} 件'),
+                            sortControl,
+                          ],
+                          syncButton,
+                        ],
+                      ),
+                    ],
+                    if (!phone && entries.isNotEmpty) const SizedBox(height: 4),
+                    if (syncError != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          syncError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
-                      )
-                    : null,
-                content: SizedBox(
-                  width: 512,
-                  height: visible.isEmpty ? null : size.height * .70,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!phone) ...[
-                        if (entries.isNotEmpty) ...[
-                          search,
-                          const SizedBox(height: 12),
-                        ],
-                        Wrap(
-                          spacing: 16,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (entries.isNotEmpty) ...[
-                              Text('${visible.length} / ${entries.length} 件'),
-                              sortControl,
-                            ],
-                            syncButton,
-                          ],
-                        ),
-                      ],
-                      if (!phone && entries.isNotEmpty) const Divider(),
-                      if (syncError != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            syncError!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                      ),
+                    if (needsGoogleLogin)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: ValueListenableBuilder(
+                            valueListenable: _googleLoginRunning,
+                            builder: (_, running, _) => Wrap(
+                              spacing: 8,
+                              children: [
+                                FilledButton(
+                                  onPressed: running || syncing
+                                      ? null
+                                      : logInAndSync,
+                                  child: const Text('Google に再ログイン'),
+                                ),
+                                if (running &&
+                                    (Platform.isWindows ||
+                                        Platform.isMacOS ||
+                                        Platform.isLinux))
+                                  TextButton(
+                                    onPressed: _cancelGoogleSignIn,
+                                    child: const Text('キャンセル'),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
-                      if (needsGoogleLogin)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: ValueListenableBuilder(
-                              valueListenable: _googleLoginRunning,
-                              builder: (_, running, _) => Wrap(
-                                spacing: 8,
+                      ),
+                    if (visible.isEmpty)
+                      phone
+                          ? Expanded(
+                              child: pullToSync(
+                                CustomScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  slivers: [
+                                    SliverFillRemaining(
+                                      hasScrollBody: false,
+                                      child: emptyState,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : emptyState
+                    else
+                      Flexible(
+                        child: pullToSync(SettingsRecordList(
+                          key: ValueKey((query, sort)),
+                          physics: phone
+                              ? const AlwaysScrollableScrollPhysics()
+                              : null,
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final entry = visible[index];
+                            return ListTile(
+                              leading: Icon(
+                                LucideIcons.star,
+                                color: GakujoSurfaceTheme.of(context).kawaii
+                                    ? Theme.of(context).colorScheme.tertiary
+                                    : const Color(0xFFF5B700),
+                              ),
+                              title: Text(
+                                entry.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  FilledButton(
-                                    onPressed: running || syncing
-                                        ? null
-                                        : logInAndSync,
-                                    child: const Text('Google に再ログイン'),
+                                  Text(
+                                    [entry.genre, entry.sender]
+                                        .where((text) => text.isNotEmpty)
+                                        .join('・'),
                                   ),
-                                  if (running &&
-                                      (Platform.isWindows ||
-                                          Platform.isMacOS ||
-                                          Platform.isLinux))
-                                    TextButton(
-                                      onPressed: _cancelGoogleSignIn,
-                                      child: const Text('キャンセル'),
+                                  if (entry.postedAt.isNotEmpty)
+                                    Text(entry.postedAt),
+                                  if (entry.body.isNotEmpty)
+                                    Text(
+                                      entry.body,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                 ],
                               ),
-                            ),
-                          ),
-                        ),
-                      if (visible.isEmpty)
-                        phone
-                            ? Expanded(
-                                child: pullToSync(
-                                  CustomScrollView(
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    slivers: [
-                                      SliverFillRemaining(
-                                        hasScrollBody: false,
-                                        child: emptyState,
-                                      ),
-                                    ],
+                              onTap: () {
+                                Navigator.of(dialogContext).pop();
+                                unawaited(_openStarredMessage(entry));
+                              },
+                              trailing: GakujoPopupMenuButton<String>(
+                                tooltip: '連絡通知の操作',
+                                icon: Icon(gakujoLayoutItemIcon('menu')),
+                                iconSize: 18,
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'open',
+                                    child: Text('学情で開く'),
                                   ),
-                                ),
-                              )
-                            : emptyState
-                      else
-                        Expanded(
-                          child: pullToSync(ListView.separated(
-                            key: ValueKey((query, sort)),
-                            physics: phone
-                                ? const AlwaysScrollableScrollPhysics()
-                                : null,
-                            itemCount: visible.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final entry = visible[index];
-                              return ListTile(
-                                leading: Icon(
-                                  LucideIcons.star,
-                                  color: GakujoSurfaceTheme.of(context).kawaii
-                                      ? Theme.of(context).colorScheme.tertiary
-                                      : const Color(0xFFF5B700),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 8,
-                                ),
-                                title: Text(
-                                  entry.title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
+                                  const PopupMenuItem(
+                                    value: 'saved',
+                                    child: Text('保存した内容'),
                                   ),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      [entry.genre, entry.sender]
-                                          .where((text) => text.isNotEmpty)
-                                          .join('・'),
-                                    ),
-                                    if (entry.postedAt.isNotEmpty)
-                                      Text(entry.postedAt),
-                                    if (entry.body.isNotEmpty)
-                                      Text(
-                                        entry.body,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                  ],
-                                ),
-                                onTap: () {
-                                  Navigator.of(dialogContext).pop();
-                                  unawaited(_openStarredMessage(entry));
-                                },
-                                trailing: GakujoPopupMenuButton<String>(
-                                  tooltip: '連絡通知の操作',
-                                  icon: Icon(gakujoLayoutItemIcon('menu')),
-                                  iconSize: 18,
-                                  itemBuilder: (_) => [
-                                    const PopupMenuItem(
-                                      value: 'open',
-                                      child: Text('学情で開く'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'saved',
-                                      child: Text('保存した内容'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'remove',
-                                      child: Text(
-                                        'スターを外す',
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error,
-                                        ),
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text(
+                                      'スターを外す',
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
                                       ),
                                     ),
-                                  ],
-                                  onSelected: (action) async {
-                                    if (action == 'remove') {
-                                      try {
-                                        await _activityStore
-                                            .removeStarredMessage(entry.id);
-                                        _scheduleStarSync();
-                                        unawaited(_refreshMessageStars());
-                                        if (!dialogContext.mounted) return;
-                                        setDialogState(() {
-                                          entries = entries
-                                              .where((item) => item.id != entry.id)
-                                              .toList();
-                                        });
-                                        _showSnackBar('スターを外しました');
-                                      } on Object {
-                                        if (mounted) {
-                                          _showSnackBar('スターを外せませんでした');
-                                        }
+                                  ),
+                                ],
+                                onSelected: (action) async {
+                                  if (action == 'remove') {
+                                    try {
+                                      await _activityStore
+                                          .removeStarredMessage(entry.id);
+                                      _scheduleStarSync();
+                                      unawaited(_refreshMessageStars());
+                                      if (!dialogContext.mounted) return;
+                                      setDialogState(() {
+                                        entries = entries
+                                            .where((item) => item.id != entry.id)
+                                            .toList();
+                                      });
+                                      _showSnackBar('スターを外しました');
+                                    } on Object {
+                                      if (mounted) {
+                                        _showSnackBar('スターを外せませんでした');
                                       }
-                                      return;
                                     }
-                                    Navigator.of(dialogContext).pop();
-                                    if (action == 'saved') {
-                                      await _showSavedMessage(entry);
-                                    } else {
-                                      await _openStarredMessage(entry);
-                                    }
-                                  },
-                                ),
-                              );
-                            },
-                          )),
-                        ),
-                    ],
-                  ),
+                                    return;
+                                  }
+                                  Navigator.of(dialogContext).pop();
+                                  if (action == 'saved') {
+                                    await _showSavedMessage(entry);
+                                  } else {
+                                    await _openStarredMessage(entry);
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                        )),
+                      ),
+                  ],
                 ),
-                actions: [
-                  if (!phone)
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text('閉じる'),
-                    ),
-                ],
               );
             },
           ),
@@ -545,27 +511,26 @@ extension _GakujoWebAppMessageStars on _GakujoWebAppState {
     if (!mounted) return;
     await showGakujoDialog<void>(
       context: context,
-      builder: (dialogContext) => GakujoAlertDialog(
-        title: const Text('保存した連絡通知'),
-        content: SizedBox(
-          width: 560,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              [
-                entry.title,
-                if (entry.genre.isNotEmpty) 'ジャンル: ${entry.genre}',
-                if (entry.sender.isNotEmpty) '連絡通知元: ${entry.sender}',
-                if (entry.period.isNotEmpty) '連絡通知期間: ${entry.period}',
-                if (entry.postedAt.isNotEmpty) '掲載・送信日時: ${entry.postedAt}',
-                'スターを付けた日時: ${entry.starredAt.toLocal()}',
-                '',
-                entry.body.isEmpty
-                    ? '学情で詳細を開くと本文を4,000文字まで保存'
-                    : entry.body,
-              ].join('\n'),
-            ),
+      builder: (dialogContext) => SettingsFormDialog(
+        title: '保存した連絡通知',
+        icon: LucideIcons.mail,
+        width: 560,
+        children: [
+          SelectableText(
+            [
+              entry.title,
+              if (entry.genre.isNotEmpty) 'ジャンル: ${entry.genre}',
+              if (entry.sender.isNotEmpty) '連絡通知元: ${entry.sender}',
+              if (entry.period.isNotEmpty) '連絡通知期間: ${entry.period}',
+              if (entry.postedAt.isNotEmpty) '掲載・送信日時: ${entry.postedAt}',
+              'スターを付けた日時: ${entry.starredAt.toLocal()}',
+              '',
+              entry.body.isEmpty
+                  ? '学情で詳細を開くと本文を4,000文字まで保存'
+                  : entry.body,
+            ].join('\n'),
           ),
-        ),
+        ],
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),

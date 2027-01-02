@@ -1,9 +1,42 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gakujo_theme/gakujo_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../gakujo_app_settings.dart';
+import 'phone_dialog.dart';
 import 'settings_card.dart';
+
+InputDecoration settingsSearchDecoration(
+  BuildContext context, {
+  String? label,
+  String? hint,
+  required VoidCallback? onClear,
+}) {
+  final phone = isGakujoPhone(context);
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true,
+    fillColor: settingsCardColor(context),
+    enabledBorder: const OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(gakujoControlRadius)),
+      borderSide: BorderSide.none,
+    ),
+    isDense: !phone,
+    prefixIcon: const Icon(LucideIcons.search, size: 16),
+    suffixIconConstraints: phone
+        ? const BoxConstraints.tightFor(width: 48, height: 48)
+        : null,
+    suffixIcon: onClear == null
+        ? null
+        : GakujoIconButton(
+            tooltip: '検索をクリア',
+            icon: const Icon(LucideIcons.x, size: 16),
+            onPressed: onClear,
+          ),
+  );
+}
 
 /// Filters presentation while leaving the original settings and their state mounted.
 class SettingsSearchScope extends InheritedWidget {

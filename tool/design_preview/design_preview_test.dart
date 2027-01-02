@@ -47,6 +47,8 @@ import 'package:path/path.dart' as p;
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
     as windows;
 
+import '../../test/support/real_io_wait.dart';
+
 const _phone = bool.fromEnvironment('GAKUJO_PHONE');
 const _dark = bool.fromEnvironment('GAKUJO_DARK');
 const _kawaii = bool.fromEnvironment('GAKUJO_KAWAII');
@@ -383,16 +385,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ReorderableListView), findsOneWidget);
         await tester.runAsync(() => tester.tap(find.text('完了')));
-        for (
-          var attempt = 0;
-          attempt < 50 && menu.evaluate().isEmpty;
-          attempt++
-        ) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 20)),
-          );
-          await tester.pumpAndSettle();
-        }
+        expect(
+          await waitForRealIo(
+            tester,
+            () => menu.evaluate().isNotEmpty,
+            pump: () async => tester.pumpAndSettle(),
+          ),
+          isTrue,
+          reason: 'The toolbar must return after saving the layout.',
+        );
         await tap(menu);
         await capture('02-toolbar-menu');
         await closeRoute();
@@ -569,8 +570,27 @@ void main() {
           await revealAndTap(label);
           await capture(name);
           if (label == '課題と連絡') {
+            await revealAndTap('保存済み課題一覧');
+            await tap(find.text('レポート・小テスト・アンケート'));
+            await capture('56-saved-assignments');
+            await closeRoute();
             await revealAndTap('連絡の除外キーワード');
             await capture('19-settings-excluded-keywords');
+            await closeRoute();
+          } else if (label == 'ダウンロード') {
+            await revealAndTap('ダウンロード記録');
+            await tap(find.text('ダウンロード履歴'));
+            expect(find.text('講義資料.pdf'), findsOneWidget);
+            await capture('25-download-history');
+            await closeRoute();
+            await revealAndTap('ダウンロード記録');
+            await tap(find.text('授業ごとの資料'));
+            await tap(find.text('情報科学入門'));
+            await capture('57-course-materials');
+            await closeRoute();
+          } else if (label == '同期とデータ管理') {
+            await revealAndTap('データ管理');
+            await capture('55-data-management');
             await closeRoute();
           }
           await tap(sectionBack);
@@ -1270,6 +1290,15 @@ void main() {
     await tap(find.text('閉じる'));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+    // Settings changes schedule a backup. Pump its file-close callbacks before
+    // leaving the test clock so Windows can remove the preview directory.
+    expect(
+      await waitForRealIo(
+        tester,
+        () => !data.listSync(recursive: true).any((f) => f.path.endsWith('.tmp')),
+      ),
+      isTrue,
+    );
   }, variant: TargetPlatformVariant.only(_phone ? TargetPlatform.android : TargetPlatform.windows));
 }
 

@@ -90,20 +90,17 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
         if (!_phone || (items[index] != 'spacer' && items[index] != 'zoom'))
           index,
     ];
-    return Column(
+    final section = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
+          padding: const EdgeInsetsDirectional.only(end: 4),
           child: Row(
             children: [
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+                  child: SettingsSubheading(title),
                 ),
               ),
               SizedBox.square(
@@ -183,11 +180,8 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
                 minTileHeight: _compact ? 48 : 40,
                 minVerticalPadding: _phone ? 6 : 0,
                 minLeadingWidth: 18,
-                horizontalTitleGap: 12,
-                contentPadding: const EdgeInsetsDirectional.only(
-                  start: 8,
-                  end: 4,
-                ),
+                horizontalTitleGap: 8,
+                contentPadding: const EdgeInsetsDirectional.only(end: 4),
                 onTap: !_saving && _links.containsKey(id)
                     ? () => unawaited(_editLink(id))
                     : null,
@@ -292,6 +286,7 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
         ),
       ],
     );
+    return SettingsCard(child: section);
   }
 
   void _resetLayout() {
@@ -350,112 +345,118 @@ class _LayoutEditorState extends State<GakujoToolbarLayoutEditor> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
-    child: PhoneDialog(
-      title: _phone
-          ? Text('配置を編集', style: Theme.of(context).textTheme.titleMedium)
-          : const Text('ツールバーとメニューを編集'),
-      appBarActions: _phone
-          ? [
-              if (_landscapePhone) ...[
-                _addLinkButton(),
-                _saveButton(),
+    child: SettingsDialogTheme(
+      child: PhoneDialog(
+        fullscreenBackgroundColor: settingsBackground(context),
+        titlePadding: SettingsDialogTheme.titlePadding,
+        contentPadding: SettingsDialogTheme.contentPadding,
+        actionsPadding: SettingsDialogTheme.actionsPadding,
+        title: _phone
+            ? const Text('配置を編集')
+            : const SettingsSubheading('ツールバーとメニューを編集', icon: LucideIcons.panelTop),
+        appBarActions: _phone
+            ? [
+                if (_landscapePhone) ...[
+                  _addLinkButton(),
+                  _saveButton(),
+                ],
+                SizedBox.square(
+                  dimension: 48,
+                  child: PopupMenuButton<String>(
+                    enabled: !_saving,
+                    tooltip: '編集メニュー',
+                    icon: const Icon(LucideIcons.ellipsisVertical),
+                    onSelected: (_) => unawaited(_confirmReset()),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'reset', child: Text('初期状態に戻す')),
+                    ],
+                  ),
+                ),
+              ]
+            : null,
+        content: SizedBox(
+          width: 456,
+          height: 440,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error case final error?) Text(error),
+              if (_phone && MediaQuery.sizeOf(context).width >= 600)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _section('ツールバー', _toolbar, true)),
+                      const SizedBox(width: 16),
+                      Expanded(child: _section('メニュー', _menu, false)),
+                    ],
+                  ),
+                )
+              else ...[
+                Expanded(child: _section('ツールバー', _toolbar, true)),
+                const SizedBox(height: 16),
+                Expanded(child: _section('メニュー', _menu, false)),
               ],
-              SizedBox.square(
-                dimension: 48,
-                child: PopupMenuButton<String>(
-                  enabled: !_saving,
-                  tooltip: '編集メニュー',
-                  icon: const Icon(LucideIcons.ellipsisVertical),
-                  onSelected: (_) => unawaited(_confirmReset()),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'reset', child: Text('初期状態に戻す')),
-                  ],
-                ),
-              ),
-            ]
-          : null,
-      content: SizedBox(
-        width: 560,
-        height: 494,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error case final error?) Text(error),
-            if (_phone && MediaQuery.sizeOf(context).width >= 600)
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _section('ツールバー', _toolbar, true)),
-                    const VerticalDivider(width: 14),
-                    Expanded(child: _section('メニュー', _menu, false)),
-                  ],
-                ),
-              )
-            else ...[
-              Expanded(child: _section('ツールバー', _toolbar, true)),
-              const Divider(height: 14),
-              Expanded(child: _section('メニュー', _menu, false)),
             ],
-          ],
+          ),
         ),
-      ),
-      actions: _landscapePhone
-          ? null
-          : [
-              SizedBox(
-                width: double.infinity,
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.start,
-                  spacing: 8,
-                  overflowSpacing: 4,
-                  children: [
-                    if (_phone)
-                      _addLinkButton()
-                    else
+        actions: _landscapePhone
+            ? null
+            : [
+                SizedBox(
+                  width: double.infinity,
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.start,
+                    spacing: 8,
+                    overflowSpacing: 4,
+                    children: [
+                      if (_phone)
+                        _addLinkButton()
+                      else
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(_editLink()),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                              ),
+                              child: const Text('リンクを追加'),
+                            ),
+                            TextButton(
+                              onPressed: _saving ? null : _resetLayout,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                              ),
+                              child: const Text('初期状態に戻す'),
+                            ),
+                          ],
+                        ),
                       Wrap(
-                        spacing: 4,
+                        spacing: 8,
                         children: [
-                          TextButton(
-                            onPressed: _saving
-                                ? null
-                                : () => unawaited(_editLink()),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
+                          if (!_phone)
+                            TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => Navigator.pop(context),
+                              child: const Text('キャンセル'),
                             ),
-                            child: const Text('リンクを追加'),
-                          ),
-                          TextButton(
-                            onPressed: _saving ? null : _resetLayout,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                            ),
-                            child: const Text('初期状態に戻す'),
-                          ),
+                          _saveButton(),
                         ],
                       ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (!_phone)
-                          TextButton(
-                            onPressed: _saving
-                                ? null
-                                : () => Navigator.pop(context),
-                            child: const Text('キャンセル'),
-                          ),
-                        _saveButton(),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+      ),
     ),
   );
 }

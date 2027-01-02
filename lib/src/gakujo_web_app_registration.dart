@@ -177,28 +177,25 @@ extension _RegistrationAssistActions on _GakujoWebAppState {
       if (!mounted) return;
       final accepted = await showGakujoDialog<bool>(
         context: context,
-        builder: (dialog) => GakujoAlertDialog(
-          title: Text('${plan.year}年度の履修登録'),
-          scrollable: true,
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(registrationSafetyText),
-              for (final (disposition, label) in const [
-                (RegistrationDisposition.registered, '登録済み'),
-                (RegistrationDisposition.guided, '入力する'),
-                (RegistrationDisposition.manual, '手動で登録'),
-                (RegistrationDisposition.checkOtherSemester, '入力する（学期を開いて確認）'),
-              ]) ...[
-                const SizedBox(height: 12),
-                Text(
-                  '$label ${groups[disposition]!.length}件',
-                  style: Theme.of(dialog).textTheme.titleSmall,
-                ),
-                for (final course in groups[disposition]!) Text(course.label),
-              ],
+        builder: (dialog) => SettingsFormDialog(
+          title: '${plan.year}年度の履修登録',
+          icon: LucideIcons.clipboardList,
+          children: [
+            const Text(registrationSafetyText),
+            for (final (disposition, label) in const [
+              (RegistrationDisposition.registered, '登録済み'),
+              (RegistrationDisposition.guided, '入力する'),
+              (RegistrationDisposition.manual, '手動で登録'),
+              (RegistrationDisposition.checkOtherSemester, '入力する（学期を開いて確認）'),
+            ]) ...[
+              const SizedBox(height: 12),
+              Text(
+                '$label ${groups[disposition]!.length}件',
+                style: Theme.of(dialog).textTheme.titleSmall,
+              ),
+              for (final course in groups[disposition]!) Text(course.label),
             ],
-          ),
+          ],
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
@@ -652,27 +649,25 @@ class _RegistrationPasteDialogState extends State<_RegistrationPasteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => GakujoAlertDialog(
-    title: const Text('履修手帖の時間割を履修登録に入力'),
-    scrollable: true,
-    content: Column(
-      children: [
-        TextField(
-          controller: _controller,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: '引き継ぎテキスト'),
-          autocorrect: false,
-          enableSuggestions: false,
+  Widget build(BuildContext context) => SettingsFormDialog(
+    title: '履修手帖の時間割を履修登録に入力',
+    icon: LucideIcons.clipboardList,
+    children: [
+      TextField(
+        controller: _controller,
+        minLines: 2,
+        maxLines: 4,
+        decoration: const InputDecoration(labelText: '引き継ぎテキスト'),
+        autocorrect: false,
+        enableSuggestions: false,
+      ),
+      TextButton(onPressed: _paste, child: const Text('クリップボードから貼り付け')),
+      if (_error != null)
+        Text(
+          _error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
-        TextButton(onPressed: _paste, child: const Text('クリップボードから貼り付け')),
-        if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-      ],
-    ),
+    ],
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),

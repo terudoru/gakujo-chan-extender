@@ -12,6 +12,7 @@ import '../gakujo_connector_file.dart';
 import '../host_launcher.dart';
 import '../private_clipboard.dart';
 import 'settings_card.dart';
+import 'settings_dialog.dart';
 import 'settings_search.dart';
 import 'settings_sections.dart';
 
@@ -1465,9 +1466,9 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
       child: GakujoAlertDialog(
         constraints: const BoxConstraints.tightFor(width: 458),
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        titlePadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        titlePadding: SettingsDialogTheme.titlePadding,
+        contentPadding: SettingsDialogTheme.contentPadding,
+        actionsPadding: SettingsDialogTheme.actionsPadding,
         title: SettingsSubheading(
           login != null
               ? 'Google アカウントを連携'
@@ -2101,12 +2102,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
               ],
       ),
     );
-    return DialogTheme(
-      data: DialogTheme.of(context).copyWith(
-        backgroundColor: settingsBackground(context),
-      ),
-      child: ListTileTheme(data: settingsListTileTheme(context), child: dialog),
-    );
+    return SettingsDialogTheme(child: dialog);
   }
 
   void _askForget() => setState(() {

@@ -156,6 +156,7 @@ import 'widgets/linux_native_toolbar_tooltips.dart';
 import 'widgets/linux_snack_bar_strip.dart';
 import 'widgets/settings_search.dart';
 import 'widgets/settings_card.dart';
+import 'widgets/settings_dialog.dart';
 import 'widgets/appearance_settings.dart';
 import 'widgets/settings_sections.dart';
 import 'widgets/settings_workspace.dart';
@@ -5909,130 +5910,124 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                 }
               }
 
-              final dialog = GakujoAlertDialog(
-                title: const Text('初回セットアップ'),
-                // Give the responsive folder picker a bounded width before layout.
-                constraints: const BoxConstraints.tightFor(width: 560),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'ログイン情報・2FA秘密鍵は端末内に保存。入力は任意です',
-                      ),
-                      const SizedBox(height: 12),
-                      LoginCredentialsSection(
-                        loginIdController: loginIdController,
-                        passwordController: loginPasswordController,
-                        isConfigured: _appSettings.hasLoginCredentials,
-                        canSave: false,
-                        onLoginIdChanged: (value) {
-                          loginIdInput = value;
-                        },
-                        onPasswordChanged: (value) {
-                          loginPasswordInput = value;
-                        },
-                      ),
-                      const Divider(height: 32),
-                      TwoFactorSecretSection(
-                        controller: secretController,
-                        canSave: false,
-                        onChanged: (value) {
-                          secretInput = value;
-                        },
-                      ),
-                      const Divider(height: 32),
-                      GakujoPageModeSection(
-                        pageMode: selectedPageMode,
-                        onChanged: (mode) {
-                          if (mode == null) {
-                            return;
-                          }
-                          selectedPageMode = mode;
-                          setDialogState(() {});
-                        },
-                      ),
-                      const Divider(height: 32),
-                      DownloadDestinationSection(
-                        rootLabel: _downloadRootLabel(_downloadRoot),
-                        isConfigured: _downloadRoot.isConfigured,
-                        saveMode: selectedDownloadSaveMode,
-                        helperText: _downloadDestinationHelperText,
-                        onSaveModeChanged: (mode) {
-                          if (mode == null) {
-                            return;
-                          }
-                          selectedDownloadSaveMode = mode;
-                          setDialogState(() {});
-                        },
-                        onPick: () async {
-                          try {
-                            final root =
-                                await _downloadService.pickDownloadRoot();
-                            if (!mounted) {
-                              return;
-                            }
-                            setState(() {
-                              _downloadRoot = root;
-                            });
-                            _noticeSessionDownloadRoot(root);
-                            if (!dialogContext.mounted) {
-                              return;
-                            }
-                            setDialogState(() {});
-                          } on PlatformException catch (error) {
-                            if (!mounted || !dialogContext.mounted) {
-                              return;
-                            }
-                            _showSnackBar(
-                              '保存先を設定できませんでした: ${error.message ?? error.code}',
-                            );
-                          }
-                        },
-                        onClear: () async {
-                          final DownloadDestinationSettings root;
-                          try {
-                            root = await _downloadService.clearDownloadRoot();
-                          } on Object catch (error, stackTrace) {
-                            developer.log(
-                              'Failed to clear download root during initial setup',
-                              name: 'MoreBetterGakujo',
-                              error: error,
-                              stackTrace: stackTrace,
-                            );
-                            _showSnackBar('保存先を解除できませんでした');
-                            return;
-                          }
-                          if (!mounted) {
-                            return;
-                          }
-                          setState(() {
-                            _downloadRoot = root;
-                          });
-                          _noticeSessionDownloadRoot(root);
-                          if (!dialogContext.mounted) {
-                            return;
-                          }
-                          setDialogState(() {});
-                        },
-                      ),
-                      const Divider(height: 32),
-                      FeatureFlagsSection(
-                        settings: wizardSettings,
-                        onChanged: (flag, enabled) {
-                          changedFeatureFlags.add(flag);
-                          if (enabled) {
-                            disabledFeatureFlags.remove(flag);
-                          } else {
-                            disabledFeatureFlags.add(flag);
-                          }
-                          setDialogState(() {});
-                        },
-                      ),
-                    ],
+              final dialog = SettingsFormDialog(
+                title: '初回セットアップ',
+                icon: LucideIcons.settings,
+                width: 560,
+                children: [
+                  const Text(
+                    'ログイン情報・2FA秘密鍵は端末内に保存。入力は任意です',
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  LoginCredentialsSection(
+                    loginIdController: loginIdController,
+                    passwordController: loginPasswordController,
+                    isConfigured: _appSettings.hasLoginCredentials,
+                    canSave: false,
+                    onLoginIdChanged: (value) {
+                      loginIdInput = value;
+                    },
+                    onPasswordChanged: (value) {
+                      loginPasswordInput = value;
+                    },
+                  ),
+                  settingsCardBreak,
+                  TwoFactorSecretSection(
+                    controller: secretController,
+                    canSave: false,
+                    onChanged: (value) {
+                      secretInput = value;
+                    },
+                  ),
+                  settingsCardBreak,
+                  GakujoPageModeSection(
+                    pageMode: selectedPageMode,
+                    onChanged: (mode) {
+                      if (mode == null) {
+                        return;
+                      }
+                      selectedPageMode = mode;
+                      setDialogState(() {});
+                    },
+                  ),
+                  settingsCardBreak,
+                  DownloadDestinationSection(
+                    rootLabel: _downloadRootLabel(_downloadRoot),
+                    isConfigured: _downloadRoot.isConfigured,
+                    saveMode: selectedDownloadSaveMode,
+                    helperText: _downloadDestinationHelperText,
+                    onSaveModeChanged: (mode) {
+                      if (mode == null) {
+                        return;
+                      }
+                      selectedDownloadSaveMode = mode;
+                      setDialogState(() {});
+                    },
+                    onPick: () async {
+                      try {
+                        final root =
+                            await _downloadService.pickDownloadRoot();
+                        if (!mounted) {
+                          return;
+                        }
+                        setState(() {
+                          _downloadRoot = root;
+                        });
+                        _noticeSessionDownloadRoot(root);
+                        if (!dialogContext.mounted) {
+                          return;
+                        }
+                        setDialogState(() {});
+                      } on PlatformException catch (error) {
+                        if (!mounted || !dialogContext.mounted) {
+                          return;
+                        }
+                        _showSnackBar(
+                          '保存先を設定できませんでした: ${error.message ?? error.code}',
+                        );
+                      }
+                    },
+                    onClear: () async {
+                      final DownloadDestinationSettings root;
+                      try {
+                        root = await _downloadService.clearDownloadRoot();
+                      } on Object catch (error, stackTrace) {
+                        developer.log(
+                          'Failed to clear download root during initial setup',
+                          name: 'MoreBetterGakujo',
+                          error: error,
+                          stackTrace: stackTrace,
+                        );
+                        _showSnackBar('保存先を解除できませんでした');
+                        return;
+                      }
+                      if (!mounted) {
+                        return;
+                      }
+                      setState(() {
+                        _downloadRoot = root;
+                      });
+                      _noticeSessionDownloadRoot(root);
+                      if (!dialogContext.mounted) {
+                        return;
+                      }
+                      setDialogState(() {});
+                    },
+                  ),
+                  settingsCardBreak,
+                  FeatureFlagsSection(
+                    settings: wizardSettings,
+                    onChanged: (flag, enabled) {
+                      changedFeatureFlags.add(flag);
+                      if (enabled) {
+                        disabledFeatureFlags.remove(flag);
+                      } else {
+                        disabledFeatureFlags.add(flag);
+                      }
+                      setDialogState(() {});
+                    },
+                  ),
+                ],
                 actions: [
                   TextButton(
                     onPressed: isCompleting
@@ -6131,17 +6126,16 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (returned) _returnedDialogContext = dialogContext;
         return _historyDialogInput(
           returned: returned,
-          child: GakujoAlertDialog(
-          title: _historyDialogTitle('保存済み課題一覧', returned),
-          content: SizedBox(
-            width: 620,
-            child: reportLists.isEmpty
+          child: SettingsListDialog(
+            title: '保存済み課題一覧',
+            icon: LucideIcons.clipboardList,
+            navigation: _historyDialogNavigation(returned),
+            content: reportLists.isEmpty
                 ? const DialogEmptyState(
                     icon: LucideIcons.clipboardList,
                     message: 'レポート・小テストを開くと一覧を保存',
                   )
-                : ListView.builder(
-                    shrinkWrap: true,
+                : SettingsRecordList(
                     itemCount: reportLists.length,
                     itemBuilder: (context, index) {
                       final reportList = reportLists[index];
@@ -6174,9 +6168,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       );
                     },
                   ),
-          ),
-          actions: [
-            TextButton(
+            action: TextButton(
               style: gakujoDestructiveStyle(context),
               onPressed: reportLists.isEmpty
                   ? null
@@ -6211,11 +6203,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     },
               child: const Text('削除'),
             ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('閉じる'),
-            ),
-          ],
           ),
         );
       },
@@ -6285,106 +6272,90 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       unawaited(_syncReminders());
     }
 
+    final counts = [
+      ('ダウンロード履歴', data.history.length),
+      ('失敗したダウンロード', data.failedDownloads.length),
+      ('お気に入り', data.favorites.length),
+      ('スター付き連絡通知', data.starredMessages.length),
+      ('新着情報・期限・予定', data.deadlines.length),
+      ('保存済み課題一覧', data.reportLists.length),
+    ];
     var isClearing = false;
     await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) => GakujoAlertDialog(
-            title: const Text('データ管理'),
-            content: SizedBox(
-              width: 520,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  _DataCountTile(label: 'ダウンロード履歴', count: data.history.length),
-                  _DataCountTile(
-                    label: '失敗したダウンロード',
-                    count: data.failedDownloads.length,
-                  ),
-                  _DataCountTile(label: 'お気に入り', count: data.favorites.length),
-                  _DataCountTile(
-                    label: 'スター付き連絡通知',
-                    count: data.starredMessages.length,
-                  ),
-                  _DataCountTile(
-                    label: '新着情報・期限・予定',
-                    count: data.deadlines.length,
-                  ),
-                  _DataCountTile(
-                    label: '保存済み課題一覧',
-                    count: data.reportLists.length,
-                  ),
-                ],
-              ),
+          builder: (context, setDialogState) => SettingsListDialog(
+            title: 'データ管理',
+            icon: LucideIcons.database,
+            content: SettingsRecordList(
+              itemCount: counts.length,
+              itemBuilder: (context, index) {
+                final (label, count) = counts[index];
+                return ListTile(title: Text(label), trailing: Text('$count件'));
+              },
             ),
-            actions: [
-              TextButton(
-                style: gakujoDestructiveStyle(context),
-                onPressed: isClearing
-                    ? null
-                    : () async {
-                        if (isClearing) return;
-                        final owner = ModalRoute.of(dialogContext);
-                        setDialogState(() => isClearing = true);
-                        try {
-                          final confirmed = await showGakujoDialog<bool>(
-                            context: dialogContext,
-                            builder: (context) => GakujoAlertDialog(
-                              title: const Text('端末データの削除'),
-                              content: const Text(
-                                '履歴・お気に入り・スターなどを削除し、同期・Google ドライブ保存を停止します。'
-                                'コネクタの共有は続きます。停止する場合は「コネクタ」で接続を解除してください。',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(context).pop(false),
-                                  child: const Text('キャンセル'),
-                                ),
-                                FilledButton(
-                                  style: gakujoDestructiveStyle(
-                                    context,
-                                    filled: true,
-                                  ),
-                                  onPressed: () =>
-                                      Navigator.of(context).pop(true),
-                                  child: const Text('削除する'),
-                                ),
-                              ],
+            action: TextButton(
+              style: gakujoDestructiveStyle(context),
+              onPressed: isClearing
+                  ? null
+                  : () async {
+                      if (isClearing) return;
+                      final owner = ModalRoute.of(dialogContext);
+                      setDialogState(() => isClearing = true);
+                      try {
+                        final confirmed = await showGakujoDialog<bool>(
+                          context: dialogContext,
+                          builder: (context) => GakujoAlertDialog(
+                            title: const Text('端末データの削除'),
+                            content: const Text(
+                              '履歴・お気に入り・スターなどを削除し、同期・Google ドライブ保存を停止します。'
+                              'コネクタの共有は続きます。停止する場合は「コネクタ」で接続を解除してください。',
                             ),
-                          );
-                          if (confirmed != true ||
-                              !dialogContext.mounted ||
-                              owner?.isCurrent != true) {
-                            return;
-                          }
-                          await clearAll();
-                          if (!dialogContext.mounted ||
-                              ModalRoute.of(dialogContext)?.isCurrent != true) {
-                            return;
-                          }
-                          Navigator.of(dialogContext).pop();
-                          // Keep the revocation warning: a success message would hide it.
-                          _showSnackBar(
-                            revocationUnconfirmed
-                                ? '保存データを削除しました。$googleRevocationUnconfirmedMessage'
-                                : '保存データを削除しました',
-                          );
-                        } finally {
-                          if (dialogContext.mounted &&
-                              ModalRoute.of(dialogContext)?.isCurrent == true) {
-                            setDialogState(() => isClearing = false);
-                          }
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(context).pop(false),
+                                child: const Text('キャンセル'),
+                              ),
+                              FilledButton(
+                                style: gakujoDestructiveStyle(
+                                  context,
+                                  filled: true,
+                                ),
+                                onPressed: () =>
+                                    Navigator.of(context).pop(true),
+                                child: const Text('削除する'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true ||
+                            !dialogContext.mounted ||
+                            owner?.isCurrent != true) {
+                          return;
                         }
-                      },
-                child: const Text('この端末の保存データを削除'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('閉じる'),
-              ),
-            ],
+                        await clearAll();
+                        if (!dialogContext.mounted ||
+                            ModalRoute.of(dialogContext)?.isCurrent != true) {
+                          return;
+                        }
+                        Navigator.of(dialogContext).pop();
+                        // Keep the revocation warning: a success message would hide it.
+                        _showSnackBar(
+                          revocationUnconfirmed
+                              ? '保存データを削除しました。$googleRevocationUnconfirmedMessage'
+                              : '保存データを削除しました',
+                        );
+                      } finally {
+                        if (dialogContext.mounted &&
+                            ModalRoute.of(dialogContext)?.isCurrent == true) {
+                          setDialogState(() => isClearing = false);
+                        }
+                      }
+                    },
+              child: const Text('この端末の保存データを削除'),
+            ),
           ),
         );
       },
@@ -6833,24 +6804,20 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             _refreshOpenFavorites = refreshFavorites;
             return _historyDialogInput(
               returned: returned,
-              child: GakujoAlertDialog(
-              title: _historyDialogTitle('お気に入り', returned),
-              content: SizedBox(
-                width: 520,
-                child: favorites.isEmpty
+              child: SettingsListDialog(
+                title: 'お気に入り',
+                icon: LucideIcons.bookmark,
+                navigation: _historyDialogNavigation(returned),
+                content: favorites.isEmpty
                     ? const DialogEmptyState(
                         icon: LucideIcons.bookmark,
                         message: 'メニューの「お気に入りに追加」から保存',
                       )
-                    : ListView.separated(
-                        shrinkWrap: true,
+                    : SettingsRecordList(
                         itemCount: favorites.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final favorite = favorites[index];
                           return ListTile(
-                            dense: true,
-                            leading: const Icon(LucideIcons.bookmark, size: 18),
                             title: Text(favorite.title),
                             subtitle: Text(favorite.url),
                             trailing: GakujoIconButton(
@@ -6892,13 +6859,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           );
                         },
                       ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('閉じる'),
-                ),
-              ],
               ),
             );
           },
@@ -11464,10 +11424,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     );
   }
 
-  Widget _historyDialogTitle(String title, bool returned) {
-    if (!returned) return Text(title);
-    return Row(children: [
-      Expanded(child: Text(title)),
+  List<Widget> _historyDialogNavigation(bool returned) {
+    if (!returned) return const [];
+    return [
       GakujoIconButton(
         icon: const Icon(LucideIcons.arrowLeftDir, size: 20),
         tooltip: '前のページへ戻る',
@@ -11478,7 +11437,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         tooltip: 'ページに戻る',
         onPressed: () => unawaited(_closeReturnedDialog(back: false)),
       ),
-    ]);
+    ];
   }
 
   Future<void> _closeReturnedDialog({required bool back}) async {

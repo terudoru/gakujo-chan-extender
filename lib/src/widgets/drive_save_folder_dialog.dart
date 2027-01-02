@@ -9,7 +9,11 @@ import '../google_drive_file_saver.dart';
 import '../star_sync/star_sync_google_auth.dart';
 import '../star_sync/star_sync_quota_meter.dart';
 import '../star_sync/star_sync_transport.dart';
+import 'settings_card.dart';
+import 'settings_dialog.dart';
 import 'settings_picker_row.dart';
+import 'settings_search.dart';
+import 'settings_sections.dart';
 import 'star_sync_section.dart';
 
 typedef DriveFolderCommit = Future<void> Function(
@@ -220,7 +224,10 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
     final selected = _folders.where((f) => f.id == _selectedId).firstOrNull;
     final knownSelection = _selectedId == null || selected != null;
     final theme = Theme.of(context);
-    return GakujoAlertDialog(
+    final dialog = GakujoAlertDialog(
+      titlePadding: SettingsDialogTheme.titlePadding,
+      contentPadding: SettingsDialogTheme.contentPadding,
+      actionsPadding: SettingsDialogTheme.actionsPadding,
       insetPadding: MediaQuery.sizeOf(context).width < 400
           ? const EdgeInsets.all(16)
           : null,
@@ -228,7 +235,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('保存先フォルダ'),
+          const SettingsSubheading('保存先フォルダ', icon: LucideIcons.folderOpen),
           if (_error != null)
             Text(
               _error!,
@@ -239,7 +246,7 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
         ],
       ),
       content: SizedBox(
-        width: 480,
+        width: 432,
         child: RadioGroup<String>(
           groupValue: _selectedId ?? '',
           onChanged: (value) {
@@ -251,118 +258,114 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
             });
             unawaited(_refreshParent());
           },
-          child: CustomScrollView(
-            shrinkWrap: true,
-            slivers: [
-              SliverList.list(children: [
-                const Text('自分の共有していないフォルダを選択。'),
-                const SizedBox(height: 12),
-                SettingsPickerRow(
-                  icon: LucideIcons.folderOpen,
-                  label: 'Google ドライブ',
-                  value: _selectedId == null
-                      ? '既定（More Better Gakujo）'
-                      : selected?.path,
-                  onPressed: idle ? () => _run(_Action.pick) : null,
-                ),
-                const SizedBox(height: 8),
-                if (_selectedId != null &&
-                    _parentId != null &&
-                    widget.pickParent != null)
-                  OutlinedButton(
-                    onPressed: idle ? () => _run(_Action.parent) : null,
-                    child: const Text('1つ上のフォルダを選ぶ'),
+          child: SettingsCard(
+            child: CustomScrollView(
+              shrinkWrap: true,
+              slivers: [
+                SliverList.list(children: [
+                  const Text('自分の共有していないフォルダを選択。'),
+                  const SizedBox(height: 12),
+                  SettingsPickerRow(
+                    icon: LucideIcons.folderOpen,
+                    label: 'Google ドライブ',
+                    value: _selectedId == null
+                        ? '既定（More Better Gakujo）'
+                        : selected?.path,
+                    onPressed: idle ? () => _run(_Action.pick) : null,
                   ),
-                if (!idle) const LinearProgressIndicator(),
-                GakujoFocusOutline(
-                  child: RadioListTile<String>(
-                    title: const Text('既定（More Better Gakujo）'),
-                    enabled: idle,
-                    value: '',
-                  ),
-                ),
-                if (_loadError != null) ...[
-                  Text(_loadError!),
-                  TextButton(
-                    onPressed: idle ? () => _run(_Action.load) : null,
-                    child: const Text('一覧を再読み込み'),
-                  ),
-                ] else if (idle && !knownSelection)
-                  const Text('前回のフォルダを確認できません。保存先を再選択'),
-                if (_folders.length > 10)
-                  TextField(
-                    controller: _search,
-                    enabled: idle,
-                    onChanged: (_) => setState(_filterFolders),
-                    decoration: InputDecoration(
-                      labelText: 'フォルダを検索',
-                      prefixIcon: const Icon(LucideIcons.search, size: 18),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: '検索をクリア',
-                              icon: const Icon(LucideIcons.x, size: 18),
-                              onPressed: idle
-                                  ? () => setState(() {
-                                      _search.clear();
-                                      _filterFolders();
-                                    })
-                                  : null,
-                            ),
+                  const SizedBox(height: 8),
+                  if (_selectedId != null &&
+                      _parentId != null &&
+                      widget.pickParent != null)
+                    OutlinedButton(
+                      onPressed: idle ? () => _run(_Action.parent) : null,
+                      child: const Text('1つ上のフォルダを選ぶ'),
                     ),
-                  ),
-                if (_query.isNotEmpty && _visible.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text('該当するフォルダがありません'),
-                  ),
-              ]),
-              SliverList.builder(
-                itemCount: _visible.length,
-                itemBuilder: (context, index) {
-                  final folder = _visible[index];
-                  return GakujoFocusOutline(
-                    key: ValueKey(folder.id),
+                  if (!idle) const LinearProgressIndicator(),
+                  GakujoFocusOutline(
                     child: RadioListTile<String>(
-                      title: Text(folder.path),
+                      title: const Text('既定（More Better Gakujo）'),
                       enabled: idle,
-                      value: folder.id,
+                      value: '',
                     ),
-                  );
-                },
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.only(top: 12),
-                sliver: SliverToBoxAdapter(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _name,
-                          enabled: idle,
-                          onSubmitted: (value) {
-                            if (value.trim().isNotEmpty) {
-                              unawaited(_run(_Action.create));
-                            }
-                          },
-                          decoration: const InputDecoration(labelText: 'フォルダ名'),
-                        ),
+                  ),
+                  if (_loadError != null) ...[
+                    Text(_loadError!),
+                    TextButton(
+                      onPressed: idle ? () => _run(_Action.load) : null,
+                      child: const Text('一覧を再読み込み'),
+                    ),
+                  ] else if (idle && !knownSelection)
+                    const Text('前回のフォルダを確認できません。保存先を再選択'),
+                  if (_folders.length > 10)
+                    TextField(
+                      controller: _search,
+                      enabled: idle,
+                      onChanged: (_) => setState(_filterFolders),
+                      decoration: settingsSearchDecoration(
+                        context,
+                        label: 'フォルダを検索',
+                        onClear: _search.text.isEmpty || !idle
+                            ? null
+                            : () => setState(() {
+                                _search.clear();
+                                _filterFolders();
+                              }),
+                      ).copyWith(fillColor: settingsBackground(context)),
+                    ),
+                  if (_query.isNotEmpty && _visible.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('該当するフォルダがありません'),
+                    ),
+                ]),
+                SliverList.builder(
+                  itemCount: _visible.length,
+                  itemBuilder: (context, index) {
+                    final folder = _visible[index];
+                    return GakujoFocusOutline(
+                      key: ValueKey(folder.id),
+                      child: RadioListTile<String>(
+                        title: Text(folder.path),
+                        enabled: idle,
+                        value: folder.id,
                       ),
-                      const SizedBox(width: 8),
-                      ValueListenableBuilder(
-                        valueListenable: _name,
-                        builder: (context, value, _) => FilledButton(
-                          onPressed: idle && value.text.trim().isNotEmpty
-                              ? () => _run(_Action.create)
-                              : null,
-                          child: const Text('作成'),
+                    );
+                  },
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.only(top: 12),
+                  sliver: SliverToBoxAdapter(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _name,
+                            enabled: idle,
+                            onSubmitted: (value) {
+                              if (value.trim().isNotEmpty) {
+                                unawaited(_run(_Action.create));
+                              }
+                            },
+                            decoration: const InputDecoration(labelText: 'フォルダ名'),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        ValueListenableBuilder(
+                          valueListenable: _name,
+                          builder: (context, value, _) => FilledButton(
+                            onPressed: idle && value.text.trim().isNotEmpty
+                                ? () => _run(_Action.create)
+                                : null,
+                            child: const Text('作成'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -384,5 +387,6 @@ class _DriveSaveFolderDialogState extends State<DriveSaveFolderDialog> {
         ),
       ],
     );
+    return SettingsDialogTheme(child: dialog);
   }
 }

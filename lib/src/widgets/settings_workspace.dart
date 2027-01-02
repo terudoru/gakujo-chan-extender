@@ -472,26 +472,10 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
       onSubmitted: (_) {
         if (_results.isNotEmpty) _openResult(_results.first);
       },
-      decoration: InputDecoration(
-        hintText: '設定を検索',
-        filled: true,
-        fillColor: settingsCardColor(context),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(gakujoControlRadius)),
-          borderSide: BorderSide.none,
-        ),
-        prefixIcon: const Icon(LucideIcons.search, size: 16),
-        isDense: !_phone,
-        suffixIconConstraints: _phone
-            ? const BoxConstraints.tightFor(width: 48, height: 48)
-            : null,
-        suffixIcon: _searching
-            ? GakujoIconButton(
-                tooltip: '検索をクリア',
-                icon: const Icon(LucideIcons.x, size: 16),
-                onPressed: _clearSearch,
-              )
-            : null,
+      decoration: settingsSearchDecoration(
+        context,
+        hint: '設定を検索',
+        onClear: _searching ? _clearSearch : null,
       ),
     ),
   );

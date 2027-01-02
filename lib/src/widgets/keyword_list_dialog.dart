@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import 'phone_dialog.dart';
+import 'settings_card.dart';
+import 'settings_dialog.dart';
 
 class KeywordListDialog extends StatefulWidget {
   const KeywordListDialog({
@@ -55,20 +57,12 @@ class _KeywordListDialogState extends State<KeywordListDialog> {
   Widget build(BuildContext context) {
     final keywords = widget.keywords();
     final platform = Theme.of(context).platform;
-    return PhoneDialog(
-      compactDesktop: false,
-      title: Text(widget.title),
-      actions: [
-        if (!isGakujoPhone(context))
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('閉じる'),
-          ),
-      ],
-      content: SizedBox(
-        width: 440,
+    return SettingsListDialog(
+      title: widget.title,
+      icon: LucideIcons.listFilter,
+      fullscreenOnPhone: true,
+      content: SettingsCard(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,

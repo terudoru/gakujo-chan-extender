@@ -92,12 +92,9 @@ class SettingsSubheading extends StatelessWidget {
       children: [
         SettingsSearchLabel(
           title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontSize: 15,
-            fontWeight: GakujoSurfaceTheme.of(context).kawaii
-                ? FontWeight.w400
-                : FontWeight.w600,
-            color: colors.onSurface,
+          style: gakujoSectionTitleStyle(
+            theme,
+            kawaii: GakujoSurfaceTheme.of(context).kawaii,
           ),
         ),
         if (status case final label?)

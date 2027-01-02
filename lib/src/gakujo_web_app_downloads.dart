@@ -534,27 +534,53 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         load: _downloadHistoryStore.load,
         clear: _downloadHistoryStore.clear,
         title: 'ダウンロード履歴',
-        width: 520,
         emptyIcon: LucideIcons.history,
         emptyMessage: 'まだ保存したファイルはありません。',
         clearLabel: '履歴を削除',
         clearFailureMessage: '履歴を削除できませんでした',
         clearLogMessage: 'Failed to clear download history',
-        buildRow: (dialogContext, entry) => ListTile(
-          leading: const Icon(LucideIcons.fileDown, size: 18),
-          title: Text(entry.fileName),
-          subtitle: Text(
-            [
-              entry.displayCourseName,
-              _formatDateTime(entry.savedAt),
-              if (entry.location != null)
-                gakujoDownloadLocationLabel(entry.location!),
-            ].join('\n'),
-          ),
-          isThreeLine: entry.location != null,
-          trailing: _savedDownloadActions(dialogContext, entry.location),
-        ),
+        buildRow: _savedDownloadRow,
       );
+
+  Widget _savedDownloadRow(
+    BuildContext dialogContext,
+    GakujoDownloadHistoryEntry entry, {
+    bool inCourse = false,
+  }) {
+    final details = Text([
+      if (!inCourse) entry.displayCourseName,
+      _formatDateTime(entry.savedAt),
+      if (entry.location != null) gakujoDownloadLocationLabel(entry.location!),
+    ].join('\n'));
+    final actions = _savedDownloadActions(dialogContext, entry.location);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Leave room for a date and time beside the two action buttons.
+        final labelWidth = MediaQuery.textScalerOf(context).scale(14) * 11;
+        final stack = actions != null && constraints.maxWidth < 160 + labelWidth;
+        return ListTile(
+          leading: inCourse || stack
+              ? null
+              : const SettingsIconTile(LucideIcons.fileDown),
+          title: Text(entry.fileName),
+          subtitle: stack
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    details,
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: actions,
+                    ),
+                  ],
+                )
+              : details,
+          isThreeLine: !inCourse && entry.location != null,
+          trailing: stack ? null : actions,
+        );
+      },
+    );
+  }
 
   Future<void> _showFailedDownloadsDialog(ModalRoute<void> settingsRoute) =>
       _showDownloadRecordsDialog(
@@ -562,7 +588,6 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
         load: _downloadHistoryStore.loadFailedDownloads,
         clear: _downloadHistoryStore.clearFailedDownloads,
         title: '失敗したダウンロード',
-        width: 560,
         emptyIcon: LucideIcons.circleAlert,
         emptyMessage: '再試行待ちのダウンロードはありません。',
         clearLabel: '一覧を削除',
@@ -574,7 +599,7 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
             platform: defaultTargetPlatform,
           );
           return ListTile(
-            leading: const Icon(LucideIcons.circleAlert, size: 18),
+            leading: const SettingsIconTile(LucideIcons.circleAlert),
             title: Text(
               entry.request.fileName.trim().isEmpty
                   ? _displayUrl(entry.request.url)
@@ -606,7 +631,6 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     required Future<List<T>> Function() load,
     required Future<void> Function() clear,
     required String title,
-    required double width,
     required IconData emptyIcon,
     required String emptyMessage,
     required String clearLabel,
@@ -626,54 +650,44 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return GakujoAlertDialog(
-              title: Text(title),
-              content: SizedBox(
-                width: width,
-                child: entries.isEmpty
-                    ? DialogEmptyState(icon: emptyIcon, message: emptyMessage)
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: entries.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (_, index) =>
-                            buildRow(dialogContext, entries[index]),
-                      ),
-              ),
-              actions: [
-                TextButton(
-                  style: gakujoDestructiveStyle(context),
-                  onPressed: entries.isEmpty || clearing
-                      ? null
-                      : () async {
-                          if (clearing) return;
-                          setDialogState(() => clearing = true);
-                          try {
-                            await clear();
-                            entries = const [];
-                          } on Object catch (error, stackTrace) {
-                            developer.log(
-                              clearLogMessage,
-                              name: 'MoreBetterGakujo',
-                              error: error,
-                              stackTrace: stackTrace,
-                            );
-                            if (dialogContext.mounted) {
-                              _showSnackBar(clearFailureMessage);
-                            }
-                          } finally {
-                            if (context.mounted) {
-                              setDialogState(() => clearing = false);
-                            }
+            return SettingsListDialog(
+              title: title,
+              icon: emptyIcon,
+              content: entries.isEmpty
+                  ? DialogEmptyState(icon: emptyIcon, message: emptyMessage)
+                  : SettingsRecordList(
+                      itemCount: entries.length,
+                      itemBuilder: (_, index) =>
+                          buildRow(dialogContext, entries[index]),
+                    ),
+              action: TextButton(
+                style: gakujoDestructiveStyle(context),
+                onPressed: entries.isEmpty || clearing
+                    ? null
+                    : () async {
+                        if (clearing) return;
+                        setDialogState(() => clearing = true);
+                        try {
+                          await clear();
+                          entries = const [];
+                        } on Object catch (error, stackTrace) {
+                          developer.log(
+                            clearLogMessage,
+                            name: 'MoreBetterGakujo',
+                            error: error,
+                            stackTrace: stackTrace,
+                          );
+                          if (dialogContext.mounted) {
+                            _showSnackBar(clearFailureMessage);
                           }
-                        },
-                  child: Text(clearLabel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('閉じる'),
-                ),
-              ],
+                        } finally {
+                          if (context.mounted) {
+                            setDialogState(() => clearing = false);
+                          }
+                        }
+                      },
+                child: Text(clearLabel),
+              ),
             );
           },
         );
@@ -699,52 +713,29 @@ extension _GakujoWebAppDownloads on _GakujoWebAppState {
     await showGakujoDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return GakujoAlertDialog(
-          title: const Text('授業ごとの資料'),
-          content: SizedBox(
-            width: 560,
-            child: courses.isEmpty
-                ? const DialogEmptyState(
-                    icon: LucideIcons.folders,
-                    message: 'ダウンロードした資料がここに表示されます',
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: courses.length,
-                    itemBuilder: (context, index) {
-                      final course = courses[index];
-                      final files = grouped[course]!;
-                      return ExpansionTile(
-                        title: Text(course),
-                        subtitle: Text('${files.length}件'),
-                        children: [
-                          for (final file in files)
-                            ListTile(
-                              dense: true,
-                              title: Text(file.fileName),
-                              subtitle: Text(
-                                [
-                                  _formatDateTime(file.savedAt),
-                                  if (file.location != null)
-                                    gakujoDownloadLocationLabel(file.location!),
-                                ].join('\n'),
-                              ),
-                              trailing: _savedDownloadActions(
-                                dialogContext,
-                                file.location,
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('閉じる'),
-            ),
-          ],
+        return SettingsListDialog(
+          title: '授業ごとの資料',
+          icon: LucideIcons.folders,
+          content: courses.isEmpty
+              ? const DialogEmptyState(
+                  icon: LucideIcons.folders,
+                  message: 'ダウンロードした資料がここに表示されます',
+                )
+              : SettingsRecordList(
+                  itemCount: courses.length,
+                  itemBuilder: (context, index) {
+                    final course = courses[index];
+                    final files = grouped[course]!;
+                    return ExpansionTile(
+                      title: Text(course),
+                      subtitle: Text('${files.length}件'),
+                      children: [
+                        for (final file in files)
+                          _savedDownloadRow(dialogContext, file, inCourse: true),
+                      ],
+                    );
+                  },
+                ),
         );
       },
     );

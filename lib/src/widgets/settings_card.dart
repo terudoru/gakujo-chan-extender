@@ -27,6 +27,9 @@ double settingsRowHeight(BuildContext context) =>
 double settingsTwoLineRowHeight(BuildContext context) =>
     isGakujoPhone(context) ? 68 : 64;
 
+double settingsRowVerticalPadding(BuildContext context) =>
+    isGakujoPhone(context) ? 12 : 10;
+
 ListTileThemeData settingsListTileTheme(BuildContext context) {
   final theme = Theme.of(context);
   return ListTileTheme.of(context).copyWith(
@@ -194,7 +197,7 @@ class SettingsBleed extends StatelessWidget {
       child: ListTileTheme.merge(
         contentPadding: EdgeInsetsDirectional.only(start: start, end: end),
         // Keeps wrapped labels off the hairlines.
-        minVerticalPadding: isGakujoPhone(context) ? 12 : 10,
+        minVerticalPadding: settingsRowVerticalPadding(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(gakujoControlRadius),
         ),

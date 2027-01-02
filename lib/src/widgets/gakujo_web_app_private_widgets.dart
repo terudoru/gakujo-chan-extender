@@ -56,22 +56,3 @@ class _AmbiguousCalendarCourseTermSelector extends StatelessWidget {
     };
   }
 }
-
-class _DataCountTile extends StatelessWidget {
-  const _DataCountTile({
-    required this.label,
-    required this.count,
-  });
-
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      dense: true,
-      title: Text(label),
-      trailing: Text('$count件'),
-    );
-  }
-}

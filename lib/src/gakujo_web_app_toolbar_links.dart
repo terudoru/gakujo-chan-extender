@@ -169,15 +169,15 @@ class _ToolbarLinkFieldsState extends State<_ToolbarLinkFields> {
 
   @override
   Widget build(BuildContext context) {
-    return GakujoAlertDialog(
-      title: Text(widget.original == null ? 'リンクを追加' : 'リンクを編集'),
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: Form(
+    return SettingsFormDialog(
+      title: widget.original == null ? 'リンクを追加' : 'リンクを編集',
+      icon: LucideIcons.link,
+      children: [
+        Form(
           key: _form,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            spacing: 12,
             children: [
               TextFormField(
                 controller: _label,
@@ -202,7 +202,7 @@ class _ToolbarLinkFieldsState extends State<_ToolbarLinkFields> {
             ],
           ),
         ),
-      ),
+      ],
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

@@ -16,6 +16,7 @@ import 'app_data_sections.dart';
 import 'dialog_empty_state.dart';
 import 'settings_sections.dart';
 import 'settings_card.dart';
+import 'settings_dialog.dart';
 import 'settings_search.dart';
 
 String _units(int value) => value.toString().replaceAllMapped(
@@ -1074,23 +1075,22 @@ class _DevicesDialogState extends State<_DevicesDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => GakujoAlertDialog(
-    title: const Text('端末の一覧'),
-    content: SizedBox(
-      width: 480,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_busy) const LinearProgressIndicator(),
-            if (_error != null) Text(_error!),
-            if (!_busy && _error == null && _devices.isEmpty)
-              const DialogEmptyState(
-                icon: LucideIcons.monitorSmartphone,
-                message: '端末はありません',
-              ),
-            for (final device in _devices)
-              ListTile(
+  Widget build(BuildContext context) => SettingsFormDialog(
+    title: '端末の一覧',
+    icon: LucideIcons.monitorSmartphone,
+    children: [
+      if (_busy) const LinearProgressIndicator(),
+      if (_error != null) Text(_error!),
+      if (!_busy && _error == null && _devices.isEmpty)
+        const DialogEmptyState(
+          icon: LucideIcons.monitorSmartphone,
+          message: '端末はありません',
+        ),
+      SettingsSearchColumn.rows(
+        children: [
+          for (final device in _devices)
+            SettingsBleed(
+              child: ListTile(
                 title: Text(
                   device.isThisDevice
                       ? '${device.deviceId}（この端末）'
@@ -1115,10 +1115,10 @@ class _DevicesDialogState extends State<_DevicesDialog> {
                         ),
                       ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
-    ),
+    ],
     actions: [
       if (_error != null && _needsSignIn && widget.onReSignIn != null)
         _reSignInAction(context, _busy ? null : widget.onReSignIn),
