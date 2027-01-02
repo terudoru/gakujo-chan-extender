@@ -778,6 +778,11 @@ test('app → consent → read-only OAuth client → update → revoke', async t
   assert.equal(resource.resource_name, 'More Better Gakujo');
   const metadata = await (await send('/.well-known/oauth-authorization-server')).json();
   assert.equal(metadata.registration_endpoint, origin + '/register');
+  assert.ok(metadata.code_challenge_methods_supported.includes('S256'));
+  assert.ok(metadata.token_endpoint_auth_methods_supported.includes('none'));
+  assert.ok(metadata.scopes_supported.includes('agenda:read'));
+  assert.ok(metadata.scopes_supported.includes('offline_access'));
+  assert.equal(metadata.client_id_metadata_document_supported, true);
   challenge(await send('/mcp/agenda'));
   const api = await (await send('/openapi.json')).json();
   assert.deepEqual(Object.keys(api.paths), ['/mcp/agenda']);

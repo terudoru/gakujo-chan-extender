@@ -156,6 +156,10 @@ test('public HTTPS origin, proxy boundaries, request caps and rate limits', asyn
   assert.equal((await app.send('/mcp/../share/status')).status, 400);
   const config = await (await app.send('/.well-known/oauth-authorization-server')).json();
   assert.equal(config.registration_endpoint, origin + '/register');
+  assert.ok(config.code_challenge_methods_supported.includes('S256'));
+  assert.ok(config.token_endpoint_auth_methods_supported.includes('none'));
+  assert.ok(config.scopes_supported.includes('agenda:read'));
+  assert.ok(config.scopes_supported.includes('offline_access'));
   assert.ok(!config.client_id_metadata_document_supported);
   assert.equal((await app.send('/share', { method: 'PUT', headers: { origin: 'https://elsewhere.test' } })).status, 403);
   assert.equal((await app.send('/share', { method: 'POST', body: 'x'.repeat(65537) })).status, 413);
