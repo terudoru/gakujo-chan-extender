@@ -11,6 +11,9 @@ import '../gakujo_connector.dart';
 import '../gakujo_connector_file.dart';
 import '../host_launcher.dart';
 import '../private_clipboard.dart';
+import 'settings_card.dart';
+import 'settings_search.dart';
+import 'settings_sections.dart';
 
 /// Only offers removal, including when the portal account cannot be confirmed.
 class GakujoDeviceDisconnectDialog extends StatefulWidget {
@@ -409,11 +412,28 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     _reconnecting = false;
   });
 
-  Widget _extra(AgendaExtra option, [String? hint]) {
-    return CheckboxListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(option.label),
+  Widget _option({
+    required String title,
+    String? hint,
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+  }) => SettingsBleed(
+    end: 4,
+    child: CheckboxListTile(
+      title: Text(title),
       subtitle: hint == null ? null : Text(hint),
+      minTileHeight: hint == null
+          ? settingsRowHeight(context)
+          : settingsTwoLineRowHeight(context),
+      value: value,
+      onChanged: onChanged,
+    ),
+  );
+
+  Widget _extra(AgendaExtra option, [String? hint]) {
+    return _option(
+      title: option.label,
+      hint: hint,
       value: _extras.contains(option),
       onChanged: (v) => setState(() {
         if (v == true) {
@@ -998,12 +1018,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     }),
   );
 
-  Widget _inviteButton() => TextButton(
-    onPressed: () => setState(() {
+  Widget _inviteButton() => SettingsNavigationRow(
+    icon: LucideIcons.keyRound,
+    label: '招待コードを使う',
+    onTap: () => setState(() {
       _joining = true;
       _message = null;
     }),
-    child: const Text('招待コードを使う'),
   );
 
   void _join(Uri destination) {
@@ -1102,7 +1123,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
               '接続先　全${data.items.length}件中${start + 1}〜${(start + pageSize).clamp(0, data.items.length)}件目',
             ),
           for (final item in data.items.skip(start).take(pageSize)) ...[
-            const Divider(),
+            const SettingsHairline(),
             _connectionInfo(item),
             TextButton(
               style: gakujoDestructiveStyle(context),
@@ -1153,51 +1174,54 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     );
   }
 
+  Widget _hint(String text) =>
+      Text(text, style: settingsListTileTheme(context).subtitleTextStyle);
+
   Widget _copyRow(String title, String value, {bool sensitive = false}) => Row(
     children: [
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.labelLarge),
+            _hint(title),
             Text(value, style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),
       ),
-      IconButton(
+      GakujoIconButton(
         tooltip: '$titleをコピー',
-        icon: const Icon(LucideIcons.copy, size: 18),
+        icon: const Icon(LucideIcons.copy),
+        iconSize: 16,
         onPressed: () => _copy(value, title, sensitive: sensitive),
       ),
     ],
   );
 
-  Widget _openService(
-    String label,
-    String page, {
-    String? mcp,
-  }) => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(10)),
-    icon: const Icon(LucideIcons.externalLink, size: 18),
-    label: Text(label, textAlign: TextAlign.center),
-    onPressed: () => unawaited(
-      _run('ページを開いています', () async {
-        if (mcp != null) {
-          await copyPrivateText(mcp, clearLater: false);
-          if (!mounted) return;
-          _connector.check();
-          _message = 'MCP サーバー URL をコピーしました。';
-        }
-        // Only open the fixed service page. Never append the server or credentials.
-        try {
-          if (await widget.openUrl(Uri.parse(page))) return;
-        } on Object {
-          // The external browser may be unavailable on this device.
-        }
-        _message = '${_message ?? ''}ページを開けませんでした。ブラウザーで $page を開いてください。';
-      }),
-    ),
-  );
+  Widget _openService(String label, String page, {String? mcp, String? hint}) =>
+      SettingsBleed(
+        child: ListTile(
+          title: Text(label),
+          subtitle: hint == null ? null : Text(hint),
+          trailing: const Icon(LucideIcons.externalLink, size: 16),
+          onTap: () => unawaited(
+            _run('ページを開いています', () async {
+              if (mcp != null) {
+                await copyPrivateText(mcp, clearLater: false);
+                if (!mounted) return;
+                _connector.check();
+                _message = 'MCP サーバー URL をコピーしました。';
+              }
+              // Only open the fixed service page. Never append the server or credentials.
+              try {
+                if (await widget.openUrl(Uri.parse(page))) return;
+              } on Object {
+                // The external browser may be unavailable on this device.
+              }
+              _message = '${_message ?? ''}ページを開けませんでした。ブラウザーで $page を開いてください。';
+            }),
+          ),
+        ),
+      );
 
   List<Widget> _tokenSteps() => [
     const Text('読み取り専用の Bearer トークンは最長30日間有効です。再発行すると、前のトークンを使うすべての接続が止まります。'),
@@ -1239,8 +1263,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
       if (_guide == _ConnectionGuide.muse) ...[
         const Text('Muse にカスタムコネクタの作成を依頼します。依頼文には下の URL が入ります。'),
         _copyRow('OpenAPI 定義 URL', openApi),
-        OutlinedButton.icon(
-          icon: const Icon(LucideIcons.copy, size: 18),
+        TextButton.icon(
+          icon: const Icon(LucideIcons.copy, size: 16),
           label: const Text('Muse への依頼文をコピー'),
           onPressed: () => _copy(
             'More Better Gakujo の読み取り専用カスタムコネクタを作成してください。\n'
@@ -1257,25 +1281,28 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
           'https://www.meta.com/en-gb/help/superintelligence/1687253048996149/',
         ),
       ] else ...[
-        if (_guide == _ConnectionGuide.claudeAndChatGPT)
-          const Text(
-            'Claude は「コネクタ」からカスタムコネクタを追加します。\n'
-            'ChatGPT は Web 版の「Plugins」→「＋」→「Add custom MCP server」を選びます。対応プランと権限が必要です。',
-          ),
-        const Text('接続先に URL を貼り付け、認証方法で OAuth を選びます。'),
-        _copyRow('MCP サーバー URL', mcp),
         if (_guide == _ConnectionGuide.claudeAndChatGPT) ...[
-          _openService(
-            'URLをコピーしてClaudeを開く',
-            'https://claude.ai/customize/connectors',
-            mcp: mcp,
+          SettingsSearchColumn.rows(
+            children: [
+              _openService(
+                'URLをコピーしてClaudeを開く',
+                'https://claude.ai/customize/connectors',
+                mcp: mcp,
+                hint: '「コネクタ」からカスタムコネクタを追加します。',
+              ),
+              _openService(
+                'URLをコピーしてChatGPTを開く',
+                'https://chatgpt.com/plugins',
+                mcp: mcp,
+                hint: 'Web 版の「Plugins」→「＋」→「Add custom MCP server」を選びます。対応プランと権限が必要です。',
+              ),
+            ],
           ),
-          _openService(
-            'URLをコピーしてChatGPTを開く',
-            'https://chatgpt.com/plugins',
-            mcp: mcp,
-          ),
+          const SettingsHairline(),
         ],
+        _hint('接続先に URL を貼り付け、認証方法で OAuth を選びます。'),
+        _copyRow('MCP サーバー URL', mcp),
+        const SettingsHairline(),
         Text('コードは ${origin.host} の許可画面にだけ入力してください。チャットには貼らないでください。'),
         _copyRow(
           _shortCode ? 'ペアリングコード（共有期限まで・1回）' : 'ペアリングコード（10分・1回）',
@@ -1338,11 +1365,15 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
         agenda != null &&
         agenda.extras.contains(AgendaExtra.reportContent) &&
         agenda.contentCount == 0;
-    return PopScope(
+    final dialog = PopScope(
       canPop: busy == null,
       child: GakujoAlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        title: Text(
+        constraints: const BoxConstraints.tightFor(width: 458),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        titlePadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        title: SettingsSubheading(
           _joining
               ? '招待コードで端末を登録'
               : _confirmConnection != null
@@ -1360,14 +1391,14 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
               : agenda != null
               ? '共有内容の確認'
               : 'コネクタ',
+          icon: LucideIcons.plug,
         ),
         scrollable: true,
-        content: SizedBox(
-          width: 410,
+        content: SettingsCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            spacing: 12,
+            spacing: 8,
             children: [
               if (_message case final message?
                   when !_joining &&
@@ -1606,12 +1637,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                   Text('共有先　${_address.text}'),
                   if (origin == null) ...[
                     const Text('セルフホストする場合は、自分で運用するサーバーのURLを入力します。'),
-                    TextButton(
-                      onPressed: () => setState(() {
+                    SettingsNavigationRow(
+                      label: '自分のMCPサーバーを使う',
+                      icon: LucideIcons.server,
+                      onTap: () => setState(() {
                         _address.clear();
                         _editingOrigin = true;
                       }),
-                      child: const Text('自分のMCPサーバーを使う'),
                     ),
                   ] else
                     const Text('サーバーを変更するには「戻る」→「接続を解除」を選んでください。'),
@@ -1689,143 +1721,149 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                       '共有状況が不明です。選択した内容がすでに共有されている可能性があります。再度共有するか、接続を解除してください。',
                     ),
                   Text(origin.host),
-                  Wrap(
-                    spacing: 8,
+                  if (needsCheck)
+                    OutlinedButton(
+                      onPressed: () =>
+                          unawaited(_run('共有状況を確認中', _connector.checkStatus)),
+                      child: const Text('共有状況を確認'),
+                    ),
+                  SettingsSearchColumn.rows(
                     children: [
-                      if (needsCheck)
-                        OutlinedButton(
-                          onPressed: () => unawaited(
-                            _run('共有状況を確認中', _connector.checkStatus),
-                          ),
-                          child: const Text('共有状況を確認'),
-                        ),
                       if (active && _connector.canPair)
-                        OutlinedButton(
-                          onPressed: () => unawaited(_run('コードを発行中', _pair)),
-                          child: const Text('ペアリングコードを発行'),
+                        SettingsNavigationRow(
+                          icon: LucideIcons.link,
+                          label: 'ペアリングコードを発行',
+                          onTap: () => unawaited(_run('コードを発行中', _pair)),
                         ),
-                      OutlinedButton(
-                        onPressed: _loadConnections,
-                        child: const Text('接続先と保存容量'),
+                      SettingsNavigationRow(
+                        icon: LucideIcons.hardDrive,
+                        label: '接続先と保存容量',
+                        onTap: _loadConnections,
                       ),
                       _inviteButton(),
-                      TextButton(
-                        style: gakujoDestructiveStyle(context),
-                        onPressed: () => setState(() {
-                          _confirmDelete = true;
-                          _message = null;
-                        }),
-                        child: const Text('接続を解除'),
-                      ),
                     ],
                   ),
-                  const Divider(),
+                  TextButton(
+                    style: gakujoDestructiveStyle(context),
+                    onPressed: () => setState(() {
+                      _confirmDelete = true;
+                      _message = null;
+                    }),
+                    child: const Text('接続を解除'),
+                  ),
                 ] else
                   _inviteButton(),
-                const Text('次回の共有・コピーに含める項目'),
-                const Text(
-                  '授業と課題は今日以降が対象です。追加項目は必要なものを選び、内容を確認してから共有またはコピーできます。',
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('授業予定'),
-                  subtitle: const Text('今ターム（ターム間は次のターム）の授業名・日時・教室'),
-                  value: _classes,
-                  onChanged: (v) => setState(() {
-                    _classes = v!;
-                    if (!_classes) {
-                      _extras.removeAll({
-                        AgendaExtra.classDetails,
-                        AgendaExtra.teachers,
-                        AgendaExtra.calendar,
-                        AgendaExtra.term,
-                      });
-                    }
-                  }),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('課題'),
-                  subtitle: const Text('科目・題名・種別・締切・提出状況'),
-                  value: _assignments,
-                  onChanged: (v) => setState(() {
-                    _assignments = v!;
-                    if (!_assignments) {
-                      _extras.removeAll({
-                        AgendaExtra.assignmentDetails,
+                const SettingsHairline(),
+                const SettingsSubheading('次回の共有・コピーに含める項目'),
+                _hint('授業と課題は今日以降が対象です。追加項目は必要なものを選び、内容を確認してから共有またはコピーできます。'),
+                SettingsSearchColumn.rows(
+                  children: [
+                    _option(
+                      title: '授業予定',
+                      hint: '今ターム（ターム間は次のターム）の授業名・日時・教室',
+                      value: _classes,
+                      onChanged: (v) => setState(() {
+                        _classes = v!;
+                        if (!_classes) {
+                          _extras.removeAll({
+                            AgendaExtra.classDetails,
+                            AgendaExtra.teachers,
+                            AgendaExtra.calendar,
+                            AgendaExtra.term,
+                          });
+                        }
+                      }),
+                    ),
+                    _option(
+                      title: '課題',
+                      hint: '科目・題名・種別・締切・提出状況',
+                      value: _assignments,
+                      onChanged: (v) => setState(() {
+                        _assignments = v!;
+                        if (!_assignments) {
+                          _extras.removeAll({
+                            AgendaExtra.assignmentDetails,
+                            AgendaExtra.reportContent,
+                            AgendaExtra.pastAssignments,
+                          });
+                        }
+                      }),
+                    ),
+                    if (_assignments)
+                      _extra(
                         AgendaExtra.reportContent,
+                        '一覧の課題文と「確認」から読める「見出し」を自動で取得します。「提出」だけの未提出レポートは、確認画面で選んで取得できます。',
+                      ),
+                    if (_classes && _extras.contains(AgendaExtra.reportContent))
+                      const Text(
+                        '授業予定の取得で画面が移動し、未保存の入力が消える場合があります。先に下書きを保存するか「授業予定」を外してください。',
+                      ),
+                    if (_assignments) _extra(AgendaExtra.assignmentDetails),
+                    if (_assignments)
+                      _extra(
                         AgendaExtra.pastAssignments,
-                      });
-                    }
-                  }),
-                ),
-                if (_assignments)
-                  _extra(
-                    AgendaExtra.reportContent,
-                    '一覧の課題文と「確認」から読める「見出し」を自動で取得します。「提出」だけの未提出レポートは、確認画面で選んで取得できます。',
-                  ),
-                if (_classes && _extras.contains(AgendaExtra.reportContent))
-                  const Text(
-                    '授業予定の取得で画面が移動し、未保存の入力が消える場合があります。先に下書きを保存するか「授業予定」を外してください。',
-                  ),
-                if (_assignments) _extra(AgendaExtra.assignmentDetails),
-                if (_assignments)
-                  _extra(AgendaExtra.pastAssignments, '学情の一覧に残っているものだけを含めます。'),
-                if (_classes) ...[
-                  _extra(AgendaExtra.term),
-                  _extra(AgendaExtra.classDetails, '開講番号は学情の履修時間割とも照合します。'),
-                  _extra(AgendaExtra.teachers, '履修時間割で特定できた授業は、2026年度の公開目録から担当教員を補います。'),
-                  _extra(AgendaExtra.calendar, '開講番号、通常授業のない日、授業振替日を含みます。'),
-                ],
-                _extra(
-                  AgendaExtra.unread,
-                  '未読一覧の全ページから件名と掲載日を取得します。見出しだけなら連絡は開きません。',
-                ),
-                _extra(
-                  AgendaExtra.read,
-                  '授業連絡とお知らせの全ページから既読の件名・掲載日・ジャンルを取得します。見出しだけなら連絡は開きません。',
-                ),
-                if (_extras.contains(AgendaExtra.read) ||
-                    _extras.contains(AgendaExtra.unread)) ...[
-                  _extra(
-                    AgendaExtra.messageContent,
-                    '確認画面で既読の本文をまとめて取得できます。未読は1件ずつ確認し、開くと既読になります。',
-                  ),
-                  _extra(
-                    AgendaExtra.messageDetails,
-                    '学情に表示された項目だけを含めます。本文の取得時は開講番号も含みます。',
-                  ),
-                  _extra(AgendaExtra.messageSender, '所属や担当者の氏名を含むことがあります。'),
-                ],
-                _extra(
-                  AgendaExtra.documents,
-                  'PDF・DOCX・PPTX・XLSX・TXT・MD・CSV の文字を端末で抽出します。1ファイル5 MiB、30,000文字、各連絡・レポートに5件、単独の資料を含め合計10件まで。長い資料は必要な部分を切り出して選んでください。',
-                ),
-                _extra(
-                  AgendaExtra.registrations,
-                  '科目・開講番号・年度・単位数・登録状況。選ぶと時間割とシラバスも追加できます。',
-                ),
-                if (_extras.contains(AgendaExtra.registrations)) ...[
-                  _extra(
-                    AgendaExtra.registrationSchedule,
-                    '両学期の月〜日曜、1〜7限が対象です。集中講義などで時限がわからない場合は空きと判断できません。',
-                  ),
-                  _extra(
-                    AgendaExtra.syllabus,
-                    '2026年度のキーワード・授業計画例・評価配点や方法のうち、収録されている情報だけを含めます。',
-                  ),
-                  _extra(
-                    AgendaExtra.syllabusUrl,
-                    '2026年度の科目と照合できた場合に、大学の公開ページのURLを含めます。',
-                  ),
-                ],
-                _extra(
-                  AgendaExtra.creditBalances,
-                  '学情の区分表や履修科目確認表を読み取ります。履修登録は変更しません。成績に関わる情報で、接続済みのサービスも読めます。個別の成績は含めず、確認画面で区分を外せます。',
-                ),
-                _extra(
-                  AgendaExtra.annualCalendar,
-                  '今年度の4タームと、各期間内の通常授業のない日・振替日です。大学の公表資料を取得できない場合は同梱分を使います。',
+                        '学情の一覧に残っているものだけを含めます。',
+                      ),
+                    if (_classes) ...[
+                      _extra(AgendaExtra.term),
+                      _extra(AgendaExtra.classDetails, '開講番号は学情の履修時間割とも照合します。'),
+                      _extra(
+                        AgendaExtra.teachers,
+                        '履修時間割で特定できた授業は、2026年度の公開目録から担当教員を補います。',
+                      ),
+                      _extra(AgendaExtra.calendar, '開講番号、通常授業のない日、授業振替日を含みます。'),
+                    ],
+                    _extra(
+                      AgendaExtra.unread,
+                      '未読一覧の全ページから件名と掲載日を取得します。見出しだけなら連絡は開きません。',
+                    ),
+                    _extra(
+                      AgendaExtra.read,
+                      '授業連絡とお知らせの全ページから既読の件名・掲載日・ジャンルを取得します。見出しだけなら連絡は開きません。',
+                    ),
+                    if (_extras.contains(AgendaExtra.read) ||
+                        _extras.contains(AgendaExtra.unread)) ...[
+                      _extra(
+                        AgendaExtra.messageContent,
+                        '確認画面で既読の本文をまとめて取得できます。未読は1件ずつ確認し、開くと既読になります。',
+                      ),
+                      _extra(
+                        AgendaExtra.messageDetails,
+                        '学情に表示された項目だけを含めます。本文の取得時は開講番号も含みます。',
+                      ),
+                      _extra(AgendaExtra.messageSender, '所属や担当者の氏名を含むことがあります。'),
+                    ],
+                    _extra(
+                      AgendaExtra.documents,
+                      'PDF・DOCX・PPTX・XLSX・TXT・MD・CSV の文字を端末で抽出します。1ファイル5 MiB、30,000文字、各連絡・レポートに5件、単独の資料を含め合計10件まで。長い資料は必要な部分を切り出して選んでください。',
+                    ),
+                    _extra(
+                      AgendaExtra.registrations,
+                      '科目・開講番号・年度・単位数・登録状況。選ぶと時間割とシラバスも追加できます。',
+                    ),
+                    if (_extras.contains(AgendaExtra.registrations)) ...[
+                      _extra(
+                        AgendaExtra.registrationSchedule,
+                        '両学期の月〜日曜、1〜7限が対象です。集中講義などで時限がわからない場合は空きと判断できません。',
+                      ),
+                      _extra(
+                        AgendaExtra.syllabus,
+                        '2026年度のキーワード・授業計画例・評価配点や方法のうち、収録されている情報だけを含めます。',
+                      ),
+                      _extra(
+                        AgendaExtra.syllabusUrl,
+                        '2026年度の科目と照合できた場合に、大学の公開ページのURLを含めます。',
+                      ),
+                    ],
+                    _extra(
+                      AgendaExtra.creditBalances,
+                      '学情の区分表や履修科目確認表を読み取ります。履修登録は変更しません。成績に関わる情報で、接続済みのサービスも読めます。個別の成績は含めず、確認画面で区分を外せます。',
+                    ),
+                    _extra(
+                      AgendaExtra.annualCalendar,
+                      '今年度の4タームと、各期間内の通常授業のない日・振替日です。大学の公表資料を取得できない場合は同梱分を使います。',
+                    ),
+                  ],
                 ),
                 const Text(
                   '提出画面を開いている場合は、先に下書きを保存して一覧に戻ってから取得してください。自動更新はありません。',
@@ -1940,6 +1978,12 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                   ),
               ],
       ),
+    );
+    return DialogTheme(
+      data: DialogTheme.of(context).copyWith(
+        backgroundColor: settingsBackground(context),
+      ),
+      child: ListTileTheme(data: settingsListTileTheme(context), child: dialog),
     );
   }
 

@@ -458,13 +458,7 @@ class SettingsWorkspaceState extends State<SettingsWorkspace> {
   }
 
   Widget _body(SettingsPageSection section) => ListTileTheme(
-    data: ListTileTheme.of(context).copyWith(
-      minTileHeight: _phone ? 48 : 40,
-      titleTextStyle: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
-      subtitleTextStyle: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
+    data: settingsListTileTheme(context),
     child: KeyedSubtree(key: _sectionBodies[section.id], child: section.child),
   );
 
