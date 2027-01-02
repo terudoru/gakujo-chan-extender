@@ -22,5 +22,10 @@
     "@modelcontextprotocol/client": "2.6.0",
     "esbuild": "0.28.2",
     "miniflare": "5.20261217.1"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
   }
 }
