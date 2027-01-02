@@ -4019,29 +4019,36 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'MCP サーバー URL'), mcp);
     await tester.pumpAndSettle();
     await _tap(tester, '共有する');
-    for (final name in ['ChatGPT', 'Muse', 'その他', 'Claude']) {
+    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    expect(find.text('Claude・ChatGPT'), findsOneWidget);
+    expect(find.text('Claude'), findsNothing);
+    expect(find.text('ChatGPT'), findsNothing);
+    for (final name in ['Muse', 'その他', 'Claude・ChatGPT']) {
       await _tap(tester, name);
     }
     expect(opened, isEmpty);
     expect(copies, isEmpty);
     expect(service.methods, ['GET', 'PUT', 'POST']);
     expect(find.textContaining('カスタムコネクタ'), findsOneWidget);
+    expect(find.textContaining('Plugins'), findsOneWidget);
+    expect(find.textContaining('権限'), findsOneWidget);
+    expect(find.textContaining('OAuth'), findsOneWidget);
     expect(find.text(mcp), findsOneWidget);
+    expect(find.text('0123456789abcdef1234'), findsOneWidget);
+    expect(find.text('URLをコピーしてClaudeを開く'), findsOneWidget);
+    expect(find.text('URLをコピーしてChatGPTを開く'), findsOneWidget);
     expect(find.text('トークンを発行してコピー'), findsNothing);
     await _tap(tester, 'URLをコピーしてClaudeを開く');
     expect(opened, ['https://claude.ai/customize/connectors']);
     expect(copies, [mcp]);
 
-    await _tap(tester, 'ChatGPT');
-    expect(find.textContaining('Plugins'), findsOneWidget);
-    expect(find.textContaining('権限'), findsOneWidget);
-    expect(find.text(mcp), findsOneWidget);
-    expect(find.textContaining('カスタムコネクタ'), findsNothing);
     await _tap(tester, 'URLをコピーしてChatGPTを開く');
     expect(opened.last, 'https://chatgpt.com/plugins');
     expect(copies, [mcp, mcp]);
 
     await _tap(tester, 'Muse');
+    expect(find.text('URLをコピーしてClaudeを開く'), findsNothing);
+    expect(find.text('URLをコピーしてChatGPTを開く'), findsNothing);
     expect(find.text('0123456789abcdef1234'), findsNothing);
     expect(find.text(mcp), findsNothing);
     expect(
@@ -4092,7 +4099,6 @@ void main() {
     );
     await _tap(tester, '内容を確認');
     await _tap(tester, '共有する');
-    await _tap(tester, 'ChatGPT');
     for (var i = 1; i <= 2; i++) {
       await _tap(tester, 'URLをコピーしてChatGPTを開く');
       expect(attempts, i);
@@ -4111,14 +4117,14 @@ void main() {
     await service.connect().share(_server, sample());
     await _open(tester, service);
     await _tap(tester, 'ペアリングコードを発行');
-    await _tap(tester, 'ChatGPT');
+    await _tap(tester, 'その他');
     await tester.pump(const Duration(minutes: 9));
     expect(find.text('0123456789abcdef1234'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
     expect(find.text('0123456789abcdef1234'), findsNothing);
     expect(find.text('ペアリングコードを発行'), findsOneWidget);
     await _tap(tester, 'ペアリングコードを発行');
-    expect(find.textContaining('Plugins'), findsOneWidget);
+    expect(find.text('REST API・その他の認証方法'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -101,10 +101,10 @@
 
 ### Claude・ChatGPT
 
-1. 接続先を選び、「URLをコピーしてClaudeを開く」または「URLをコピーしてChatGPTを開く」を押します。別の端末で設定するときは「MCP サーバー URL」を末尾の `/mcp` まで入力してください。クラウドから到達できる HTTPS の URL が必要です。
-2. 接続先で次の操作をします。名前を求められたら「More Better Gakujo」と入力します。
-   - [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) では[コネクタ](https://claude.ai/customize/connectors)からカスタムコネクタを追加し、URL を貼り付けて OAuth を選びます。
-   - [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) では Web 版の [Plugins](https://chatgpt.com/plugins) →「＋」→「Add custom MCP server」で URL を貼り付け、OAuth を選びます。作成には対応する契約とワークスペースの権限が必要です。
+1. 「Claude・ChatGPT」で「URLをコピーしてClaudeを開く」または「URLをコピーしてChatGPTを開く」を押します。別の端末で設定するときは「MCP サーバー URL」を末尾の `/mcp` まで入力してください。クラウドから到達できる HTTPS の URL が必要です。
+2. 次の場所で URL を貼り付け、認証方法で OAuth を選びます。名前を求められたら「More Better Gakujo」と入力します。
+   - [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) では[コネクタ](https://claude.ai/customize/connectors)からカスタムコネクタを追加します。
+   - [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) では Web 版の [Plugins](https://chatgpt.com/plugins) →「＋」→「Add custom MCP server」を選びます。作成には対応する契約とワークスペースの権限が必要です。
 3. 自分で接続を始めた場合だけ、ブラウザーで共有サーバーのドメイン、アプリ名、接続先を確認し、許可画面にペアリングコードを入力します。コードは最長10分間、1回限り有効です。期限切れや別の接続先の追加には再発行が必要です。先に共有期限が切れたら、もう一度共有してください。
 
 ### Muse・その他のサービス

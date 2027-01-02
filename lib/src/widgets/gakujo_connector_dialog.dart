@@ -158,18 +158,13 @@ typedef ConnectorDetailLoader = Future<Map?> Function(
   Map<String, Object?> Function() prepare,
 );
 
-enum _ConnectionService {
-  claude('Claude', 'https://claude.ai/customize/connectors'),
-  chatGPT('ChatGPT', 'https://chatgpt.com/plugins'),
-  muse(
-    'Muse',
-    'https://www.meta.com/en-gb/help/superintelligence/1687253048996149/',
-  ),
-  other('その他', null);
+enum _ConnectionGuide {
+  claudeAndChatGPT('Claude・ChatGPT'),
+  muse('Muse'),
+  other('その他');
 
-  const _ConnectionService(this.label, this.page);
+  const _ConnectionGuide(this.label);
   final String label;
-  final String? page;
 }
 
 class GakujoConnectorDialog extends StatefulWidget {
@@ -225,7 +220,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
   bool _reconnecting = false;
   String? _busy;
   String? _message;
-  _ConnectionService _service = _ConnectionService.claude;
+  _ConnectionGuide _guide = _ConnectionGuide.claudeAndChatGPT;
   String? _code;
   Timer? _codeExpiry;
   Timer? _shareExpiry;
@@ -1177,15 +1172,14 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     ],
   );
 
-  Widget _openService(String page, {String? mcp}) => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(
-      padding: const EdgeInsets.all(10),
-    ),
+  Widget _openService(
+    String label,
+    String page, {
+    String? mcp,
+  }) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(10)),
     icon: const Icon(LucideIcons.externalLink, size: 18),
-    label: Text(
-      mcp == null ? 'Muse のヘルプを開く' : 'URLをコピーして${_service.label}を開く',
-      textAlign: TextAlign.center,
-    ),
+    label: Text(label, textAlign: TextAlign.center),
     onPressed: () => unawaited(
       _run('ページを開いています', () async {
         if (mcp != null) {
@@ -1228,21 +1222,21 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
       Wrap(
         spacing: 4,
         children: [
-          for (final service in _ConnectionService.values)
+          for (final guide in _ConnectionGuide.values)
             ChoiceChip(
               showCheckmark: false,
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
               labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-              label: Text(service.label),
-              selected: _service == service,
+              label: Text(guide.label),
+              selected: _guide == guide,
               onSelected: (_) => setState(() {
-                _service = service;
+                _guide = guide;
                 _message = null;
               }),
             ),
         ],
       ),
-      if (_service == _ConnectionService.muse) ...[
+      if (_guide == _ConnectionGuide.muse) ...[
         const Text('Muse にカスタムコネクタの作成を依頼します。依頼文には下の URL が入ります。'),
         _copyRow('OpenAPI 定義 URL', openApi),
         OutlinedButton.icon(
@@ -1258,25 +1252,37 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
         ),
         const Text('安全な認証欄がある場合だけ、そこにトークンを貼り付けてください。チャットには貼らないでください。'),
         ..._tokenSteps(),
-        _openService(_service.page!),
+        _openService(
+          'Muse のヘルプを開く',
+          'https://www.meta.com/en-gb/help/superintelligence/1687253048996149/',
+        ),
       ] else ...[
-        Text(switch (_service) {
-          _ConnectionService.claude =>
-            '「コネクタ」でカスタムコネクタを追加し、URL を貼り付けて OAuth を選びます。',
-          _ConnectionService.chatGPT =>
-            'Web 版の「Plugins」→「＋」→「Add custom MCP server」で名前と URL を入力し、'
-                'OAuth を選びます。追加には対応プランと権限が必要です。',
-          _ => '接続先の設定に URL を追加し、認証方法で OAuth を選びます。',
-        }),
+        if (_guide == _ConnectionGuide.claudeAndChatGPT)
+          const Text(
+            'Claude は「コネクタ」からカスタムコネクタを追加します。\n'
+            'ChatGPT は Web 版の「Plugins」→「＋」→「Add custom MCP server」を選びます。対応プランと権限が必要です。',
+          ),
+        const Text('接続先に URL を貼り付け、認証方法で OAuth を選びます。'),
         _copyRow('MCP サーバー URL', mcp),
-        if (_service.page case final page?) _openService(page, mcp: mcp),
+        if (_guide == _ConnectionGuide.claudeAndChatGPT) ...[
+          _openService(
+            'URLをコピーしてClaudeを開く',
+            'https://claude.ai/customize/connectors',
+            mcp: mcp,
+          ),
+          _openService(
+            'URLをコピーしてChatGPTを開く',
+            'https://chatgpt.com/plugins',
+            mcp: mcp,
+          ),
+        ],
         Text('コードは ${origin.host} の許可画面にだけ入力してください。チャットには貼らないでください。'),
         _copyRow(
           _shortCode ? 'ペアリングコード（共有期限まで・1回）' : 'ペアリングコード（10分・1回）',
           code,
           sensitive: true,
         ),
-        if (_service == _ConnectionService.other)
+        if (_guide == _ConnectionGuide.other)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             title: const Text('REST API・その他の認証方法'),
