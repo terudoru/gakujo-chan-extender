@@ -227,8 +227,10 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                   subtitle: Text('${locale.formatCompactDate(date)} $time'),
                   expandedAlignment: AlignmentDirectional.centerStart,
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  // Aligned with the title beside the icon.
-                  childrenPadding: const EdgeInsets.fromLTRB(42, 0, 0, 12),
+                  childrenPadding: EdgeInsetsDirectional.only(
+                    start: SettingsRecordList.titleInsetWithIcon(context),
+                    bottom: 12,
+                  ),
                   children: [
                     if (display.detail.isNotEmpty)
                       SelectionArea(

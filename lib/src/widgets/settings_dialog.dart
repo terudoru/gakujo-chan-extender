@@ -143,6 +143,13 @@ class SettingsRecordList extends StatelessWidget {
   final IndexedWidgetBuilder itemBuilder;
   final ScrollPhysics? physics;
 
+  static const _leadingWidth = 28.0;
+  static const _titleGap = 14.0;
+
+  /// Match ListTile's density adjustment for rows with a SettingsIconTile.
+  static double titleInsetWithIcon(BuildContext context) =>
+      _leadingWidth + _titleGap + Theme.of(context).visualDensity.horizontal * 2;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -150,8 +157,8 @@ class SettingsRecordList extends StatelessWidget {
       child: ListTileTheme.merge(
         contentPadding: EdgeInsets.zero,
         minVerticalPadding: settingsRowVerticalPadding(context),
-        minLeadingWidth: 28,
-        horizontalTitleGap: 14,
+        minLeadingWidth: _leadingWidth,
+        horizontalTitleGap: _titleGap,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(gakujoControlRadius)),
         ),

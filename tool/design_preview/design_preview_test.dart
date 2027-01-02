@@ -816,6 +816,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tap(find.text('講義資料を公開しました'));
+    expect(
+      tester.getTopLeft(find.text('2026/06/10 15:00 情報処理概論')).dx,
+      tester.getTopLeft(find.text('講義資料を公開しました')).dx,
+    );
     await capture('34-notification-history-list');
     await closeRoute();
 
