@@ -4874,7 +4874,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       const SizedBox(height: 4),
                       SettingsNavigationRow(
                         label: 'コネクタ',
-                        subtitle: 'コピーまたはセルフホストで共有（MCP・REST API）',
+                        subtitle: 'コピー・自分のサーバーで共有',
                         icon: LucideIcons.plug,
                         onTap: () => unawaited(_showGakujoConnector()),
                       ),
