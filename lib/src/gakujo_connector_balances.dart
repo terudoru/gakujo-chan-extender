@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'course_planner_balance_pdf.dart';
+import 'gakujo_balance_pdf.dart';
 import 'generated/connector_balances.g.dart';
 import 'web_view_service.dart';
 
@@ -70,7 +70,7 @@ Future<({List<Map<String, String>> rows, bool complete})> readConnectorBalances(
 }
 
 // A student name alone can look like a short Japanese label. Accept only
-// category vocabulary (including the planner's subdivisions and totals).
+// category vocabulary (including subdivisions and totals).
 // A shortened 科 must not compete with 科目 or 科学 when matching a label.
 // Use the same grammar before the HTML bridge and after either projection.
 final _category = RegExp(
@@ -143,7 +143,7 @@ Future<_Balances> _read(Map data, void Function() check) async {
     );
   }
   final pdf = data['balancePdf'] as String;
-  if (pdf.length > ((coursePlannerBalancePdfLimit + 2) ~/ 3) * 4) {
+  if (pdf.length > ((gakujoBalancePdfLimit + 2) ~/ 3) * 4) {
     throw const FormatException();
   }
   final port = ReceivePort();
@@ -178,7 +178,7 @@ Future<_Balances> _read(Map data, void Function() check) async {
 void _parseReport((SendPort, String) request) {
   final (port, encoded) = request;
   try {
-    final report = readCoursePlannerBalancePdf(base64Decode(encoded));
+    final report = readGakujoBalancePdf(base64Decode(encoded));
     final table = (report!['tables'] as List).single['rows'] as List;
     final items = <Map<String, String>>[];
     for (final row in table.skip(1)) {
@@ -189,7 +189,7 @@ void _parseReport((SendPort, String) request) {
         if (items.length > 200) throw const FormatException();
       }
     }
-    // The planner parser silently skips unparseable lines, so its projection
+    // The PDF parser silently skips unparseable lines, so its projection
     // alone cannot certify that every printed row was read.
     port.send(_validate(items, false));
   } on Object {

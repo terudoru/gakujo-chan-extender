@@ -1,4 +1,4 @@
-import { normalized, safeText, type View } from "../course_planner/extract.js";
+import { normalized, safeText, type View } from "../shared/academic_inquiry.js";
 
 type Row = { category: string; earned: string };
 export type Balances = { rows: Row[]; complete: boolean; empty?: true };
@@ -62,8 +62,7 @@ function header(table: HTMLTableElement, view: View) {
   return undefined;
 }
 
-// Never call pageKinds or the whole planner capture here. They also inspect
-// profile and course data, and silently drop malformed balance cells.
+// Restrict extraction to balance cells and reject malformed rows.
 export function readTable(doc: Document, view: View, allowed: RegExp): Balances | null {
   const tables = doc.querySelectorAll("table");
   if (tables.length > 200) throw new Error();

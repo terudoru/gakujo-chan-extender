@@ -49,5 +49,5 @@ node course_planner/tools/check-planner-sync.mjs
 同期画面を組み込んだビルドを検証するときは、生成済みのディレクトリを指定する。下の例はその内容を一時的に配信し、画面からの成績CSV取り込み、候補追加、時間割選択、同意の変更を試す。
 
 ```sh
-node course_planner/tools/check-planner-sync.mjs --dist site/planner
+node course_planner/tools/check-planner-sync.mjs --dist course_planner/dist
 ```

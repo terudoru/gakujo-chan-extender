@@ -65,7 +65,7 @@ function sheet(c: Palette) {
   const menu = ':is(#tabmenu-area, .tabmenu-area)';
   const shell = ':is(#header-span, #logo-span, #tab-span, #tabtable, #body-span, #body-area, #portaltable .portalarea, #footer-span)';
   const surfaces = `:is(${shell}, .header-span, .logo-span, .tab-span, .body-span, .footer-span, ${menu})`;
-  // The planner reads the university's blue course numbers as permission
+  // The university uses blue course numbers to indicate permission
   // to register. Leave those links and timetable cell colors intact.
   const ordinary = ':not(a[onclick*="CallDetail("])';
   const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));

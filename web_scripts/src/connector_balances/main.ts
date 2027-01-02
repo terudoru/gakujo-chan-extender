@@ -1,4 +1,4 @@
-import { liveView, names, normalized, origin, staticView, type View } from "../course_planner/extract.js";
+import { liveView, names, normalized, origin, staticView, type View } from "../shared/academic_inquiry.js";
 import { registrationKey } from "../shared/registration_inquiry.js";
 import { readTable, type Balances } from "./table.js";
 

@@ -1,10 +1,7 @@
-import 'planner_bridge/planner_page.dart';
-import 'planner_bridge/planner_broker.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse, AppExitType;
 
@@ -50,13 +47,8 @@ import 'app_update_method.dart';
 import 'app_update_resolver.dart';
 import 'app_update_service.dart';
 import 'base32.dart';
-import 'drive_planner_handoff.dart';
-import 'course_planner_handoff.dart';
-import 'private_clipboard.dart';
-import 'generated/registration_assist.g.dart';
-import 'registration_handoff.dart';
+import 'legacy_academic_data.dart';
 import 'generated/privacy_mask.g.dart';
-import 'widgets/registration_assist_panel.dart';
 import 'desktop_page_zoom_script.dart';
 import 'gakujo_keyboard_shortcuts.dart';
 import 'atomic_json_file.dart';
@@ -170,8 +162,6 @@ export 'widgets/settings_sections.dart';
 part 'widgets/gakujo_web_app_private_widgets.dart';
 part 'gakujo_web_app_calendar.dart';
 part 'gakujo_web_app_connector.dart';
-part 'gakujo_web_app_course_planner.dart';
-part 'gakujo_web_app_registration.dart';
 part 'gakujo_web_app_diagnostics.dart';
 part 'gakujo_web_app_downloads.dart';
 part 'gakujo_web_app_assignment_files.dart';
@@ -2177,7 +2167,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   final _downloadNotices = <_DownloadNotice>[];
   Timer? _downloadNoticeTimer;
   SnackBar? _linuxSnackBar;
-  final _linuxPlannerMessages = GlobalKey<LinuxSnackBarHostState>();
   final _linuxDownloads = <String, LinuxDownloadProgress>{};
   LinuxPageFind? _linuxFind;
   bool _canGoBack = false;
@@ -2340,7 +2329,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       if (_activeLoginAccount != null) _scheduleStarSync();
     });
     _starSyncGoogleAuth = widget._googleAuth ?? createStarSyncGoogleAuth();
-    unawaited(_loadPlannerSharing());
     _driveDownloadsLoad = _loadDriveDownloadsPreference();
     _localPrefsStore = widget._localPrefsStore ?? GakujoLocalPrefsStore();
     _starSyncEngine = StarSyncEngine(
@@ -2560,10 +2548,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     _desktopZoomSaveTimer?.cancel();
     _downloadNoticeTimer?.cancel();
     _notificationConsumer.dispose();
-    _plannerShareRetry?.cancel();
+    _savedGoogleRetry?.cancel();
     _clearViewedReports();
     _notificationHistoryAccount.dispose();
-    _registrationSession?.timer?.cancel();
     _cancelDriveUploads();
     _deferredPageNavigation?.disposed.complete();
     _status.dispose();
@@ -2666,30 +2653,15 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _secureStorageAccessAllowed;
 
   static const _activeLoginAccountKey = 'more_better_gakujo_active_login_account';
-  static const _plannerLoginScopeKey = 'more_better_gakujo_planner_login_scope';
 
   Future<void> _loadActiveLoginAccount() async {
     final revision = _loginIdentity.revision;
     final storage = SecureStorageFactory.create();
     final restored = await storage.read(key: _activeLoginAccountKey);
-    String? studentScope;
-    if (restored != null) {
-      try {
-        final identity = jsonDecode(await storage.read(key: _plannerLoginScopeKey) ?? 'null');
-        if (identity case {'account': final String account, 'student': final String student}
-            when account == restored && RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(student)) {
-          studentScope = student;
-        }
-      } on Object {
-        developer.log('Stored planner login scope unavailable');
-      }
-    }
+    unawaited(clearLegacyAcademicCache(storage));
     if (revision != _loginIdentity.revision ||
         (_loginIdentity.pageSeen && !_loginIdentity.pageConfirmed)) {
       return;
-    }
-    if (restored != null && studentScope != null) {
-      _plannerStudentScopes[restored] = studentScope;
     }
     _loginIdentity.restored = restored;
     if (_loginIdentity.pageSeen && _loginIdentity.pageConfirmed && restored != null) {
@@ -2699,44 +2671,9 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   int _mainFrameNavigationStarts = 0;
-  int _plannerNavigationStarts = 0;
-  bool _registrationAvailable = false;
-  bool _registrationOpening = false;
-  _RegistrationSession? _registrationSession;
-  String? _registrationSummary;
-
-  void _redrawRegistration() => setState(() {});
-
-  void _setRegistrationAvailable(bool value) {
-    if (_registrationAvailable != value && mounted) {
-      setState(() => _registrationAvailable = value);
-    }
-  }
-
-  void _setRegistrationSession(_RegistrationSession? session, {required String? summary}) {
-    setState(() {
-      _registrationSession = session;
-      _registrationSummary = summary;
-    });
-  }
-  void _setPlannerSharingLoaded(bool enabled) {
-    setState(() {
-      _plannerShareEnabled = enabled;
-      _plannerShareLoaded = true;
-    });
-  }
-
-  bool _plannerOpening = false;
-  bool _plannerShareEnabled = true;
-  bool _plannerShareLoaded = false;
-  bool _plannerShareBusy = false;
-  bool _plannerSharePending = false;
-  bool _plannerShareDeleting = false;
-  int _plannerShareEpoch = 0;
-  final Map<String, DateTime> _plannerShareAttempts = {};
-  Timer? _plannerShareRetry;
-  int? _plannerGoogleRetryEpoch;
-  final _plannerStudentScopes = <String, String>{};
+  Timer? _savedGoogleRetry;
+  VoidCallback? _refreshGoogleSettings;
+  bool _deletingLegacyData = false;
 
   void _submitLoginAccount(String account) {
     _clearViewedReports();
@@ -2779,7 +2716,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   /// Stored identity writes run in order, so an invalidating delete issued
   /// while an activation write is in flight lands after it.
   Future<void> _writeStoredLoginAccount(String? account) {
-    final student = account == null ? null : _plannerStudentScopeFor(account);
     final write = _storedLoginAccountWrites.then((_) async {
       final storage = SecureStorageFactory.create();
       if (account == null) {
@@ -2787,32 +2723,13 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       } else {
         await storage.write(key: _activeLoginAccountKey, value: account);
       }
-      try {
-        if (student == null) {
-          await storage.delete(key: _plannerLoginScopeKey);
-        } else {
-          await storage.write(key: _plannerLoginScopeKey, value: jsonEncode({
-            'account': account,
-            'student': student,
-          }));
-        }
-      } on Object {
-        developer.log('Planner login scope could not be saved');
-      }
     });
     _storedLoginAccountWrites = write.then<void>((_) {}, onError: (Object _) {});
     return write;
   }
 
   Future<void> _setActiveLoginAccount(String? account, {bool resync = true, bool Function()? stillValid}) async {
-    if (account != null && _activeLoginAccount == account) {
-      if ((stillValid?.call() ?? true) && _plannerStudentScopeFor(account) != null) {
-        await _writeStoredLoginAccount(account);
-      }
-      return;
-    }
-    _finishRegistration('ログイン状態が変わったため終了しました。');
-    _setRegistrationAvailable(false);
+    if (account != null && _activeLoginAccount == account) return;
     if (account == null) _authenticatedPageUrl = null;
     final revision = ++_loginIdentity.revision;
     _activeLoginAccount = null;
@@ -2846,15 +2763,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     });
     if (mounted) setState(() {});
     if (resync && revision == _loginIdentity.revision) unawaited(_syncStarsInBackground(StarSyncTrigger.resume));
-    unawaited(_autoSharePlannerResults());
   }
 
   Future<void> _ensureStarSyncLoaded() async {
     try {
       await (_starSyncLoad ??= () async {
+        final loginGeneration = _googleCancelGeneration;
         await _starSyncEngine.load();
         if (_starSyncEngine.config != null) {
-          final epoch = _plannerShareEpoch;
           try {
             _starSyncGoogleEmail = await _restoreGoogleUnlessSignedIn(
               _starSyncEngine.config?.googleEmail,
@@ -2863,16 +2779,11 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             _starSyncGoogleRestoreFailed = true;
             developer.log('Failed to restore Google sign-in: ${error.runtimeType}',
                 name: 'MoreBetterGakujo');
-            if (mounted && epoch == _plannerShareEpoch &&
-                _starSyncGoogleAuth.currentEmail == null) {
-              _retryPlannerSharing(restoreGoogle: true);
-            }
           }
         } else {
-          unawaited(_restorePlannerGoogleSession());
+          unawaited(_restoreSavedGoogleLogin(loginGeneration));
         }
       }());
-      unawaited(_autoSharePlannerResults());
     } on Object {
       _starSyncLoad = null;
       rethrow;
@@ -2926,30 +2837,71 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     return _starSyncEngine.syncNow(trigger: trigger);
   }
 
-  Future<void> _restorePlannerGoogleSession() async {
-    final epoch = _plannerShareEpoch;
+  // A saved Google account can still be signed in even when both optional
+  // sync features are off. Keep sign-out available without starting a sync.
+  Future<void> _restoreSavedGoogleLogin(int generation, {bool retry = true}) async {
+    bool current() => mounted && generation == _googleCancelGeneration &&
+        _starSyncEngine.config == null && !_driveDownloadPreference.enabled;
     try {
-      // Let Drive downloads finish restoring their account before trying another source.
       await _driveDownloadsLoad;
       await _driveDownloadQueue.run(() async {
-        final config = _starSyncEngine.config;
-        if (!mounted || epoch != _plannerShareEpoch || _starSyncGoogleAuth.currentEmail != null ||
-            (config == null && _driveDownloadPreference.enabled)) {
-          return;
+        if (!current()) return;
+        final email = _starSyncGoogleAuth.currentEmail ??
+            await _starSyncGoogleAuth.restore();
+        if (current() && sameGoogleAccount(email, _starSyncGoogleAuth.currentEmail)) {
+          setState(() => _starSyncGoogleEmail = email);
+          _refreshGoogleSettings?.call();
         }
-        final email = await _starSyncGoogleAuth.restore(expectedEmail: config?.googleEmail);
-        if (!mounted || epoch != _plannerShareEpoch ||
-            !sameGoogleAccount(email, _starSyncGoogleAuth.currentEmail)) {
-          return;
-        }
-        setState(() => _starSyncGoogleEmail = email);
-        unawaited(_autoSharePlannerResults());
       });
     } on Object {
-      developer.log('Could not restore Google login for the planner');
-      if (mounted && epoch == _plannerShareEpoch) {
-        _retryPlannerSharing(restoreGoogle: true);
+      developer.log('Could not restore saved Google login');
+      if (retry && current()) {
+        _savedGoogleRetry?.cancel();
+        _savedGoogleRetry = Timer(const Duration(minutes: 1), () {
+          if (current()) unawaited(_restoreSavedGoogleLogin(generation, retry: false));
+        });
       }
+    }
+  }
+
+  Future<void> _deleteLegacyAcademicData() async {
+    final email = _starSyncGoogleAuth.currentEmail;
+    if (_deletingLegacyData || email == null) return;
+    final session = StarSyncGoogleAuthSession(_starSyncGoogleAuth, email: email);
+    final confirmed = await showGakujoDialog<bool>(
+      context: context,
+      builder: (dialog) => GakujoAlertDialog(
+        title: const Text('共有した学情データを削除しますか？'),
+        content: const Text(
+          'Google ドライブから、旧版で共有した成績・履修情報・時間割を削除します。'
+          '履修手帖からも参照できなくなります。履修計画と通常の同期データは残ります。',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('キャンセル')),
+          TextButton(
+            style: gakujoDestructiveStyle(dialog),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('削除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _deletingLegacyData) return;
+    _deletingLegacyData = true;
+    StarSyncGoogleDriveTransport? transport;
+    try {
+      session.checkCurrent();
+      transport = StarSyncGoogleDriveTransport(
+        accessToken: session.accessToken,
+        checkCurrent: session.checkCurrent,
+      );
+      await transport.deleteLegacyAcademicFiles();
+      if (mounted) _showSnackBar('以前共有した学情データを削除しました');
+    } on Object {
+      if (mounted) _showSnackBar('削除を完了できませんでした。ログイン状態と通信を確認してください');
+    } finally {
+      transport?.close();
+      _deletingLegacyData = false;
     }
   }
 
@@ -3106,7 +3058,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                     : _withDownloadNotices(_buildWebViewArea()),
               ),
             ),
-            ?_buildRegistrationPanel(),
           ],
         ),
       ),
@@ -3147,7 +3098,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       add(id);
     }
     if (groups.last.isNotEmpty) groups.add([]);
-    for (final id in layout.menu.where(_plannerItemVisible)) {
+    for (final id in layout.menu) {
       add(id);
     }
     groups.removeWhere((group) => group.isEmpty);
@@ -3178,7 +3129,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _ => gakujoToolbarExtent(context),
     };
     final candidates = layout.toolbar
-        .where(_plannerItemVisible)
         .where((id) => id != 'zoom' || _supportsDesktopZoom)
         .toList();
     final visible = <String>{'navigation', 'reload', 'menu'};
@@ -3208,7 +3158,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       onReorder: (items) async {
         final placed = [...items];
         for (final (index, id) in layout.toolbar.indexed) {
-          if (!_plannerItemVisible(id) || (id == 'zoom' && !_supportsDesktopZoom)) {
+          if (id == 'zoom' && !_supportsDesktopZoom) {
             placed.insert(index.clamp(0, placed.length), id);
           }
         }
@@ -3234,7 +3184,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                   candidates.where((id) => !visible.contains(id)),
                   visible,
                 )
-              : layout.menu.where(_plannerItemVisible);
+              : layout.menu;
           final rowHeight = phone ? 48.0 : 40.0;
           return GakujoPopupMenuButton<String>(
             rowHeight: rowHeight,
@@ -3477,21 +3427,12 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     }
   }
 
-  bool _plannerItemVisible(String id) => _plannerShareEnabled ||
-      !const {'hostedPlanner', 'coursePlanner', 'copyCoursePlanner', 'registrationAssist'}.contains(id);
-
   bool _layoutItemEnabled(String id) {
-    if (!_plannerItemVisible(id)) return false;
     if (id == 'settings') return !_isSettingsDialogOpen;
     if (id == 'akiko' || id == 'discussions' || id == 'hidePersonalInfo') {
       return true;
     }
     if (_calendarOperationGate.isRunning) return false;
-    if (id == 'registrationAssist') {
-      return _registrationAvailable &&
-          _hasRegistrationIdentity &&
-          _registrationSession == null;
-    }
     return true;
   }
 
@@ -4408,6 +4349,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final calendarSettingsKey = GlobalKey();
     VoidCallback? refreshDialog;
     void onGoogleLoginChanged() => refreshDialog?.call();
+    _refreshGoogleSettings = onGoogleLoginChanged;
     _googleLoginRunning.addListener(onGoogleLoginChanged);
     var starSyncBusy = false;
     var downloadRootRevision = 0;
@@ -4893,22 +4835,31 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                               ListenableBuilder(
                                 listenable: _starSyncEngine.status,
                                 builder: (_, _) {
-                                  final email =
-                                      _starSyncGoogleAuth.currentEmail;
-                                  return Row(
+                                  final email = _starSyncGoogleAuth.currentEmail;
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          email == null
-                                              ? '未ログイン'
-                                              : _hidesPersonalInfo
-                                              ? hiddenPersonalInfo
-                                              : email,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              email == null
+                                                  ? '未ログイン'
+                                                  : _hidesPersonalInfo
+                                                  ? hiddenPersonalInfo
+                                                  : email,
+                                            ),
+                                          ),
+                                          if (snapshot.connectionState == ConnectionState.done)
+                                            googleAccountButton(),
+                                        ],
                                       ),
-                                      if (snapshot.connectionState ==
-                                          ConnectionState.done)
-                                        googleAccountButton(),
+                                      if (email != null)
+                                        TextButton(
+                                          style: gakujoDestructiveStyle(context),
+                                          onPressed: () => unawaited(_deleteLegacyAcademicData()),
+                                          child: const SettingsSearchLabel('以前共有した学情データを削除'),
+                                        ),
                                     ],
                                   );
                                 },
@@ -4938,48 +4889,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                           if (dialogContext.mounted) setDialogState(() {});
                         },
                       ),
-                      if (googleAvailable) ...[
-                        SettingsSwitchTile(
-                          label: '履修手帖と連携',
-                          value: _plannerShareEnabled,
-                          onChanged: !_plannerShareLoaded
-                              ? null
-                              : (value) async {
-                                  _plannerShareEpoch++;
-                                  _plannerShareRetry?.cancel();
-                                  _plannerShareRetry = null;
-                                  _plannerSharePending = false;
-                                  setState(() => _plannerShareEnabled = value);
-                                  setDialogState(() {});
-                                  try {
-                                    await SecureStorageFactory.create().write(
-                                      key: 'planner_drive_sharing_enabled',
-                                      value: '$value',
-                                    );
-                                    if (value) {
-                                      unawaited(_autoSharePlannerResults());
-                                    }
-                                  } on Object {
-                                    developer.log(
-                                      'Planner sharing setting could not be saved',
-                                    );
-                                    _showSnackBar('保存できませんでした');
-                                  }
-                                },
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            style: gakujoDestructiveStyle(context),
-                            onPressed: _starSyncGoogleAuth.currentEmail == null
-                                ? null
-                                : () => unawaited(_deleteSharedPlannerResults()),
-                            child: const SettingsSearchLabel(
-                              '履修手帖用のデータを削除',
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -5712,6 +5621,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       );
       await navigator.push(settingsPage);
     } finally {
+      _refreshGoogleSettings = null;
       _googleLoginRunning.removeListener(onGoogleLoginChanged);
       // A sign-in left waiting would hold the Drive queue for its full timeout.
       _cancelGoogleSignIn();
@@ -7035,41 +6945,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
 
   Future<void> _handleToolbarAction(_ToolbarAction action) async {
     switch (action) {
-      case _ToolbarAction.hostedPlanner:
-        await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HostedPlannerPage(
-          linuxMessagesKey: _linuxPlannerMessages,
-          onOpenDownload: _openSavedDownload,
-          service: _webViewService,
-          auth: _starSyncGoogleAuth,
-          student: _confirmedPlannerStudentScope,
-          signIn: () async {
-            await _driveDownloadQueue.runExclusive(() async {
-              final config = _starSyncEngine.config;
-              final email = await _starSyncGoogleAuth.signIn(loginHint: config?.googleEmail);
-              if (config != null && !sameGoogleAccount(config.googleEmail, email)) {
-                await _starSyncGoogleAuth.signOut();
-                throw const PlannerBridgeException('forbidden');
-              }
-              _starSyncGoogleEmail = email;
-            });
-          },
-          signOut: () async {
-            if (!await _signOutGoogle(warn: false)) throw const PlannerBridgeException('network');
-            _starSyncGoogleEmail = null;
-          },
-          onAuthorized: () => unawaited(_autoSharePlannerResults()),
-          onExternalLink: (uri) => unawaited(_launchExternalUrl(uri)),
-        )));
-        return;
-      case _ToolbarAction.coursePlanner:
-        await _launchExternalUrl(Uri.parse('https://gakujo.terudoru.com/syllabus/'));
-        return;
-      case _ToolbarAction.copyCoursePlanner:
-        await _openCoursePlanner(_PlannerDestination.clipboard);
-        return;
-      case _ToolbarAction.registrationAssist:
-        await _openRegistrationAssist();
-        return;
       case _ToolbarAction.messageStars:
         await _showStarredMessagesDialog();
         return;
@@ -7140,10 +7015,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       case _ToolbarAction.reload:
       case _ToolbarAction.hidePersonalInfo:
       case _ToolbarAction.discussions:
-      case _ToolbarAction.hostedPlanner:
-      case _ToolbarAction.coursePlanner:
-      case _ToolbarAction.copyCoursePlanner:
-      case _ToolbarAction.registrationAssist:
       case _ToolbarAction.messageStars:
       case _ToolbarAction.notificationHistory:
         return;
@@ -7455,8 +7326,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       _dropPendingLogin();
     }
     _linuxPreview.cancel();
-    _setRegistrationAvailable(false);
-    if (!pageStarted) _finishRegistration('別の画面への操作があったため終了しました。');
     if (mounted && (_virtualPreviewForward || _returnDialogMarker != null)) {
       setState(() {
         _virtualPreviewForward = false;
@@ -8576,7 +8445,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     if (authState == GakujoPortalAuthState.authenticated) {
       _authenticatedPageUrl = url;
       unawaited(_watchReportHeadings());
-      unawaited(_autoSharePlannerResults());
       _sessionRecoveryUrl = selectGakujoSessionRecoveryUrl(
         navigationCandidateUrl: url,
         authenticatedUrl: _sessionRecoveryUrl,
@@ -8851,7 +8719,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
   }
 
   void _cancelGoogleSignIn() {
-    _plannerShareEpoch++;
+    _savedGoogleRetry?.cancel();
     _googleCancelGeneration++;
     _starSyncGoogleAuth.cancelPendingSignIn();
   }
@@ -8968,14 +8836,14 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         if (mounted) _showSnackBar('権限がなくドライブ保存をオフにしました。必要に応じて再度オンにしてください');
       }
     }
-    unawaited(_autoSharePlannerResults());
     return email;
     });
   }
 
   Future<bool> _signOutGoogle({bool warn = true}) async {
     _starSyncGoogleRestoreFailed = false;
-    _plannerShareEpoch++;
+    _savedGoogleRetry?.cancel();
+    _googleCancelGeneration++;
     if (warn) {
       // The warning is a courtesy; it must never keep the sign-out from running.
       try {
@@ -9043,7 +8911,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       await _driveDownloadPreference.save(false, null);
       if (mounted) _showSnackBar('アカウント変更でドライブ保存を停止しました。再度オンにしてください');
     }
-    unawaited(_autoSharePlannerResults());
     if (mounted) setState(() {});
   }
 
@@ -10375,10 +10242,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
       onMessageReceived: _handleSessionExpiredMessage,
     );
     await _addGakujoJavaScriptChannel(
-      'MbgRegistrationChoice',
-      onMessageReceived: _registrationChoice,
-    );
-    await _addGakujoJavaScriptChannel(
       'MbgPdfReadingProgress',
       onMessageReceived: _handlePdfReadingProgress,
     );
@@ -10404,9 +10267,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
         // Windows SourceChanged only sees the final URL of an HTTP redirect.
         onNavigationStarting: (url) {
           _cancelOfflineRetry();
-          _plannerNavigationStarts++;
           _invalidateLoginUrl(url);
-          if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
           _captureNavigationRecoveryCandidate(url);
         },
         onDownloadStarting: _handleNativeDownload,
@@ -10420,7 +10281,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
             setState(() => _linuxRetainedPageUrl = null);
           }
           _linuxFind?.close();
-          if (!_isRegistrationServlet(url)) _finishRegistration('履修登録画面を離れたため終了しました。');
           // Only a page that starts loading counts: blocked requests do not.
           _mainFrameNavigationStarts += 1;
           _invalidateLoginUrl(url);
@@ -10575,7 +10435,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
               stillCurrent: stillCurrent,
             );
             if (!stillCurrent()) return;
-            unawaited(_refreshRegistrationAvailability());
             await _injectExpiredPageRecoveryIfAllowed();
             if (!stillCurrent()) {
               return;
@@ -11750,11 +11609,6 @@ class _GakujoWebAppState extends State<GakujoWebApp>
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     if (defaultTargetPlatform == TargetPlatform.linux) {
-      final planner = _linuxPlannerMessages.currentState;
-      if (planner != null && ModalRoute.of(planner.context)?.isCurrent == true) {
-        planner.show(buildTransientGakujoSnackBar(message, action: action, icon: icon));
-        return;
-      }
       // A closing menu still counts as covering the page, so the strip must be
       // set then too, or the message would end up behind the page.
       if (!_isSettingsDialogOpen) {

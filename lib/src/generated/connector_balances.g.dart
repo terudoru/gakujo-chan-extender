@@ -32,83 +32,12 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 
-  // web_scripts/src/course_planner/extract.ts
+  // web_scripts/src/shared/academic_inquiry.ts
   var origin = "https://gakujo.iess.niigata-u.ac.jp";
   var names = {
     grades: "単位修得状況照会",
     registration: "履修登録・登録状況照会",
-    balances: "履修科目確認表",
-    profile: "学生所属"
-  };
-  var offeringColumns = ["開講所属", "クラス", "学期"];
-  var columns = {
-    開講番号: "開講番号",
-    授業コード: "開講番号",
-    科目コード: "開講番号",
-    科目名: "科目名",
-    授業科目名: "科目名",
-    授業科目: "科目名",
-    授業名: "科目名",
-    講義名: "科目名",
-    単位: "単位数",
-    単位数: "単位数",
-    評価: "評価",
-    評語: "評価",
-    成績: "評価",
-    合否: "合否",
-    開講年度: "年度",
-    修得年度: "年度",
-    履修年度: "年度",
-    年度: "年度",
-    // Only the faculty offering this course can disambiguate its syllabus.
-    // A generic 所属 or 学部 column can describe the student.
-    開講所属: "開講所属",
-    開講所属コード: "開講所属",
-    開講学部: "開講所属",
-    開設学部: "開講所属",
-    クラス: "クラス",
-    クラス名: "クラス",
-    クラス番号: "クラス",
-    組: "クラス",
-    学期: "学期",
-    履修学期: "学期",
-    修得学期: "学期",
-    ターム: "学期",
-    許可状況: "登録状況",
-    登録状況: "登録状況",
-    履修状況: "登録状況",
-    申請状況: "登録状況",
-    科目区分: "科目区分",
-    単位区分: "科目区分",
-    区分: "科目区分",
-    既修得単位: "既修得単位数",
-    既修得単位数: "既修得単位数",
-    修得済単位数: "既修得単位数",
-    修得単位数: "既修得単位数",
-    重複: "重複"
-  };
-  var gradeColumns = __spreadProps(__spreadValues({}, columns), {
-    配当単位: "単位数",
-    配当単位数: "単位数",
-    修得単位: "修得単位数",
-    修得単位数: "修得単位数",
-    取得単位数: "修得単位数"
-  });
-  var allowed = {
-    grades: [
-      "開講番号",
-      "科目名",
-      "単位数",
-      "修得単位数",
-      "評価",
-      "合否",
-      "年度",
-      ...offeringColumns,
-      "科目区分",
-      "重複"
-    ],
-    registration: ["開講番号", "科目名", "単位数", "登録状況", "年度"],
-    balances: ["科目区分", "既修得単位数"]
+    balances: "履修科目確認表"
   };
   function normalized(value) {
     return (value || "").normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -238,8 +167,8 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
           if (!/^(昼間\/夜間|夜間\/昼間)$/.test(periods.slice(i, i + 2).join("/"))) return null;
         }
         const day = group * 2 - 1;
-        const columns2 = periods[day - 1] === "昼間" ? [day, day + 1] : [day + 1, day];
-        return { start: index + 2, width: cells.length + group, category, columns: columns2 };
+        const columns = periods[day - 1] === "昼間" ? [day, day + 1] : [day + 1, day];
+        return { start: index + 2, width: cells.length + group, category, columns };
       }
       if (cells.some((c) => c.colSpan !== 1 || c.rowSpan !== 1)) return null;
       const width = cells.length, start2 = index + 1;
@@ -251,7 +180,7 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
     }
     return void 0;
   }
-  function readTable(doc, view, allowed3) {
+  function readTable(doc, view, allowed2) {
     var _a, _b, _c;
     const tables = doc.querySelectorAll("table");
     if (tables.length > 200) throw new Error();
@@ -292,7 +221,7 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
           complete = false;
           break;
         }
-        if (!category || !safeText(category) || !allowed3.test(category) || divided && /\((昼間|夜間)\)$/.test(category)) {
+        if (!category || !safeText(category) || !allowed2.test(category) || divided && /\((昼間|夜間)\)$/.test(category)) {
           complete = false;
           continue;
         }
@@ -328,7 +257,7 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
   var login = 'input[type="password"],input[name="ninshoCode"]';
   var official = /^\/campusweb\/(?:campusportal|campussquare|campussmart)\.do(?:;jsessionid=[\w.-]+)?$/;
   var expired = new Error();
-  var allowed2 = new RegExp(__mbgConfig.categoryPattern);
+  var allowed = new RegExp(__mbgConfig.categoryPattern);
   function portal(url) {
     return url.origin === origin && !url.username && !url.password && official.test(url.pathname);
   }
@@ -431,7 +360,7 @@ const String _gakujoConnectorBalancesJsPrefix = r'''(function(__mbgConfig) {
     const isRegistration = !grades && (!flow || flow === registrationFlow) && (marked || source !== "redirected" && flow === registrationFlow);
     if (!isRegistration && (source !== "displayed" || !grades && !hasHeading(names.balances))) return null;
     const pdf = isRegistration ? report(doc, href, view, source !== "displayed") : void 0;
-    const html = readTable(doc, view, allowed2);
+    const html = readTable(doc, view, allowed);
     return html || pdf ? { html, pdf } : null;
   }
   async function download(target, pdf, signal, key) {

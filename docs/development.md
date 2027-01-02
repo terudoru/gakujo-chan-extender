@@ -83,15 +83,15 @@ flutter build linux --debug
 | Windows アプリ | `build/windows/x64/runner/Debug/morebettergakujo_flutter.exe` |
 | Linux アプリ | `build/linux/x64/debug/bundle/` |
 
-### 履修プランナー
+### 履修手帖と公開シラバス
 
-`course_planner/` で `npm ci`、`npm run dev` を実行し、表示されたローカルURLを開きます。授業一覧は新潟大学の公開シラバスと2026年度の開設一覧から生成します。画面にはMetaのAstryxとNeutralテーマを使用しています。
+履修手帖は本人だけが使う独立したサイトです。アプリには画面、ログイン、データの自動共有、コピー、履修登録への転記を組み込みません。以前共有したデータだけは Google アカウントの設定から確認後に削除できます。通常の同期、バックアップ、リセットはこのデータを変更しません。
 
-`npm test` で単位計算と共有形式を確認できます。Chromeをインストールした環境では `npm run test:browser` でPC・スマートフォン幅の操作も検証できます。`npm run build` の出力先は `site/planner/` です。MBG の縦三点メニューにある「履修手帖」はアプリ内で開きます。任意で追加できる「履修手帖を開く」は `https://gakujo.terudoru.com/syllabus/` を外部ブラウザーで開きます。
+`course_planner/` は旧版の保管場所です。公開シラバスの資料だけを `tool/generate_connector_syllabus.mjs` がビルド時に参照します。アプリは生成済みの同梱データを使います。`node tool/generate_connector_syllabus.mjs --check` で一致を確認してください。
 
-本番ビルドを使って端末間同期を試すには、リポジトリ直下で `node course_planner/tools/check-planner-sync.mjs --dist site/planner` を実行します。学情の照会結果は MBG からクリップボードにコピーし、履修手帖の設定 →「More Better Gakujo から貼り付け」で取り込みます。
+旧版を個人で動かすには `course_planner/` で `npm ci`、`npm run dev` を実行し、表示されたローカル URL を開きます。`npm test` で単位計算と取り込み形式、Chrome があれば `npm run test:browser` で画面を確認できます。ビルド先は `course_planner/dist/` です。アプリの GitHub Pages には含めません。
 
-科目名と年度の照合、学情の帳票、同期先の設定には、それぞれ再現手順があります。[年度別シラバス](../course_planner/src/archive/README.md)・[帳票の取り込み](../course_planner/src/imports/README.md)・[端末間同期](../course_planner/sync/README.md)
+[年度別シラバス](../course_planner/src/archive/README.md)・[旧版の帳票取り込み](../course_planner/src/imports/README.md)・[旧版の端末間同期](../course_planner/sync/README.md)
 
 ## 不具合・要望の受付
 

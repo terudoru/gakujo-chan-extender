@@ -2,10 +2,6 @@ part of 'gakujo_web_app.dart';
 
 enum _ToolbarAction {
   addFavorite,
-  hostedPlanner,
-  coursePlanner,
-  copyCoursePlanner,
-  registrationAssist,
   messageStars,
   notificationHistory,
   copyUrl,

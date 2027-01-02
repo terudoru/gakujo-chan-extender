@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 import { initialState } from "../src/study.mjs";
 import { checkCurriculumWorkflows } from "../test/curriculum-workflow-browser.mjs";
 
-const dist = fileURLToPath(new URL("../../site/planner/", import.meta.url));
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const types = {
   ".js": "text/javascript",
   ".css": "text/css",

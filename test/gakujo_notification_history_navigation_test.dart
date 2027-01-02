@@ -10,7 +10,6 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_message_star_script.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/generated/history_marker.g.dart';
-import 'package:morebettergakujo_flutter/src/planner_bridge/planner_broker.dart';
 import 'package:morebettergakujo_flutter/src/secure_storage_factory.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart'
@@ -69,7 +68,7 @@ void main() {
       'more_better_gakujo_active_login_account': hash,
       'more_better_gakujo_planner_login_scope': jsonEncode({
         'account': starSyncAccountHash(accountB),
-        'student': plannerStudentScope(accountB),
+        'student': 's' * 43,
       }),
       'more_better_gakujo_notification_history': jsonEncode([
         {
@@ -209,10 +208,7 @@ void main() {
         expect(await readPlannerIdentity(), isNull);
         await openPage(portal, expectRestore: shouldRestore);
         expect(loads, shouldRestore ? [report, report] : [report]);
-        expect(await readPlannerIdentity(), {
-          'account': starSyncAccountHash(loginId),
-          'student': plannerStudentScope(loginId),
-        });
+        expect(await readPlannerIdentity(), isNull);
         if (shouldRestore) {
           await openPage(report);
           await openPage(portal);
@@ -222,10 +218,7 @@ void main() {
       await tester.pumpAndSettle();
       await mount();
       await openPage(portal);
-      expect(await readPlannerIdentity(), {
-        'account': starSyncAccountHash(accountB),
-        'student': plannerStudentScope(accountB),
-      });
+      expect(await readPlannerIdentity(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 5));

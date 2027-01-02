@@ -3,7 +3,7 @@ import {
   extractor, names, normalized, origin, pendingMark, registrationLinks, registrationScope,
   safeText, staticView, withinBounds,
   type Table, type TimetableSnapshot, type View,
-} from "../course_planner/extract.js";
+} from "../shared/academic_inquiry.js";
 
 declare const __mbgConfig: { attempt: string; schedule?: boolean };
 type Term = Pick<TimetableSnapshot, "year" | "semester">;
@@ -196,7 +196,7 @@ function conflictsWithGrid(link: Element, day: string, period: string) {
   return column > 0 && column !== Number(day);
 }
 
-// The planner omits units and skips CallDetail links without a weekly slot.
+// The timetable grid omits units and skips CallDetail links without a weekly slot.
 // Both readers must flag those gaps, even when no schedule was requested.
 // Keep the course only when the printed code and the link agree.
 function timetableDetails(doc: Document, view: View) {
@@ -330,9 +330,8 @@ function project(doc: Document, href: string, rows: Map<string, Row>, schedule?:
   complete &&= allPlaced;
   const reportGap = () => { complete = false; };
   const read = extractor(view, reportGap);
-  const tables = read.academicTables(doc, "registration");
-  const packet = read.packet(doc, "registration", tables);
-  const projected = packet?.tables ?? [];
+  const tables = read.academicTables(doc);
+  const projected = read.registrationTables(doc, tables);
   if (unplaced.rows.length > 1) {
     projected.push(unplaced);
     if (!withinBounds(projected)) throw new Error();

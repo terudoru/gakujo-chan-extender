@@ -2,11 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:morebettergakujo_flutter/src/course_planner_balance_pdf.dart';
-import 'package:morebettergakujo_flutter/src/course_planner_handoff.dart';
+import 'package:morebettergakujo_flutter/src/gakujo_balance_pdf.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_academic_calendar.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_academic_calendar_resolver.dart';
-import 'package:morebettergakujo_flutter/src/web_view_service.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:test/test.dart';
 
@@ -36,7 +34,7 @@ void main() {
       cell('99', 494, 677),
     ];
     final bytes = _calendarPdf([contents.join('\n')]);
-    final report = readCoursePlannerBalancePdf(bytes);
+    final report = readGakujoBalancePdf(bytes);
     expect(report, {
       'v': 1, 'kind': 'balances',
       'tables': [
@@ -47,22 +45,10 @@ void main() {
         ]},
       ],
     });
-    const kind = CoursePlannerImportKind.balances;
-    final token = encodeCoursePlannerHandoff(report, kind)!;
-    expect(hasCoursePlannerSplitBalances(token), isTrue);
-    final (packets, _, complete) = await fetchCoursePlannerCapture(
-      _ReportView(jsonEncode({
-        'v': 1, 'packets': <String, dynamic>{}, 'timetable': [],
-        'complete': true, 'balancePdf': base64Encode(bytes),
-      })),
-      () => true,
-    );
-    expect(packets, [(kind, token)]);
-    expect(complete, isTrue);
-    expect(readCoursePlannerBalancePdf(_calendarPdf([contents.skip(1).join('\n')])), isNull);
+    expect(readGakujoBalancePdf(_calendarPdf([contents.skip(1).join('\n')])), isNull);
     for (final prefix in ['第１学期', '第2学期']) {
       final titled = [...contents]..[0] = cell('$prefix履修科目確認表', 250, 780);
-      expect(readCoursePlannerBalancePdf(_calendarPdf([titled.join('\n')])), report);
+      expect(readGakujoBalancePdf(_calendarPdf([titled.join('\n')])), report);
     }
     // Synthetic descending values keep the rightmost zero while exercising
     // four touching decimal runs in a compact layout.
@@ -73,12 +59,12 @@ void main() {
       cell('合計', 310, 715),
       for (var i = 0; i < 4; i++) cell('${(3 - i) * 2}.0', 412 + i * 34, 715),
     ];
-    final compact = readCoursePlannerBalancePdf(_calendarPdf([tight.join('\n')]));
+    final compact = readGakujoBalancePdf(_calendarPdf([tight.join('\n')]));
     expect(compact?['tables'].single['rows'].last, ['合計', '2.0', '0.0']);
     final unrelated = [...contents]..[0] = cell('別の履修科目確認表', 250, 780);
-    expect(readCoursePlannerBalancePdf(_calendarPdf([unrelated.join('\n')])), isNull);
+    expect(readGakujoBalancePdf(_calendarPdf([unrelated.join('\n')])), isNull);
     final wrongGroup = [...contents]..[3] = cell('他の単位数', 497, 752);
-    expect(readCoursePlannerBalancePdf(_calendarPdf([wrongGroup.join('\n')])), isNull);
+    expect(readGakujoBalancePdf(_calendarPdf([wrongGroup.join('\n')])), isNull);
   });
 
   test('credit columns use their headings when integer and decimal runs touch', () {
@@ -128,7 +114,7 @@ void main() {
         for (final (i, v) in ['11', '22', '33', '44'].indexed) cell(v, 405 + 20 * i, 715),
       ].join('\n'),
     ]);
-    final report = readCoursePlannerBalancePdf(bytes);
+    final report = readGakujoBalancePdf(bytes);
     expect(report?['tables'].single['rows'].skip(1).toList(), [
       ['教養', '30', '40'],
       ['専門', '3', '0.0'],
@@ -187,7 +173,7 @@ void main() {
       cell('6.0', 416, 515), cell('4.0', 449, 515),
       cell('2.0', 479, 515), cell('0.0', 505, 515),
     ];
-    final report = readCoursePlannerBalancePdf(_calendarPdf([page.join('\n')]));
+    final report = readGakujoBalancePdf(_calendarPdf([page.join('\n')]));
     expect(report?['tables'].single['rows'].skip(1).toList(), [
       ['教育', '2.0', '0.0'],
       ['文化', '13.0', '4.0'],
@@ -564,18 +550,6 @@ void main() {
     expect(merged.noClassDates, contains(DateTime(2026, 7, 30)));
     expect(merged.noClassDates, contains(DateTime(2026, 8, 5)));
   });
-}
-
-class _ReportView implements GakujoWebViewController {
-  const _ReportView(this.response);
-  final String response;
-
-  @override
-  Future<Object?> runJavaScriptReturningResult(String script) async =>
-      script.startsWith('window.__mbgPlannerFetch?.cancel(') ? null : response;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 List<GakujoAcademicTerm> _parsePdf(Uint8List bytes, {int academicYear = 2026}) {

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import '../drive_planner_handoff.dart';
 import 'star_sync_quota_meter.dart';
 import 'star_sync_transport.dart';
 
@@ -36,7 +35,13 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
   final Uri _apiBase;
   final Future<void> Function(Duration) _delay;
   final Map<String, List<_DriveFile>> _files = {};
-  final Map<String, _DriveFile> _plannerReads = {};
+  // Old releases wrote these reports into the same appDataFolder. Never
+  // include them in sync, backup or reset. Deletion is a separate opt-in.
+  static const _legacyReports = {
+    'mbg-gakujo-handoff.v1.json',
+    'mbg-gakujo-handoff.v2.json',
+    'mbg-gakujo-timetable.v1.json',
+  };
   final Random _random;
   bool _loaded = false;
 
@@ -52,7 +57,6 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     List<int> body = const [],
     int maxBytes = starSyncDefaultMaxBytes,
     void Function()? beforeSend,
-    Future<void> Function()? beforeAttempt,
   }) async {
     checkCurrent?.call();
     beforeSend?.call();
@@ -70,7 +74,6 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
           ? 200
           : 5;
       await _quotaMeter.charge(cost, automatic: automatic);
-      if (beforeAttempt != null) await beforeAttempt();
       final response = await starSyncRequest(
         _client,
         method,
@@ -130,7 +133,7 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     }
   }
 
-  Future<void> _refresh({String? plannerName}) async {
+  Future<Map<String, List<_DriveFile>>> _listFiles({bool legacyOnly = false}) async {
     final found = <String, List<_DriveFile>>{};
     final seen = <String>{};
     String? token;
@@ -139,7 +142,7 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
         'GET',
         _uri('/drive/v3/files', {
           'spaces': 'appDataFolder',
-          'q': plannerName == null ? 'trashed=false' : "trashed=false and name='$plannerName'",
+          'q': 'trashed=false',
           'pageSize': '1000',
           'fields': 'nextPageToken,incompleteSearch,files(id,name,version,md5Checksum,modifiedTime,size,createdTime,spaces)',
           'pageToken': ?token,
@@ -153,10 +156,9 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
         final items = data['files'] as List;
         for (final item in items) {
           final file = _DriveFile.fromJson(item as Map<String, dynamic>);
-          if (plannerName != null && file.name != plannerName) continue;
-          if (isPlannerInquiryName(file.name) &&
-              !(item['spaces'] is List &&
-                  (item['spaces'] as List).contains('appDataFolder'))) {
+          if (_legacyReports.contains(file.name) != legacyOnly) continue;
+          if (legacyOnly && !(item['spaces'] is List &&
+              (item['spaces'] as List).contains('appDataFolder'))) {
             continue;
           }
           found.putIfAbsent(file.name, () => []).add(file);
@@ -179,19 +181,28 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     } while (token != null);
     for (final files in found.values) {
       files.sort((a, b) {
-        final byTime = isPlannerInquiryName(a.name)
-            ? (b.modified ?? b.created).compareTo(a.modified ?? a.created)
-            : a.created.compareTo(b.created);
+        final byTime = a.created.compareTo(b.created);
         return byTime == 0 ? a.id.compareTo(b.id) : byTime;
       });
     }
-    if (plannerName == null) {
-      _files
-        ..clear()
-        ..addAll(found);
-      _loaded = true;
-    } else {
-      _files[plannerName] = found[plannerName] ?? [];
+    return found;
+  }
+
+  Future<void> _refresh() async {
+    final found = await _listFiles();
+    _files
+      ..clear()
+      ..addAll(found);
+    _loaded = true;
+  }
+
+  Future<void> deleteLegacyAcademicFiles() async {
+    // Complete pagination before changing the collection.
+    final reports = await _listFiles(legacyOnly: true);
+    for (final files in reports.values) {
+      for (final file in files) {
+        await _deleteId(file.id);
+      }
     }
   }
 
@@ -239,12 +250,7 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     int maxBytes = starSyncDefaultMaxBytes,
   }) async {
     validateStarSyncPath(path);
-    final planner = isPlannerInquiryName(path);
-    if (planner) {
-      _plannerReads.remove(path);
-      await _refresh(plannerName: path);
-    }
-    final files = planner ? _files[path]! : await _lookup(path);
+    final files = await _lookup(path);
     if (files.isEmpty) return null;
     final file = files.first;
     final response = await _request(
@@ -257,7 +263,6 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
       return null;
     }
     checkStarSyncStatus(response.statusCode);
-    if (planner) _plannerReads[path] = file;
     return StarSyncRemoteObject(bytes: response.bytes, etag: file.etag);
   }
 
@@ -269,16 +274,11 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     void Function()? beforeSend,
   }) async {
     validateStarSyncPath(path);
-    final planner = isPlannerInquiryName(path);
-    if (createOnly) await _refresh(plannerName: planner ? path : null);
-    final read = _plannerReads[path];
-    if (planner && !createOnly && read?.etag == null) throw const PlannerDriveConflict();
-    final files = planner
-        ? (createOnly ? _files[path]! : [read!])
-        : await _lookup(path);
+    if (_legacyReports.contains(path)) throw ArgumentError('Reserved path');
+    if (createOnly) await _refresh();
+    final files = await _lookup(path);
     if (files.isNotEmpty) {
       if (createOnly) {
-        if (planner) throw const PlannerDriveConflict();
         throw const StarSyncTransportException(
           StarSyncTransportErrorKind.alreadyExists,
           'File already exists',
@@ -290,24 +290,12 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
           'uploadType': 'media',
           'fields': 'id,name,version,md5Checksum,modifiedTime,size,createdTime',
         }),
-        headers: {
-          'content-type': isPlannerInquiryName(path)
-              ? 'application/json'
-              : 'application/octet-stream',
-        },
+        headers: {'content-type': 'application/octet-stream'},
         body: bytes,
         beforeSend: beforeSend,
-        beforeAttempt: planner ? () async {
-          // Compare the Drive revision again after token/quota waits and on a retry.
-          await _refresh(plannerName: path);
-          if (_files[path]!.firstOrNull?.etag != read!.etag) {
-            throw const PlannerDriveConflict();
-          }
-        } : null,
       );
       checkStarSyncStatus(response.statusCode);
       _files[path]![0] = _updatedFile(response, path, files.first);
-      if (planner) _plannerReads.remove(path);
       return;
     }
     final id = await _generateFileId(beforeSend);
@@ -318,11 +306,8 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
       'id': id,
       'name': path,
       'parents': ['appDataFolder'],
-      if (isPlannerInquiryName(path)) 'mimeType': 'application/json',
     });
-    final mediaType = isPlannerInquiryName(path)
-        ? 'application/json'
-        : 'application/octet-stream';
+    const mediaType = 'application/octet-stream';
     final body = <int>[
       ...utf8.encode(
         '--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
@@ -341,15 +326,6 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
       headers: {'content-type': 'multipart/related; boundary=$boundary'},
       body: body,
       beforeSend: beforeSend,
-      beforeAttempt: planner && createOnly
-          ? () async {
-              await _refresh(plannerName: path);
-              // An earlier attempt may already have created this file.
-              if (_files[path]!.any((file) => file.id != id)) {
-                throw const PlannerDriveConflict();
-              }
-            }
-          : null,
     );
     if (response.statusCode == 409) {
       response = await _request(
@@ -371,7 +347,7 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
     }
     _files[path] = [_updatedFile(response, path, null)];
     if (createOnly) {
-      await _refresh(plannerName: planner ? path : null);
+      await _refresh();
       final current = _files[path];
       if (current == null || current.isEmpty) {
         throw const StarSyncTransportException(
@@ -380,7 +356,6 @@ class StarSyncGoogleDriveTransport implements StarSyncTransport {
         );
       }
       if (current.first.id != id) {
-        if (planner) throw const PlannerDriveConflict();
         await _deleteId(id);
         _files[path]?.removeWhere((file) => file.id == id);
         throw const StarSyncTransportException(

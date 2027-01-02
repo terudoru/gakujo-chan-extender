@@ -6,7 +6,7 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'gakujo_academic_calendar_pdf_limits.dart';
 
-const coursePlannerBalancePdfLimit = 2 * 1024 * 1024;
+const gakujoBalancePdfLimit = 2 * 1024 * 1024;
 final _reportTitle = RegExp(r'^(?:第[12]学期)?履修科目確認表$');
 const _dayColumn = '既修得単位(昼間)';
 const _nightColumn = '既修得単位(夜間)';
@@ -237,13 +237,13 @@ List<String>? _balanceRow(List<_Cell> line, _Grid grid) {
 
 /// Projects only the right-hand earned-credit columns of the official report.
 /// Student identifiers, the timetable, and the active enrollment columns stay in memory.
-Map<String, dynamic>? readCoursePlannerBalancePdf(Uint8List bytes) {
+Map<String, dynamic>? readGakujoBalancePdf(Uint8List bytes) {
   if (bytes.length < 5 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
     return null;
   }
   checkAcademicCalendarPdfLimits(
     bytes,
-    maxInputBytes: coursePlannerBalancePdfLimit,
+    maxInputBytes: gakujoBalancePdfLimit,
   );
   final document = PdfDocument.open(bytes);
   if (document.pageCount > 150) return null;

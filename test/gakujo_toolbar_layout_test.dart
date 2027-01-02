@@ -54,7 +54,6 @@ void main() {
       expect(layout.menu, [
         ...layout.links.keys,
         'divider',
-        'hostedPlanner',
         'addFavorite',
         'messageStars',
         'copyUrl',
@@ -153,12 +152,52 @@ void main() {
     });
     expect(migrated.toolbar, ['notificationHistory', 'settings', 'menu']);
     expect(migrated.menu, [
-      'hostedPlanner',
       'addFavorite',
       'copyUrl',
       'discussions',
     ]);
   });
+  const retired = [
+    'hostedPlanner', 'coursePlanner', 'copyCoursePlanner', 'registrationAssist',
+  ];
+  const custom = {'label': '自分のリンク', 'url': 'https://gakujo.terudoru.com/syllabus/'};
+  test('legacy list keeps an explicit user link without restoring actions', () {
+    final layout = GakujoToolbarLayout.fromJson([custom]);
+    expect(layout.links.values.single.address, custom['url']);
+    expect(layout.menu.first, layout.links.keys.single);
+    expect(layout.menu.toSet().intersection(retired.toSet()), isEmpty);
+  });
+  for (final version in [1, 2]) {
+    for (final id in retired) {
+      test('v$version drops $id from both surfaces on restore without rewriting the backup', () async {
+        final directory = await Directory.systemTemp.createTemp('toolbar-upgrade');
+        addTearDown(() => directory.delete(recursive: true));
+        final store = GakujoToolbarLinksStore(directory: directory);
+        final file = File('${directory.path}/toolbar_links.json');
+        final backup = jsonEncode({
+          'version': version,
+          'known': [...GakujoToolbarLayout.labels.keys, ...retired, 'link:personal'],
+          'links': {'link:personal': custom},
+          'toolbar': ['notificationHistory', id, 'settings', 'menu'],
+          'menu': [
+            'link:personal', 'divider', id, 'divider', 'hidePersonalInfo',
+            'discussions', 'divider', ...retired,
+          ],
+        });
+        await file.writeAsString(backup);
+        final layout = await store.loadLayout();
+        expect(layout.toolbar, ['notificationHistory', 'settings', 'menu']);
+        expect(layout.menu, ['link:personal', 'divider', 'hidePersonalInfo', 'discussions']);
+        expect(layout.links['link:personal']!.address, custom['url']);
+        expect(await file.readAsString(), backup);
+        final saved = layout.toJson();
+        // Older clients insert missing defaults only when absent from known.
+        expect(saved['known'], containsAll(retired));
+        expect(GakujoToolbarLayout.fromJson(saved).toJson(), saved);
+        expect(GakujoToolbarLayout.labels.containsKey(id), isFalse);
+      });
+    }
+  }
   test('settings and editor remain reachable', () {
     GakujoToolbarLayout layout(List<String> toolbar, List<String> menu) =>
         GakujoToolbarLayout(toolbar: toolbar, menu: menu, links: {});

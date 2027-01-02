@@ -35,11 +35,7 @@ class GakujoToolbarLayout {
     'akiko': 'AKIKO（空き講義室検索・CIRCLE 運営の外部サービス）',
     'settings': '設定',
     'menu': 'メニュー',
-    'hostedPlanner': '履修手帖',
-    'coursePlanner': '履修手帖を開く',
     'notificationHistory': '通知履歴',
-    'copyCoursePlanner': '学情の照会結果を履修手帖用にコピー',
-    'registrationAssist': '履修手帖の時間割を履修登録に入力',
     'addFavorite': 'お気に入りに追加',
     'copyUrl': 'URLをコピー',
     'openExternal': '外部ブラウザで開く',
@@ -84,7 +80,6 @@ class GakujoToolbarLayout {
       menu: [
         ...links.keys,
         if (links.isNotEmpty) 'divider',
-        'hostedPlanner',
         'addFavorite',
         'messageStars',
         'copyUrl',
@@ -97,9 +92,15 @@ class GakujoToolbarLayout {
       links: links,
     );
   }
+  // Older clients add unknown defaults when importing a synced layout.
+  // Preserve these IDs as known, but never offer them as actions.
+  static const _retired = {
+    'hostedPlanner', 'coursePlanner', 'copyCoursePlanner', 'registrationAssist',
+  };
+
   Map<String, Object> toJson() => {
     'version': 2,
-    'known': [...labels.keys, ...links.keys],
+    'known': [...labels.keys, ..._retired, ...links.keys],
     'toolbar': toolbar,
     'menu': menu,
     'links': {
@@ -143,6 +144,20 @@ class GakujoToolbarLayout {
           'hidePersonalInfo',
         }),
     };
+    toolbar.removeWhere(_retired.contains);
+    // Only tidy dividers that would be stranded by the removed actions.
+    for (var i = menu.length - 1; i >= 0; i--) {
+      if (!_retired.contains(menu[i])) continue;
+      menu.removeAt(i);
+      final before = i > 0 && menu[i - 1] == 'divider';
+      final after = i < menu.length && menu[i] == 'divider';
+      if (after && (before || i == 0)) {
+        menu.removeAt(i);
+      } else if (before && i == menu.length) {
+        menu.removeAt(i - 1);
+        i--;
+      }
+    }
     final placed = {...toolbar, ...menu};
     void insertNewDefaults(List<String> items, List<String> defaultItems) {
       for (final (index, id) in defaultItems.indexed) {

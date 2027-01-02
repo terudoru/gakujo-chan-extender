@@ -31,7 +31,6 @@ import 'package:morebettergakujo_flutter/src/gakujo_local_prefs_store.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_notification_history.dart';
 import 'package:morebettergakujo_flutter/src/gakujo_web_app.dart';
 import 'package:morebettergakujo_flutter/src/google_drive_file_saver.dart';
-import 'package:morebettergakujo_flutter/src/planner_bridge/planner_page.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_config.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_engine.dart';
 import 'package:morebettergakujo_flutter/src/star_sync/star_sync_google_auth.dart';
@@ -39,7 +38,6 @@ import 'package:morebettergakujo_flutter/src/widgets/app_update_banner.dart';
 import 'package:morebettergakujo_flutter/src/widgets/drive_save_folder_dialog.dart';
 import 'package:morebettergakujo_flutter/src/widgets/keyboard_dismiss.dart';
 import 'package:morebettergakujo_flutter/src/widgets/notification_history_dialog.dart';
-import 'package:morebettergakujo_flutter/src/widgets/registration_assist_panel.dart';
 import 'package:morebettergakujo_flutter/src/widgets/settings_workspace.dart';
 import 'package:morebettergakujo_flutter/src/widgets/star_sync_section.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -773,13 +771,13 @@ void main() {
     expect(find.text('通知履歴'), findsNothing);
     expect(find.text('Ctrl+R').hitTestable(), findsOneWidget);
     await capture('02-toolbar-menu');
-    final plannerMenuItem = find.text('履修手帖');
-    await tester.ensureVisible(plannerMenuItem);
+    final favoriteMenuItem = find.text('お気に入りに追加');
+    await tester.ensureVisible(favoriteMenuItem);
     await tester.pumpAndSettle();
     final menuMouse = await tester.createGesture(
       kind: ui.PointerDeviceKind.mouse,
     );
-    await menuMouse.addPointer(location: tester.getCenter(plannerMenuItem));
+    await menuMouse.addPointer(location: tester.getCenter(favoriteMenuItem));
     await tester.pumpAndSettle();
     await capture('33-toolbar-menu-hover');
     await menuMouse.removePointer();
@@ -821,13 +819,6 @@ void main() {
       tester.getTopLeft(find.text('講義資料を公開しました')).dx,
     );
     await capture('34-notification-history-list');
-    await closeRoute();
-
-    await tap(menu);
-    await revealAndTap('履修手帖');
-    expect(find.byType(HostedPlannerPage), findsOneWidget);
-    expect(find.byType(Texture), findsOneWidget);
-    await capture('20-hosted-planner');
     await closeRoute();
 
     await tap(find.byTooltip('スター付き連絡通知'));
@@ -1157,24 +1148,6 @@ void main() {
     await capture('28-calendar-term-range');
     await closeRoute();
 
-    unawaited(
-      navigator.currentState!.push<void>(
-        MaterialPageRoute(
-          builder: (_) => Scaffold(
-            bottomNavigationBar: RegistrationAssistPanel(
-              status: '1 / 3件　情報科学入門（月1）',
-              onSkip: () {},
-              onNext: () {},
-              onCancel: () {},
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(RegistrationAssistPanel), findsOneWidget);
-    await capture('21-registration-assist');
-    await closeRoute();
     await tester.longPress(find.byType(GakujoCustomToolbar));
     await tester.pumpAndSettle();
     await capture('49-toolbar-placement');

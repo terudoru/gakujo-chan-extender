@@ -8,7 +8,7 @@ import '../web_view_service.dart';
 import 'linux_find_bar.dart';
 import 'linux_native_toolbar_tooltips.dart';
 
-/// One find session per WebKit view, shared by the portal and the planner.
+/// One find session per WebKit view.
 class LinuxPageFind extends ChangeNotifier {
   LinuxPageFind(this._page, {required this.enabled}) {
     _page.onFindRequest = _open;

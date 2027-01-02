@@ -38,7 +38,6 @@ CROPS = {
     "backup": ("16-settings-sync", 384, 228, 1128, 690),
     "data-management": ("55-data-management", 360, 204, 920, 596),
     "settings-search": ("39-settings-search-results", 0, 0, 1128, 460),
-    "registration-assist": ("21-registration-assist", 0, 680, 640, 800),
 }
 
 # Centres of the default toolbar buttons, numbered in the order the wiki lists them.

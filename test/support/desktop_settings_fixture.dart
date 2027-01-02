@@ -58,6 +58,7 @@ class DesktopSettingsFixture {
     this.tester, {
     bool setupComplete = true,
     this.initialLocalPrefs,
+    this.googleAuth,
   }) : data = {
         if (setupComplete) desktopSetupCompletedKey: 'true',
         desktopPageModeKey: 'desktop',
@@ -67,6 +68,7 @@ class DesktopSettingsFixture {
 
   final WidgetTester tester;
   final GakujoLocalPrefs? initialLocalPrefs;
+  final StarSyncGoogleAuth? googleAuth;
   final Map<String, String> data;
   final loads = <String>[];
   Future<void> Function(String)? beforeWrite;
@@ -177,7 +179,7 @@ class DesktopSettingsFixture {
       webViewService: const WindowsGakujoWebViewService(),
       localPrefsStore: _Prefs(initialLocalPrefs, saveAppearance),
       onAppearanceChanged: onAppearanceChanged,
-      googleAuth: _GoogleAuth(),
+      googleAuth: googleAuth ?? _GoogleAuth(),
       gakujoReachable: () async => false,
     );
     await tester.pumpWidget(wrapApp?.call(home) ?? MaterialApp(home: home));

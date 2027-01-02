@@ -8,6 +8,16 @@ class MemorySecureStorage extends FlutterSecureStorage {
   final List<String> writeKeys = [];
 
   @override
+  Future<Map<String, String>> readAll({
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => Map.of(values);
+
+  @override
   Future<void> delete({
     required String key,
     AppleOptions? iOptions,
