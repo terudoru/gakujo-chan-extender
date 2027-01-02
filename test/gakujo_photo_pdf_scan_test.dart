@@ -94,6 +94,16 @@ void main() {
     expect(find.text('PDFを添付（0ページ）'), findsOneWidget);
     await tester.tap(find.byTooltip('キャンセル'));
     await tester.pumpAndSettle();
+    // Removing a page deletes its file asynchronously, outside the frame loop.
+    // Wait for that deletion before tearDown enumerates the temporary files.
+    await tester.runAsync(() async {
+      final source = File(photo!);
+      final timer = Stopwatch()..start();
+      while (await source.exists() && timer.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await source.exists(), isFalse);
+    });
   });
 
   test('rejects an invalid photograph without creating a PDF', () async {
