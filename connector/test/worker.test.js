@@ -130,6 +130,12 @@ async function oauthClient(send, existing) {
   return { login, exchange, refresh, clientId: client.client_id };
 }
 
+function checkResponseHeaders(response) {
+  assert.equal(response.headers.get('Cache-Control'), 'no-store', String(response.status));
+  assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', String(response.status));
+  assert.equal(response.headers.get('X-Frame-Options'), 'DENY', String(response.status));
+}
+
 function challenge(response) {
   assert.equal(response.status, 401);
   const value = response.headers.get('WWW-Authenticate');
@@ -358,8 +364,35 @@ async function localOAuth(t, metadata) {
       return hook(() => put(...args));
     };
   };
-  return { client, db, kv, consent, connect, read, list, remove, cron, atGrantWrite };
+  return { client, db, kv, send, consent, connect, read, list, remove, cron, atGrantWrite };
 }
+
+test('Worker response headers cover JSON, challenges, OAuth and caught errors', async t => {
+  const { send, consent, db } = await localOAuth(t);
+  const api = await send('/openapi.json');
+  assert.equal(api.status, 200);
+  assert.match(api.headers.get('Content-Type'), /application\/json/);
+  const unauthorized = await send('/share/status');
+  challenge(unauthorized);
+  const metadata = await send('/.well-known/oauth-authorization-server');
+  assert.equal((await metadata.json()).issuer, origin);
+  const redirect = await consent();
+  assert.equal(redirect.status, 303);
+  assert.equal(new URL(redirect.headers.get('Location')).origin, 'https://agent.example.com');
+  assert.match(redirect.headers.get('Set-Cookie'), /Max-Age=0/);
+
+  const invalid = await send('/authorize');
+  assert.equal(invalid.status, 400);
+  assert.equal(await invalid.text(), '接続を確認できません。連携をやり直してください。');
+  t.mock.method(db, 'prepare', () => { throw new Error('database offline'); });
+  const unavailable = await send('/share/status', { headers: auth(secret()) });
+  assert.equal(unavailable.status, 503);
+  assert.equal(await unavailable.text(), '連携サービスを利用できません。');
+
+  for (const response of [api, unauthorized, metadata, redirect, invalid, unavailable]) {
+    checkResponseHeaders(response);
+  }
+});
 
 test('installations sharing a CIMD client ID keep independent grants', async t => {
   const document = {
@@ -725,7 +758,7 @@ test('share status returns only activity and expiry for the requesting owner wit
   const status = async (key, expected) => {
     const response = await send('/share/status', { headers: auth(key) });
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    checkResponseHeaders(response);
     assert.match(response.headers.get('Content-Type'), /application\/json/);
     assert.deepEqual(await response.json(), expected);
   };

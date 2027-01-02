@@ -39,13 +39,20 @@ const forwarded = [
   'mcp-protocol-version', 'mcp-session-id', 'last-event-id',
 ];
 
+const responseHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+};
+const failureHeaders = { ...responseHeaders, Connection: 'close' };
+
 // Reserve known sizes before 100 Continue and charge chunked uploads as
 // their buffers are allocated.
 const pageBytes = 64 * 1024;
 
 async function handle(req, res, env, host, uploads) {
   const fail = status => {
-    res.writeHead(status, { 'Cache-Control': 'no-store', Connection: 'close' });
+    res.writeHead(status, failureHeaders);
     res.end();
   };
   const { method, headers, url } = req;
@@ -143,9 +150,7 @@ async function respond(res, response) {
   }
   const cookies = response.headers.getSetCookie();
   if (cookies.length) res.setHeader('Set-Cookie', cookies);
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  for (const [name, value] of Object.entries(responseHeaders)) res.setHeader(name, value);
   if (response.body) await pipeline(Readable.fromWeb(response.body), res);
   else res.end();
 }
@@ -164,7 +169,7 @@ export function createConnector(origin, storage, adminToken = '') {
     handle(req, res, env, host, uploads).catch(() => {
       // Never log request URLs, credentials, SQL parameters or user data.
       if (res.headersSent) return res.destroy();
-      res.writeHead(503, { 'Cache-Control': 'no-store', Connection: 'close' });
+      res.writeHead(503, failureHeaders);
       res.end();
     });
   };

@@ -144,6 +144,27 @@ test('an unanswered create is identifiable after restart without replaying a cod
   assert.equal((await users(app)).users[0].inviteId, next.inviteId);
 });
 
+test('self-host response headers also cover proxy rejections and unavailable workers', async t => {
+  await using app = await start();
+  const ok = await app.send('/openapi.json');
+  assert.equal(ok.status, 200);
+  const rejected = await app.send('/openapi.json', { headers: { host: 'other.test' } });
+  assert.equal(rejected.status, 403);
+  const { default: worker } = await import('../dist/selfhost.js');
+  t.mock.method(worker, 'fetch', async () => { throw new Error('worker offline'); });
+  const unavailable = await app.send('/openapi.json');
+  assert.equal(unavailable.status, 503);
+  for (const response of [ok, rejected, unavailable]) {
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.equal(response.headers.get('X-Frame-Options'), 'DENY');
+    if (!response.ok) {
+      assert.equal(response.headers.get('Connection'), 'close');
+      assert.equal(response.body, null);
+    }
+  }
+});
+
 test('public HTTPS origin, proxy boundaries, request caps and rate limits', async t => {
   for (const invalid of ['http://a.test', origin + '/', origin + ':8443', origin + '/mcp',
     origin + '?x', 'https://a:b@a.test', undefined]) assert.throws(() => publicOrigin(invalid));

@@ -367,22 +367,24 @@ async function cleanGrants(env, userId, { confirm, raced, issuedGrant } = {}) {
 
 export default {
   async fetch(req, env, ctx) {
+    let response;
     try {
       const result = await route(req, env, ctx);
-      const response = new Response(result.body, result);
-      response.headers.set('Cache-Control', 'no-store');
+      response = new Response(result.body, result);
       if (response.status === 401 && !response.headers.has('WWW-Authenticate')) {
         const invalid = req.headers.has('Authorization') ? ', error="invalid_token"' : '';
         response.headers.set('WWW-Authenticate',
           `Bearer resource_metadata="${env.ORIGIN}/.well-known/oauth-protected-resource/mcp"${invalid}`);
       }
-      return response;
     } catch (err) {
-      if (err instanceof AuthorizationError || err instanceof CimdFetchError) {
-        return error(400, '接続を確認できません。連携をやり直してください。');
-      }
-      return error(503, '連携サービスを利用できません。');
+      response = err instanceof AuthorizationError || err instanceof CimdFetchError
+        ? error(400, '接続を確認できません。連携をやり直してください。')
+        : error(503, '連携サービスを利用できません。');
     }
+    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Frame-Options', 'DENY');
+    return response;
   },
   async scheduled(_event, env) {
     await env.DB.prepare('UPDATE members SET invitation=NULL,invite_expires=NULL WHERE invite_expires<=unixepoch()').run();
