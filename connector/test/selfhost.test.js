@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createConnector, publicOrigin } from '../selfhost/server.js';
 import { openStorage } from '../selfhost/storage.js';
+import { exerciseGoogle, fakeGoogle, fixture, google } from './google-flow.js';
 
 const origin = 'https://agenda.example.org';
 const json = { 'content-type': 'application/json' };
@@ -21,9 +22,9 @@ const bearer = key => ({ authorization: 'Bearer ' + key });
 
 // An isolated loopback proxy; neither OAuth redirects nor client requests
 // leave this process's test server.
-async function start(filename = ':memory:', adminToken) {
+async function start(filename = ':memory:', adminToken, credentials) {
   const storage = openStorage(filename, origin);
-  const { server, cleanup } = createConnector(origin, storage, adminToken);
+  const { server, cleanup } = createConnector(origin, storage, adminToken, credentials);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   function open(path, { method = 'GET', headers = {} } = {}) {
@@ -58,6 +59,157 @@ async function start(filename = ':memory:', adminToken) {
     },
   };
 }
+
+test('Google app login and client consent share an identity on SQLite', async t => {
+  const identity = fakeGoogle();
+  t.mock.method(globalThis, 'fetch', (url, init) => identity.handler(new Request(url, init)));
+  await using app = await start(':memory:', '', google);
+  await exerciseGoogle(app.send, identity, app.storage.DB, app.storage.OAUTH_KV);
+});
+
+function googleFixture(t, app) {
+  const identity = fakeGoogle();
+  t.mock.method(globalThis, 'fetch', (url, init) => identity.handler(new Request(url, init)));
+  return fixture(app.send, identity);
+}
+
+for (const cases of [
+  [{ nonce: 'wrong' }, { aud: 'other' }, { azp: 'other' }, { iss: 'https://other.example' }],
+  [{ exp: 1 }, { iat: 1 }, { email_verified: false }, { sub: '' }, null],
+]) test('Google login rejects invalid assertions starting with ' + Object.keys(cases[0])[0], async t => {
+  await using app = await start(':memory:', '', google);
+  const { begin, device } = googleFixture(t, app);
+  for (const claims of cases) {
+    const key = secret();
+    const pending = await begin(key, 'subject', claims ?? {}, claims === null);
+    const callback = await pending.finish();
+    assert.equal(callback.status, 400);
+    assert.doesNotMatch(await callback.text(), /fake-code|fake-google|synthetic-client-secret|example.org|subject/);
+    assert.equal((await pending.confirm()).status, 410);
+    assert.equal((await (await device(key, '/google', 'GET')).json()).linked, false);
+  }
+});
+
+test('Google links are immutable, pending attempts are disposable and DELETE always wins', async t => {
+  await using app = await start(':memory:', '', google);
+  const { link, begin, device, action, stop } = googleFixture(t, app);
+  const key = secret();
+  const label = await link(key, 'alice');
+  assert.equal(await link(key, 'alice'), label);
+  const changed = await begin(key, 'bob');
+  assert.equal((await changed.finish()).status, 200);
+  assert.equal((await changed.confirm()).status, 409);
+  const cancelled = await begin(key, 'alice');
+  assert.equal((await action(key, 'cancel', cancelled.attempt)).status, 204);
+  assert.equal((await cancelled.finish()).status, 400);
+  const pending = await begin(key, 'alice');
+  await Promise.all([pending.finish(), stop(key)]);
+  assert.equal((await pending.confirm()).status, 410);
+  const race = await begin(key, 'bob');
+  assert.equal((await race.finish()).status, 200);
+  await Promise.all([race.confirm(), stop(key)]);
+  assert.deepEqual(await (await device(key, '/google', 'GET')).json(), { required: true, linked: false });
+  const db = app.storage.DB;
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM google_pending').first('n'), 0);
+});
+
+test('Google cleanup expires pending attempts and unused links', async t => {
+  await using app = await start(':memory:', '', google);
+  const { link, begin } = googleFixture(t, app);
+  const key = secret();
+  const db = app.storage.DB;
+  await link(key, 'alice');
+  await db.prepare('UPDATE google_links SET linked=0').run();
+  await begin(key, 'alice');
+  await db.prepare('UPDATE google_pending SET expires=0').run();
+  await app.cleanup();
+  for (const table of ['google_pending', 'google_links']) {
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM ' + table).first('n'), 0);
+  }
+});
+
+test('Google consent and exchange recheck suspension, retirement, expiry and revocation', async t => {
+  await using app = await start(':memory:', '', google);
+  const { link, upload, device, client, read, stop } = googleFixture(t, app);
+  const db = app.storage.DB;
+  const key = secret();
+  const label = await link(key, 'alice');
+  assert.equal((await upload(key, '課題')).status, 204);
+  await db.prepare("INSERT INTO members(id,name,quota) VALUES ('one','test',10000)").run();
+  await db.prepare("INSERT INTO member_devices(owner,member_id) SELECT owner,'one' FROM shares").run();
+  const suspend = value => db.prepare('UPDATE members SET suspended=?').bind(value).run();
+  const { consent, exchange } = await client();
+  async function permit() {
+    const page = await consent('alice');
+    return page.submit(page.options[label]);
+  }
+  const before = await consent('alice');
+  await suspend(1);
+  assert.equal((await before.submit(before.options[label])).status, 400);
+  await suspend(0);
+  const paused = await permit();
+  await suspend(1);
+  assert.equal((await exchange(paused)).status, 503);
+  await suspend(0);
+  const expired = await permit();
+  await db.prepare('UPDATE shares SET expires=0').run();
+  assert.equal((await exchange(expired)).status, 400);
+  assert.equal((await upload(key, '課題')).status, 204);
+  const tokens = await (await exchange(await permit())).json();
+  const direct = await (await device(key, '/token')).json();
+  const list = await (await device(key, '/connections', 'GET')).json();
+  const oauth = list.connections.find(item => item.type === 'oauth');
+  assert.equal((await device(key, '/connections/' + oauth.id, 'DELETE')).status, 204);
+  assert.equal((await read(tokens.access_token)).status, 401);
+  assert.equal((await read(direct.token)).status, 200);
+  const stopped = await permit();
+  await stop(key);
+  assert.equal((await exchange(stopped)).status, 400);
+  assert.equal((await read(direct.token)).status, 401);
+});
+
+test('Google credential removal never restores pairing on linked devices', async t => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), 'mbg-google-'));
+  const filename = join(temp.path, 'legacy.sqlite');
+  const key = secret();
+  const call = (app, method, body) => app.send('/share', { method,
+    headers: { ...json, ...bearer(key) }, body: JSON.stringify(body) });
+  let pairing;
+  {
+    await using legacy = await start(filename);
+    for (const credentials of [{ MBG_GOOGLE_CLIENT_ID: google.MBG_GOOGLE_CLIENT_ID },
+      { MBG_GOOGLE_CLIENT_SECRET: google.MBG_GOOGLE_CLIENT_SECRET }, { ...google, MBG_GOOGLE_CLIENT_ID: 'invalid' }]) {
+      assert.throws(() => createConnector(origin, legacy.storage, '', credentials));
+    }
+    assert.equal((await call(legacy, 'PUT', snapshot)).status, 204);
+    pairing = (await (await call(legacy, 'POST')).json()).code;
+  }
+  {
+    await using enabled = await start(filename, '', google);
+    const { link } = googleFixture(t, enabled);
+    await link(key, 'alice');
+  }
+  {
+    await using disabled = await start(filename);
+    const status = await disabled.send('/share/google', { headers: bearer(key) });
+    assert.equal(status.status, 503);
+    assert.notEqual((await call(disabled, 'POST')).status, 200);
+    const redirect = 'https://client.example.org/callback';
+    const registration = await disabled.send('/register', { method: 'POST', headers: json,
+      body: JSON.stringify({ redirect_uris: [redirect], token_endpoint_auth_method: 'none' }) });
+    const { client_id } = await registration.json();
+    const page = await disabled.send('/authorize?' + new URLSearchParams({
+      response_type: 'code', client_id, redirect_uri: redirect, code_challenge: secret(),
+      code_challenge_method: 'S256', resource: origin + '/mcp', scope: 'agenda:read',
+    }));
+    const handle = /name="handle" value="([^"]+)"/.exec(await page.text())[1];
+    const denied = await disabled.send('/authorize', { method: 'POST',
+      headers: { origin, cookie: page.headers.get('set-cookie').split(';')[0] },
+      body: new URLSearchParams({ handle, decision: 'allow', code: pairing }) });
+    assert.equal(denied.status, 400);
+    assert.equal((await call(disabled, 'DELETE')).status, 204);
+  }
+});
 
 test('admin requires a configured secret and membership and mode persist after restart', async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), 'mbg-admin-'));

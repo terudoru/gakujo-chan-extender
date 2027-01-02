@@ -1,6 +1,10 @@
 import { mkdir, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getWorkerBundleDir, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
+import { googleEnabled } from './src/google-config.js';
+
+// Both Google bindings are runtime secrets. Never serialize them in the bundle.
+googleEnabled(process.env);
 
 const root = process.cwd();
 const { MBG_CONNECTOR_ORIGIN: origin, MBG_D1_ID: db, MBG_KV_ID: kv } = process.env;

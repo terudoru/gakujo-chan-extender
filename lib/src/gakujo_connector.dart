@@ -16,6 +16,7 @@ import 'star_sync/star_sync_transport.dart';
 
 part 'gakujo_connector_academics.dart';
 part 'gakujo_connector_connections.dart';
+part 'gakujo_connector_google.dart';
 
 class ConnectorException implements Exception {
   const ConnectorException(this.message);
@@ -1496,13 +1497,14 @@ class GakujoConnector {
       await _replace({
         'origin': origin!.origin,
         'key': _entry!['key'],
+        ..._googleFields,
         'retained': true,
       });
     } else if (data case {'active': false} when data.length == 1) {
       // An absent snapshot does not tell us whether an invitation was
       // consumed. Keep that key usable for a retry or explicit removal.
       final registration = _registration ?? _Registration.pending;
-      if (registration != _Registration.none) {
+      if (registration != _Registration.none || googleLabel != null || needsGoogle) {
         await _saveRegistration(origin!, _entry!['key'], registration);
       } else {
         _remember((state: _ShareState.stopped, expires: null));
@@ -1511,7 +1513,15 @@ class GakujoConnector {
         when data.length == 2 &&
             end > DateTime.now().millisecondsSinceEpoch ~/ 1000 &&
             end <= 253402300799) {
-      _remember((state: _ShareState.active, expires: end));
+      final session = (state: _ShareState.active, expires: end);
+      if (response.headers.value('x-mbg-google') == 'required' &&
+          googleLabel == null && !needsGoogle) {
+        // A previously paired server may now require Google. Checking
+        // status alone must never open a browser or start a login.
+        await _replace({..._entry!, 'googleRequired': true}, session: session);
+      } else {
+        _remember(session);
+      }
     } else {
       throw unknown;
     }
@@ -1576,6 +1586,7 @@ class GakujoConnector {
     'origin': destination.origin,
     'key': key,
     'noShare': true,
+    ..._googleFields,
     'registration': registration.name,
   });
 
@@ -1709,11 +1720,15 @@ class GakujoConnector {
     final record = _recordId;
     final key = await _keyFor(destination);
     _checkRecord(record);
+    final google = await _googleForUpload(destination, key);
+    _checkRecord(record);
+    agenda.checkCurrent();
     // No lastShared means this PUT may have reached the server. Keep the
     // key, but never present the previous selection as confirmed on restart.
     final pending = {
       'origin': destination.origin,
       'key': key,
+      'googleLabel': ?google,
       if (_registration case final registration?)
         'registration': registrationRequired
             ? _Registration.none.name
@@ -1755,6 +1770,9 @@ class GakujoConnector {
           throw const ConnectorException(registrationRequiredMessage);
         }
         await _replace(previous, session: previousSession);
+      }
+      if (response.statusCode == 403 && _jsonObject(response)?['error'] == 'google_required') {
+        await _requireGoogle(destination, key);
       }
       _checkPolicy(response);
       _checkCapacity(response.statusCode);
@@ -1828,6 +1846,9 @@ class GakujoConnector {
       final response = await _call('POST', path: path, beforeSend: checkRecord);
       await _matchingRecords();
       checkRecord();
+      if (response.statusCode == 403 && _jsonObject(response)?['error'] == 'google_required') {
+        await _requireGoogle(origin!, _entry!['key'] as String);
+      }
       _checkPolicy(response);
       _checkCapacity(response.statusCode);
       if (response.statusCode == 404) {
@@ -1847,6 +1868,7 @@ class GakujoConnector {
   }
 
   Future<String> issueCode() async {
+    if (googleLabel != null || needsGoogle) throw const ConnectorGoogleRequired();
     final result = await _issue('/share');
     if (result.statusCode == 200) {
       final code = jsonDecode(utf8.decode(result.bytes))['code'];

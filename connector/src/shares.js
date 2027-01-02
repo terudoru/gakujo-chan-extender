@@ -86,7 +86,7 @@ export function devicePolicy(db, owner) {
 // Check capacity and apply the replacement in one statement. An active share
 // keeps its identity. A concurrent delete must never turn an update into an
 // unmetered creation. The batch also captures the exact ID retired by this PUT.
-export async function saveShare(db, owner, data, allowCreate) {
+export async function saveShare(db, owner, data, allowCreate, requireGoogle = false) {
   // Avoid sending a new large snapshot to D1 twice. The UPSERT below is
   // still authoritative if an active share disappears after this check.
   if (!allowCreate && data.length > partUnits &&
@@ -99,11 +99,13 @@ export async function saveShare(db, owner, data, allowCreate) {
   const encoder = new TextEncoder();
   const bytes = (parts.length ? parts : [data]).reduce((n, piece) => n + encoder.encode(piece).length, 0);
   const [before, write] = await db.batch([
-    db.prepare(policy).bind(owner),
+    db.prepare(`SELECT *, EXISTS(SELECT 1 FROM google_links WHERE owner=?1) AS linked
+      FROM (${policy})`).bind(owner),
     db.prepare(`INSERT INTO shares (owner, grant_id, snapshot, expires)
       SELECT ?1, ?2, ?3, unixepoch()+?4
       FROM share_usage u CROSS JOIN (${policy}) s
       WHERE u.id=1 AND s.problem IS NULL AND (?5 OR s.expires>unixepoch())
+        AND (?9=0 OR EXISTS (SELECT 1 FROM google_links WHERE owner=?1))
         AND (s.grant_id IS NOT NULL OR u.total<?6)
         AND u.bytes-s.oldBytes+?8<=?7
         AND (s.quotaBytes IS NULL OR (s.currentShare AND ?8<=s.oldBytes)
@@ -114,7 +116,7 @@ export async function saveShare(db, owner, data, allowCreate) {
         token_expires=CASE WHEN expires<=unixepoch() THEN NULL ELSE token_expires END,
         snapshot=excluded.snapshot, expires=excluded.expires, pairing=NULL, pairing_expires=NULL
       RETURNING grant_id, expires`)
-      .bind(owner, id, snapshot, lifetime, Number(allowCreate), maxShares, maxBytes, bytes),
+      .bind(owner, id, snapshot, lifetime, Number(allowCreate), maxShares, maxBytes, bytes, Number(requireGoogle)),
     // The marker is fresh even on update. A failed capacity check leaves no
     // matching version, and a failed insert rolls back the entire batch.
     ...parts.map((piece, index) => db.prepare(`INSERT INTO share_parts (version, part, payload)
@@ -125,6 +127,7 @@ export async function saveShare(db, owner, data, allowCreate) {
   const saved = write.results[0];
   if (!saved) {
     const { problem, usedBytes, oldBytes, quotaBytes } = previous;
+    if (requireGoogle && !previous.linked) return { problem: 'google_required' };
     if (problem) return { problem };
     const requiredBytes = usedBytes - oldBytes + bytes;
     if (quotaBytes !== null && (!previous.currentShare || bytes > oldBytes) && requiredBytes > quotaBytes) {

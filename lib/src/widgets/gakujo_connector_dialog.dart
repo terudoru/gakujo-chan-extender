@@ -201,7 +201,8 @@ class GakujoConnectorDialog extends StatefulWidget {
   State<GakujoConnectorDialog> createState() => _GakujoConnectorDialogState();
 }
 
-class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
+class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
+    with WidgetsBindingObserver {
   final _address = TextEditingController();
   final _invite = TextEditingController();
   bool _joining = false;
@@ -225,6 +226,10 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
   String? _message;
   _ConnectionGuide _guide = _ConnectionGuide.claudeAndChatGPT;
   String? _code;
+  bool _googleGuide = false;
+  ConnectorGoogleLogin? _login;
+  String? _loginEmail;
+  bool _browserOpened = false;
   Timer? _codeExpiry;
   Timer? _shareExpiry;
   bool _shareEnded = false;
@@ -240,6 +245,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(
       _run('設定を確認中', () async {
         await _connector.load();
@@ -254,6 +260,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancelLogin();
     _codeExpiry?.cancel();
     _shareExpiry?.cancel();
     _address.dispose();
@@ -275,6 +283,15 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
       _connector.check();
       await action();
       _connector.check();
+    } on ConnectorGoogleRequired {
+      _clearCode();
+      if (mounted) {
+        try {
+          await _prepareLogin();
+        } on Object {
+          _message = 'Google ログインを開始できませんでした。もう一度お試しください。';
+        }
+      }
     } on ConnectorException catch (error) {
       _message = error.message;
     } on Object {
@@ -302,6 +319,64 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
   void _clearCode() {
     _codeExpiry?.cancel();
     _code = null;
+    _googleGuide = false;
+  }
+
+  Future<void> _prepareLogin() async {
+    final login = await _connector.startGoogleLogin();
+    if (!mounted) return;
+    _login = login;
+    _browserOpened = false;
+    _loginEmail = null;
+  }
+
+  void _cancelLogin() {
+    final login = _login;
+    _login = null;
+    _loginEmail = null;
+    _browserOpened = false;
+    if (login != null) {
+      // Closing the dialog never confirms a link. An offline attempt also
+      // expires on the server and cannot be confirmed by a fresh dialog.
+      unawaited(_connector.cancelGoogleLogin(login).catchError((Object _) {}));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final login = _login;
+    if (state == AppLifecycleState.resumed && login != null && _browserOpened &&
+        _loginEmail == null && _busy == null) {
+      _checkLogin(login);
+    }
+  }
+
+  void _checkLogin(ConnectorGoogleLogin login) {
+    unawaited(_run('ログインを確認中', () async {
+      _loginEmail = await _connector.checkGoogleLogin(login);
+      if (_loginEmail == null) _message = 'ブラウザーでログインしてから、もう一度確認してください。';
+    }));
+  }
+
+  void _loginAction(ConnectorGoogleLogin login) {
+    if (_loginEmail != null) {
+      unawaited(_run('Google アカウントを連携中', () async {
+        await _connector.confirmGoogleLogin(login);
+        _login = null;
+        _loginEmail = null;
+        _browserOpened = false;
+        _message = 'Google アカウントを連携しました。';
+      }));
+    } else if (_browserOpened) {
+      _checkLogin(login);
+    } else {
+      unawaited(_run('ブラウザーを開いています', () async {
+        if (login.expired || !await widget.openUrl(login.url)) {
+          throw const ConnectorException('ブラウザーを開けませんでした。戻ってもう一度お試しください。');
+        }
+        _browserOpened = true;
+      }));
+    }
   }
 
   // The share can expire before a code is issued or after leaving the
@@ -319,6 +394,11 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
   }
 
   Future<void> _pair() async {
+    if (_connector.googleLabel != null) {
+      _clearCode();
+      _googleGuide = true;
+      return;
+    }
     const maximum = Duration(minutes: 10);
     final requested = DateTime.now();
     final code = await _connector.issueCode();
@@ -351,6 +431,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
           outcome = await _connector.share(destination, _agenda!);
         } on Object catch (error) {
           _connector.check();
+          if (error is ConnectorGoogleRequired) rethrow;
           if (_connector.lastUploadUnconfirmed) {
             _agenda = null;
             _shareEnded = false;
@@ -369,6 +450,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
             await _pair();
           } on Object catch (error) {
             _connector.check();
+            if (error is ConnectorGoogleRequired) rethrow;
             final reason = error is ConnectorException ? error.message : '';
             if (_connector.expired) {
               _message = reason;
@@ -387,6 +469,10 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
 
   void _back() => setState(() {
     _message = null;
+    if (_login != null) {
+      _cancelLogin();
+      return;
+    }
     if (_joining) {
       _joining = false;
       _invite.clear();
@@ -1238,11 +1324,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     ),
   ];
 
-  List<Widget> _pairingSteps(Uri origin, String code) {
+  List<Widget> _pairingSteps(Uri origin, String? code) {
     final mcp = origin.resolve('/mcp').toString();
     final openApi = origin.resolve('/openapi.json').toString();
     return [
-      if (_reconnecting) const Text('共有を保存しました。新しいコードまたはトークンで再接続してください。'),
+      if (_reconnecting) Text(code == null
+          ? '共有を保存しました。Google でログインし直して接続してください。'
+          : '共有を保存しました。新しいコードまたはトークンで再接続してください。'),
       Wrap(
         spacing: 4,
         children: [
@@ -1303,12 +1391,16 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
         _hint('接続先に URL を貼り付け、認証方法で OAuth を選びます。'),
         _copyRow('MCP サーバー URL', mcp),
         const SettingsHairline(),
-        Text('コードは ${origin.host} の許可画面にだけ入力してください。チャットには貼らないでください。'),
-        _copyRow(
-          _shortCode ? 'ペアリングコード（共有期限まで・1回）' : 'ペアリングコード（10分・1回）',
-          code,
-          sensitive: true,
-        ),
+        if (code == null)
+          Text('アプリと同じ Google アカウントでログインし、「${_connector.googleLabel}」の読み取りを許可してください。')
+        else ...[
+          Text('コードは ${origin.host} の許可画面にだけ入力してください。チャットには貼らないでください。'),
+          _copyRow(
+            _shortCode ? 'ペアリングコード（共有期限まで・1回）' : 'ペアリングコード（10分・1回）',
+            code,
+            sensitive: true,
+          ),
+        ],
         if (_guide == _ConnectionGuide.other)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
@@ -1338,6 +1430,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
     final active = !expired && _connector.active;
     final needsCheck = _connector.needsStatusCheck;
     final code = expired ? null : _code;
+    final guide = code != null || (_googleGuide && !expired);
+    final login = _login;
     final revoking = _connector.revocationPending;
     final invalid = _connector.invalidRecord;
     final shared = [
@@ -1355,7 +1449,8 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
         _showConnections ||
         _confirmDelete ||
         agenda != null ||
-        code != null;
+        login != null ||
+        guide;
     final destination = origin ?? connectorOrigin(_address.text);
     final busy = _busy;
     final stale = agenda != null && !agenda.isCurrent;
@@ -1374,7 +1469,9 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
         title: SettingsSubheading(
-          _joining
+          login != null
+              ? 'Google アカウントを連携'
+              : _joining
               ? '招待コードで端末を登録'
               : _confirmConnection != null
               ? 'この接続先を解除しますか？'
@@ -1386,7 +1483,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
               ? '端末の接続設定だけを削除しますか？'
               : _confirmDelete
               ? 'コネクタの接続を解除しますか？'
-              : code != null
+              : guide
               ? 'コネクタを追加'
               : agenda != null
               ? '共有内容の確認'
@@ -1403,7 +1500,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
               if (_message case final message?
                   when !_joining &&
                       !_showConnections &&
-                      (agenda == null || draft != null || stale))
+                      (login != null || agenda == null || draft != null || stale))
                 Semantics(liveRegion: true, child: Text(message)),
               if (batch != null) ...[
                 LinearProgressIndicator(
@@ -1421,6 +1518,18 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
               ] else if (busy != null) ...[
                 const LinearProgressIndicator(),
                 Text(busy),
+              ] else if (login != null) ...[
+                Text('共有先　${login.url.host}'),
+                Text(login.label),
+                if (_loginEmail case final email?) ...[
+                  const Text('この Google アカウントで連携しますか？'),
+                  Text(email, style: Theme.of(context).textTheme.titleMedium),
+                  const Text('アカウントが違う場合は「戻る」で取り消してください。連携だけでは学情のデータは送信されません。'),
+                ] else ...[
+                  const Text('この共有先では Google ログインが必要です。ブラウザーに次の番号が表示されることを確認してください。'),
+                  Text(login.comparison, style: Theme.of(context).textTheme.headlineSmall),
+                  const Text('ログイン後は、この画面に戻ってアカウントを確認してください。番号の有効期限は10分です。'),
+                ],
               ] else if (_joining) ...[
                 if (origin == null && agenda == null) _serverAddress(),
                 if (destination != null) ...[
@@ -1459,7 +1568,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                       ? '${origin!.host} との接続を解除し、この端末の登録用の鍵を削除します。'
                       : 'このアカウントから共有した予定をサーバーから削除し、この共有への接続を停止します。接続先が取得済みの内容は残ることがあります。',
                 )
-              else if (code != null && origin != null)
+              else if (guide && origin != null)
                 ..._pairingSteps(origin, code)
               else if (stale)
                 const Text('学情の画面が変わりました。戻って内容を再取得してください。')
@@ -1721,6 +1830,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                       '共有状況が不明です。選択した内容がすでに共有されている可能性があります。再度共有するか、接続を解除してください。',
                     ),
                   Text(origin.host),
+                  if (_connector.googleLabel case final label?)
+                    Text('Google 連携済み　$label')
+                  else if (_connector.needsGoogle)
+                    OutlinedButton(
+                      onPressed: () => unawaited(_run('ログインを準備中', _prepareLogin)),
+                      child: const Text('Google でログイン'),
+                    ),
                   if (needsCheck)
                     OutlinedButton(
                       onPressed: () =>
@@ -1729,11 +1845,11 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                     ),
                   SettingsSearchColumn.rows(
                     children: [
-                      if (active && _connector.canPair)
+                      if (active && _connector.canPair && !_connector.needsGoogle)
                         SettingsNavigationRow(
                           icon: LucideIcons.link,
-                          label: 'ペアリングコードを発行',
-                          onTap: () => unawaited(_run('コードを発行中', _pair)),
+                          label: _connector.googleLabel == null ? 'ペアリングコードを発行' : 'コネクタを追加',
+                          onTap: () => unawaited(_run('接続先を確認中', _pair)),
                         ),
                       SettingsNavigationRow(
                         icon: LucideIcons.hardDrive,
@@ -1888,7 +2004,13 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                   onPressed: inStep ? _back : () => Navigator.pop(context),
                   child: Text(inStep ? '戻る' : '閉じる'),
                 ),
-                if (_joining)
+                if (login != null)
+                  FilledButton(
+                    onPressed: () => _loginAction(login),
+                    child: Text(_loginEmail != null ? 'このアカウントで連携' :
+                      _browserOpened ? 'ログイン結果を確認' : 'Google でログイン'),
+                  )
+                else if (_joining)
                   FilledButton(
                     onPressed: destination == null
                         ? null
@@ -1928,7 +2050,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog> {
                           : '削除して解除',
                     ),
                   ),
-                ] else if (code != null)
+                ] else if (guide)
                   FilledButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('完了'),

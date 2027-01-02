@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { getWorkerBundleDir, getWorkerConfigPath } from '@cloudflare/build-output-utils';
-import { Miniflare } from 'miniflare';
+import { Miniflare, Response as WorkerResponse } from 'miniflare';
+import { exerciseGoogle, fakeGoogle, google } from './google-flow.js';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { openStorage } from '../selfhost/storage.js';
 
@@ -68,8 +69,8 @@ const install = db => db.batch(schema.map(statement => db.prepare(statement)));
 const auth = key => ({ Authorization: 'Bearer ' + key });
 const json = { 'Content-Type': 'application/json' };
 
-async function setup(t, config = packaged, upgrade = false) {
-  const mf = new Miniflare({ cf: false, telemetry: { enabled: false }, workers: [{ config }] });
+async function setup(t, config = packaged, upgrade = false, dev = {}) {
+  const mf = new Miniflare({ cf: false, telemetry: { enabled: false }, workers: [{ config, dev }] });
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
   if (!upgrade) await install(db);
@@ -81,6 +82,24 @@ async function setup(t, config = packaged, upgrade = false) {
   const cron = async () => (await mf.getWorker()).scheduled({ cron: packaged.triggers[0].schedule });
   return { mf, db, send, owner, manage, cron };
 }
+
+test('Google partial configuration fails closed while allowing device withdrawal', async t => {
+  const config = structuredClone(packaged);
+  config.env.MBG_GOOGLE_CLIENT_ID = { type: 'text', value: google.MBG_GOOGLE_CLIENT_ID };
+  const { send, manage, owner } = await setup(t, config);
+  assert.equal((await manage('PUT', example)).status, 503);
+  assert.equal((await send('/share/google', { headers: auth(owner) })).status, 503);
+  assert.equal((await send('/authorize')).status, 503);
+  assert.equal((await manage('DELETE')).status, 204);
+});
+
+test('Google app login and client consent share an identity on Workers', async t => {
+  const config = structuredClone(packaged);
+  for (const [name, value] of Object.entries(google)) config.env[name] = { type: 'text', value };
+  const identity = fakeGoogle(WorkerResponse);
+  const { send, db, mf } = await setup(t, config, false, { outboundService: { type: 'fetcher', handler: identity.handler } });
+  await exerciseGoogle(send, identity, db, await mf.getKVNamespace('OAUTH_KV'));
+});
 
 async function oauthClient(send, existing) {
   const redirect = 'https://agent.example.com/finish';

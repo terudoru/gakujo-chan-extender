@@ -11,7 +11,7 @@ WORKDIR /app
 ENV NODE_ENV=production MBG_BIND=0.0.0.0 MBG_DATA_DIR=/app/data
 RUN mkdir /app/data && chown node:node /app/data && chmod 700 /app/data
 COPY --from=build /app/dist/selfhost.js ./dist/
-COPY src/shares.js ./src/
+COPY src/shares.js src/google-config.js ./src/
 COPY package.json schema.sql ./
 COPY selfhost/ selfhost/
 USER node

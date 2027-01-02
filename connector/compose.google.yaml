@@ -1,0 +1,8 @@
+services:
+  connector:
+    environment:
+      MBG_GOOGLE_CLIENT_ID: ${MBG_GOOGLE_CLIENT_ID:?Set the Google web client ID}
+      MBG_GOOGLE_CLIENT_SECRET: ${MBG_GOOGLE_CLIENT_SECRET:?Set the Google web client secret}
+    networks: [google]
+networks:
+  google: {}

@@ -116,6 +116,48 @@ CREATE TABLE IF NOT EXISTS member_devices (
 
 CREATE INDEX IF NOT EXISTS devices_by_member ON member_devices(member_id);
 
+-- A link identifies a single device/account pair, not every device on
+-- the member's invitation. The email only lives in the pending request.
+CREATE TABLE IF NOT EXISTS google_links (
+  owner TEXT PRIMARY KEY,
+  subject TEXT NOT NULL,
+  label TEXT NOT NULL,
+  linked INTEGER NOT NULL DEFAULT (unixepoch())
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS google_subject ON google_links(subject);
+
+CREATE TABLE IF NOT EXISTS google_pending (
+  owner TEXT PRIMARY KEY,
+  attempt TEXT NOT NULL,
+  ticket TEXT UNIQUE,
+  label TEXT NOT NULL,
+  comparison TEXT NOT NULL,
+  state TEXT UNIQUE,
+  browser TEXT,
+  subject TEXT,
+  email TEXT,
+  expires INTEGER NOT NULL DEFAULT (unixepoch()+600)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS google_pending_expiry ON google_pending(expires);
+
+CREATE TRIGGER IF NOT EXISTS forget_google_device AFTER DELETE ON member_devices BEGIN
+  DELETE FROM google_links WHERE owner=OLD.owner;
+  DELETE FROM google_pending WHERE owner=OLD.owner;
+END;
+
+-- KV can lag transaction consumption. Use the same database as live_shares
+-- to decide which Google consent can claim a grant, exactly once.
+CREATE TABLE IF NOT EXISTS google_consents (
+  handle TEXT PRIMARY KEY,
+  subject TEXT NOT NULL,
+  choices TEXT NOT NULL,
+  expires INTEGER NOT NULL DEFAULT (unixepoch()+600)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS google_consent_expiry ON google_consents(expires);
+
 -- Public operation references, independent of the one-time invitation secret.
 -- A retry can locate the original user even after the invitation was consumed.
 CREATE TABLE IF NOT EXISTS member_receipts (

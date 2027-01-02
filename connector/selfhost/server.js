@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import worker from '../dist/selfhost.js';
 import { maxBytes as shareBytes } from '../src/shares.js';
+import { googleEnabled } from '../src/google-config.js';
 
 // One process, one public HTTPS origin. The proxy must overwrite Host,
 // X-Forwarded-Proto and X-Real-IP. Never derive an OAuth endpoint from them.
@@ -155,14 +156,17 @@ async function respond(res, response) {
   else res.end();
 }
 
-export function createConnector(origin, storage, adminToken = '') {
+export function createConnector(origin, storage, adminToken = '', google = {}) {
   if (adminToken && !/^[0-9a-f]{64}$/.test(adminToken)) throw new Error('Invalid MBG_ADMIN_TOKEN');
   const env = {
     ORIGIN: publicOrigin(origin), SELF_HOSTED: true,
     MBG_ADMIN_TOKEN: adminToken,
+    MBG_GOOGLE_CLIENT_ID: google.MBG_GOOGLE_CLIENT_ID,
+    MBG_GOOGLE_CLIENT_SECRET: google.MBG_GOOGLE_CLIENT_SECRET,
     DB: storage.DB, OAUTH_KV: storage.OAUTH_KV,
     LIMIT: limiter(30), IP_LIMIT: limiter(300), BURST_LIMIT: limiter(120),
   };
+  googleEnabled(env);
   const host = new URL(origin).host;
   const uploads = { available: shareBytes };
   const serve = (req, res) => {

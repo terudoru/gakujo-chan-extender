@@ -13,7 +13,7 @@ async function main() {
   const directory = resolve(process.env.MBG_DATA_DIR ?? 'data');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const storage = openStorage(resolve(directory, 'connector.sqlite'), origin);
-  const { server, cleanup } = createConnector(origin, storage, process.env.MBG_ADMIN_TOKEN);
+  const { server, cleanup } = createConnector(origin, storage, process.env.MBG_ADMIN_TOKEN, process.env);
   try {
     await cleanup();
     server.listen(port, host);
@@ -41,6 +41,6 @@ async function main() {
 }
 
 main().catch(() => {
-  console.error('Startup failed. Check MBG_CONNECTOR_ORIGIN, MBG_ADMIN_TOKEN, database origin, directory permissions and port.');
+  console.error('Startup failed. Check origin, admin token, Google client configuration, database, directory permissions and port.');
   process.exitCode = 1;
 });

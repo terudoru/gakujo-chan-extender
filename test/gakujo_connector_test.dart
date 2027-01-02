@@ -145,6 +145,7 @@ class _Service {
   final storage = MemorySecureStorage();
   FlutterSecureStorage? overrideStorage;
   int statusResponse = 200;
+  bool googleRequired = false;
   String? statusBody;
   bool missingShare = false;
   final methods = <String>[];
@@ -152,6 +153,7 @@ class _Service {
   int putStatus = 204;
   String putBody = '';
   ConnectorRequest? management;
+  ConnectorRequest? google;
   bool loseReply = false;
   bool needPair = false;
   bool failPair = false;
@@ -182,6 +184,13 @@ class _Service {
     void Function() check,
   ) async {
     check();
+    if (url.path.startsWith('/share/google')) {
+      expect(key, hasLength(43));
+      if (google != null) return google!(method, url, key, body, check);
+      expect(url, _server.resolve('/share/google'));
+      expect(method, 'GET');
+      return _reply(404);
+    }
     methods.add(method);
     if (url.path == '/share/join' ||
         url.path.startsWith('/share/connections')) {
@@ -193,7 +202,7 @@ class _Service {
       if (statusResponse == 0) throw const SocketException('offline');
       return StarSyncHttpResponse(
         statusResponse,
-        _Headers(),
+        _Headers({if (googleRequired) 'x-mbg-google': 'required'}),
         utf8.encode(
           statusBody ??
               (shared.containsKey(key)
@@ -315,7 +324,167 @@ Map<String, Object?> _list(List<Object> connections) => {
   'quotaBytes': null,
 };
 
+class _GoogleServer extends _Service {
+  _GoogleServer() {
+    google = (method, url, key, body, check) async {
+      calls.add(url.path);
+      expect(url.origin, _server.origin);
+      check();
+      if (url.path == '/share/google') {
+        expect(method, 'GET');
+        expect(body, isEmpty);
+        return _reply(200, {
+          'required': true,
+          'linked': linked,
+          if (linked) 'label': label,
+        });
+      }
+      expect(method, 'POST');
+      final stored = storage.values.values.single;
+      expect(stored, contains(key));
+      expect(stored, isNot(contains(ticket)));
+      expect(stored, isNot(contains(attempt)));
+      expect(stored, isNot(contains('@example.org')));
+      if (url.path == '/share/google/start') {
+        return _reply(200, {
+          'ticket': ticket,
+          'attempt': attempt,
+          'label': label,
+          'comparison': '008123',
+        });
+      }
+      expect(jsonDecode(utf8.decode(body)), {'attempt': attempt});
+      switch (url.path) {
+        case '/share/google/check':
+          return ready ? _reply(200, {'email': 'student@example.org'}) : _reply(202);
+        case '/share/google/confirm':
+          linked = true;
+          return _reply(204);
+        case '/share/google/cancel':
+          return _reply(204);
+        default:
+          fail('Unexpected Google request');
+      }
+    };
+  }
+
+  final calls = <String>[];
+  final ticket = 'T' * 43;
+  final attempt = 'A' * 43;
+  final label = '端末 1234ABCD';
+  bool ready = false;
+  bool linked = false;
+}
+
 void main() {
+  test('Google migration keeps an existing share and checking status starts no login', () async {
+    final service = _Service();
+    final first = service.connect();
+    await first.share(_server, sample());
+    final saved = service.storage.values.values.single;
+    service.overrideStorage = _ReadOnlyStorage(saved)..writable = true;
+    service.googleRequired = true;
+    final app = service.connect();
+    await app.load();
+    expect(app.needsStatusCheck, isTrue);
+    service.methods.clear();
+    await app.checkStatus();
+    expect(service.methods, ['GET']);
+    expect(app.active, isTrue);
+    expect(app.needsGoogle, isTrue);
+    await expectLater(app.issueCode(), throwsA(isA<ConnectorGoogleRequired>()));
+    expect(service.methods, ['GET']);
+  });
+
+  test('Google discovery only permits a negative response or an old server to pair', () async {
+    for (final response in [
+      _reply(404),
+      _reply(200, {'required': false, 'linked': false}),
+      _reply(503),
+      _reply(200, {'required': true}),
+      _reply(200, {'required': false, 'linked': true}),
+    ]) {
+      final service = _Service()..google = (_, _, _, _, _) async => response;
+      final app = service.connect();
+      if (response.statusCode == 404 || utf8.decode(response.bytes) == '{"required":false,"linked":false}') {
+        await app.share(_server, sample());
+        expect(await app.issueCode(), hasLength(20));
+      } else {
+        await expectLater(app.share(_server, sample()), _problem('確認できません'));
+        expect(service.shared, isEmpty);
+        expect(service.storage.values, isEmpty);
+      }
+    }
+  });
+
+  test('Google login saves only the device and requires fresh confirmation after restart', () async {
+    final service = _GoogleServer();
+    final app = service.connect();
+    await expectLater(app.share(_server, sample()), throwsA(isA<ConnectorGoogleRequired>()));
+    final login = await app.startGoogleLogin();
+    expect(await app.checkGoogleLogin(login), isNull);
+    await expectLater(app.confirmGoogleLogin(login), throwsA(isA<ConnectorException>()));
+    final restarted = service.connect();
+    await restarted.load();
+    expect(restarted.registrationOnly, isTrue);
+    expect(restarted.needsGoogle, isTrue);
+    expect(restarted.uploadPending, isFalse);
+    expect(restarted.active, isFalse);
+    final retry = await restarted.startGoogleLogin();
+    service.ready = true;
+    expect(await restarted.checkGoogleLogin(retry), 'student@example.org');
+    await restarted.cancelGoogleLogin(retry);
+    expect(service.calls.last, '/share/google/cancel');
+    expect(service.shared, isEmpty);
+    expect(service.linked, isFalse);
+    expect(service.storage.values.values.single, isNot(contains('@example.org')));
+  });
+
+  for (final width in [360.0, 1024.0]) {
+    testWidgets('Google login confirms the account before upload and skips pairing at $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 760);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final service = _GoogleServer();
+      final opened = <Uri>[];
+      await _open(tester, service, openUrl: (url) async {
+        opened.add(url);
+        return true;
+      });
+      await _tap(tester, '内容を確認');
+      await _tap(tester, '共有する');
+      expect(find.text('008123'), findsOneWidget);
+      expect(opened, isEmpty);
+      await _tap(tester, 'Google でログイン');
+      expect(opened.single, _server.resolve('/google/start?ticket=${service.ticket}'));
+      service.ready = true;
+      await _tap(tester, 'ログイン結果を確認');
+      expect(find.text('student@example.org'), findsOneWidget);
+      await _tap(tester, '戻る');
+      expect(service.linked, isFalse);
+      expect(service.calls.last, '/share/google/cancel');
+      await _tap(tester, '共有する');
+      await _tap(tester, 'Google でログイン');
+      await _tap(tester, 'ログイン結果を確認');
+      await _tap(tester, 'このアカウントで連携');
+      expect(service.linked, isTrue);
+      expect(service.shared, isEmpty);
+      await _tap(tester, '共有する');
+      expect(service.shared, hasLength(1));
+      expect(service.methods, ['GET', 'PUT']);
+      expect(find.text('MCP サーバー URL'), findsOneWidget);
+      expect(find.textContaining('ペアリングコード'), findsNothing);
+      expect(find.textContaining(service.label), findsOneWidget);
+      expect(service.storage.values.values.single, isNot(contains('@example.org')));
+      await _tap(tester, '戻る');
+      expect(find.text('コネクタを追加'), findsOneWidget);
+      await _tap(tester, 'コネクタを追加');
+      expect(service.methods, ['GET', 'PUT']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test(
     'join validates before discovery and stores nothing on a wrong server',
     () async {
@@ -4807,6 +4976,7 @@ void main() {
       storage: storage,
       request: (method, url, key, data, check) async {
         check();
+        if (url.path == '/share/google') return _reply(404);
         if (method == 'GET') return discovery(url, key, data);
         expect(url, _server.resolve('/share'));
         expect(key.length, 43);
@@ -4858,6 +5028,7 @@ void main() {
         current: () => true,
         storage: storage,
         request: (method, url, key, data, check) async {
+          if (url.path == '/share/google') return _reply(404);
           if (method == 'GET') return discovery(url, key, data);
           requests.add(method);
           if (method == 'PUT') {

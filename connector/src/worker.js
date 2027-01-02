@@ -3,6 +3,10 @@ import {
 } from '@cloudflare/workers-oauth-provider';
 import { openApi, serveAgenda, sharedItems, snapshot } from './agenda.js';
 import { active, devicePolicy, exchangeState, lifetime, maxBytes, readShare, reportUsage, saveShare } from './shares.js';
+import { googleEnabled } from './google-config.js';
+import {
+  claimGoogleShare, devicePage, escape, googleCallback, googleChoices, googleDevice, page, startGoogleConsent,
+} from './google-login.js';
 import { admin, digest, join } from './members.js';
 import {
   connectionId, connectionResponse, legacyClientKey, publishGrant, registeredClientKey,
@@ -32,6 +36,11 @@ async function manage(request, env, ip, pathname) {
   if (!match) return error(401);
   const owner = await digest(match[1]);
   if (!await allowed(env.LIMIT, bucket + owner)) return throttled();
+  const google = !revoke && googleEnabled(env);
+  if (pathname.startsWith('/share/google')) {
+    if (pathname.endsWith('/start') && !await allowed(env.LIMIT, 'google:' + ip)) return throttled();
+    return googleDevice(request, db, owner, google);
+  }
   if (pathname === '/share/join') {
     if (!await allowed(env.LIMIT, 'join:' + ip)) return throttled();
     return join(request, db, owner);
@@ -40,6 +49,8 @@ async function manage(request, env, ip, pathname) {
     // Stopping must remain possible even during a suspension or migration.
     const [removed] = await db.batch([
       db.prepare('DELETE FROM shares WHERE owner=? RETURNING grant_id').bind(owner),
+      db.prepare('DELETE FROM google_pending WHERE owner=?').bind(owner),
+      db.prepare('DELETE FROM google_links WHERE owner=?').bind(owner),
       db.prepare('DELETE FROM member_devices WHERE owner=?').bind(owner),
       db.prepare('UPDATE server_policy SET personal_owner=NULL WHERE personal_owner=?').bind(owner),
     ]);
@@ -71,15 +82,22 @@ async function manage(request, env, ip, pathname) {
     // A policy change between two reads must not look like a deleted share.
     const { problem, currentShare, expires, retained } = await devicePolicy(db, owner);
     if (problem) return denied(problem);
-    if (currentShare) return Response.json({ active: true, expires });
+    if (currentShare) {
+      const headers = google ? { 'X-MBG-Google': 'required' } : {};
+      return Response.json({ active: true, expires }, { headers });
+    }
     return Response.json(retained ? { active: false, retained: true } : { active: false });
   }
   if (pathname === '/share/token') {
     if (request.method !== 'POST') return error(405);
     const token = 'mbg_' + hex(crypto.getRandomValues(new Uint8Array(32)));
     const updated = await db.prepare(`UPDATE shares SET read_token=?, token_expires=unixepoch()+?
-      WHERE owner=? AND grant_id IN (SELECT grant_id FROM live_shares WHERE owner=shares.owner) RETURNING expires`)
-      .bind(await digest(token), lifetime, owner).first();
+      WHERE owner=? AND grant_id IN (SELECT grant_id FROM live_shares WHERE owner=shares.owner)
+      AND (?=0 OR EXISTS (SELECT 1 FROM google_links WHERE owner=shares.owner)) RETURNING expires`)
+      .bind(await digest(token), lifetime, owner, Number(google)).first();
+    if (!updated && google && !await db.prepare('SELECT 1 FROM google_links WHERE owner=?').bind(owner).first()) {
+      return denied('google_required');
+    }
     return updated ? Response.json({ token }) : issuanceFailed(db, owner);
   }
   if (request.method === 'PUT') {
@@ -87,10 +105,10 @@ async function manage(request, env, ip, pathname) {
     const result = snapshot.safeParse(await request.json().catch(() => null));
     if (!result.success) return error(400);
     const data = JSON.stringify(result.data);
-    let saved = await saveShare(db, owner, data, false);
+    let saved = await saveShare(db, owner, data, false, google);
     if (saved.needsCreation) {
       if (!await allowed(env.BURST_LIMIT, 'create:' + ip)) return throttled();
-      saved = await saveShare(db, owner, data, true);
+      saved = await saveShare(db, owner, data, true, google);
     }
     if (saved.problem === 'quota') {
       const { usedBytes, quotaBytes, requiredBytes } = saved;
@@ -108,16 +126,16 @@ async function manage(request, env, ip, pathname) {
     } });
   }
   if (request.method === 'POST') {
+    if (google) return denied('google_required');
     const code = hex(crypto.getRandomValues(new Uint8Array(10)));
     const row = await db.prepare(`UPDATE shares SET pairing=?, pairing_expires=unixepoch()+600
-      WHERE owner=? AND grant_id IN (SELECT grant_id FROM live_shares WHERE owner=shares.owner) RETURNING expires`)
+      WHERE owner=? AND grant_id IN (SELECT grant_id FROM live_shares WHERE owner=shares.owner)
+      AND NOT EXISTS (SELECT 1 FROM google_links WHERE owner=shares.owner) RETURNING expires`)
       .bind(await digest(code), owner).first();
     return row ? Response.json({ code }) : issuanceFailed(db, owner);
   }
   return error(405);
 }
-
-const escape = text => text.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 // Pre-upgrade grants have no D1 registration. Only retire those seen before
 // this consent. A marked grant may still be awaiting publication in D1.
@@ -136,54 +154,61 @@ async function legacyGrants(oauth, userId, clientId, resource) {
   return ids;
 }
 
-async function authorize(req, env) {
-  const { OAUTH_PROVIDER: oauth, DB } = env;
-  if (req.method === 'GET') {
-    const auth = await oauth.parseAuthRequest(req);
-    const info = await oauth.describeConsent(auth);
-    const { headers, handle } = await oauth.beginConsent(auth);
-    headers.set('Content-Type', 'text/html; charset=utf-8');
-    // Browsers send Origin: null on a form POST under no-referrer. Keep the
-    // origin for our own consent handler without disclosing it to the client.
-    headers.set('Referrer-Policy', 'same-origin');
-    return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>More Better Gakujo と連携</title>
-      <style>body{font:1rem/1.7 system-ui;max-width:28rem;padding:1.4rem;margin:4vh auto;color:#18332c}
-      h1{font-size:1.45rem}strong{overflow-wrap:anywhere}input,button{font:inherit;border:1px solid #83988d;border-radius:.5rem;padding:.6rem}
-      input{box-sizing:border-box;width:100%;margin:.5rem 0 1rem}button{color:white;background:#16644d;padding:.5rem 1rem}
-      button+button{color:inherit;background:white}</style>
-      <main>More Better Gakujo<h1>共有データの読み取りを許可しますか？</h1>
-      <p><strong>${escape(info.clientName)}</strong>（${info.clientDomain ? escape(info.clientDomain) : '自己申告のアプリ名'}）が、共有した${sharedItems}を読み取れます。今後の更新で追加した項目も対象です。</p>
-      <p>アプリの共有画面で選んだ履修の曜日・時限、シラバスの要点・公式URL、修得単位数、年間学年暦は、既定で読み取り結果に含まれます。単位は区分ごとの合計で、個々の成績や学生の氏名は含みません。</p>
-      <p>未読・既読は一覧を取得した時点の状態です。その後に開いて既読になった連絡も、未読一覧に含まれます。</p>
-      <p>添付や資料は、あなたが選んだものだけが対象です。元のファイルは送信せず、ファイル名の項目も含めません。</p>
-      <p>本文・添付・資料・シラバスなどには第三者が書いた文章が含まれます。連携先の AI に文中の指示を実行させないでください。</p>
+async function consentPage(env, auth, identity, upstreamHeaders) {
+  const oauth = env.OAUTH_PROVIDER;
+  const info = await oauth.describeConsent(auth);
+  const { headers, handle } = await oauth.beginConsent(auth);
+  for (const cookie of upstreamHeaders?.getSetCookie() ?? []) headers.append('Set-Cookie', cookie);
+  const { selection, canAllow } = identity ? await googleChoices(env.DB, handle, identity) : {
+    canAllow: true,
+    selection: `<label>アプリの「コネクタ」に表示されたペアリングコード
+      <input name="code" autocomplete="one-time-code" maxlength="32" required></label>`,
+  };
+  return page('共有データの読み取りを許可しますか？', `
+      <p><strong>${escape(info.clientName)}</strong>（${info.clientDomain ? escape(info.clientDomain) : '自己申告のアプリ名'}）が、アプリで共有したデータを読み取れます。<strong>今後の更新で追加した項目も対象です。</strong></p>
       <p>接続先は <strong>${escape(info.redirectHost)}</strong> です。
       ${info.redirectIsLoopback ? 'この端末のアプリに接続します。' : ''}自分で連携を始めた場合のみ許可してください。</p>
       <form method="post" action="/authorize">
       <input type="hidden" name="handle" value="${escape(handle)}">
       <p>権限　agenda:read${info.scope.includes('offline_access') ? '、offline_access（継続利用）' : ''}</p>
-      <label>アプリの「コネクタ」に表示されたペアリングコード
-      <input name="code" autocomplete="one-time-code" maxlength="32" required></label>
-      <button name="decision" value="allow">読み取りを許可</button>
-      <button formnovalidate name="decision" value="deny">キャンセル</button></form></main></html>`, { headers });
+      ${selection}
+      <details open><summary>読み取れる内容と注意点</summary>
+      <p>対象は、共有した${sharedItems}です。</p>
+      <p>アプリの共有画面で選んだ履修の曜日・時限、シラバスの要点・公式URL、修得単位数、年間学年暦は、既定で読み取り結果に含まれます。単位は区分ごとの合計で、個々の成績や学生の氏名は含みません。</p>
+      <p>未読・既読は一覧を取得した時点の状態です。その後に開いて既読になった連絡も、未読一覧に含まれます。</p>
+      <p>添付や資料は、あなたが選んだものだけが対象です。元のファイルは送信せず、ファイル名の項目も含めません。</p>
+      <p>本文・添付・資料・シラバスなどには第三者が書いた文章が含まれます。連携先の AI に文中の指示を実行させないでください。</p>
+      </details>
+      ${canAllow ? '<button name="decision" value="allow">読み取りを許可</button>' : ''}
+      <button class="secondary" formnovalidate name="decision" value="deny">キャンセル</button></form>`, headers);
+}
+
+async function authorize(req, env) {
+  const { OAUTH_PROVIDER: oauth, DB } = env;
+  const google = googleEnabled(env);
+  if (req.method === 'GET') {
+    const auth = await oauth.parseAuthRequest(req);
+    return google ? startGoogleConsent(env, auth) : consentPage(env, auth);
   }
   if (req.method !== 'POST') return error(405);
   const form = await req.formData();
   const handle = String(form.get('handle'));
   if (form.get('decision') !== 'allow') {
     const { headers } = await oauth.denyConsent(req, handle);
+    if (google) await DB.prepare('DELETE FROM google_consents WHERE handle=?').bind(await digest(handle)).run();
     return new Response(null, { status: 303, headers });
   }
   const { request, headers } = await oauth.approveConsent(req, handle);
   const code = String(form.get('code')).replace(/[\s-]/g, '').toLowerCase();
   // Consume in a single conditional write, also when two clients race.
-  const share = await DB.prepare(`UPDATE shares SET pairing=NULL, pairing_expires=NULL
+  const share = google ? await claimGoogleShare(DB, handle, form.get('choice')) :
+    await DB.prepare(`UPDATE shares SET pairing=NULL, pairing_expires=NULL
     WHERE pairing=? AND pairing_expires>unixepoch()
+    AND NOT EXISTS (SELECT 1 FROM google_links WHERE owner=shares.owner)
     AND grant_id IN (SELECT grant_id FROM live_shares WHERE owner=shares.owner) RETURNING grant_id`)
     .bind(await digest(code)).first();
-  if (!share) return error(400, 'ペアリングコードが無効です。アプリで再発行して接続をやり直してください。');
+  if (!share) return error(400, google ? '共有を確認できません。連携をやり直してください。' :
+    'ペアリングコードが無効です。アプリで再発行して接続をやり直してください。');
   const info = await oauth.describeConsent(request);
   const clientKey = await registeredClientKey(share.grant_id, info);
   const previous = clientKey ? await legacyGrants(oauth, share.grant_id, info.clientId, env.ORIGIN + '/mcp') : [];
@@ -230,10 +255,17 @@ async function route(req, env, ctx) {
     return admin(req, env, pathname);
   }
   if (['/share', '/share/token', '/share/status', '/share/join', '/share/connections'].includes(pathname) ||
-      pathname.startsWith('/share/connections/')) return manage(req, env, ip, pathname);
+      pathname.startsWith('/share/connections/') || pathname === '/share/google' ||
+      pathname.startsWith('/share/google/')) return manage(req, env, ip, pathname);
+  if (pathname.startsWith('/google/')) {
+    if (!googleEnabled(env)) return error(404);
+    if (!await allowed(env.LIMIT, 'login:' + ip)) return throttled();
+    if (pathname === '/google/start') return devicePage(req, env);
+  }
   if (pathname === '/register') {
     if (!await allowed(env.LIMIT, 'register:' + ip)) return throttled();
   } else if (pathname === '/authorize' || pathname === '/token') {
+    googleEnabled(env);
     if (!await allowed(env.IP_LIMIT, pathname + ':' + ip)) return throttled();
   } else if (pathname.startsWith('/mcp')) {
     if (!await allowed(env.IP_LIMIT, 'read:' + ip)) return throttled();
@@ -315,7 +347,14 @@ function oauthOptions({ ORIGIN: origin, SELF_HOSTED }) {
       return row ? { audience: origin + '/mcp', props: { grant: row.grant_id, readToken: hash } } : null;
     },
     defaultHandler: {
-      fetch: (request, env) => new URL(request.url).pathname === '/authorize' ? authorize(request, env) : error(404),
+      fetch(request, env) {
+        const path = new URL(request.url).pathname;
+        if (path === '/authorize') return authorize(request, env);
+        if (path === '/google/callback') {
+          return googleCallback(request, env, (...args) => consentPage(env, ...args));
+        }
+        return error(404);
+      },
     },
     authorizeEndpoint: '/authorize', tokenEndpoint: '/token', clientRegistrationEndpoint: '/register',
     resourceMetadata: {
@@ -387,6 +426,12 @@ export default {
     return response;
   },
   async scheduled(_event, env) {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM google_pending WHERE expires<=unixepoch()'),
+      env.DB.prepare('DELETE FROM google_consents WHERE expires<=unixepoch()'),
+      env.DB.prepare(`DELETE FROM google_links WHERE linked<=unixepoch()-?
+        AND NOT EXISTS (SELECT 1 FROM shares WHERE owner=google_links.owner)`).bind(lifetime),
+    ]);
     await env.DB.prepare('UPDATE members SET invitation=NULL,invite_expires=NULL WHERE invite_expires<=unixepoch()').run();
     await env.DB.prepare('DELETE FROM shares WHERE expires<=unixepoch()').run();
     await reportUsage(env.DB);
