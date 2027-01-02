@@ -18,9 +18,11 @@
 | [はじめての設定](https://github.com/terudoru/gakujo-chan-extender/wiki/はじめての設定) | ログイン、2段階認証、資料の保存先 |
 | [機能一覧](https://github.com/terudoru/gakujo-chan-extender/wiki/機能一覧) | 全機能の索引 |
 | [授業カレンダー連携](https://github.com/terudoru/gakujo-chan-extender/wiki/授業カレンダー連携) | 授業の予定をカレンダーに入れる |
-| [コネクタ](connector/README.md) | 授業予定・履修登録・シラバス・修得単位・年間学年暦・休補講・課題本文・既読と未読の連絡・添付や授業資料のテキストを選び、MCP や REST API で共有する。[セルフホスト](connector/README.md#セルフホスト)にも対応 |
+| [コネクタ](https://github.com/terudoru/gakujo-chan-extender/wiki/コネクタ) | 授業予定や課題、連絡、資料のテキストなどを選んでコピーする。MCP・REST API で共有する場合は[自分でサーバーを用意する（セルフホスト）](connector/README.md#セルフホスト) |
 | [同期とバックアップ](https://github.com/terudoru/gakujo-chan-extender/wiki/同期とバックアップ) | 端末間の同期、バックアップ、データの削除 |
 | [困ったとき](https://github.com/terudoru/gakujo-chan-extender/wiki/困ったとき) | 症状ごとの直し方と、不具合・要望の送り方 |
+
+コネクタには一般向けの公式サーバーがありません。サーバーを用意せずに使う場合は、「内容を確認」→「コピー」でほかのアプリに渡せます。[共有できる項目と接続手順](connector/README.md)もご覧ください。コネクタは v0.80.1 には含まれていません。
 
 ## 開発
 

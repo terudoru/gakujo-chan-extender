@@ -1685,6 +1685,7 @@ void main() {
     final service = _Service();
     const preset = 'https://default.example.org';
     await _open(tester, service, defaultOrigin: preset);
+    expect(find.text('セルフホストの手順を見る'), findsNothing);
     await _tap(tester, '内容を確認');
     expect(find.textContaining('セルフホスト'), findsOneWidget);
     await _tap(tester, '自分のMCPサーバーを使う');
@@ -1703,12 +1704,14 @@ void main() {
   testWidgets('without a default the server URL can be entered directly', (
     tester,
   ) async {
+    smallPhone(tester);
     final service = _Service();
     await _open(tester, service, defaultOrigin: '');
     await _tap(tester, '内容を確認');
     expect(find.textContaining('セルフホスト'), findsOneWidget);
     expect(find.text('自分のMCPサーバーを使う'), findsNothing);
     expect(find.text('既定のサーバーに戻す'), findsNothing);
+    expect(find.textContaining('「コピー」だけなら空欄'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextField, 'MCP サーバー URL'),
       _server.resolve('/mcp').toString(),
@@ -2917,6 +2920,39 @@ void main() {
     expect(copied, data.preview);
     await tester.pump(const Duration(minutes: 3));
   }
+
+  testWidgets('self-host guide and copy work without a server', (tester) async {
+    smallPhone(tester);
+    final service = _Service();
+    final data = sample();
+    final opened = <Uri>[];
+    await _open(
+      tester,
+      service,
+      defaultOrigin: '',
+      agenda: data,
+      openUrl: (url) async {
+        opened.add(url);
+        return true;
+      },
+    );
+    expect(find.textContaining('サーバーがなくても'), findsOneWidget);
+    expect(opened, isEmpty);
+    await _tap(tester, 'セルフホストの手順を見る');
+    expect(opened, [
+      Uri.parse(
+        'https://github.com/terudoru/gakujo-chan-extender/blob/main/connector/README.md#セルフホスト',
+      ),
+    ]);
+    await _tap(tester, '内容を確認');
+    final address = find.widgetWithText(TextField, 'MCP サーバー URL');
+    expect(tester.widget<TextField>(address).controller!.text, isEmpty);
+    final share = find.widgetWithText(FilledButton, '共有する');
+    expect(tester.widget<FilledButton>(share).onPressed, isNull);
+    await expectPreviewCopy(tester, data);
+    expect(service.methods, isEmpty);
+    expect(opened, hasLength(1));
+  });
 
   testWidgets('notice pages keep edits and exclusions until recapture', (
     tester,

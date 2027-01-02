@@ -1092,10 +1092,10 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
     keyboardType: TextInputType.url,
     decoration: InputDecoration(
       labelText: 'MCP サーバー URL',
-      hintText: 'https://mbg.test/mcp',
+      hintText: 'https://agenda.example.org/mcp',
       helperText: _joining
           ? '招待を受けたサーバーの HTTPS URL を入力してください。'
-          : '信頼できるサーバーの HTTPS URL を入力してください。コピーだけなら不要です。',
+          : 'HTTPS の URL を末尾の /mcp まで入力します。「コピー」だけなら空欄で構いません。',
       helperMaxLines: 4,
     ),
     onChanged: (_) => setState(() {
@@ -1732,7 +1732,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                 else if (origin == null &&
                     (_editingOrigin || widget.defaultOrigin.isEmpty)) ...[
                   if (widget.defaultOrigin.isEmpty)
-                    const Text('自分で運用するMCPサーバー（セルフホスト）も使えます。'),
+                    const Text('共有先は自分で用意したサーバー（セルフホスト）です。'),
                   _serverAddress(),
                   if (destination != null) Text('送信先　${destination.origin}'),
                   if (widget.defaultOrigin.isNotEmpty)
@@ -1746,7 +1746,7 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                 ] else ...[
                   Text('共有先　${_address.text}'),
                   if (origin == null) ...[
-                    const Text('セルフホストする場合は、自分で運用するサーバーのURLを入力します。'),
+                    const Text('別のサーバーでセルフホストする場合は、共有する前に切り替えてください。'),
                     SettingsNavigationRow(
                       label: '自分のMCPサーバーを使う',
                       icon: LucideIcons.server,
@@ -1868,8 +1868,19 @@ class _GakujoConnectorDialogState extends State<GakujoConnectorDialog>
                     }),
                     child: const Text('接続を解除'),
                   ),
-                ] else
+                ] else ...[
+                  if (widget.defaultOrigin.isEmpty) ...[
+                    const Text(
+                      'MCP や REST API で共有するには、専用のサーバーを自分で用意します（セルフホスト）。'
+                      'サーバーがなくても「内容を確認」からコピーできます。',
+                    ),
+                    _openService(
+                      'セルフホストの手順を見る',
+                      'https://github.com/terudoru/gakujo-chan-extender/blob/main/connector/README.md#セルフホスト',
+                    ),
+                  ],
                   _inviteButton(),
+                ],
                 const SettingsHairline(),
                 const SettingsSubheading('次回の共有・コピーに含める項目'),
                 _hint('授業と課題は今日以降が対象です。追加項目は必要なものを選び、内容を確認してから共有またはコピーできます。'),

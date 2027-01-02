@@ -4874,7 +4874,7 @@ class _GakujoWebAppState extends State<GakujoWebApp>
                       const SizedBox(height: 4),
                       SettingsNavigationRow(
                         label: 'コネクタ',
-                        subtitle: '授業・履修・修得単位・学年暦・課題・連絡・資料を共有（MCP・REST API）',
+                        subtitle: 'コピーまたはセルフホストで共有（MCP・REST API）',
                         icon: LucideIcons.plug,
                         onTap: () => unawaited(_showGakujoConnector()),
                       ),
